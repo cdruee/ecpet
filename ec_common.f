@@ -1,0 +1,87 @@
+c----------------------------------------------------------------------
+      module ec_common
+c----------------------------------------------------------------------
+
+c slow values definitions
+      integer,parameter :: spp=1,srh=2,stc=3
+c turbulence values definitions
+      integer,parameter :: nval=7
+      integer,parameter ::
+     &           ux=1,uy=2,uz=3,co2=4,h2o=5,ts=6,pres=7,
+     &           diag_csat=8,diag_irga=9
+      character(len=3),parameter::
+     &  val(nval)=(/'ux_','uy_','uz_','co2','h2o','ts_','prs'/)
+c tests definitions
+      integer,parameter::
+     &           spk=1 ,res=2 ,drp=3 ,lim=4 ,mom=5 ,dis=6 ,nst=7 ,lag=8
+     &          ,chr=9 ,mad=10,fws=11,cot=12,bet=13,vst=14,srv=15
+      integer,parameter :: ntst=15
+      character(len=3),parameter::
+     &  tst(ntst)=(/'spk','res','drp','lim','mom','dis','nst','lag'
+     &             ,'chr','mad','fws','cot','bet','vst','srv'/)
+c quality measures definitions
+      integer,parameter :: nqm=25
+      integer,parameter::
+     &           qmnan=1,qmspk=2,qmebi=3,qmcon=4,qmskw=5,qmkrt=6
+     &          ,qmtrs=7,qmvrn=8,qmred=9,qmrnu=10,qmrnv=11
+     &          ,qmrns=12,qmlag=13,qmcsp=14,qmrat=15,qmmsp=16,qmfwd=17
+     &          ,qmtrd=18,qmbdv=19,qmbpp=20,qmbpq=21,qmbpi=22,qmbpx=23
+     &          ,qmvst=24,qmsrv=25
+      character(len=5),parameter::
+     &  qmn(nqm)=(/'qmnan','qmspk','qmebi','qmcon','qmskw','qmkrt'
+     &          ,'qmtrs','qmvrn','qmred','qmrnu','qmrnv'
+     &          ,'qmrns','qmlag','qmcsp','qmrat','qmmsp','qmfwd'
+     &          ,'qmtrd','qmbdv','qmbpp','qmbpq','qmbpi','qmbpx'
+     &          ,'qmvst','qmsrv'/)
+
+c physical constants
+      real, parameter ::
+     &           cp = 1004.
+     &          ,g = 9.81
+     &          ,kappa = 0.4
+     &          ,L_v = 2.50E6
+     &          ,pnull= 1000.
+     &          ,R_L = 287.
+
+c----------------------------------------------------------------------
+      contains
+c----------------------------------------------------------------------
+      character(len=512) function file(full)
+c
+c pretty-print filenames without path
+c
+      character(len=512) full
+      if (index(full,'/').eq.0) then
+        file=trim(full)
+      else
+        file=full((index(full,'/',.true.)+1):len_trim(full))
+      endif
+      end function file
+c----------------------------------------------------------------------
+      character(len=512) function unquote(full)
+c
+c remove quotes enclosing a string
+c
+      character(len=512) full,out
+      character(len=1) qu
+      integer i1,i2
+      if (index(full,"'").eq.0.and.index(full,'"').eq.0) then
+        out=trim(full)
+      else
+        if (index(full,"'").gt.0) then
+          qu="'"
+        else
+          qu='"'
+        endif
+        i1=index(full,qu)+1
+        if (index(full(1:len_trim(full)),qu).gt.0) then
+          i2=index(full,qu,.true.)-1
+          out=full(i1:i2)
+        else
+          out=trim(full)
+        endif
+      endif
+      unquote=out
+      end function unquote
+c----------------------------------------------------------------------
+      end module ec_common

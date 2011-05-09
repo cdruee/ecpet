@@ -1,0 +1,1865 @@
+! c**********************************************************************
+      program ec_pre
+c
+c TODO List
+c
+c      comment declarations
+c done separate file for quality measures
+c done make qctest selectable
+c done make despiking selectable
+c      new QC:
+c ntbd     Instrumentelle Limits, 
+c ntdb     Plausibilitaets-Limits (standortspezifisch)
+c done     CSAT (0-63 ist OK) und LI-7500 240-251/AGC bzw. Baseline+3
+c done     Aenderungsraten
+c ntbd     vm94_spk
+c done     MAD fuer 30min-Zeitreihe
+c done     90% der Zeitreihe muss erhalten sein,
+c done   Statinarity Foken & Wichura (1996)/Foken et al. (2004), Kl 0
+c done   VGL entrendete (linear) Zeitreihen und nichtenttrendet
+c done   Skewness, Kurtosis wie durch A. Graf vorgeschlagen
+c done   Diskontinuitaeten der Varianz
+c      post QC:
+c        create flux flags
+c        w nach planar fit > 0.125m/s, flag 1, Schwellwert suchen
+c        ITC Foken & Wichura (1996)/Foken et al. (2004), Kl 0
+
+      use ec_common
+      use ec_nan
+      use ec_datetime
+      use ec_qcvm
+      use ec_qcext
+      use netcdf
+
+      implicit none
+
+c general array sizes
+      integer,parameter :: mxrec=720000
+      integer,parameter :: mxif=512
+      integer,parameter :: mxint=20000
+      integer,parameter :: mxf=128
+! pushed to ec_common
+! c slow values definitions
+!       integer,parameter :: spp=1,srh=2,stc=3
+! c turbulence values definitions
+!       integer,parameter :: nval=7
+!       integer,parameter ::
+!      &           ux=1,uy=2,uz=3,co2=4,h2o=5,ts=6,pres=7,
+!      &           diag_csat=8,diag_irga=9
+!       character(len=3),parameter::
+!      &  val(nval)=(/'ux_','uy_','uz_','co2','h2o','ts_','prs'/)
+!       integer,parameter::
+!      &           spk=1 ,res=2 ,drp=3 ,lim=4 ,mom=5 ,dis=6 ,nst=7 ,lag=8
+!      &          ,chr=9 ,mad=10,fws=11,cot=12,bet=13,vst=14,srv=15
+! c tests definitions
+!       integer,parameter :: ntst=15
+!       character(len=3),parameter::
+!      &  tst(ntst)=(/'spk','res','drp','lim','mom','dis','nst','lag'
+!      &             ,'chr','mad','fws','cot','bet','vst','srv'/)
+! c quality measures definitions
+!       integer,parameter :: nqm=25
+!       integer,parameter::
+!      &           qmnan=1,qmspk=2,qmebi=3,qmcon=4,qmskw=5,qmkrt=6
+!      &          ,qmtrs=7,qmvrn=8,qmred=9,qmrnu=10,qmrnv=11
+!      &          ,qmrns=12,qmlag=13,qmcsp=14,qmrat=15,qmmsp=16,qmfwd=17
+!      &          ,qmtrd=18,qmbdv=19,qmbpp=20,qmbpq=21,qmbpi=22,qmbpx=23
+!      &          ,qmvst=24,qmsrv=25
+!       character(len=5),parameter::
+!      &  qmn(nqm)=(/'qmnan','qmspk','qmebi','qmcon','qmskw','qmkrt'
+!      &          ,'qmtrs','qmvrn','qmred','qmrnu','qmrnv'
+!      &          ,'qmrns','qmlag','qmcsp','qmrat','qmmsp','qmfwd'
+!      &          ,'qmtrd','qmbdv','qmbpp','qmbpq','qmbpi','qmbpx'
+!      &          ,'qmvst','qmsrv'/)
+
+c variables
+      double precision :: clock(mxrec)
+      integer*8 :: timi,timf,time
+     &          ,iftime(mxif,2)
+     &          ,istime(mxif,2)
+     &          ,invtime(2)
+     &          ,ectime(mxrec)
+     &          ,systime
+      integer :: i,j,n,ii,ic,ptr,iv,it
+     &          ,dimid
+     &          ,despike
+     &          ,fwsub
+     &          ,iarg
+     &          ,ilin
+     &          ,ifil
+     &          ,intv
+     &          ,avi
+     &          ,clid
+     &          ,col_f(9)
+     &          ,col_s(3)
+     &          ,csat(mxrec),irga(mxrec)
+     &          ,csatmask,irgamask
+     &          ,flag(nval,ntst)
+     &          ,i1,i2
+     &          ,iostat
+     &          ,irec(mxrec)
+     &          ,ntc,nrh,npp
+     &          ,nbuf
+     &          ,ifidx(mxif)
+     &          ,invarr(7,2)
+     &          ,isidx(mxif)
+     &          ,iof,icol
+     &          ,L1,L2
+     &          ,maxcons
+     &          ,narg
+     &          ,ncid
+     &          ,scid
+     &          ,tmparr(7)
+     &          ,nif,nis,nof
+     &          ,ninv
+     &          ,ofidx
+     &          ,nodat
+     &          ,spco
+     &          ,status
+     &          ,varid(10)
+     &          ,widampres,widdropout,wid
+      real ::    ec(nval,mxrec)
+     &          ,agc,agclimit
+     &          ,bettol,betdet
+     &          ,chr_u,chr_w,chr_t,chrh2o,chrco2,chrcr
+     &          ,cotlimit
+     &          ,est,e,q
+     &          ,fwlimit
+     &          ,limu,limw,limtl,limth,limql,limqh,limcl,limch
+     &          ,madth,madcr
+     &          ,mrate(nval)
+     &          ,maxcon1,maxcon2
+     &          ,minred,maxrn
+     &          ,maxskew(2),maxkurt(2),minkurt(2)
+     &          ,msurv1,msurv2
+     &          ,mxem
+     &          ,nctime(4,mxrec)
+     &          ,outnan
+     &          ,partmp(4)
+     &          ,pp,rh,tc
+     &          ,qm(nval,nqm)
+     &          ,rho
+     &          ,s_pp(mxint),s_qf(mxint),s_tc(mxint)
+     &          ,spth,spin,spcr
+     &          ,surv
+     &          ,tmpec(mxrec)
+     &          ,value
+     &          ,vstlim
+      logical    bad_remove
+     &          ,bad_interpol
+     &          ,camp_ex_flags
+     &          ,disable(ntst)
+     &          ,havedata(mxint)
+     &          ,isif
+     &          ,isis
+     &          ,ncout
+     &          ,simul_irga
+     &          ,toaout
+     &          ,openfile
+     &          ,ofnew
+     &          ,srt(mxif)
+      character(len=22):: dati,datf,datstr
+      character(len=32):: inam,varnamf(9),varnams(3),token,timevar(4)
+      character(len=32):: varunit(9),timeunit(4)
+      character(len=256):: fmt
+      character(len=512):: qcconf,fcconf,scconf
+      character(len=512):: ifname(mxif),isname(mxif)
+      character(len=512):: ofname(mxif),oftmp,ofini,flgname,intname
+      character(len=512):: string
+      character(len=512):: ipath,opath,ppath
+      character(len=1024):: line,outstr
+c
+c
+c say hello
+c
+      write (*,*)
+      write (*,*) 'EC_PRE: EC-Pack preprocessing'
+      write (*,*) '(c) 2011 '//
+     &            'Clemens Druee, Umweltmeteorologie, Uni Trier'
+      write (*,*)
+c     look at the clock
+      print *,'started at ',Ctime(int(time8()))
+c
+c default settings
+c
+      data varunit /'m/s','m/s','m/s','mg/m^3','g/m^3','C','kPa'
+     &             ,'-','-'/
+      data varnamf /'Ux','Uy','Uz','co2','h2o','Ts','press'
+     &             ,'diag_csat','diag_irga'/
+      data varnams /'BP_mbar','RH','AirTC'/
+      data varunit /'m/s','m/s','m/s','mg/m^3','g/m^3','C','kPa'
+     &             ,'-','-'/
+      data timevar /'year','doy','hour_min','sec'/
+      data timeunit /'-','-','-','-'/
+
+c          "yyyy/mm/dd-hh:mm:ss.ss"
+      dati="1970/01/01"
+      datf="1970/01/01"
+      avi=1800
+      ipath=''
+      opath='tmp'
+      ppath='ec-flux-conf'
+      ofini='ts_despiked'
+      intname='inter-ec.dat'
+      flgname='flags-ec.dat'
+      qcconf='ec_pre.conf'
+      fcconf='format-ts-data.conf'
+      scconf='format-rpv-data.conf'
+      ncout=.true.
+      toaout=.false.
+      disable=.false.
+      despike=spk
+      camp_ex_flags=.false.
+      simul_irga=.false.
+      bad_remove=.true.
+      bad_interpol=.true.
+c
+c read stdin (ec-pack main config file syntax)
+c
+      iostat=0
+      do while (iostat.eq.0)
+c read line
+        read (*,'(a)',iostat=iostat) line
+        if (iostat.ne.0) exit
+c strip comments
+        if (index(line,'//').gt.1) then 
+          line=line(1:index(line,'//')-1)
+        else if (index(line,'//').eq.1) then 
+          line=''
+        endif
+c ignore lines without assignments
+        if (line.eq.''.or.index(line,'=').eq.0) cycle
+!         print *,'>>'//trim(line)
+c break up line and interpret data
+        token=trim(line(1:index(line,'=')-1))
+        string=trim(line(index(line,'=')+1:len_trim(line)))
+        select case (token)
+c paths
+        case ('DatDir')
+          opath=unquote(string)
+          if (opath(len_trim(opath):len_trim(opath)).eq.'/') then
+            opath=opath(1:len_trim(opath)-1)
+          endif
+          write (*,*) 'output path        :',trim(opath)
+        case ('Parmdir')
+          ppath=unquote(string)
+          if (ppath(len_trim(ppath):len_trim(ppath)).eq.'/') then
+            ppath=ppath(1:len_trim(ppath)-1)
+          endif
+          write (*,*) 'param. path        :',trim(ppath)
+        case ('InterName')
+          intname=unquote(string)
+          write (*,*) 'interval file      :',trim(intname)
+        case ('FlagsName')
+          flgname=unquote(string)
+          write (*,*) 'qc-flags file      :',trim(flgname)
+c variable names
+        case ('U_var')
+          varnamf(ux)=trim(unquote(string))
+        case ('V_var')
+          varnamf(uy)=trim(unquote(string))
+        case ('W_var')
+          varnamf(uz)=trim(unquote(string))
+        case ('CO2_var')
+          varnamf(co2)=trim(unquote(string))
+        case ('Humidity_var')
+          varnamf(h2o)=trim(unquote(string))
+        case ('Tsonic_var')
+          varnamf(ts)=trim(unquote(string))
+        case ('diag_var')
+          varnamf(diag_csat)=trim(unquote(string))
+        case ('Doy_var')
+          timevar(2)=trim(unquote(string))
+        case ('Hourmin_var')
+          timevar(3)=trim(unquote(string))
+        case ('sec_var')
+          timevar(4)=trim(unquote(string))
+c extensions
+        case ('RawDir')
+          ipath=unquote(string)
+          if (ipath(len_trim(ipath):len_trim(ipath)).eq.'/') then
+            ipath=ipath(1:len_trim(ipath)-1)
+          endif
+          write (*,*) 'input path         :',trim(ipath)
+        case ('RawFastData')
+          line=unquote(string)
+          nif=0
+          do while (len_trim(line).gt.0)
+            nif=nif+1
+            if (index(line(:len_trim(line)),' ').gt.0) then
+              i=index(line(:len_trim(line)),' ')-1
+            else
+              i=len_trim(line)
+            endif
+            ifname(nif)=trim(line)
+          enddo
+        case ('RawFastFormat')
+          fcconf=unquote(string)
+        case ('RawSlowData')
+          line=unquote(string)
+          nis=0
+          do while (len_trim(line).gt.0)
+            nis=nis+1
+            if (index(line(:len_trim(line)),' ').gt.0) then
+              i=index(line(:len_trim(line)),' ')-1
+            else
+              i=len_trim(line)
+            endif
+            ifname(nis)=trim(line)
+          enddo
+        case ('RawSlowFormat')
+          scconf=unquote(string)
+        case ('Press_var')
+          varnamf(pres)=trim(unquote(string))
+        case ('agc_var')
+          varnamf(diag_irga)=trim(unquote(string))
+        case ('Press_ref')
+          varnams(spp)=trim(unquote(string))
+        case ('RelHum_ref')
+          varnams(srh)=trim(unquote(string))
+        case ('Temp_ref')
+          varnams(stc)=trim(unquote(string))
+        case ('DateBegin')
+          dati=unquote(string)
+        case ('DateEnd')
+          datf=unquote(string)
+        case ('AvgInterval')
+          line=unquote(string)
+          read (line(1:len_trim(line)),*) avi
+        case ('PreConf')
+          qcconf=unquote(string)
+        case ('PreOutFormat')
+          ncout=.false.
+          toaout=.false.
+          if (index(unquote(string),'NetCDF').gt.0) then
+            ncout=.true.
+            write (*,*) 'selected despiked output format: NetCDF'
+          endif
+          if (index(unquote(string),'TOA5').gt.0) then
+            toaout=.true.
+            write (*,*) 'selected despiked output format: TOA5'
+          endif
+          if (.not.ncout.and..not.toaout) then
+            write (*,*) 'selected despiked output format: (none)'
+          endif
+        case ('Despiking')
+          if (index(unquote(string),'spk').gt.0) then
+            despike=spk
+          else if (index(unquote(string),'chr').gt.0) then
+            despike=chr
+          else if (index(unquote(string),'mad').gt.0) then
+            despike=mad
+          else
+            despike=0
+          endif
+          if (despike.ne.0) then
+            write (*,*) 'selected test for despiking :'//tst(despike)
+          else
+            write (*,*) 'selected test for despiking : (no despiking)'
+          endif
+        case ('QCdisable')
+          do i=1,ntst
+            if (index(trim(string),tst(i)).gt.0) then
+              disable(i)=.true.
+              write (*,*) 'disabled qc test '//tst(i)
+            endif
+          enddo
+        case ('Qflags')
+          if (index(unquote(string),'noirga').gt.0) then
+            simul_irga=.true.
+            write (*,*) 'simulate missing IRGA diag word'
+          endif
+          if (index(unquote(string),'Campbell').gt.0) then
+            camp_ex_flags=.true.
+            write (*,*) 'expect CSAT diag to be scrambled by Campbell'
+          endif
+        end select
+      enddo
+c
+c read command line arguments
+c
+      narg=iargc()
+      if (narg.gt.0) then
+        nif=0
+        nis=0
+        isif=.false.
+        isis=.false.
+        do iarg=1,narg
+         call getarg(iarg,line)
+         if (index(line,'-').eq.1) then
+           isif=.false.
+           isis=.false.
+           if (index(line,'a').eq.2) then
+             call getarg(iarg+1,line)
+             read (line,*) avi
+             write (*,*) 'averaging interval: ',avi,'s'
+           endif
+           if (index(line,'b').eq.2) call getarg(iarg+1,dati)
+           if (index(line,'e').eq.2) call getarg(iarg+1,datf)
+           if (index(line,'f').eq.2) isif=.true.
+           if (index(line,'o').eq.2) then
+             call getarg(iarg+1,opath)
+             if (opath(len_trim(opath):len_trim(opath)).eq.'/') then
+               opath=opath(1:len_trim(opath)-1)
+             endif
+             write (*,*) 'output path: ',trim(opath)
+           endif
+           if (index(line,'s').eq.2) isis=.true.
+         else if (isif) then
+           nif=nif+1
+           ifname(nif)=trim(line)
+         else if (isis) then
+           nis=nis+1
+           isname(nis)=trim(line)
+         endif
+        enddo
+      else
+        write (*,*) 'usage: ec_pre '//
+     &              '[-b <begin processing timestamp>] '//
+     &              '[-e <end processing timestamp>] '//
+     &              '[-a <averaging interval>] '//
+     &              '[-o <output directory>] '//
+     &              '[-s <slow data input files> ]'//
+     &              '[-f <fast data input files> ]'//
+     &              ' < <ec-pack main config file>'
+        write (*,*) 'command line arguments override settings in '//
+     &              'ec-pack main config file'
+        write (*,*) 'timestamp format: yyyy/mm/dd-hh:mm:ss.ss'
+        stop
+      endif
+c
+c convert time strings and ajust to even interval boundaries
+c
+      print *,dati
+      timi=str2time(dati)
+      if (mod(timi,avi*1000).gt.0) then
+        timi=timi-mod(timi,avi*1000)+avi*1000
+      endif
+      print *,datf
+      timf=str2time(datf)
+      timf=timf-mod(timf,avi*1000)
+      if (timi.eq.timf) then
+        write (*,*) 'processing data from (auto-detect interval)'
+      else
+        write (*,*) 'processing data from ',timestr(timi),
+     &              ' to ',timestr(timf)
+      endif
+c
+c adjust paths
+c
+      if (len_trim(ppath).eq.0) ppath='.'
+      if (len_trim(ipath).eq.0) ipath='.'
+      if (len_trim(opath).eq.0) opath='.'
+c
+c quality check configuartion
+c
+      call qcconfig(trim(ppath)//'/'//trim(qcconf))
+c
+c fast data column  configuartion
+c
+      call slow_columns(trim(ppath)//'/'//trim(scconf))
+c
+c fast data column  configuartion
+c
+      call fast_columns(trim(ppath)//'/'//trim(fcconf))
+c
+c     scan slow data input files
+c
+      write (*,*) 'scanning slow data input files'
+      istime=-1
+      do ifil=1,nis
+        open(20,file=isname(ifil),status='old',iostat=iostat)
+        ilin=1
+        j=1
+        read (20,'(x,a4)',iostat=iostat) line
+        if (iostat.eq.0.and.line.eq.'TOA5') then
+          write (*,*) '  found file ',trim(file(isname(ifil)))
+          do while (iostat.eq.0)
+            read (20,'(a)',iostat=iostat) line
+            if (iostat.eq.0) then
+              ilin=ilin+1
+              i1=index(line,'"')+1
+              i2=index(line(i1:),'"')
+              if (ilin.gt.4.and.i2-i1.ge.4) then
+                datstr=line(i1:i2)
+                time=str2time(datstr)
+                if (j.eq.1) then
+                  istime(ifil,1)=time
+                 j=2
+                else
+                  istime(ifil,2)=time
+                endif
+              endif
+            endif
+          enddo
+          write (*,*) '  ranges from ',timestr(istime(ifil,1)),
+     &                ' to ',timestr(istime(ifil,2))
+        else
+          write (*,*) '  error opening ',trim(isname(ifil))
+        endif
+        close(20)
+        call flush()
+      enddo
+c
+c     scan fast data input files
+c
+      write (*,*) 'scanning fast data input files'
+      iftime=-1
+      do ifil=1,nif
+        open(20,file=ifname(ifil),status='old',iostat=iostat)
+        ilin=1
+        j=1
+        read (20,'(x,a4)',iostat=iostat) line
+        if (iostat.eq.0.and.line.eq.'TOA5') then
+          write (*,*) '  found file ',trim(file(ifname(ifil)))
+          do while (iostat.eq.0)
+            read (20,'(a)',iostat=iostat) line
+            if (iostat.eq.0) then
+              ilin=ilin+1
+              i1=index(line,'"')+1
+              i2=index(line(i1:),'"')
+              if (ilin.gt.4.and.i2-i1.ge.4) then
+                datstr=line(i1:i2)
+                time=str2time(datstr)
+                if (j.eq.1) then
+                  iftime(ifil,1)=time
+                 j=2
+                else
+                  iftime(ifil,2)=time
+                endif
+              endif
+            endif
+          enddo
+          write (*,*) '  ranges from ',timestr(iftime(ifil,1)),
+     &                ' to ',timestr(iftime(ifil,2))
+        else
+          write (*,*) '  error opening ',trim(ifname(ifil))
+        endif
+        close(20)
+        call flush()
+      enddo
+c
+c     sort slow data input files
+c
+      write (*,*) 'sorting slow data input files'
+      srt=.true.
+      do ifil=1,nis
+        isidx(ifil)=minloc(istime(1:nis,1),1,srt(1:nis))
+        srt(isidx(ifil))=.false.
+      enddo
+!       print *,isidx(1:nis)
+      do ifil=1,nis-1
+        if (istime(isidx(ifil),2).gt.istime(isidx(ifil+1),1)) then
+          write (0,*) 'ERROR: files ovelap:',
+     &                trim(file(isname(isidx(ifil)))),' and ',
+     &                trim(file(isname(isidx(ifil+1))))
+        endif
+        if (istime(isidx(ifil+1),1)-istime(isidx(ifil),2).gt.600000)then
+          write (0,*) 'warning: more than 10min gap between:',
+     &                trim(file(isname(isidx(ifil)))),' and ',
+     &                trim(file(isname(isidx(ifil+1))))
+        endif
+      enddo
+c
+c     sort fast data input files
+c
+      write (*,*) 'sorting fast data input files'
+      srt=.true.
+      do ifil=1,nif
+        ifidx(ifil)=minloc(iftime(1:nif,1),1,srt(1:nif))
+        srt(ifidx(ifil))=.false.
+      enddo
+!       print *,ifidx(1:nif)
+      do ifil=1,nif-1
+        if (iftime(ifidx(ifil),2).gt.iftime(ifidx(ifil+1),1)) then
+          write (0,*) 'ERROR: files ovelap:',
+     &                trim(file(ifname(ifidx(ifil)))),' and ',
+     &                trim(file(ifname(ifidx(ifil+1))))
+        endif
+        if (iftime(ifidx(ifil+1),1)-iftime(ifidx(ifil),2).gt.60000)then
+          write (0,*) 'warning: more than 60s gap between:',
+     &                trim(file(ifname(ifidx(ifil)))),' and ',
+     &                trim(file(ifname(ifidx(ifil+1))))
+        endif
+      enddo
+c
+c     auto-detect processing time interval
+c
+      if (dati.eq.datf) then
+        timi=iftime(ifidx(1),1)
+        dati=timestr(timi)
+        timf=iftime(ifidx(nif),2)
+        datf=timestr(timf)
+        print *,'auto-detected processing interval:'
+     &         ,dati,' to ',datf
+      endif
+c
+c     process slow data
+c
+      print *,'processing slow data'
+      havedata=.false.
+      ninv=(timf-timi)/(1000*avi)
+!     initialize
+      ifil=1 ! file pointer
+      intv=1 ! interval pointer
+      invtime(1)=timi+(intv-1)*avi*1000
+      invtime(2)=invtime(1)+avi*1000
+      ofidx=0 ! current open file
+      rh=0.; tc=0.; pp=0.
+      nrh=0; ntc=0; npp=0
+!     loop intervals
+      do while (ifil.le.nis.and.intv.le.ninv)
+        if (ifil.ne.ofidx) then
+          inquire(20,opened=openfile)
+          if (openfile) close(20)
+          open(20,file=isname(isidx(ifil)),status='old',iostat=iostat)
+          print *,'opened ',ifil,trim(file(isname(isidx(ifil))))
+          ofidx=ifil
+          ilin=0 ! line number
+        endif
+        read(20,'(a)',iostat=iostat) line
+        ilin=ilin+1 ! line number
+!         print *,ilin,line(1:50)
+c       read time
+        i1=index(line,'"')+1
+        i2=index(line(i1:),'"')
+        if (ilin.le.4.or.i2-i1.lt.4) then
+          time=-999999999
+        else
+          datstr=line(i1:i2)
+          time=str2time(datstr)
+        endif
+        if (iostat.ne.0) then
+c         next file
+          ifil=ifil+1 ! file pointer
+        endif
+        if ((iostat.eq.0.and.time.gt.invtime(2)).or.ifil.gt.nis) then
+c         next interval reached or end of last file
+          if (min(ntc,nrh,npp).gt.0) then
+            rh=rh/real(nrh)
+            tc=tc/real(ntc)
+            pp=pp/real(npp)
+            havedata(intv)=.true.
+!             print *,timestr(invtime(2)),tc,rh,pp
+            s_pp(intv)=pp*100.
+            est=100.*6.112*exp(17.62*tc/(243.12 + tc))
+            e=est*rh/100.
+            s_qf(intv)=0.622*e/s_pp(intv)
+!             print *,timestr(invtime(2)),'    data'
+!      &       ,ntc,nrh,npp
+          else
+            s_pp(intv)=nan
+            s_qf(intv)=nan
+            print *,timestr(invtime(2)),' no data'
+!      &       ,m,timi,intv,timestr(time)
+          endif
+          intv=intv+1 ! interval pointer
+          invtime(1)=timi+int8((intv-1)*avi)*int8(1000)
+          invtime(2)=invtime(1)+int8(avi)*int8(1000)
+          rh=0.; tc=0.; pp=0.
+          nrh=0; ntc=0; npp=0
+        endif
+        if (iostat.eq.0.and.
+     &      time.gt.invtime(1).and.time.le.invtime(2)) then
+c         break up line and use data
+          line=trim(line)//','
+          j=1
+          do while (len_trim(line).gt.index(line,','))
+            j=j+1
+            line=line((index(line,',')+1):len_trim(line))
+            i2=index(line,',')
+            if (i2.eq.0) then
+              i2=len_trim(line)
+            else
+              i2=i2-1
+            endif
+            if (line(1:5).ne.'"NAN"') then
+              read (line(1:i2),*) value
+              if (j.eq.col_s(srh)) then
+                rh=rh+value
+                nrh=nrh+1
+              endif
+              if (j.eq.col_s(stc)) then
+                tc=tc+value
+                ntc=ntc+1
+              endif
+              if (j.eq.col_s(spp)) then
+                pp=pp+value
+                npp=npp+1
+              endif
+            endif
+          enddo
+        endif
+        call flush()
+      enddo
+c
+c     process fast data
+c
+      print *,'processing fast data'
+c     initialize
+      qm=0.
+      flag=0
+      nof=0 ! output files opened
+      ofnew=.false. ! output file is new
+      ifil=1 ! file pointer
+      intv=1 ! interval pointer
+!      invtime(1)=timi+(intv-1)*avi*1000
+!      invtime(2)=invtime(1)+avi*1000
+      invtime(1)=timi+int8((intv-1)*avi)*int8(1000)
+      invtime(2)=invtime(1)+int8(avi)*int8(1000)
+      invarr(:,1)=time2arr(invtime(1))
+      invarr(:,2)=time2arr(invtime(2))
+      ofidx=0 ! current open file
+      nbuf=0 ! buffer counter
+      ofname=""
+      open(22,file=trim(ppath)//'/'//trim(intname),status="replace")
+      write (22,'(999(x,a))') 'doy1 h1 m1 doy2 h2 m2',
+     &                 'q p_kpa ncfile imedfile'
+      open(23,file=trim(ppath)//'/'//trim(flgname),status="replace")
+      write (23,'(999(x,a))') 'doy1 h1 m1 doy2 h2 m2',
+     &                 ((val(iv)//'_'//tst(it),iv=1,nval),it=1,ntst),
+     &                 ((val(iv)//'_'//qmn(it),iv=1,nval),it=1,nqm)
+c     loop intervals
+      do while (ifil.le.nif.and.intv.le.ninv)
+        if (ifil.ne.ofidx) then
+          inquire(20,opened=openfile)
+          if (openfile) close(20)
+          open(20,file=ifname(ifidx(ifil)),status='old',iostat=iostat)
+          print *,'opened ',ifil,trim(file(ifname(ifidx(ifil))))
+          ofidx=ifil
+          ilin=0 ! line number
+        endif
+        read(20,'(a)',iostat=iostat) line
+        ilin=ilin+1 ! line number
+c       read time
+        i1=index(line,'"')+1
+        i2=index(line(i1:),'"')
+        if (ilin.le.4.or.i2-i1.lt.4) then
+          time=-999999999
+        else
+          datstr=line(i1:i2)
+          time=str2time(datstr)
+        endif
+        if (iostat.ne.0) then
+c         next file
+          ifil=ifil+1 ! file pointer
+        endif
+        if ((iostat.eq.0.and.time.gt.invtime(2)).or.ifil.gt.nif) then
+c         next interval reached or end of last file
+          if (nbuf.gt.0) then
+           print *,'=====> ',timestr(invtime(2)),nbuf,' datapoints'
+c          do quality control
+           call processing()
+c          replace nan by special value, if wanted
+           if (.not.isnan(outnan)) then
+             do icol=1,6
+               do j=1,nbuf
+                 if (isnan(ec(icol,j))) ec(icol,j)=outnan
+               enddo
+             enddo
+             print *,"nan replaced by ",outnan
+           endif
+c          look at the clock
+           print *,'done processing at ',Ctime(int(time8()))
+c write despiked data
+c determine if a new day requires a new output file
+           write (oftmp,'(a,''_'',i4,''_'',i2.2,''_''i2.2,'//
+     &             '''_0000'')') trim(ofini),(invarr(j,1),j=1,3)
+!            if (ncout) then
+!              oftmp=trim(oftmp)//'.nc'
+!            else
+!              oftmp=trim(oftmp)//'.dat'
+!            endif
+           iof=0
+           if (nof.gt.0) then
+             do j=1,nof
+               if (index(ofname(j),trim(oftmp)).gt.0) iof=j
+             enddo
+           endif
+           if (iof.eq.0) then
+             nof=nof+1
+             ofname(nof)=trim(opath)//'/'//trim(oftmp)
+             iof=nof
+             ofnew=.true.
+           endif
+c NetCDF output for despiked data
+           if (ncout) then
+c create new output file
+            if (ofnew) then
+              nodat=1
+c             ! create netCDF dataset: enter define mode
+              status=nf90_create(trim(ofname(iof))//'.nc'
+     &                          ,NF90_CLOBBER,ncid)
+              if (status.ne.NF90_NOERR) call handle_err(status)
+c             ! define dimensions: from name and length
+              status=nf90_def_dim(ncid,'clock', NF90_UNLIMITED, dimid)
+              if (status.ne.NF90_NOERR) call handle_err(status)
+c             ! define variables: from name, type, dims
+c             ! assign attribute values
+              do icol=1,4
+                status=nf90_def_var(ncid,timevar(icol),NF90_FLOAT
+     &                             ,dimid,varid(icol))
+                if (status.ne.NF90_NOERR) call handle_err(status)
+                status=nf90_put_att(ncid, varid(icol)
+     &                             ,"units",timeunit(icol))
+                if (status.ne.NF90_NOERR) call handle_err(status)
+              enddo
+              do icol=1,6
+                status=nf90_def_var(ncid,varnamf(icol),NF90_FLOAT
+     &                             ,dimid,varid(icol+4))
+                if (status.ne.NF90_NOERR) call handle_err(status)
+                status=nf90_put_att(ncid, varid(icol+4)
+     &                             ,"units",varunit(icol))
+                if (status.ne.NF90_NOERR) call handle_err(status)
+              enddo
+              status=nf90_def_var(ncid,"clock",NF90_DOUBLE
+     &                             ,dimid,clid)
+              if (status.ne.NF90_NOERR) call handle_err(status)
+c             ! end definitions: leave define mode
+              status=nf90_enddef(ncid)
+              if (status.ne.NF90_NOERR) call handle_err(status)
+              ofnew=.false.
+            else
+c use existing output file
+c             ! open existing netCDF dataset
+              status=nf90_open(trim(ofname(iof))//'.nc'
+     &                        ,NF90_WRITE, ncid)
+              if (status.ne.NF90_NOERR) call handle_err(status)
+            endif
+c           ! provide new variable values
+            do j=1,nbuf
+              tmparr=time2arr(ectime(j))
+              clock(j)=dble(tmparr(4))+dble(real(tmparr(5))/real(60))
+     &                +dble(real(tmparr(6))/real(3600))
+     &                +dble(real(tmparr(7))/real(3600000))
+              nctime(1,j)=dble(tmparr(1))
+              nctime(2,j)=dble(doy(tmparr(1),tmparr(2),tmparr(3)))
+              nctime(3,j)=dble(tmparr(4)*100+tmparr(5))
+              nctime(4,j)=dble(tmparr(6))+dble(tmparr(7))/dble(1000)
+            enddo
+            status=nf90_put_var(ncid, clid
+     &           ,clock(1:nbuf)
+     &           ,start=spread(nodat,1,1)
+     &           ,count=spread(nbuf,1,1))
+            do icol=1,4
+              status=nf90_put_var(ncid, varid(icol)
+     &           ,nctime(icol,1:nbuf)
+     &           ,start=spread(nodat,1,1)
+     &           ,count=spread(nbuf,1,1))
+              if (status.ne.NF90_NOERR) call handle_err(status)
+            enddo
+            do icol=1,6
+              status=nf90_put_var(ncid, varid(icol+4)
+     &           ,ec(icol,1:nbuf)
+     &           ,start=spread(nodat,1,1)
+     &           ,count=spread(nbuf,1,1))
+              if (status.ne.NF90_NOERR) call handle_err(status)
+            enddo
+c           ! close: save new netCDF dataset
+            status=nf90_close(ncid)
+            if (status.ne.NF90_NOERR) call handle_err(status)
+            nodat=nodat+nbuf
+           endif
+           if (toaout) then
+c TOA5 output for despiked data
+            if (ofnew) then
+c create new output file
+              open(21,file=trim(ofname(iof))//'.toa5',status='replace')
+              write (21,'(a)') '"TOA5",,,,,,,'
+              write (21,'(a)') '"TIMESTAMP","RECORD","Ux","Uy","Uz"'//
+     &                         ',"co2","h2o","Ts","press"'//
+     &                         ',"diag_csat","diag_irga"'
+              write (21,'(a)') '"TS","RN","m/s","m/s","m/s"'//
+     &                         ',"mg/m^3","g/m^3","C","kPa"'//
+     &                         ',"unitless","unitless"'
+              write (21,'(a)') ' "","","Smp","Smp","Smp"'//
+     &                         ',"Smp","Smp","Smp","Smp"'//
+     &                         ',"Smp","Smp"'
+              ofnew=.false.
+c use existing output file
+            else
+              open(21,file=trim(ofname(iof))//'.toa5',status='old'
+     &               ,position='append')
+            endif
+            do j=1,nbuf
+              outstr=","
+              ptr=len_trim(outstr)+1
+              write (outstr(ptr:len(outstr)),*) irec(j)
+              do icol=1,7
+                ptr=len_trim(outstr)+1
+                if (isnan(ec(icol,j))) then
+                  write(outstr(ptr:len(outstr)),'(a)') ',"NAN"'
+                else
+                  write(outstr(ptr:len(outstr)),'(a1,f16.6)')
+     &              ',',ec(icol,j)
+                endif
+              enddo
+              ptr=len_trim(outstr)+1
+              write (outstr(ptr:len(outstr)),*) ',',csat(j)
+              ptr=len_trim(outstr)+1
+              write (outstr(ptr:len(outstr)),*) ',',irga(j)
+              ptr=1
+              do while (ptr.lt.len_trim(outstr))
+                if (outstr(ptr:ptr).eq.' ') then
+                  outstr(ptr:(len_trim(outstr)))
+     &            =outstr((ptr+1):len_trim(outstr))//' '
+                else
+                  ptr=ptr+1
+                endif
+              enddo
+              write (21,'(''"'',a22,''"'',a)') 
+     &              timestr(ectime(j)),trim(outstr)
+            enddo
+            close (21)
+           endif
+c write slow data to interval file and flags to flags file
+!            write (oftmp,'(a,''_'',i4.4,''_'',i2.2,''_''i2.2,'//
+!      &            '''_0000'')') trim(ofini),(invarr(j,1),j=1,3)
+           oftmp=ofname(iof)
+           write (22,
+     &       '(2(i3.3,x,i2.2,x,i2.2,x)'//
+     &       ',f10.8,x,f8.2,x,a,x,a)')
+     &       doy(invarr(1,1),invarr(2,1),invarr(3,1)),
+     &       invarr(4,1),invarr(5,1),
+     &       doy(invarr(1,2),invarr(2,2),invarr(3,2)),
+     &       invarr(4,2),invarr(5,2),
+     &       s_qf(intv),s_pp(intv),
+     &       trim(oftmp)//'.nc',trim(oftmp)//'.imed'
+c convert all +Inf,-Inf into nan
+           do it=1,nqm
+             do iv=1,nval
+               if (qm(iv,it).eq.plus_inf
+     &            .or.qm(iv,it).eq.minus_inf) then
+                 qm(iv,it)=nan
+               endif
+             enddo
+           enddo
+c replace nan by special value, if wanted
+           if (.not.isnan(outnan)) then
+             do icol=1,6
+               do j=1,nbuf
+                 if (isnan(ec(icol,j))) ec(icol,j)=outnan
+               enddo
+             enddo
+           endif
+c write the data
+           write (fmt,'(a,i3.3,a,i3.3,a)')
+     &       '(2(i3.3,x,i2.2,x,i2.2,x),'
+     &       ,nval*ntst,'(x,i1),'
+     &       ,nval*nqm,'(x,g11.4))'
+           write (23,trim(fmt))
+     &       doy(invarr(1,1),invarr(2,1),invarr(3,1)),
+     &       invarr(4,1),invarr(5,1),
+     &       doy(invarr(1,2),invarr(2,2),invarr(3,2)),
+     &       invarr(4,2),invarr(5,2),
+     &       ((flag(iv,it),iv=1,nval),it=1,ntst),
+     &       ((qm(iv,it),iv=1,nval),it=1,nqm)
+           call flush()
+           qm=0.
+           flag=0
+          else
+           print *,timestr(invtime(2)),' no data'
+          endif
+c         look at the clock
+          print *,'data written at   ',Ctime(int(time8()))
+c         reset fields
+          intv=intv+1 ! interval pointer
+!          invtime(1)=timi+(intv-1)*avi*1000
+!          invtime(2)=invtime(1)+avi*1000
+          invtime(1)=timi+int8((intv-1)*avi)*int8(1000)
+          invtime(2)=invtime(1)+int8(avi)*int8(1000)
+          invarr(:,1)=time2arr(invtime(1))
+          invarr(:,2)=time2arr(invtime(2))
+          nbuf=0  ! data counter
+          ec=nan
+          csat=0
+          irga=0
+        endif
+        if (iostat.eq.0.and.
+     &      time.gt.invtime(1).and.time.le.invtime(2)) then
+c         break up line and use data
+          line=trim(line)//','
+          j=1
+          do while (len_trim(line).gt.index(line,','))
+            j=j+1
+            line=line((index(line,',')+1):len_trim(line))
+            i2=index(line,',')
+            if (i2.eq.0) then
+              i2=len_trim(line)
+            else
+              i2=i2-1
+            endif
+c recognize values and NAN
+!             print *,i2,line(1:i2)
+            if (i2.lt.1
+     &         .or.index(line(1:i2),'*').ne.0
+     &         .or.index(line(1:i2),'NAN').ne.0) then
+              value=nan
+            else
+              read (line(1:i2),*) value
+            endif
+c put values into arrays
+            if (j.eq.2) irec(nbuf+1)=nint(value)
+            do ic=1,7
+              if (j.eq.col_f(ic)) ec(ic,nbuf+1)=value
+            enddo
+            if (j.eq.col_f(diag_csat)) csat(nbuf+1)=nint(value)
+            if (j.eq.col_f(diag_irga)) irga(nbuf+1)=nint(value)
+          enddo
+          ectime(nbuf+1)=time
+          nbuf=nbuf+1
+        endif
+      enddo
+      close(22)
+      close(23)
+      print *,'finished finally at ',Ctime(int(time8()))
+c----------------------------------------------------------------------
+      contains
+c----------------------------------------------------------------------
+      subroutine processing ()
+      integer v,jj,imax,inan,irm,irat
+      real :: qec(mxrec),hdi(mxrec),ratio,meanratio,linrat
+      real :: ppm(mxrec)
+      logical :: fux(7),fuy(7),fuz(7),fts(7),fh2o(7),fco2(7)
+      logical :: isna(mxrec)
+      logical :: ch(nval,mxrec)
+!       print *,'processing'
+      ch=.false.
+c conversions
+      do n=1,nbuf
+c dry air density
+        if (notnan(ec(pres,n)).and.notnan(s_tc(intv))) then
+          rho=(1000.*ec(pres,n))/(278*(273.15+s_tc(intv))) ! p in intvPa
+        else
+          rho=nan
+        endif
+c specific humidity
+        if (notnan(ec(h2o,n)).and.notnan(rho)) then
+          qec(n)=(ec(h2o,n)*0.001/rho)
+        else
+          qec(n)=nan
+        endif
+c specific co2 concentration
+        if (notnan(ec(co2,n)).and.notnan(ec(ts,n))) then
+          ppm(n)=(ec(co2,n)/44.)*8.314*(ec(ts,n)+273.15)/ec(pres,n)
+c             c02/44 in g, pres in kPa => ppm in 10^-6 aka umol/mol
+        else
+          ppm(n)=nan
+        endif
+      enddo
+c treat missing or scrambled diagnostics
+      ii=0
+      irat=0
+      meanratio=0.
+      do n=1,nbuf
+c       move csat quality bits left
+        if (camp_ex_flags) then
+          if (csat(n).le.4096) csat(n)=csat(n)*4096
+        endif
+c         flag unrealitsic humidities
+        if (simul_irga) then
+          if (notnan(s_qf(intv)).and.notnan(qec(n))) then
+            ratio=qec(n)/s_qf(intv)
+            meanratio=meanratio+ratio
+            irat=irat+1
+          else
+            ratio=nan
+          endif
+          if (isnan(ec(h2o,n)).or.isnan(ec(co2,n))
+     &        .or.(notnan(ratio)
+     &             .and.(ratio.lt.0.75.or.ratio.gt.1.5))) then
+!            print *,rho,s_qf(k),q,pres(n),s_pp(k)
+            irga(n)=0
+            ii=ii+1
+          else
+            irga(n)=240
+          endif
+        endif
+      enddo
+      if (simul_irga) then
+        if (irat.gt.0) then
+          meanratio=meanratio/real(irat)
+        else
+          meanratio=0.
+        endif
+        if (ii.gt.0) then
+          print *,'mean q ratio ',meanratio,'   ',ii,' irga flagged'
+        endif
+      endif
+c
+c remove flagged values and NANs
+c
+!       csatmask=b'1111000000000000' ! bits that must me lo
+!       irgamask=b'11110000'         ! bits that must be hi
+!       agclimit=60.
+c CSAT3
+      inan=0;irm=0
+      isna=.false.
+      ii=0
+      do j=1,nbuf
+c       if one component or ts is nan or csat is flagged
+        if (isnan(ec(ux,j)).or.isnan(ec(uy,j)).or.isnan(ec(ux,j))
+     &      .or.isnan(ec(ts,j)).or.iand(csat(j),csatmask).gt.0)then
+c         count gap lengt
+          ii=ii+1
+          inan=inan+1
+          isna(j)=.true.
+          if (bad_remove) then
+            ec(ux,j)=nan
+            ch(ux,j)=.true.
+            ec(uy,j)=nan
+            ch(uy,j)=.true.
+            ec(ux,j)=nan
+            ch(ux,j)=.true.
+            ec(ts,j)=nan
+            ch(ts,j)=.true.
+          endif
+c       if gap ends
+        else if (ii.gt.0) then
+c         if gap is not too long: interpolate
+          if (ii.le.spco.and.bad_interpol) then
+c           interpolate gaps iside data
+            if (ii.lt.j-1) then
+              do jj=j-ii-1,j-1
+                linrat=real(jj-(j-ii-1))/real(ii+1)
+                ec(ux,jj)=ec(ux,j-ii-1)+(ec(ux,j)-ec(ux,j-ii-1))*linrat
+                ch(ux,jj)=.true.
+                ec(uy,jj)=ec(uy,j-ii-1)+(ec(uy,j)-ec(uy,j-ii-1))*linrat
+                ch(uy,jj)=.true.
+                ec(uz,jj)=ec(uz,j-ii-1)+(ec(uz,j)-ec(uz,j-ii-1))*linrat
+                ch(ux,jj)=.true.
+                ec(ts,jj)=ec(ts,j-ii-1)+(ec(ts,j)-ec(ts,j-ii-1))*linrat
+                ch(ts,jj)=.true.
+              enddo
+c           interpolate gap at the beginning
+            else
+              do jj=1,j-1
+                ec(ux,jj)=ec(ux,j)
+                ch(ux,jj)=.true.
+                ec(uy,jj)=ec(uy,j)
+                ch(uy,jj)=.true.
+                ec(uz,jj)=ec(uz,j)
+                ch(uz,jj)=.true.
+                ec(ts,jj)=ec(uz,j)
+                ch(ts,jj)=.true.
+              enddo
+            endif
+            irm=irm+ii
+          else
+          endif
+          ii=0
+        endif
+      enddo
+c     interpolate gap at the end
+      if (ii.gt.0.and.ii.le.spco.and.bad_interpol) then
+              do jj=nbuf-ii+1,nbuf
+                ec(ux,jj)=ec(ux,nbuf-ii)
+                ch(ux,jj)=.true.
+                ec(uy,jj)=ec(uy,nbuf-ii)
+                ch(uy,jj)=.true.
+                ec(uz,jj)=ec(uz,nbuf-ii)
+                ch(uz,jj)=.true.
+                ec(ts,jj)=ec(uz,nbuf-ii)
+                ch(ts,jj)=.true.
+              enddo
+              irm=irm+ii
+      endif
+      if (inan.gt.0) print *,'NAN values CSAT :',inan,' removed:',irm
+c     LICOR
+      inan=0;irm=0
+      isna=.false.
+      ii=0
+      do j=1,nbuf
+c       if one gas is nan or agc is elevated or licor is flagged
+        agc=real(iand(irga(j),15))*6.25
+        if (isnan(ec(h2o,j)).or.isnan(ec(co2,j))
+     &      .or.iand(irga(j),irgamask).ne.irgamask
+     &      .or.agc.gt.agclimit)then
+c         count gap lengt
+          ii=ii+1
+          inan=inan+1
+          isna(j)=.true.
+          if (bad_remove) then
+            ec(h2o,j)=nan
+            ch(h2o,j)=.true.
+            ec(co2,j)=nan
+            ch(co2,j)=.true.
+          endif
+!           print *,ii,j
+c       if gap ends
+        else if (ii.gt.0) then
+c         if gap is not too long: interpolate
+          if (ii.le.spco.and.bad_interpol) then
+c           interpolate gaps iside data
+            if (ii.lt.j-1) then
+              do jj=j-ii-1,j-1
+                linrat=real(jj-(j-ii-1))/real(ii+1)
+                ec(h2o,jj)=ec(h2o,j-ii-1)
+     &                    +(ec(h2o,j)-ec(ux,j-ii-1))*linrat
+                ch(h2o,jj)=.true.
+                ec(co2,jj)=ec(co2,j-ii-1)
+     &                    +(ec(co2,j)-ec(uy,j-ii-1))*linrat
+                ch(co2,jj)=.true.
+              enddo
+c           interpolate gap at the beginning
+            else
+              do jj=1,j-1
+                ec(h2o,jj)=ec(h2o,j)
+                ch(h2o,jj)=.true.
+                ec(co2,jj)=ec(co2,j)
+                ch(co2,jj)=.true.
+              enddo
+            endif
+            irm=irm+ii
+          else
+          endif
+          ii=0
+        endif
+      enddo
+c     interpolate gap at the end
+      if (ii.gt.0.and.ii.le.spco.and.bad_interpol) then
+        if (ii.lt.nbuf) then
+              do jj=nbuf-ii+1,nbuf
+                ec(h2o,jj)=ec(h2o,nbuf-ii)
+                ch(h2o,jj)=.true.
+                ec(co2,jj)=ec(co2,nbuf-ii)
+                ch(co2,jj)=.true.
+              enddo
+            irm=irm+ii
+        else
+          ec(h2o,1:nbuf)=nan
+          ch(h2o,1:nbuf)=.true.
+          ec(co2,1:nbuf)=nan
+          ch(co2,1:nbuf)=.true.
+        endif
+      endif
+c     count nan values
+      ii=0
+      do j=1,nbuf
+        if (isna(j)) ii=ii+1
+      enddo
+      qm(:,qmnan)=real(ii)/real(nbuf)
+      if (inan.gt.0) print *,'NAN values LiCor:',inan,' removed:',irm
+c
+c     Quality checks after Vickers & Mahrt
+c
+c     a. Spikes
+      if (.not.disable(spk)) then
+        wid=(L1)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
+        do v=1,6
+          tmpec=ec(v,:)
+          call qcspike(tmpec,mxrec,nbuf,wid,spth,spin,spco,spcr
+     &                ,qm(v,qmspk),flag(v,spk))
+          if (despike.eq.spk) then
+            do i=1,nbuf
+              if (ec(v,i).ne.tmpec(i)) ch(v,i)=.true.
+            enddo
+            ec(v,:)=tmpec
+          endif
+!           if (flag(v,spk).eq.2) print *,'  ',val(v)
+        enddo
+      else
+        flag(:,spk)=0
+        qm(:,qmspk)=nan
+      endif
+c     b. Amplitude Resolution
+      if (.not.disable(res)) then
+        wid=widampres
+        do v=1,6
+          call qcampres(ec(v,:),mxrec,nbuf,wid,mxem
+     &                ,qm(v,qmebi),flag(v,res))
+!           if (flag(v,res).eq.2) print *,'  ',val(v)
+        enddo
+      else
+        flag(:,res)=0
+        qm(:,qmebi)=nan
+      endif
+c     c. Dropouts
+      if (.not.disable(drp)) then
+        wid=widdropout
+        do v=1,6
+          call qcdropout(ec(v,:),mxrec,nbuf,wid,maxcon1,maxcon2
+     &                  ,qm(v,qmcon),flag(v,drp))
+!           if (flag(v,drp).eq.2) print *,'  ',val(v)
+        enddo
+      else
+        flag(:,drp)=0
+        qm(:,qmcon)=nan
+      endif
+c     d. Absolute limits
+      if (.not.disable(lim)) then
+        call qclimit (ec(ux,:),ec(uy,:),ec(uz,:)
+     &               ,ec(ts,:),qec,ppm,mxrec,nbuf
+     &               ,limu,limw,limtl,limth,limql,limqh,limcl,limch
+     &               ,flag(1:6,lim))
+      else
+        flag(:,lim)=0
+      endif
+c     e. Higher Moments
+      if (.not.disable(mom)) then
+        do v=1,6
+          call qchimom(ec(v,:),mxrec,nbuf,maxskew,minkurt,maxkurt
+     &                ,qm(v,qmskw),qm(v,qmkrt),flag(v,mom))
+!           if (flag(v,mom).eq.2) print *,'  ',val(v)
+        enddo
+      else
+        flag(:,mom)=0
+        qm(:,qmskw)=nan
+        qm(:,qmkrt)=nan
+      endif
+c     f. Discontinuities
+      if (.not.disable(dis)) then
+        wid=(L1)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
+        do v=1,6
+          call qcdisco(ec(v,:),mxrec,nbuf,wid
+     &                ,qm(v,qmtrs),qm(v,qmvrn),flag(v,dis))
+!           if (flag(v,dis).eq.2) print *,'  ',val(v)
+        enddo
+      else
+        flag(:,dis)=0
+        qm(:,qmtrs)=nan
+        qm(:,qmvrn)=nan
+      endif
+c     g. Nonsationarity
+      if (.not.disable(nst)) then
+        hdi=90.
+        call qcnonstat (ec(ux,:),ec(uy,:),hdi,mxrec,nbuf,minred,maxrn
+     &               ,qm(1,qmred),qm(1,qmrnu),qm(1,qmrnv),qm(1,qmrns)
+     &               ,flag(1,nst))
+        flag(2:6,nst)=flag(1,nst)
+        do v=qmred,qmrns
+          qm(2:6,v)=qm(1,v)
+        enddo
+      else
+        flag(:,nst)=0
+        do v=qmred,qmrns
+          qm(:,v)=nan
+        enddo
+      endif
+c     h. Lag correlation
+      if (.not.disable(lag)) then
+        wid=(L2)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
+        call qclagcor (ec(h2o,:),ec(uz,:),mxrec,nbuf,wid
+     &                ,qm(1,qmlag),flag(1,lag))
+        flag(2:nval,lag)=flag(1,lag)
+        qm(2:6,qmlag)=qm(1,qmlag)
+      else
+        flag(:,lag)=0
+        qm(:,qmlag)=nan
+      endif
+c
+c     Extended checks start here
+c
+c     9. Spikes based on changerate
+      mrate(1)=chr_u
+      mrate(2)=chr_u
+      mrate(3)=chr_w
+      mrate(4)=chr_t
+      mrate(5)=chrh2o
+      mrate(6)=chrco2
+      do v=1,6
+        tmpec=ec(v,:)
+        call qcratespike (tmpec,mxrec,nbuf,mrate(v),chrcr
+     &                   ,qm(v,qmrat),qm(v,qmcsp),flag(v,chr))
+        if (despike.eq.chr) then
+          do i=1,nbuf
+            if (ec(v,i).ne.tmpec(i)) ch(v,i)=.true.
+          enddo
+          ec(v,:)=tmpec
+        endif
+      enddo
+c     10. Spikes based on median absolute deviation
+      if (.not.disable(mad)) then
+        do v=1,6
+          tmpec=ec(v,:)
+          call qcmadspike (tmpec,mxrec,nbuf,madth,madcr
+     &                    ,qm(v,qmmsp),flag(v,mad))
+          if (despike.eq.mad) then
+            do i=1,nbuf
+              if (ec(v,i).ne.tmpec(i)) ch(v,i)=.true.
+            enddo
+          ec(v,:)=tmpec
+          endif
+        enddo
+      else
+        flag(:,mad)=0
+!         qm(:,qmspk)=nan
+      endif
+c     11. Stationarity following Foken & Wichura
+      if (.not.disable(fws)) then
+        do v=4,6
+          call qcfwstat (ec(uz,:),ec(v,:),mxrec,nbuf,fwsub,fwlimit
+     &                  ,qm(v,qmfwd),flag(v,fws))
+        enddo
+      else
+        flag(:,fws)=0
+        qm(:,qmfwd)=nan
+      endif
+c     12. Stationarity from flux by linear trend
+      if (.not.disable(cot)) then
+        do v=4,6
+          call qccotrend (ec(uz,:),ec(v,:),mxrec,nbuf,cotlimit
+     &                   ,qm(v,qmtrd),flag(v,cot))
+        enddo
+      else
+        flag(:,cot)=0
+        qm(:,qmtrd)=nan
+      endif
+c     13. Higher moments compared to beta distribution
+      if (.not.disable(bet)) then
+        do v=1,6
+          call qcbeta(ec(v,:),mxrec,nbuf,bettol,(betdet.ne.0)
+     &               ,qm(v,qmbdv),partmp,flag(v,bet))
+          qm(v,qmbpp)=partmp(1)
+          qm(v,qmbpq)=partmp(2)
+          qm(v,qmbpi)=partmp(3)
+          qm(v,qmbpx)=partmp(4)
+        enddo
+      else
+        flag(:,bet)=0
+        qm(:,qmbdv)=nan
+        qm(:,qmbpp)=nan
+        qm(:,qmbpq)=nan
+        qm(:,qmbpi)=nan
+        qm(:,qmbpx)=nan
+      endif
+c     14. Stationarity of variance
+      if (.not.disable(dis)) then
+        wid=(L1)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
+        do v=1,6
+          call qcvarstat (ec(v,:),mxrec,nbuf,wid,vstlim
+     &                ,qm(v,qmvst),flag(v,vst))
+        enddo
+      else
+        flag(:,vst)=0
+        qm(:,qmvst)=nan
+      endif
+c     15. Fraction of surviving data
+      if (.not.disable(srv)) then
+        do v=1,6
+          surv=real(nbuf-count(ch(v,1:nbuf)))/real(nbuf)
+          flag(v,srv)=0
+          if (surv.lt.msurv1) flag(v,srv)=1
+          if (surv.lt.msurv2) flag(v,srv)=2
+          qm(v,qmsrv)=surv
+        enddo
+      else
+        flag(:,vst)=0
+        qm(:,qmvst)=nan
+      endif
+
+      end subroutine
+! pushed to ec_common
+! c----------------------------------------------------------------------
+!       character(len=512) function file(full)
+! c
+! c pretty-print filenames without path
+! c
+!       character(len=512) full
+!       if (index(full,'/').eq.0) then
+!         file=trim(full)
+!       else
+!         file=full((index(full,'/',.true.)+1):len_trim(full))
+!       endif
+!       end function file
+! c----------------------------------------------------------------------
+!       character(len=512) function unquote(full)
+! c
+! c remove quotes enclosing a string
+! c
+!       character(len=512) full,out
+!       character(len=1) qu
+!       integer i1,i2
+!       if (index(full,"'").eq.0.and.index(full,'"').eq.0) then
+!         out=trim(full)
+!       else
+!         if (index(full,"'").gt.0) then
+!           qu="'"
+!         else
+!           qu='"'
+!         endif
+!         i1=index(full,qu)+1
+!         if (index(full(1:len_trim(full)),qu).gt.0) then
+!           i2=index(full,qu,.true.)-1
+!           out=full(i1:i2)
+!         else
+!           out=trim(full)
+!         endif
+!       endif
+!       unquote=out
+!       end function unquote
+c----------------------------------------------------------------------
+      subroutine handle_err(status)
+        integer, intent ( in) :: status
+        if(status /= nf90_noerr) then
+          print *, trim(nf90_strerror(status))
+          stop "Stopped"
+        end if
+      end subroutine handle_err
+c----------------------------------------------------------------------
+      subroutine qcconfig(qccfile)
+c
+c get config values for quality checks
+c
+      character(len=*) :: qccfile
+      character (len=1024) :: iline
+c
+c
+c first set defaults
+c
+c instrument flags
+      csatmask=b'1111000000000000' ! bits that must me lo
+      irgamask=b'11110000'         ! bits that must be hi
+      agclimit=60.
+c 1 spikes
+      L1=300.
+      spth=3.5
+      spin=0.2
+      spco=3
+      spcr=0.01
+c 2 amplitude resolution
+      widampres=1000
+      mxem=0.5
+c 3 dropouts
+      widdropout=1000
+      maxcon1=0.10
+      maxcon2=0.06
+c 4 absolute limits
+      limu=30.
+      limw=5.
+      limtl=-30.
+      limth=50.
+      limql=0.
+      limqh=30.
+      limcl=0.
+      limch=2500.
+c 5 higher moments
+      maxskew(1)=1
+      maxskew(2)=2
+      minkurt(1)=2
+      maxkurt(1)=5
+      minkurt(2)=1
+      maxkurt(2)=8
+c 7 nonstationarity
+      minred=0.9
+      maxrn=0.5
+c 8 lag correlation
+      L2=2.
+c 9 change rate spikes
+      chr_u=5.        !m/s
+      chr_w=5.        !m/s
+      chr_t=5.        !K
+      chrh2o=3.6      !g/m^3  (0.714 kg/m^3 *  5.E-3 mol/mol)
+      chrco2=20.      !mg/m^3 (1.960 kg/m^3 * 10.E-6 mol/lol)
+      chrcr=0.01
+c 10 mad spikes
+      madth=1.48*3.5
+      madcr=0.01
+c 11 stationariry after Foken & Wichura
+      fwsub=6
+      fwlimit=0.30
+c 12 stationarity from flux by linear trend
+      cotlimit=0.30
+c 13 Higher moments compared to beta distribution
+      bettol=1.
+      betdet=1.
+c 14 Stationarity of variance
+      vstlim=3.
+c 15 Surving values
+      msurv1=0.99
+      msurv2=0.90
+c value representing nans in despiked output
+      outnan=nan
+c
+c then read configuartion file if present
+c
+      open (29,file=qccfile,status='old',iostat=iostat)
+c if found use file else use defaults
+      if (iostat.eq.0) then
+        print *,'using qc configuration file ',trim(qccfile)
+        do while (iostat.eq.0)
+          read (29,'(a)',iostat=iostat) iline
+c ignore comment lines and EOF
+          if (iostat.eq.0.and.index(iline,'#').ne.1) then
+c strip appended comments
+            if (index(iline,'#').gt.1)
+     &        iline=iline(1:index(iline,'#')-1)
+            do while (iline(1:1).eq.' '.and.len_trim(iline).gt.1)
+              iline=iline(2:len_trim(iline))
+            enddo
+            if (len_trim(iline).gt.0
+     &         .and. index(iline,' ').lt.len_trim(iline)) then
+!               print *,trim(iline)
+              inam=iline(1:(index(iline,' ')-1))
+              read(iline((index(iline,' ')+1):len_trim(iline)),*)value
+              select case (trim(inam))
+c instrument flags
+              case ('csatmask')
+                csatmask=nint(value)
+              case ('irgamask')
+                irgamask=nint(value)
+              case ('agclimit')
+                agclimit=value
+c 1 spikes
+              case ('L1')
+                L1=value
+              case ('spth')
+                spth=value
+              case ('spin')
+                spin=value
+              case ('spco')
+                spco=nint(value)
+              case ('spcr')
+                spcr=value
+c 2 amplitude resolution
+              case ('widampres')
+                widampres=nint(value)
+              case ('mxem')
+                mxem=value
+c 3 dropouts
+              case ('widdropout')
+                widdropout=nint(value)
+              case ('maxcon1')
+                maxcon1=value
+              case ('maxcon2')
+                maxcon2=value
+c 4 absolute limits
+              case ('limu')
+                limu=value
+              case ('limw')
+                limw=value
+              case ('limtl')
+                limtl=value
+              case ('limth')
+                limth=value
+              case ('limql')
+                limql=value
+              case ('limqh')
+                limqh=value
+              case ('limcl')
+                limcl=value
+              case ('limch')
+                limch=value
+c 5 higher moments
+              case ('maxskew_1')
+                maxskew(1)=value
+              case ('maxskew_2')
+                maxskew(2)=value
+              case ('minkurt_1')
+                minkurt(1)=value
+              case ('maxkurt_1')
+                maxkurt(1)=value
+              case ('minkurt_2')
+                minkurt(2)=value
+              case ('maxkurt_2')
+                maxkurt(2)=value
+c 7 nonstationarity
+              case ('minred')
+                minred=value
+              case ('maxrn')
+                maxrn=value
+c 8 lag correlation
+              case ('L2')
+                L2=value
+c 9 change rate spikes
+              case ('chr_u')
+                chr_u=value
+              case ('chr_w')
+                chr_w=value
+              case ('chr_t')
+                chr_t=value
+              case ('chrh2o')
+                chrh2o=value
+              case ('chrco2')
+                chrco2=value
+              case ('chrcr')
+                chrcr=value
+c 10 mad spikes
+              case ('madth')
+                madth=value
+              case ('madcr')
+                madcr=value
+c 11 stationariry after Foken & Wichura
+              case ('fwlimit')
+                fwlimit=value
+              case ('fwsub')
+                fwsub=value
+c 12 stationarity from flux by linear trend
+              case ('cotlimit')
+                cotlimit=value
+c 13 Higher moments compared to beta distribution
+              case ('bettol')
+                bettol=value
+              case ('betdet')
+                betdet=value
+c 14 Stationarity of variance
+              case ('vstlim')
+                vstlim=value
+c 15 Surving values
+              case ('msurv1')
+                msurv1=value
+              case ('msurv2')
+                msurv2=value
+c value representing nans in despiked output
+              case ('outnan')
+                outnan=value
+              case default
+                print *,'WARNING: unkown config value: ',inam
+              end select
+            endif
+          endif
+        enddo
+      else
+        print *,'using qc configuration defaults'
+      endif
+      close(29)
+      end subroutine
+c----------------------------------------------------------------------
+      subroutine fast_columns (fccfile)
+c
+c     parse csi2ncdf fomat description
+c
+      character (len=*) :: fccfile
+      character (len=1024) :: iline
+      character (len=32) :: vn,vu
+      integer :: vc,ic,iv,il,ii,iu
+c reset columns and open file
+      col_f=-1
+      open (28,file=fccfile,status='old',iostat=iostat)
+c if found use file else use defaults
+      if (iostat.eq.0) then
+        print *,'using fast data conf file ',trim(fccfile)
+        do while (iostat.eq.0)
+          read (28,'(a)',iostat=iostat) iline
+c remove double spaces
+          do while (index(trim(iline),'  ').gt.0)
+            iline(index(trim(iline),'  '):len_trim(iline))
+     &        =iline(index(trim(iline),'  ')+1:len_trim(iline))//'<'
+          enddo
+c remove spaces next to "="
+          do while (index(trim(iline),'= ').gt.0)
+            iline(index(trim(iline),'= ')+1:len_trim(iline))
+     &        =iline(index(trim(iline),'= ')+2:len_trim(iline))//' '
+          enddo
+          do while (index(trim(iline),' =').gt.0)
+            iline(index(trim(iline),' ='):len_trim(iline))
+     &        =iline(index(trim(iline),' =')+1:len_trim(iline))//' '
+          enddo
+          iline=trim(iline)//' EOL'
+!           print *,trim(iline)
+c read data from linea
+          ic=index(iline,'col_num=')
+          iv=index(iline,'var_name=')
+          iu=index(iline,'units=')
+          if (min(ic,iv,iu).eq.0) cycle
+          il=len_trim(iline)
+!           print *,iline(ic+8:ic-1+index(iline(ic:il),' ')),'->'
+!      &           ,iline(iv+9:iv-1+index(iline(iv:il),' '))
+          read (iline(ic+8:ic-1+index(iline(ic:il),' ')),*)     vc
+          read (iline(iv+9:iv-1+index(iline(iv:il),' ')),'(a)') vn
+          read (iline(iu+6:iu-1+index(iline(iu:il),' ')),'(a)') vu
+c remove quotes
+          do while (index(vn,'"').gt.0)
+            vn(index(trim(vn),'"'):len_trim(vn))
+     &        =vn(index(trim(vn),'"')+1:len_trim(vn))//' '
+          enddo
+          do while (index(vu,'"').gt.0)
+            vu(index(trim(vu),'"'):len_trim(vu))
+     &        =vu(index(trim(vu),'"')+1:len_trim(vu))//' '
+          enddo
+c find columns
+          do ii=1,8
+            if (trim(vn).eq.trim(varnamf(ii))) then
+              col_f(ii)=vc-3  ! for compatibilty with csi2ncdf !!
+              print *,col_f(ii),' -> ',trim(varnamf(ii))
+            endif
+          enddo
+        enddo
+      else
+        col_f(ux)=3
+        col_f(uy)=4
+        col_f(uz)=5
+        col_f(co2)=6
+        col_f(h2o)=7
+        col_f(ts)=8
+        col_f(pres)=9
+        col_f(diag_csat)=10
+        col_f(diag_irga)=-1
+        print *,'using fast data column defaults'
+      endif
+!       print *,'fast column order:'
+!       print *,col_f
+      close(28)
+      end subroutine
+c----------------------------------------------------------------------
+      subroutine slow_columns (sccfile)
+c
+c     parse csi2ncdf fomat description
+c
+      character (len=*) :: sccfile
+      character (len=1024) :: iline
+      character (len=32) :: vn,vu
+      integer :: vc,ic,iv,il,ii,iu
+c reset columns and open file
+      col_s=-1
+      open (27,file=sccfile,status='old',iostat=iostat)
+c if found use file else use defaults
+      if (iostat.eq.0) then
+        print *,'using slow data conf file ',trim(sccfile)
+        do while (iostat.eq.0)
+          read (27,'(a)',iostat=iostat) iline
+c remove double spaces
+          do while (index(trim(iline),'  ').gt.0)
+            iline(index(trim(iline),'  '):len_trim(iline))
+     &        =iline(index(trim(iline),'  ')+1:len_trim(iline))//'<'
+          enddo
+c remove spaces next to "="
+          do while (index(trim(iline),'= ').gt.0)
+            iline(index(trim(iline),'= ')+1:len_trim(iline))
+     &        =iline(index(trim(iline),'= ')+2:len_trim(iline))//' '
+          enddo
+          do while (index(trim(iline),' =').gt.0)
+            iline(index(trim(iline),' ='):len_trim(iline))
+     &        =iline(index(trim(iline),' =')+1:len_trim(iline))//' '
+          enddo
+          iline=trim(iline)//' EOL'
+!           print *,trim(iline)
+c read data from linea
+          ic=index(iline,'col_num=')
+          iv=index(iline,'var_name=')
+          iu=index(iline,'units=')
+          if (min(ic,iv,iu).eq.0) cycle
+          il=len_trim(iline)
+!           print *,iline(ic+8:ic-1+index(iline(ic:il),' ')),'->'
+!      &           ,iline(iv+9:iv-1+index(iline(iv:il),' '))
+          read (iline(ic+8:ic-1+index(iline(ic:il),' ')),*)     vc
+          read (iline(iv+9:iv-1+index(iline(iv:il),' ')),'(a)') vn
+          read (iline(iu+6:iu-1+index(iline(iu:il),' ')),'(a)') vu
+c remove quotes
+          do while (index(vn,'"').gt.0)
+            vn(index(trim(vn),'"'):len_trim(vn))
+     &        =vn(index(trim(vn),'"')+1:len_trim(vn))//' '
+          enddo
+          do while (index(vu,'"').gt.0)
+            vu(index(trim(vu),'"'):len_trim(vu))
+     &        =vu(index(trim(vu),'"')+1:len_trim(vu))//' '
+          enddo
+c find columns
+          do ii=1,3
+            if (trim(vn).eq.trim(varnams(ii))) then
+              col_s(ii)=vc-3  ! for compatibilty with csi2ncdf !!
+              print *,col_s(ii),' -> ',trim(varnams(ii))
+            endif
+          enddo
+        enddo
+      else
+        col_s(stc)=3
+        col_s(srh)=4
+        col_s(spp)=6
+        print *,'using slow data column defaults'
+      endif
+!       print *,'slow column order:'
+!       print *,col_s
+      close(27)
+      end subroutine
+c----------------------------------------------------------------------
+      end program
