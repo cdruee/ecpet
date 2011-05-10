@@ -7,7 +7,7 @@ c**********************************************************************
 c----------------------------------------------------------------------
 c Footprint integration
 c
-      subroutine int_phi(xp,yp,np,dd,z,sigv,u,ust,Lst,in)
+      subroutine int_phi(xp,yp,np,dd,z,sigv,u,ust,Lst,in,xmax)
       implicit none
       real, intent(in)::xp(:),yp(:),dd
       integer,intent(in)::np
@@ -27,14 +27,14 @@ c rotate polygon
 !         print *,xr(i),yr(i),' rot'
       enddo
       call phi_km(0.,0.,z,sigv,u,ust,Lst,phi,xmax)
-      print *,'xmax',xmax
-      nd=375
-      dx=75.*xmax/real(nd)
+!       print *,'xmax',xmax
+      nd=750
+      dx=125.*xmax/real(nd)
       ix=0
       x0=0.
       ex=nd
       nx=ex-ix
-      ey=ceiling(4.*real(nd)*sigv/u)
+      ey=ceiling(3.*real(nd)*sigv/u)
       iy=-ey
       y0=dx*real(iy)+dx/2.
       ny=ey-iy

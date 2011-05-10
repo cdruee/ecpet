@@ -20,15 +20,18 @@ c        ITC Foken & Wichura (1996)/Foken et al. (2004), Kl 0
       integer, parameter :: mxrec=6*24*365
       integer, parameter :: mxp=128
 c post tests definitions
+      integer, parameter :: nflx=4
+      integer,parameter ::
+     &           flh=1 ,fle=2 ,flc=3 ,flt=4
       integer,parameter::
-     &           mnw=1 ,itc=2 ,exs=3 ,fkm=4 ,fhs=5
+     &           mnw=1 ,itc=2 ,exs=3 ,fkm=4 ,exe=5
       integer,parameter :: npts=5
       character(len=3),parameter::
-     &  pts(npts)=(/'mnw','itc','exs','fkm','fhs'/)
+     &  pts(npts)=(/'mnw','itc','exs','fkm','exe'/)
 
       integer :: i,j,k
      &          ,flag(nval,ntst,mxrec)
-     &          ,flag2(npts,mxrec)
+     &          ,flag2(nflx,npts,mxrec)
      &          ,flag_C(mxrec)
      &          ,flag_H(mxrec)
      &          ,flag_E(mxrec)
@@ -40,12 +43,15 @@ c post tests definitions
      &          ,it,iv
      &          ,inttime(2,3,mxrec)
      &          ,narg
+     &          ,nex
      &          ,ni,nf,nd
      &          ,np
       real  ::   dd(mxrec)
-     &          ,E0(mxrec)
      &          ,ff(mxrec)
-     &          ,H0(mxrec)
+     &          ,H0(mxrec),H0_err(mxrec)
+     &          ,E0(mxrec),E0_err(mxrec)
+     &          ,C0(mxrec),C0_err(mxrec)
+     &          ,u_st(mxrec),u_st_err(mxrec)
      &          ,L_st(mxrec)
      &          ,pp(mxrec)
      &          ,q(mxrec)
@@ -56,20 +62,26 @@ c post tests definitions
      &          ,Tl(mxrec)
      &          ,Theta(mxrec)
      &          ,Theta_v(mxrec)
-     &          ,u_st(mxrec)
      &          ,wmean(mxrec)
-     &          ,xp(mxp),yp(mxp)
+     &          ,xmax(mxrec)
       real  ::   a_theta
+     &          ,C0_errthr,Cerrmin,Cerrfac
      &          ,d_0
+     &          ,E0_errthr,Eerrmin,Eerrfac
+     &          ,ex(2,mxp)
+     &          ,H0_errthr,Herrmin,Herrfac
      &          ,in
      &          ,itcwm,itcwc
      &          ,itctm,itctc
      &          ,itclimit
      &          ,minfoot
      &          ,T_st
+     &          ,tauerr
+     &          ,tauerrthr,terrmin,terrfac
      &          ,valtmp(2)
      &          ,wlimit
      &          ,z_m
+     &          ,xp(mxp),yp(mxp)
 
       logical ::disable(npts)
      &         ,terr
@@ -106,10 +118,14 @@ C
       d_0=24.
       print *,'minfoot=0.75'
       minfoot=0.75
-!       print *,'Polygon'
-!       np=5
-!       xp=(/10000.,10000.,-10000.,-10000.,10000./)
-!       yp=(/    0.,10000., 10000.,     0.,    0./)
+      Herrmin=15.
+      Herrfac=0.3
+      Eerrmin=15.
+      Eerrfac=0.3
+      Cerrmin=6.5E-8
+      Cerrfac=0.3
+      terrmin=0.05
+      terrfac=0.12
       print *,'BAUSTELLE'
 C
 c
@@ -122,6 +138,7 @@ c
       flxname='ec-flux.dat'
       polname='area.dat'
       disable=.false.
+      nex=0
 c
 c read stdin (ec-pack main config file syntax)
 c
@@ -176,6 +193,15 @@ c extensions
         case ('SourceArea')
           polname=unquote(string)
           write (*,*) 'source area polygon file  :',trim(polname)
+        case ('ExcludeSector')
+          line=unquote(string)
+          nex=nex+1
+          read(line,*) ex(1,nex),ex(2,nex)
+          if (ex(1,nex).ge.ex(2,nex)) then
+            write (0,*) 'ERROR: excluded sector start >= end value'
+          endif
+          write (*,*) 'excluded sector #',nex
+     &               ,'(',ex(1,nex),'--',ex(2,nex),')'
         end select
       enddo
 c
@@ -343,15 +369,20 @@ c old format          dMeanW           #CO2
             dPhys(QPDirFrom)=float(idir(2))
 c dereference variables
             dd(nd)=Phys(QPDirFrom)
-            E0(nd)=Phys(QPSumLvE)
             ff(nd)=Mean(U)
             H0(nd)=Phys(QPHSonic)
+            E0(nd)=Phys(QPSumLvE)
+            C0(nd)=Phys(QPSumFCO2)
+            H0_err(nd)=dPhys(QPHSonic)
+            E0_err(nd)=dPhys(QPSumLvE)
+            C0_err(nd)=dPhys(QPSumFCO2)
+            u_st(nd)=Phys(QPUstar)
+            u_st_err(nd)=dPhys(QPUstar)
             sig_T(nd)=Std(Tsonic)
             sig_v(nd)=Std(V)
             sig_w(nd)=Std(W)
             Tl(nd)=Mean(TSonic)
             q(nd)=Mean(SpecHum)
-            u_st(nd)=Phys(QPUstar)
             wmean(nd)=Mean(W)
 c derived variables
             Theta(nd)=Tl(nd)*(pnull/pp(nd))**(R_L/cp)
@@ -400,7 +431,7 @@ c
 c
 c read source area
 c
-      if (.not.disable(fkm).and..not.disable(fhs)) then
+      if (.not.disable(fkm)) then
         np=0
         filnam=trim(ppath)//'/'//trim(polname)
         open(25,file=trim(filnam),status="old")
@@ -430,7 +461,7 @@ c i. mean vertical wind
 !           print *,(flxtime(1,j,k),j=1,3),abs(wmean(k))
           if (abs(wmean(k)).gt.wlimit) then
             print *,'mean w: limit exeeded at',(flxtime(1,j,k),j=1,3)
-            flag2(mnw,k)=2
+            flag2(:,mnw,k)=2
           endif
         endif
 c ii. integr. turb. characteristics after Foken & Wichura
@@ -445,33 +476,68 @@ c ii. integr. turb. characteristics after Foken & Wichura
           if (abs(itctc-itctm).gt.itclimit*abs(itctm)) then
             print *,'ITC: t limit exeeded'
      &             ,itctm,itctc,abs(itctc-itctm)/abs(itctm)
-            flag2(mnw,k)=2
+            flag2(:,mnw,k)=2
           endif
           if (abs(itcwc-itcwm).gt.itclimit*abs(itcwm)) then
             print *,'ITC: w limit exeeded'
      &             ,itcwm,itcwc,abs(itcwc-itcwm)/abs(itcwm)
-            flag2(mnw,k)=2
+            flag2(:,mnw,k)=2
           endif
          endif
         endif
 c iii. excluded sector wind direction
         if (.not.disable(exs)) then
+          if (nex.gt.0) then
+            do i=1,nex
+              if (dd(k).gt.ex(1,i).and.dd(k).lt.ex(2,i)) then
+                flag2(:,exs,k)=2
+                print *,'wind direction from excluded sector:'
+     &                 ,dd(k)
+              endif
+            enddo
+          endif
         endif
 c iv. footprint model after Kormann & Meixner
         if (.not.disable(fkm)) then
           call int_phi(xp,yp,np,dd(k)
-     &                ,z_m,sig_v(k),ff(k),u_st(k),L_st(k),in)
+     &                ,z_m,sig_v(k),ff(k),u_st(k),L_st(k)
+     &                ,in,xmax(k))
           if (in.lt.minfoot) then
-            print *,'Footprint (K&M) off source area'
+            print *,'footprint (K&M) off source area'
      &             ,in
-            flag2(fkm,k)=2
-          else
-            print *,'Footprint (K&M) fraction:      '
-     &             ,in
+            flag2(:,fkm,k)=2
+!           else
+!             print *,'footprint (K&M) fraction:      '
+!      &             ,in
           endif
         endif
-c v. footprint model after Hsieh et al (2000)
-        if (.not.disable(fhs)) then
+c iv. exessive error
+        if (.not.disable(exe)) then
+          H0_errthr=sqrt(Herrmin**2+(Herrfac*H0(k))**2)
+          E0_errthr=sqrt(Eerrmin**2+(Eerrfac*E0(k))**2)
+          C0_errthr=sqrt(Cerrmin**2+(Cerrfac*C0(k))**2)
+          tauerrthr=sqrt(terrmin**2+(terrfac*(rho(k)*u_st(k)**2))**2)
+          tauerr=rho(k)*2.*u_st(k)*u_st_err(k)
+          if (H0_err(k).gt.H0_errthr) then
+            print *,'exessive error in sensible heat flux:'
+     &             ,H0_err(k)/abs(H0(k))*100.,'%'
+            flag2(flh,exe,k)=2
+          endif
+          if (E0_err(k).gt.E0_errthr) then
+            print *,'exessive error in   latent heat flux:'
+     &             ,E0_err(k)/abs(E0(k))*100.,'%'
+            flag2(fle,exe,k)=2
+          endif
+          if (C0_err(k).gt.C0_errthr) then
+            print *,'exessive error in           CO2 flux:'
+     &             ,C0_err(k)/abs(C0(k))*100.,'%'
+            flag2(flc,exe,k)=2
+          endif
+          if (tauerr.gt.tauerrthr) then
+            print *,'exessive error in      momentum flux:'
+     &             ,tauerr/(rho(k)*u_st(k)**2)*100.,'%'
+            flag2(flt,exe,k)=2
+          endif
         endif
         call flush()
       enddo
