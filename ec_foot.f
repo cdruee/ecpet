@@ -7,38 +7,48 @@ c**********************************************************************
 c----------------------------------------------------------------------
 c Footprint integration
 c
-      subroutine int_phi(xp,yp,np,nd,dd,z,sigv,u,ust,Lst,in)
+      subroutine int_phi(xp,yp,np,dd,z,sigv,u,ust,Lst,in)
       implicit none
       real, intent(in)::xp(:),yp(:),dd
-      integer,intent(in)::np,nd
+      integer,intent(in)::np
       real, intent(in)::z,sigv,u,ust,Lst
       real, intent(out)::in
-      real:: x,y,xr(np),yr(np),alpha,x0,y0,dx
-      integer :: i,j,l,m,nx,ny
+      real:: x,y,xr(np),yr(np),alpha,x0,y0,dx,phi,xmax
+      integer :: i,j,l,m,ix,iy,ex,ey,nx,ny,nd
       double precision :: id,vd
       real, parameter :: pi=3.141593,deg2rad=3.141593/180.
 c rotate polygon
       alpha=deg2rad*(-dd)
+      xr=0.
+      yr=0.
       do i=1,np
         xr(i)= cos(alpha)*yp(i)+sin(alpha)*xp(i)
         yr(i)=-sin(alpha)*yp(i)+cos(alpha)*xp(i)
 !         print *,xr(i),yr(i),' rot'
       enddo
-      dx=max((maxval(xr)-minval(xr)),(maxval(yr)-minval(yr)))
-     &   /real(nd)
-      x0=dx*floor(minval(xr)/dx)
-      nx=ceiling((maxval(xr)-x0)/dx)
-      y0=dx*floor(minval(yr)/dx)
-      ny=ceiling((maxval(yr)-y0)/dx)
+      call phi_km(0.,0.,z,sigv,u,ust,Lst,phi,xmax)
+      print *,'xmax',xmax
+      nd=375
+      dx=75.*xmax/real(nd)
+      ix=0
+      x0=0.
+      ex=nd
+      nx=ex-ix
+      ey=ceiling(4.*real(nd)*sigv/u)
+      iy=-ey
+      y0=dx*real(iy)+dx/2.
+      ny=ey-iy
+!       print *,ix,ex,nx,iy,ey,ny
       id=0.D0
-      do i=0,nx
-        do j=0,ny
-          x=x0+dx*float(i)
-          y=y0+dx*float(j)
+      do i=1,nx
+        do j=1,ny
+          x=x0+dx*float(i-1)
+          y=y0+dx*float(j-1)
           call locpt (x,y,xr,yr,np,l,m)
           if (l.ge.0) then
 !             print *,x,y,'1.',' mask'
-            vd=phi_km(x,y,z,sigv,u,ust,Lst)*(dx**2)
+            call phi_km(x,y,z,sigv,u,ust,Lst,phi,xmax)
+            vd=dble(phi)*dble(dx**2)
             id=id+vd
 !             print *,x,y,real(vd),' foot',real(id)
           else
@@ -53,10 +63,12 @@ c
 c----------------------------------------------------------------------
 c Footprint Model by Korman & Meixner
 c
-      real function phi_km(x,y,z,sigv,u,ust,Lst)
+      subroutine phi_km(x,y,z,sigv,u,ust,Lst,phi,xmax)
       implicit none
       real, intent(in)::x,y,z,sigv,u,ust,Lst
-      double precision :: phi_c,phi_m,kk,m,n,r,mu,ka,uu,xi,fxz,sigma,dy
+      real, intent(out)::phi,xmax
+      double precision :: phi_c,phi_m,kk,m,n,r,mu,ka,uu,xi,fxz,dy
+      double precision :: gamma,sigma
       double precision, parameter :: pi=3.141593
       if (Lst.ge.0.) then
         phi_c=1.+5.0*(z/Lst)
@@ -65,7 +77,7 @@ c
         phi_c=(1.-16.0*(z/Lst))**(-1./2.)
         phi_m=(1.-16.0*(z/Lst))**(-1./4.)
       endif
-!       print *,'phi_c,phi_m',phi_c,phi_m
+!        print *,'phi_c,phi_m',phi_c,phi_m
       kk=kappa*ust*z/phi_c
       m=(ust*phi_m)/(kappa)
       if (Lst.ge.0.) then
@@ -79,14 +91,37 @@ c
       uu=u/(z**m)
       xi=uu*(z**r)/((r**2)*ka)
       if (x.gt.0) then
-        fxz=(1./sqrt(xi))*((xi**mu)/(x**(1+mu)))*exp(-xi/x)
+        gamma=exp(dble(gammln(real(mu))))
+        fxz=(1./gamma)*((xi**mu)/(x**(1+mu)))*exp(-xi/x)
         sigma=sigv*x/u
         dy=(1./(sqrt(2.*pi)*sigma))*exp(-(y**2)/(2.*(sigma**2)))
       else
         fxz=0.
         dy=0.
       endif
-      phi_km=fxz*dy
-      end function
+      phi=fxz*dy
+      xmax=r*xi/(2.*r+1)
+      end subroutine
+c----------------------------------------------------------------------
+      FUNCTION gammln(xx)
+      REAL gammln,xx
+      INTEGER j
+      DOUBLE PRECISION ser,stp,tmp,x,y,cof(6)
+      SAVE cof,stp
+      DATA cof,stp/76.18009172947146d0,-86.50532032941677d0,
+     *24.01409824083091d0,-1.231739572450155d0,.1208650973866179d-2,
+     *-.5395239384953d-5,2.5066282746310005d0/
+      x=xx
+      y=x
+      tmp=x+5.5d0
+      tmp=(x+0.5d0)*log(tmp)-tmp
+      ser=1.000000000190015d0
+      do 11 j=1,6
+        y=y+1.d0
+        ser=ser+cof(j)/y
+11    continue
+      gammln=tmp+log(stp*ser/x)
+      return
+      END FUNCTION
 c----------------------------------------------------------------------
       end module ec_foot

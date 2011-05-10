@@ -18,13 +18,13 @@ c        ITC Foken & Wichura (1996)/Foken et al. (2004), Kl 0
       implicit none
 
       integer, parameter :: mxrec=6*24*365
-      integer, parameter :: mxp=5
+      integer, parameter :: mxp=128
 c post tests definitions
       integer,parameter::
-     &           mnw=1 ,itc=2 ,exs=3 ,fkm=4 ,fkl=5
+     &           mnw=1 ,itc=2 ,exs=3 ,fkm=4 ,fhs=5
       integer,parameter :: npts=5
       character(len=3),parameter::
-     &  pts(npts)=(/'mnw','itc','exs','fkm','fkl'/)
+     &  pts(npts)=(/'mnw','itc','exs','fkm','fhs'/)
 
       integer :: i,j,k
      &          ,flag(nval,ntst,mxrec)
@@ -65,6 +65,7 @@ c post tests definitions
      &          ,itcwm,itcwc
      &          ,itctm,itctc
      &          ,itclimit
+     &          ,minfoot
      &          ,T_st
      &          ,valtmp(2)
      &          ,wlimit
@@ -77,7 +78,7 @@ c post tests definitions
       character(len=32):: token
       character(len=256):: fmt
       character(len=512):: string
-      character(len=512):: flgname,intname,flxname,filnam
+      character(len=512):: flgname,intname,flxname,polname,filnam
       character(len=512):: opath,ppath
       character(len=2048):: line,outstr
 c
@@ -103,10 +104,12 @@ C
       z_m=12.
       print *,'d_0=24.'
       d_0=24.
-      print *,'Polygon'
-      np=5
-      xp=(/10000.,10000.,-10000.,-10000.,10000./)
-      yp=(/    0.,10000., 10000.,     0.,    0./)
+      print *,'minfoot=0.75'
+      minfoot=0.75
+!       print *,'Polygon'
+!       np=5
+!       xp=(/10000.,10000.,-10000.,-10000.,10000./)
+!       yp=(/    0.,10000., 10000.,     0.,    0./)
       print *,'BAUSTELLE'
 C
 c
@@ -117,6 +120,7 @@ c
       intname='inter-ec.dat'
       flgname='flags-ec.dat'
       flxname='ec-flux.dat'
+      polname='area.dat'
       disable=.false.
 c
 c read stdin (ec-pack main config file syntax)
@@ -169,6 +173,9 @@ c extensions
               write (*,*) 'disabled post test '//pts(i)
             endif
           enddo
+        case ('SourceArea')
+          polname=unquote(string)
+          write (*,*) 'source area polygon file  :',trim(polname)
         end select
       enddo
 c
@@ -391,6 +398,28 @@ c
       enddo
       write (*,*) 'file time consitency checked ok'
 c
+c read source area
+c
+      if (.not.disable(fkm).and..not.disable(fhs)) then
+        np=0
+        filnam=trim(ppath)//'/'//trim(polname)
+        open(25,file=trim(filnam),status="old")
+        iostat=0
+        do while (iostat.eq.0)
+          read (25,'(a)',iostat=iostat) line
+c ignore comment lines and EOF
+          if (iostat.eq.0.and.index(line,'#').ne.1) then
+c strip appended comments
+            if (index(line,'#').gt.1)
+     &        line=line(1:index(line,'#')-1)
+            read (line,*) xp(np+1),yp(np+1)
+            np=np+1
+            print *,'source polygon',np,xp(np),yp(np)
+          endif
+        enddo
+        close(25)
+      endif
+c
 c Quality checks
 c
       flag2=0
@@ -430,12 +459,21 @@ c iii. excluded sector wind direction
         endif
 c iv. footprint model after Kormann & Meixner
         if (.not.disable(fkm)) then
-          call int_phi(xp,yp,np,100,dd(k)
+          call int_phi(xp,yp,np,dd(k)
      &                ,z_m,sig_v(k),ff(k),u_st(k),L_st(k),in)
+          if (in.lt.minfoot) then
+            print *,'Footprint (K&M) off source area'
+     &             ,in
+            flag2(fkm,k)=2
+          else
+            print *,'Footprint (K&M) fraction:      '
+     &             ,in
+          endif
         endif
-c v. footprint model after Klun et al
-        if (.not.disable(fkl)) then
+c v. footprint model after Hsieh et al (2000)
+        if (.not.disable(fhs)) then
         endif
+        call flush()
       enddo
 
 c     look at the clock
