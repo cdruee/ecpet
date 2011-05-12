@@ -713,7 +713,7 @@ c     initialize
       ofname=""
       open(22,file=trim(ppath)//'/'//trim(intname),status="replace")
       write (22,'(999(x,a))') 'doy1 h1 m1 doy2 h2 m2',
-     &                 'q p_kpa ncfile imedfile'
+     &                 'q p_pa ncfile imedfile'
       open(23,file=trim(ppath)//'/'//trim(flgname),status="replace")
       write (23,'(999(x,a))') 'doy1 h1 m1 doy2 h2 m2',
      &                 ((val(iv)//'_'//tst(it),iv=1,nval),it=1,ntst),

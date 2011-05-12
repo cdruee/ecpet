@@ -5,9 +5,16 @@ c TODO List
 c
 c      comment declarations
 c      post QC:
-c        create flux flags
-c        w nach planar fit > 0.125m/s, flag 1, Schwellwert suchen
-c        ITC Foken & Wichura (1996)/Foken et al. (2004), Kl 0
+c done   w nach planar fit > 0.125m/s, flag 1, Schwellwert suchen
+c done   ITC Foken & Wichura (1996)/Foken et al. (2004), Kl 0
+c ntbd   Quantifizierung zufälliger Fehler
+c done   Footprint: zB.: nach Kormann & Meixner (2001)
+c done   Ko-Abhängigkeit der Fluss-Flags durch Korrekturen: tau > LE & H >
+CO2
+c
+c        Quantifizierung systematischer Fehler  (Energiebilanz,abschnittsweise in Abhängigkeit von Ernte, Blattfall etc., mindestens monatlich), wir wollen vergleichen, ob Berechnung für alle oder nur für z/L<0, E-Bil-Ratio: S(Rn-G)/S(H+LE)=f unterschiedlich, danach f*LE, H, CO2 falls z/L<0, Ausgabe der Fehler in Einheiten der Flüsse
+c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (13 Tage Überlappung), Outlyer-Test, BoxCox-Test, wie Tino Rau
+
 
       use ec_common
       use ec_nan
@@ -20,28 +27,37 @@ c        ITC Foken & Wichura (1996)/Foken et al. (2004), Kl 0
       integer, parameter :: mxrec=6*24*365
       integer, parameter :: mxp=128
 c post tests definitions
-      integer, parameter :: nflx=4
       integer,parameter ::
-     &           flh=1 ,fle=2 ,flc=3 ,flt=4
+     &           flt=1, flh=2 ,fle=3 ,flc=4
+      integer, parameter :: nflx=4
+      character(len=3),parameter::
+     &  flx(nflx)=(/'tau','h_0','e_0','fc2'/)
       integer,parameter::
      &           mnw=1 ,itc=2 ,exs=3 ,fkm=4 ,exe=5
       integer,parameter :: npts=5
       character(len=3),parameter::
      &  pts(npts)=(/'mnw','itc','exs','fkm','exe'/)
+c quality measures definitions
+      integer,parameter :: nq2=4
+      integer,parameter::
+     &           qmmnw=1,qmitt=2,qmitw=3,qmfkm=4
+      character(len=5),parameter::
+     &  q2n(nq2)=(/'qmmnw','qmitt','qmitw','qmfkm'/)
 
       integer :: i,j,k
-     &          ,flag(nval,ntst,mxrec)
+     &          ,del(nflx)
+     &          ,flag1(nval,ntst,mxrec)
      &          ,flag2(nflx,npts,mxrec)
-     &          ,flag_C(mxrec)
-     &          ,flag_H(mxrec)
-     &          ,flag_E(mxrec)
+     &          ,flag(nflx,mxrec)
      &          ,flgtime(2,3,mxrec)
      &          ,flxtime(2,3,mxrec)
      &          ,iarg
      &          ,idir(2)
+     &          ,iflx,itst,ipts,iq2,ival
      &          ,iostat
      &          ,it,iv
      &          ,inttime(2,3,mxrec)
+     &          ,kill
      &          ,narg
      &          ,nex
      &          ,ni,nf,nd
@@ -51,7 +67,9 @@ c post tests definitions
      &          ,H0(mxrec),H0_err(mxrec)
      &          ,E0(mxrec),E0_err(mxrec)
      &          ,C0(mxrec),C0_err(mxrec)
+     &          ,Cn(mxrec),Cn_err(mxrec)
      &          ,u_st(mxrec),u_st_err(mxrec)
+     &          ,molco2(mxrec),molco2_err(mxrec)
      &          ,L_st(mxrec)
      &          ,pp(mxrec)
      &          ,q(mxrec)
@@ -75,6 +93,7 @@ c post tests definitions
      &          ,itctm,itctc
      &          ,itclimit
      &          ,minfoot
+     &          ,qm2(npts,mxrec)
      &          ,T_st
      &          ,tauerr
      &          ,tauerrthr,terrmin,terrfac
@@ -85,12 +104,16 @@ c post tests definitions
 
       logical ::disable(npts)
      &         ,terr
+     &         ,usetst(nflx,ntst)
+     &         ,useval(nflx,nval)
+     &         ,usepts(nflx,npts)
 
       character(len=22):: dati,datf,datstr
       character(len=32):: token
       character(len=256):: fmt
       character(len=512):: string
-      character(len=512):: flgname,intname,flxname,polname,filnam
+      character(len=512):: flgname,intname,flxname,polname
+      character(len=512):: outname,fl2name,filnam
       character(len=512):: opath,ppath
       character(len=2048):: line,outstr
 c
@@ -104,6 +127,19 @@ c
       write (*,*)
 c     look at the clock
       print *,'started at ',Ctime(int(time8()))
+c
+c default settings
+c
+      opath='tmp'
+      ppath='ec-flux-conf'
+      intname='inter-ec.dat'
+      flgname='flags-ec.dat'
+      fl2name='flags2-ec.dat'
+      flxname='ec-flux.dat'
+      outname='qced-flux.dat'
+      polname='area.dat'
+      disable=.false.
+      nex=0
 C
 C BAUSTELLE
 C
@@ -113,11 +149,12 @@ C
       print *,'wlimit=5.'
       wlimit=5.
       print *,'z_m=36.'
-      z_m=12.
+      z_m=36.
       print *,'d_0=24.'
       d_0=24.
       print *,'minfoot=0.75'
       minfoot=0.75
+      print *,'excess error coefs'
       Herrmin=15.
       Herrfac=0.3
       Eerrmin=15.
@@ -126,19 +163,35 @@ C
       Cerrfac=0.3
       terrmin=0.05
       terrfac=0.12
+      print *,'flux-flag dependecies'
+c     &           spk=1 ,res=2 ,drp=3 ,lim=4 ,mom=5 ,dis=6 ,nst=7 ,lag=8
+c     &          ,chr=9 ,mad=10,fws=11,cot=12,bet=13,vst=14,srv=15
+      usetst(flt,:)=(/.true.,.true.,.true.,.true.,
+     &                 .true.,.true.,.true.,.true.,
+     &                 .false.,.false.,.false.,.false.,
+     &                 .false.,.false.,.false./)
+      usetst(flh,:)=usetst(flt,:)
+      usetst(fle,:)=usetst(flt,:)
+      usetst(flc,:)=usetst(flt,:)
+c     &           ux=1,uy=2,uz=3,co2=4,h2o=5,ts=6,pres=7,
+      useval(flt,:)=(/.true.,.true.,.true.,
+     &                .false.,.false.,.false.,.false./)
+      useval(flh,:)=(/.true.,.true.,.true.,
+     &               .false.,.false.,.true.,.false./)
+      useval(fle,:)=(/.true.,.true.,.true.,
+     &                .false.,.true.,.true.,.false./)
+      useval(flc,:)=(/.true.,.true.,.true.,
+     &                .true.,.true.,.true.,.false./)
+c     &           mnw=1 ,itc=2 ,exs=3 ,fkm=4 ,exe=5
+      usepts(flt,:)=(/.false.,.false.,.true.,.false.,.true./)
+      usepts(flh,:)=usepts(flt,:)
+      usepts(fle,:)=usepts(flt,:)
+      usepts(flc,:)=usepts(flt,:)
+      print *,'kill=2'
+      kill=2
+      print *,'disable(fkm)=.true.'
+      disable(fkm)=.true.
       print *,'BAUSTELLE'
-C
-c
-c default settings
-c
-      opath='tmp'
-      ppath='ec-flux-conf'
-      intname='inter-ec.dat'
-      flgname='flags-ec.dat'
-      flxname='ec-flux.dat'
-      polname='area.dat'
-      disable=.false.
-      nex=0
 c
 c read stdin (ec-pack main config file syntax)
 c
@@ -251,7 +304,7 @@ c
      &         (inttime(1,i,ni),i=1,3),
      &         (inttime(2,i,ni),i=1,3),
      &         (valtmp(i),i=1,2)
-            pp(ni)=1000.*valtmp(2)  ! kPa -> Pa
+            pp(ni)=valtmp(2)     ! in Pa
           endif
         enddo
         write (*,*) 'read ',ni,' intervals from '//trim(filnam)
@@ -271,7 +324,7 @@ c
         write (fmt,'(a,i3.3,a,i3.3,a)')
      &       '(2(i3.3,x,i2.2,x,i2.2,x),'
      &       ,nval*ntst,'(x,i1),'
-     &       ,nval*nqm,'(x,g11.4))'
+     &       ,nval*nq2,'(x,g11.4))'
         iostat=0
         nf=0
         do while (iostat.eq.0)
@@ -281,7 +334,7 @@ c
             read (line,trim(fmt))
      &       (flgtime(1,i,nf),i=1,3),
      &       (flgtime(2,i,nf),i=1,3),
-     &       ((flag(iv,it,nf),iv=1,nval),it=1,ntst)
+     &       ((flag1(iv,it,nf),iv=1,nval),it=1,ntst)
           endif
         enddo
         write (*,*) 'read ',nf,' flags from '//trim(filnam)
@@ -391,7 +444,12 @@ c derived variables
             a_theta=0.61*cp*Theta(nd)/L_v
             L_st(nd)=-(u_st(nd)**3*Theta_v(nd))/
      &               (kappa*g*(H0(nd)+a_theta*E0(nd))/(rho(nd)*cp))
-
+c convert kg_m^-2_m^-1 to mumol_m^-2_s^-1
+            Cn(nd)=1000000./0.044*C0(nd)
+            Cn_err(nd)=(1000000./0.044)*C0_err(nd)
+c convert kg_m^-3 to mumol/mol
+            molco2(nd)=(Mean(rhoco2)/44.E9)*8.31*Tl(nd)/pp(nd)
+            molco2_err(nd)=(dMean(rhoco2)/44.E9)*8.31*Tl(nd)/pp(nd)
           endif
         enddo
         write (*,*) 'read ',nf,' flux data from '//trim(filnam)
@@ -459,6 +517,7 @@ c
 c i. mean vertical wind
         if (.not.disable(mnw)) then
 !           print *,(flxtime(1,j,k),j=1,3),abs(wmean(k))
+          qm2(qmmnw,k)=abs(wmean(k))
           if (abs(wmean(k)).gt.wlimit) then
             print *,'mean w: limit exeeded at',(flxtime(1,j,k),j=1,3)
             flag2(:,mnw,k)=2
@@ -473,11 +532,13 @@ c ii. integr. turb. characteristics after Foken & Wichura
           itcwc=itc_w((z_m-d_0)/L_st(k))
           itctc=itc_t((z_m-d_0)/L_st(k))
 !           print *,sig_w(k),u_st(k),sig_t(k),T_st,L_st(k)
+          qm2(qmitt,k)=abs(itctc-itctm)/abs(itctm)
           if (abs(itctc-itctm).gt.itclimit*abs(itctm)) then
             print *,'ITC: t limit exeeded'
      &             ,itctm,itctc,abs(itctc-itctm)/abs(itctm)
             flag2(:,mnw,k)=2
           endif
+          qm2(qmitw,k)=abs(itcwc-itcwm)/abs(itcwm)
           if (abs(itcwc-itcwm).gt.itclimit*abs(itcwm)) then
             print *,'ITC: w limit exeeded'
      &             ,itcwm,itcwc,abs(itcwc-itcwm)/abs(itcwm)
@@ -500,8 +561,9 @@ c iii. excluded sector wind direction
 c iv. footprint model after Kormann & Meixner
         if (.not.disable(fkm)) then
           call int_phi(xp,yp,np,dd(k)
-     &                ,z_m,sig_v(k),ff(k),u_st(k),L_st(k)
+     &                ,z_m-d_0,sig_v(k),ff(k),u_st(k),L_st(k)
      &                ,in,xmax(k))
+          qm2(qmfkm,k)=in
           if (in.lt.minfoot) then
             print *,'footprint (K&M) off source area'
      &             ,in
@@ -541,7 +603,120 @@ c iv. exessive error
         endif
         call flush()
       enddo
-
+c
+c Apply quality flags
+c
+      del=0
+      do k=1,nd
+        do iflx=1,nflx
+          flag(iflx,k)=0
+          do itst=1,ntst
+            do ival=1,nval
+              if (usetst(iflx,itst).and.useval(iflx,ival)) then
+                flag(iflx,k)=max(flag(iflx,k),flag1(ival,itst,k))
+              endif
+            enddo
+          enddo
+          do ipts=1,npts
+              if (usepts(iflx,ipts)) then
+                flag(iflx,k)=max(flag(iflx,k),flag2(iflx,ipts,k))
+              endif
+          enddo
+        enddo
+        if (flag(flt,k).ge.kill) then
+          u_st(k)=DUMMY
+          u_st_err(k)=DUMMY
+          del(flt)=del(flt)+1
+        endif
+        if (flag(flh,k).ge.kill) then
+          H0(k)=DUMMY
+          H0_err(k)=DUMMY
+          del(flh)=del(flh)+1
+        endif
+        if (flag(fle,k).ge.kill) then
+          E0(k)=DUMMY
+          E0_err(k)=DUMMY
+          del(fle)=del(fle)+1
+        endif
+        if (flag(flc,k).ge.kill) then
+          C0(k)=DUMMY
+          C0_err(k)=DUMMY
+          Cn(k)=DUMMY
+          Cn_err(k)=DUMMY
+          del(flc)=del(flc)+1
+        endif
+      enddo
+c
+c wite flags to flags file
+c
+      open(30,file=trim(ppath)//'/'//trim(fl2name),status="replace")
+      write (30,'(999(x,a))') 'doy1 h1 m1 doy2 h2 m2',
+     &      ((flx(iflx)//'_'//pts(ipts),iflx=1,nflx),ipts=1,npts),
+     &      (q2n(iq2),iq2=1,nq2)
+           write (fmt,'(a,i3.3,a,i3.3,a)')
+     &       '(2(i3.3,x,i2.2,x,i2.2,x),'
+     &       ,nflx*npts,'(x,i1),'
+     &       ,nq2,'(x,g11.4))'
+      do k=1,nd
+        write(30,fmt)
+     &       (flxtime(1,i,k),i=1,3),
+     &       (flxtime(2,i,k),i=1,3),
+     &       ((flag2(iflx,ipts,k),iflx=1,nflx),ipts=1,npts),
+     &       (qm2(iq2,k),iq2=1,nq2)
+      enddo
+      close(30)
+c
+c wite output data
+c
+      iostat=0
+      filnam=trim(opath)//'/'//trim(outname)
+      open(31,file=trim(filnam),status="replace")
+         fmt='(2(I3,1X,2(I2,1X)),'//
+     &       '16(2(G15.5:,1X)))'
+      write (31,'(a)')
+     &  'DOY Hr Mn '//
+     &  'DOY Hr Mn     '//
+     &  'UStar_qc        dUStar_qc       '//
+     &  'H_qc            dH_qc           '//
+     &  'LvE_qc          dLvE_qc         '//
+     &  'FCO2_qc         dFCO2           '//
+     &  'FmolCO2_qc      dFmolCO2        '//
+     &  'Dir             Mean(vectorU)   '//
+     &  'Thetason        Mean(q)         '//
+     &  'CO2Mixr         dCO2Mixr        '//
+     &  'rho             LStar           '
+      write (31,'(a)')
+     &  '-   -  -  '//
+     &  '-   -  -      '//
+     &  '[m/s]           [m/s]           '//
+     &  '[W/m^2]         [W/m^2]         '//
+     &  '[W/m^2]         [W/m^2]         '//
+     &  '[kg/m^2]        [kg/m^2]        '//
+     &  '[umol/m^2]      [umol/m^2]      '//
+     &  '[deg]           [m/s]           '//
+     &  '[K]             [kg/kg]         '//
+     &  '[umol/mol]      [umol/mol]      '//
+     &  '[kg/m^3]        [m]             '
+      do k=1,nd
+        write(31,fmt)
+     &       (flxtime(1,i,k),i=1,3),
+     &       (flxtime(2,i,k),i=1,3),
+     &       u_st(k),u_st_err(k),
+     &       H0(k),H0_err(k),
+     &       E0(k),E0_err(k),
+     &       C0(k),C0_err(k),
+     &       Cn(k),Cn_err(k),
+     &       dd(k),ff(k),
+     &       Theta(k),q(k),
+     &       molco2(k),molco2_err(k),
+     &       rho(k),L_st(k)
+      enddo
+      close(31)
+c     statistics
+      do iflx=1,nflx
+        print *,'flux '//flx(iflx)//
+     &          'eliminated:',100.*real(del(iflx))/real(nd),'%'
+      enddo
 c     look at the clock
       print *,'finished at ',Ctime(int(time8()))
 
@@ -624,7 +799,7 @@ c Foken (1991), after C Thomas (2001) Table1
         res=1.00*(-zeta)**(-1./3.)
       elseif (zeta.lt.-0.0625) then
         res=1.00*(-zeta)**(-1./4.)
-      else
+      elseif (zeta.lt.0.) then
         res=0.50*(-zeta)**(-1./2.)
       endif
       itc_t=res
