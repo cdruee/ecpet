@@ -172,7 +172,7 @@ c
 c say hello
 c
       write (*,*)
-      write (*,*) 'EC_PRE: EC-Pack preprocessing'
+      write (*,*) 'EC_PRE: EC-Pack preprocessing, Version '//version
       write (*,*) '(c) 2011 '//
      &            'Clemens Druee, Umweltmeteorologie, Uni Trier'
       write (*,*)
@@ -201,7 +201,7 @@ c          "yyyy/mm/dd-hh:mm:ss.ss"
       ofini='ts_despiked'
       intname='inter-ec.dat'
       flgname='flags-ec.dat'
-      qcconf='ec_pre.conf'
+      qcconf='ec-frame.conf'
       fcconf='format-ts-data.conf'
       scconf='format-rpv-data.conf'
       ncout=.true.
@@ -325,7 +325,7 @@ c extensions
         case ('AvgInterval')
           line=unquote(string)
           read (line(1:len_trim(line)),*) avi
-        case ('PreConf')
+        case ('QCConf')
           qcconf=unquote(string)
         case ('PreOutFormat')
           ncout=.false.
@@ -452,7 +452,7 @@ c
 c
 c quality check configuartion
 c
-      call qcconfig(trim(ppath)//'/'//trim(qcconf))
+      call preconfig(trim(ppath)//'/'//trim(qcconf))
 c
 c fast data column  configuartion
 c
@@ -1496,7 +1496,7 @@ c----------------------------------------------------------------------
         end if
       end subroutine handle_err
 c----------------------------------------------------------------------
-      subroutine qcconfig(qccfile)
+      subroutine preconfig(qccfile)
 c
 c get config values for quality checks
 c

@@ -13,8 +13,7 @@ c done   Ko-Abhängigkeit der Fluss-Flags durch Korrekturen: tau > LE & H >
 CO2
 c
 c        Quantifizierung systematischer Fehler  (Energiebilanz,abschnittsweise in Abhängigkeit von Ernte, Blattfall etc., mindestens monatlich), wir wollen vergleichen, ob Berechnung für alle oder nur für z/L<0, E-Bil-Ratio: S(Rn-G)/S(H+LE)=f unterschiedlich, danach f*LE, H, CO2 falls z/L<0, Ausgabe der Fehler in Einheiten der Flüsse
-c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (13 Tage Überlappung), Outlyer-Test, BoxCox-Test, wie Tino Rau
-
+c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (13 Tage überlappung), Outlyer-Test, BoxCox-Test, wie Tino Rau
 
       use ec_common
       use ec_nan
@@ -51,10 +50,12 @@ c quality measures definitions
      &          ,flag(nflx,mxrec)
      &          ,flgtime(2,3,mxrec)
      &          ,flxtime(2,3,mxrec)
+     &          ,i1,i2
      &          ,iarg
      &          ,idir(2)
      &          ,iflx,itst,ipts,iq2,ival
      &          ,iostat
+     &          ,itmp
      &          ,it,iv
      &          ,inttime(2,3,mxrec)
      &          ,kill
@@ -104,6 +105,7 @@ c quality measures definitions
 
       logical ::disable(npts)
      &         ,terr
+     &         ,tmpflag
      &         ,usetst(nflx,ntst)
      &         ,useval(nflx,nval)
      &         ,usepts(nflx,npts)
@@ -111,9 +113,10 @@ c quality measures definitions
       character(len=22):: dati,datf,datstr
       character(len=32):: token
       character(len=256):: fmt
+      character(len=512):: qcconf
       character(len=512):: string
       character(len=512):: flgname,intname,flxname,polname
-      character(len=512):: outname,fl2name,filnam
+      character(len=512):: outname,fl2name,sonname,filnam
       character(len=512):: opath,ppath
       character(len=2048):: line,outstr
 c
@@ -121,7 +124,7 @@ c
 c say hello
 c
       write (*,*)
-      write (*,*) 'EC_POST: EC-Pack postprocessing'
+      write (*,*) 'EC_POST: EC-Pack postprocessing, Version '//version
       write (*,*) '(c) 2011 '//
      &            'Clemens Druee, Umweltmeteorologie, Uni Trier'
       write (*,*)
@@ -136,62 +139,20 @@ c
       flgname='flags-ec.dat'
       fl2name='flags2-ec.dat'
       flxname='ec-flux.dat'
+      qcconf='ec-frame.conf'
       outname='qced-flux.dat'
       polname='area.dat'
+      d_0=0.
       disable=.false.
+      usetst=.false.
+      useval=.false.
+      usepts=.false.
       nex=0
-C
-C BAUSTELLE
-C
-      print *,'BAUSTELLE'
-      print *,'itclimit=0.3'
-      itclimit=0.3
-      print *,'wlimit=5.'
-      wlimit=5.
-      print *,'z_m=36.'
-      z_m=36.
-      print *,'d_0=24.'
-      d_0=24.
-      print *,'minfoot=0.75'
-      minfoot=0.75
-      print *,'excess error coefs'
-      Herrmin=15.
-      Herrfac=0.3
-      Eerrmin=15.
-      Eerrfac=0.3
-      Cerrmin=6.5E-8
-      Cerrfac=0.3
-      terrmin=0.05
-      terrfac=0.12
-      print *,'flux-flag dependecies'
-c     &           spk=1 ,res=2 ,drp=3 ,lim=4 ,mom=5 ,dis=6 ,nst=7 ,lag=8
-c     &          ,chr=9 ,mad=10,fws=11,cot=12,bet=13,vst=14,srv=15
-      usetst(flt,:)=(/.true.,.true.,.true.,.true.,
-     &                 .true.,.true.,.true.,.true.,
-     &                 .false.,.false.,.false.,.false.,
-     &                 .false.,.false.,.false./)
-      usetst(flh,:)=usetst(flt,:)
-      usetst(fle,:)=usetst(flt,:)
-      usetst(flc,:)=usetst(flt,:)
-c     &           ux=1,uy=2,uz=3,co2=4,h2o=5,ts=6,pres=7,
-      useval(flt,:)=(/.true.,.true.,.true.,
-     &                .false.,.false.,.false.,.false./)
-      useval(flh,:)=(/.true.,.true.,.true.,
-     &               .false.,.false.,.true.,.false./)
-      useval(fle,:)=(/.true.,.true.,.true.,
-     &                .false.,.true.,.true.,.false./)
-      useval(flc,:)=(/.true.,.true.,.true.,
-     &                .true.,.true.,.true.,.false./)
-c     &           mnw=1 ,itc=2 ,exs=3 ,fkm=4 ,exe=5
-      usepts(flt,:)=(/.false.,.false.,.true.,.false.,.true./)
-      usepts(flh,:)=usepts(flt,:)
-      usepts(fle,:)=usepts(flt,:)
-      usepts(flc,:)=usepts(flt,:)
-      print *,'kill=2'
       kill=2
-      print *,'disable(fkm)=.true.'
-      disable(fkm)=.true.
-      print *,'BAUSTELLE'
+c
+!       print *,'disable(fkm)=.true.'
+!       disable(fkm)=.true.
+!       print *,'BAUSTELLE'
 c
 c read stdin (ec-pack main config file syntax)
 c
@@ -229,10 +190,16 @@ c paths
             ppath=ppath(1:len_trim(ppath)-1)
           endif
           write (*,*) 'param. path        :',trim(ppath)
+        case ('SonName')
+          sonname=unquote(string)
+          write (*,*) 'sonic calibartion  :',trim(sonname)
         case ('InterName')
           intname=unquote(string)
           write (*,*) 'interval file      :',trim(intname)
 c extensions
+        case ('QCConf')
+          qcconf=unquote(string)
+          write (*,*) 'qc config file     :',trim(qcconf)
         case ('FlagsName')
           flgname=unquote(string)
           write (*,*) 'qc-flags file      :',trim(flgname)
@@ -251,39 +218,126 @@ c extensions
           nex=nex+1
           read(line,*) ex(1,nex),ex(2,nex)
           if (ex(1,nex).ge.ex(2,nex)) then
-            write (0,*) 'ERROR: excluded sector start >= end value'
+            write (*,*) 'ERROR: excluded sector start >= end value'
+            stop
           endif
           write (*,*) 'excluded sector #',nex
      &               ,'(',ex(1,nex),'--',ex(2,nex),')'
+        case ('Displacement')
+          line=unquote(string)
+          read (line,*) d_0
+          write (*,*) 'diplacement height  :',d_0,'m'
+        case ('UseTest')
+          line=unquote(string)
+          do while (len_trim(line).gt.0.and.line(1:1).eq.' ')
+            line=line(2:)
+          enddo
+          iflx=0
+          do i=1,nflx
+!             print *,flx(i),index(trim(line),flx(i))
+            if (index(trim(line),flx(i)).eq.1) then
+              iflx=i
+            endif
+          enddo
+          if (iflx.eq.0) then
+            write (*,*) 'WARNING: no flux selected: '//
+     &                  'using selected tests for all fluxes'
+            i1=1
+            i2=nflx
+          else
+            i1=iflx
+            i2=iflx
+          endif
+          do iflx=i1,i2
+            usetst(iflx,:)=.false.
+            do itst=1,ntst
+              if (index(trim(string),tst(itst)).gt.0) then
+                usetst(iflx,itst)=.true.
+              endif
+            enddo
+            do ipts=1,npts
+              if (index(trim(string),pts(ipts)).gt.0) then
+                usepts(iflx,ipts)=.true.
+              endif
+            enddo
+            line=flx(iflx)//' : '
+            do itst=1,ntst
+              if (usetst(iflx,itst)) line=trim(line)//' '//tst(itst)
+            enddo
+            line=trim(line)//' & '
+            do ipts=1,npts
+              if (usepts(iflx,ipts)) line=trim(line)//' '//pts(ipts)
+            enddo
+            write (*,*) 'user selected test used for ',trim(line)
+          enddo
+        case ('UseVal')
+          iflx=0
+          do i=1,nflx
+            if (index(trim(string),flx(i)).eq.1) then
+              iflx=i
+            endif
+          enddo
+          if (iflx.eq.0) then
+            write (0,*) 'WARNING no flux selected: '//
+     &                  'using selected input values for all fluxes'
+            i1=1
+            i2=nflx
+          else
+            i1=iflx
+            i2=iflx
+          endif
+          do iflx=i1,i2
+            useval(iflx,:)=.false.
+            do ival=1,nval
+              if (index(trim(string),val(ival)).gt.0) then
+                useval(iflx,ival)=.true.
+              endif
+            enddo
+            line=flx(iflx)//' : '
+            do ival=1,nval
+              if (useval(iflx,ival)) line=trim(line)//' '//val(ival)
+            enddo
+            write (*,*) 'user selected values used for ',trim(line)
+          enddo
         end select
       enddo
-c
-c read command line arguments
-c
-      narg=iargc()
-      if (narg.gt.0) then
-        do iarg=1,narg
-         call getarg(iarg,line)
-         if (index(line,'-').eq.1) then
-           if (index(line,'b').eq.2) call getarg(iarg+1,dati)
-           if (index(line,'e').eq.2) call getarg(iarg+1,datf)
-         endif
-        enddo
-      else
-        write (*,*) 'usage: ec_post '//
-     &              '[-b <begin processing timestamp>] '//
-     &              '[-e <end processing timestamp>] '//
-     &              ' < <ec-pack main config file>'
-        write (*,*) 'command line arguments override settings in '//
-     &              'ec-pack main config file'
-        write (*,*) 'timestamp format: yyyy/mm/dd-hh:mm:ss.ss'
-!         stop
-      endif
+! c
+! c read command line arguments
+! c
+!       narg=iargc()
+!       if (narg.gt.0) then
+!         do iarg=1,narg
+!          call getarg(iarg,line)
+!          if (index(line,'-').eq.1) then
+!            if (index(line,'b').eq.2) call getarg(iarg+1,dati)
+!            if (index(line,'e').eq.2) call getarg(iarg+1,datf)
+!          endif
+!         enddo
+!       else
+!         write (*,*) 'usage: ec_post '//
+!      &              '[-b <begin processing timestamp>] '//
+!      &              '[-e <end processing timestamp>] '//
+!      &              ' < <ec-pack main config file>'
+!         write (*,*) 'command line arguments override settings in '//
+!      &              'ec-pack main config file'
+!         write (*,*) 'timestamp format: yyyy/mm/dd-hh:mm:ss.ss'
+! !         stop
+!       endif
 c
 c adjust paths
 c
       if (len_trim(ppath).eq.0) ppath='.'
       if (len_trim(opath).eq.0) opath='.'
+c
+c get anemometer heigth from configuartion file
+c
+      filnam=trim(ppath)//'/'//trim(sonname)
+      call getcalconfig(filnam,'QQZ',z_m)
+      print *,'anemometer height is ',z_m,'m'
+c
+c quality check configuartion
+c
+      call postconfig(trim(ppath)//'/'//trim(qcconf))
 c
 c read data
 c
@@ -715,7 +769,7 @@ c
 c     statistics
       do iflx=1,nflx
         print *,'flux '//flx(iflx)//
-     &          'eliminated:',100.*real(del(iflx))/real(nd),'%'
+     &          ' eliminated:',100.*real(del(iflx))/real(nd),'%'
       enddo
 c     look at the clock
       print *,'finished at ',Ctime(int(time8()))
@@ -834,5 +888,294 @@ c Foken (1991), after C Thomas (2001) Table1
 !       endif
 !       phi_m=res
 !       end function
+c----------------------------------------------------------------------
+      subroutine getcalconfig(calfile,calpar,calval)
+      implicit none
+      character(len=*),intent(in) :: calfile
+      character (len=*),intent(in) :: calpar
+      real, intent(out) :: calval
+      character (len=1024) :: iline,inam
+      integer :: iostat
+      real :: value
+      calval=nan
+      open (28,file=calfile,status='old',iostat=iostat)
+c if found use file else use defaults
+      if (iostat.eq.0) then
+        print *,'using sonic calibration file ',trim(calfile)
+        do while (iostat.eq.0)
+          read (28,'(a)',iostat=iostat) iline
+c ignore comment lines and EOF
+          if (iostat.eq.0.and.index(iline,'!').ne.1) then
+c strip appended comments
+            if (index(iline,'!').gt.1)
+     &        iline=iline(1:index(iline,'!')-1)
+            do while (iline(1:1).eq.' '.and.len_trim(iline).gt.1)
+              iline=iline(2:len_trim(iline))
+            enddo
+            if (len_trim(iline).gt.0
+     &         .and. index(iline,' ').lt.len_trim(iline)) then
+              inam=iline((index(trim(iline),' ',.true.)+1)
+     &                   :len_trim(iline))
+              read (iline(1:(index(iline,' ')-1)),*) value
+!               print *,index(trim(iline),' ',.true.)+1,len_trim(iline)
+!      &               ,trim(inam),value
+              if (trim(inam).eq.trim(calpar)) then
+                calval=value
+              endif
+            endif
+          endif
+        enddo
+      endif
+      close(28)
+      if (isnan(calval)) then
+        print *,'WARNING: Calibration value "'//trim(calpar)//
+     &          '" not found in '//trim(calfile)
+      endif
+      end subroutine getcalconfig
+c----------------------------------------------------------------------
+      subroutine postconfig(qccfile)
+      implicit none
+c
+c get config values for quality checks
+c
+      character(len=*) :: qccfile
+      character (len=1024) :: iline,inam
+      integer :: i,iostat,ival
+      real :: value
+      logical :: deftst(ntst),defpts(npts)
+     &         ,tmptst(nflx,ntst)
+     &         ,tmpval(nflx,nval)
+     &         ,tmppts(nflx,npts)
+
+c
+c
+c first set defaults
+c
+c i. mean vertical wind
+      wlimit=5.
+c ii. integr. turb. characteristics after Foken & Wichura
+      itclimit=0.3
+c iii. excluded sector wind direction
+c     no default
+c iv. footprint model after Kormann & Meixner
+c      z_m=36.
+c      d_0=24.
+      minfoot=0.75
+c iv. exessive error
+      Herrmin=15.
+      Herrfac=0.3
+      Eerrmin=15.
+      Eerrfac=0.3
+      Cerrmin=6.5E-8
+      Cerrfac=0.3    
+      terrmin=0.05
+      terrfac=0.12
+c flux-flag dependecies
+c     &           spk=1 ,res=2 ,drp=3 ,lim=4 ,mom=5 ,dis=6 ,nst=7 ,lag=8
+c     &          ,chr=9 ,mad=10,fws=11,cot=12,bet=13,vst=14,srv=15
+      deftst=(/.true.,.true.,.true.,.true.,.true.,.true.,.true.,.true.,
+     &       .false.,.false.,.false.,.false.,.false.,.false.,.false./)
+      tmptst(flt,:)=deftst(:)
+      tmptst(flh,:)=deftst(:)
+      tmptst(fle,:)=deftst(:)
+      tmptst(flc,:)=deftst(:)
+c     &           ux=1,uy=2,uz=3,co2=4,h2o=5,ts=6,pres=7
+
+      tmpval(flt,:)=(/.true.,.true.,.true.,
+     &                .false.,.false.,.false.,.false./)
+      tmpval(flh,:)=(/.true.,.true.,.true.,
+     &               .false.,.false.,.true.,.false./)
+      tmpval(fle,:)=(/.true.,.true.,.true.,
+     &                .false.,.true.,.true.,.false./)
+      tmpval(flc,:)=(/.true.,.true.,.true.,
+     &                .true.,.true.,.true.,.false./)
+c     &           mnw=1 ,itc=2 ,exs=3 ,fkm=4 ,exe=5
+      defpts=(/.false.,.false.,.true.,.false.,.false./)
+      tmppts(flt,:)=defpts(:)
+      tmppts(flh,:)=defpts(:)
+      tmppts(fle,:)=defpts(:)
+      tmppts(flc,:)=defpts(:)
+c then read configuartion file if present
+c
+      open (29,file=qccfile,status='old',iostat=iostat)
+c if found use file else use defaults
+      if (iostat.eq.0) then
+        print *,'using qc configuration file ',trim(qccfile)
+        do while (iostat.eq.0)
+          read (29,'(a)',iostat=iostat) iline
+c ignore comment lines and EOF
+          if (iostat.eq.0.and.index(iline,'#').ne.1) then
+c strip appended comments
+            if (index(iline,'#').gt.1)
+     &        iline=iline(1:index(iline,'#')-1)
+            do while (iline(1:1).eq.' '.and.len_trim(iline).gt.1)
+              iline=iline(2:len_trim(iline))
+            enddo
+            if (len_trim(iline).gt.0
+     &         .and. index(iline,' ').lt.len_trim(iline)) then
+!               print *,trim(iline)
+              inam=iline(1:(index(iline,' ')-1))
+              read(iline((index(iline,' ')+1):len_trim(iline)),*)value
+              ival=nint(value)
+              select case (trim(inam))
+c i. mean vertical wind
+              case ('wlimit')
+                wlimit=value
+c ii. integr. turb. characteristics after Foken & Wichura
+              case ('itclimit')
+                itclimit=value
+c iii. excluded sector wind direction
+c     set in main configutation file, if needed
+c iv. footprint model after Kormann & Meixner
+c      z_m=36.
+c      d_0=24.
+              case ('minfoot')
+                minfoot=value
+c iv. exessive error
+              case ('terrmin')
+                terrmin=value
+              case ('terrfac')
+                terrfac=value
+              case ('herrmin')
+                Herrmin=value
+              case ('herrfac')
+                Herrfac=value
+              case ('eerrmin')
+                Eerrmin=value
+              case ('eerrfac')
+                Eerrfac=value
+              case ('cerrmin')
+                Cerrmin=value
+              case ('cerrfac')
+                Cerrfac=value
+c flux-flag dependecies
+c preprocessor tests
+              case ('usetstt')
+                do i=1,ntst
+                  if (iand(ival,2**i).gt.0) then
+                    tmptst(flt,i)=.true.
+                  else
+                    tmptst(flt,i)=.false.
+                  endif
+                enddo
+              case ('usetsth')
+                do i=1,ntst
+                  if (iand(ival,2**i).gt.0) then
+                    tmptst(flh,i)=.true.
+                  else
+                    tmptst(flh,i)=.false.
+                  endif
+                enddo
+              case ('usetste')
+                do i=1,ntst
+                  if (iand(ival,2**i).gt.0) then
+                    tmptst(fle,i)=.true.
+                  else
+                    tmptst(fle,i)=.false.
+                  endif
+                enddo
+              case ('usetstc')
+                do i=1,ntst
+                  if (iand(ival,2**i).gt.0) then
+                    tmptst(flc,i)=.true.
+                  else
+                    tmptst(flc,i)=.false.
+                  endif
+                enddo
+c input variable tests
+              case ('usevalt')
+                do i=1,nval
+                  if (iand(ival,2**i).gt.0) then
+                    tmpval(flt,i)=.true.
+                  else
+                    tmpval(flt,i)=.false.
+                  endif
+                enddo
+              case ('usevalh')
+                do i=1,nval
+                  if (iand(ival,2**i).gt.0) then
+                    tmpval(flh,i)=.true.
+                  else
+                    tmpval(flh,i)=.false.
+                  endif
+                enddo
+              case ('usevale')
+                do i=1,nval
+                  if (iand(ival,2**i).gt.0) then
+                    tmpval(fle,i)=.true.
+                  else
+                    tmpval(fle,i)=.false.
+                  endif
+                enddo
+              case ('usevalc')
+                do i=1,nval
+                  if (iand(ival,2**i).gt.0) then
+                    tmpval(flc,i)=.true.
+                  else
+                    tmpval(flc,i)=.false.
+                  endif
+                enddo
+c postprocessor tests
+              case ('useptst')
+                do i=1,npts
+                  if (iand(ival,2**i).gt.0) then
+                    tmppts(flt,i)=.true.
+                  else
+                    tmppts(flt,i)=.false.
+                  endif
+                enddo
+              case ('useptsh')
+                do i=1,npts
+                  if (iand(ival,2**i).gt.0) then
+                    tmppts(flh,i)=.true.
+                  else
+                    tmppts(flh,i)=.false.
+                  endif
+                enddo
+              case ('useptse')
+                do i=1,npts
+                  if (iand(ival,2**i).gt.0) then
+                    tmppts(fle,i)=.true.
+                  else
+                    tmppts(fle,i)=.false.
+                  endif
+                enddo
+              case ('useptsc')
+                do i=1,npts
+                  if (iand(ival,2**i).gt.0) then
+                    tmppts(flc,i)=.true.
+                  else
+                    tmppts(flc,i)=.false.
+                  endif
+                enddo
+c flag kill value
+              case ('kill')
+                kill=nint(value)
+!               case default
+!                 print *,'WARNING: unkown config value: ',trim(inam)
+              end select
+            endif
+          endif
+        enddo
+      else
+        print *,'using qc configuration defaults'
+      endif
+c 
+c skip flux-flag dependecies if user settings are found
+      do iflx=1,nflx
+        if (count(usetst(iflx,:))+count(useval(iflx,:)).eq.0) then
+          print *,'using tests  from qc configuration for '//flx(iflx)
+          usetst(iflx,:)=tmptst(iflx,:)
+          usepts(iflx,:)=tmppts(iflx,:)
+        else
+        endif
+        if (count(useval(iflx,:)).eq.0) then
+          print *,'using values from qc configuration for '//flx(iflx)
+          useval(iflx,:)=tmpval(iflx,:)
+        else
+        endif
+      enddo
+      close(29)
+      end subroutine
 c----------------------------------------------------------------------
       end program ec_post
