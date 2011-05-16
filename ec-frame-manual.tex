@@ -1,0 +1,48 @@
+
+\documentclass[a4paper,10pt]{article}
+\usepackage[utf8x]{inputenc}
+\usepackage[round]{natbib}
+
+% Title Page
+\title{EC-Frame user manual}
+\author{Clemens Drüe\\
+        Umweltmeteorlogie, Universität Trier, Germany}
+
+\begin{document}
+\maketitle
+
+\section{General}
+
+The Package EC-Frame is intended to be used as a wrapper
+for for ECPACK, the eddy-correlation software by A. Moene
+and A. Van Dijk from Wageningen University \cite{vmd_04}.
+
+ECPACK calculates fluxes and their errors similat to
+\citet{lmk_jaot94} for every requested
+interval and the selection of usable values is left to the
+user upon his needs.
+A different concept described by \citet{fow_aafm96a} and
+\citet{vim_jaot97} is to assign a quality index
+to each interval. Whereas \citeauthor{fow_aafm96a} use a
+quality scale based on personal experience,
+\citeauthor{vim_jaot97} use a simpler concept of flagging records.
+
+The present software uses the latter concept, i.e. each test
+applied results in a flag the can take the follwoing values:
+$0\,=\,$good, $1\,=\,$suspicious, $2\,=\,$bad.
+\section{Configuration files}
+\subsection{Main configuration file}
+\begin{description}
+ \item[]
+ \end{description}
+\subsection{Qualtiy-check configuration file}
+\subsection{Area-of-interest file}
+
+\section{Output files}
+\subsection{Preprocessor test results}
+\subsection{Postprocessor test results}
+\subsection{Quality-checked fluxes}
+\bibliographystyle{plainnat}
+\bibliography{ec-frame-manual}
+
+\end{document}
