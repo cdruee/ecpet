@@ -1,7 +1,7 @@
 c**********************************************************************
       module ec_foot
       use ec_common, only: kappa
-      use miller
+      use nswc_routines
 
       contains
 c----------------------------------------------------------------------
@@ -91,7 +91,7 @@ c
       uu=u/(z**m)
       xi=uu*(z**r)/((r**2)*ka)
       if (x.gt.0) then
-        gamma=exp(dble(gammln(real(mu))))
+        gamma=exp(dble(lngamma(real(mu))))
         fxz=(1./gamma)*((xi**mu)/(x**(1+mu)))*exp(-xi/x)
         sigma=sigv*x/u
         dy=(1./(sqrt(2.*pi)*sigma))*exp(-(y**2)/(2.*(sigma**2)))
@@ -103,25 +103,27 @@ c
       xmax=r*xi/(2.*r+1)
       end subroutine
 c----------------------------------------------------------------------
-      FUNCTION gammln(xx)
-      REAL gammln,xx
-      INTEGER j
-      DOUBLE PRECISION ser,stp,tmp,x,y,cof(6)
-      SAVE cof,stp
-      DATA cof,stp/76.18009172947146d0,-86.50532032941677d0,
-     *24.01409824083091d0,-1.231739572450155d0,.1208650973866179d-2,
-     *-.5395239384953d-5,2.5066282746310005d0/
-      x=xx
-      y=x
-      tmp=x+5.5d0
-      tmp=(x+0.5d0)*log(tmp)-tmp
-      ser=1.000000000190015d0
-      do 11 j=1,6
-        y=y+1.d0
-        ser=ser+cof(j)/y
-11    continue
-      gammln=tmp+log(stp*ser/x)
-      return
-      END FUNCTION
+      real function lngamma(z)
+      implicit none
+      real, intent (in) :: z
+      integer :: i
+      double precision :: bracket,fac,zz
+      double precision, parameter :: 
+     &  coef(6)= (/76.18009172947146d0,
+     &            -86.50532032941677d0,
+     &            24.01409824083091d0,
+     &            -1.231739572450155d0,
+     &            .1208650973866179d-2,
+     &            -.5395239384953d-5/),
+     &  sqrt2pi=  2.5066282746310005d0,
+     &  y=        5.0d0
+      zz=z-1.
+      fac=zz+y+0.5d0
+      bracket=1.000000000190015d0
+      do i=1,6
+        bracket=bracket+coef(i)/(zz+dble(i))
+      enddo
+      lngamma=(zz+0.5d0)*log(fac)-fac+log(sqrt2pi*bracket)
+      end function lngamma
 c----------------------------------------------------------------------
       end module ec_foot

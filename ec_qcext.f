@@ -1,7 +1,7 @@
 c**********************************************************************
       module ec_qcext
       use ec_nan
-      use nr_quicksort
+      use slatec_routines
 c----------------------------------------------------------------------
 c     Extended quality checks
 c
@@ -129,7 +129,7 @@ c----------------------------------------------------------------------
       integer :: sv,sd
       logical :: srt(n),ok(n),spike(n)
       real    :: median,mad,lv
-      integer :: i,ii,nval,li,nspike,nremoved
+      integer :: i,ii,nval,li,nspike,nremoved,err,order(n)
 
 !       print *,'qcmadspike'
 
@@ -166,6 +166,32 @@ c----------------------------------------------------------------------
 ! c median absolute deviation
 !       mad=diff(sd)
 ! using numerical recipes quicksort
+! c find the not-nan values
+!       nval=0
+!       do i=1,n
+!         if (isnan(data(i))) then
+!           ok(i)=.false.
+!         else
+!           nval=nval+1
+!           dat(nval)=data(i)
+!           ok(i)=.true.
+!         endif
+!       enddo
+!       if (nval.le.2) then
+! !         print *,'qcmadspike: WARNING no data good'
+!         flag=0
+!         frac=0.
+!         return
+!       endif
+! c sort each non-nan value
+!       call sort(dat(1:nval))
+! c     median = n odd -> center value
+! c             n even -> mean of two most central values
+!       median=(dat((nval+1)/2)+dat(nval/2))/2.
+!       diff=abs(dat-median)
+!       call sort(diff(1:nval))
+!       mad=(diff((nval+1)/2)+diff(nval/2))/2.
+! using slatec quicksort
 c find the not-nan values
       nval=0
       do i=1,n
@@ -184,12 +210,12 @@ c find the not-nan values
         return
       endif
 c sort each non-nan value
-      call sort(dat(1:nval))
+      call spsort(dat(1:nval),nval,order(1:nval),2,err)
 c     median = n odd -> center value
 c             n even -> mean of two most central values
       median=(dat((nval+1)/2)+dat(nval/2))/2.
       diff=abs(dat-median)
-      call sort(diff(1:nval))
+      call spsort(diff(1:nval),nval,order(1:nval),2,err)
       mad=(diff((nval+1)/2)+diff(nval/2))/2.
 !end variants
 !       print *,'median,mad,threshold',median,mad,limit*mad
