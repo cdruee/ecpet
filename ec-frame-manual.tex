@@ -2,7 +2,7 @@
 \documentclass[a4paper,10pt]{article}
 \usepackage[utf8x]{inputenc}
 \usepackage[round]{natbib}
-
+\usepackage{longtable}
 % Title Page
 \title{EC-Frame user manual}
 \author{Clemens Drüe\\
@@ -10,6 +10,13 @@
 
 \begin{document}
 \maketitle
+
+\clearpage
+
+\setcounter{tocdepth}{3}
+\tableofcontents
+
+\clearpage
 
 \section{General}
 
@@ -30,16 +37,390 @@ quality scale based on personal experience,
 The present software uses the latter concept, i.e. each test
 applied results in a flag the can take the follwoing values:
 $0\,=\,$good, $1\,=\,$suspicious, $2\,=\,$bad.
+\subsection{Tests}
+
+\subsection{Usage}
+
+\begin{verbatim}
+ ec_pre 
+      [-b <begin processing timestamp>]
+      [-e <end processing timestamp>]
+      [-a <averaging interval>]
+      [-o <output directory>]
+      [-s <slow data input files> ]
+      [-f <fast data input files> ]
+      < configfile
+\end{verbatim}
+
+
+\verb|ec_netcdf < configfile|
+
+\verb|ec_post < configfile|
 \section{Configuration files}
 \subsection{Main configuration file}
-\begin{description}
- \item[]
- \end{description}
-\subsection{Qualtiy-check configuration file}
-\subsection{Area-of-interest file}
+EC-Frame uses the same main configuration file as ECPACK.
+Not all, but some tokena used by ECPACK are also
+used by EC-Frame.
+In addition to these, EC-Frame itroduces several extensions that
+should be ignored by ECPACK.
 
+
+\subsubsection{Shared tokens}
+Valid tokens shared between EC-Frame and ECPACK are (as defined) by the ECPACK user manual:
+\begin{longtable}{|p{0.2\textwidth}|p{0.7\textwidth}|}
+  \hline
+  DatDir & directory for data files \\
+  \hline
+  OutDir & directory for output files 
+    (flux files, intermediate result file, flags files)\\
+  \hline
+  Parmdir & directory for parameter file
+    (processing parameters, calibration files, interval files)\\
+  \hline
+  SonName & name of sonic calibration file\\
+  \hline
+  InterName & name of interval file\\
+  \hline
+  FluxName & name of ECPACK flux output file\\
+  \hline
+  U\_var & name of u-velocity variable in NetCDF file\\
+  \hline
+  V\_var & name of v-velocity variable in NetCDF file\\
+  \hline
+  W\_var & name of w-velocity variable in NetCDF file\\
+  \hline
+  CO2\_var & name of CO2 variables 
+           (CO2 concentration should be in kg/m3 
+           or the calibration file should take care of that)\\
+  \hline
+  Humidity\_var & name of humidity variable in NetCDF file 
+           (H2O concentration should be in kg/m3 
+           or the calibration file should take care of that)\\
+  \hline
+  Tsonic\_var & name of sonic temperature variable in NetCDF file\\
+  \hline
+  diag\_var & name of seconds variable in NetCDF\\
+  \hline
+  Doy\_var & name of day of year variable in NetCDF file\\
+  \hline
+  Hourmin\_var & name of hour/minute variable in NetCDF file 
+               (presently this should be a la the Campbell
+               hour/minutes: e.g. 1845 means 18:45 \\
+  \hline
+  sec\_var & name of seconds variable in NetCDF \\
+  \hline
+\end{longtable}
+
+\subsubsection{Extended tokens}
+Valid tokens introduced by EC-Frame are
+\begin{longtable}{|p{0.2\textwidth}|p{0.7\textwidth}|}
+    \hline
+  RawDir& \\
+  \hline
+  RawFastData& \\
+  \hline
+  RawFastFormat& \\
+  RawSlowData& \\
+  \hline
+  RawSlowFormat& \\
+  \hline
+  Press\_var& \\
+  \hline
+  agc\_var& \\
+  \hline
+  Press\_ref& \\
+  \hline
+  RelHum\_ref& \\
+  \hline
+  Temp\_ref& \\
+  \hline
+  DateBegin& \\
+  \hline
+  DateEnd& \\
+  \hline
+  AvgInterval& \\
+  \hline
+  QCConf& \\
+  \hline
+  PreOutFormat& \\
+    & \verb|NetCDF| \qquad \\
+    & \verb|TOA5| \qquad \\
+    & (none) \qquad do not generate output,
+                    just apply (preprocessor) tests \\
+  \hline
+  Despiking& \\
+    & \verb|spk| \qquad \\
+    & \verb|chr| \qquad \\
+    & \verb|mad| \qquad \\
+    & empty \qquad (no despiking) \\
+  \hline
+  QCdisable& \\
+  \hline
+  Qflags& \\
+    & \verb|noirga| \qquad
+      simulate missing IRGA diag word'\\
+    & \verb|Campbell| \qquad
+      expect CSAT diag to be scrambled by Campbell \\
+  \hline
+  FlagsName& \\
+  \hline
+  QCConf& \\
+  \hline
+  FlagsName& \\
+  \hline
+  QCdisable& \\
+  \hline
+  SourceArea& \\
+  \hline
+  ExcludeSector& \\
+  \hline
+  Displacement& \\
+  \hline
+  UseTest&\\
+  \hline
+  UseVal&\\
+  \hline
+\end{longtable}
+\subsection{Qualtiy-check configuration file}
+The qualtiy-check configuration file contains
+all configurable settings for the quality tests
+contained in EC-Frame.
+It should be noted that if these values are
+changed, the user is not actually applying the
+tests as documented in literature.
+
+\subsubsection{instrument flags}
+\begin{tabular}{|p{0.2\textwidth}|p{0.7\textwidth}|}
+  \hline
+  csatmask=61440 & set bits hi 
+                  that must me lo in CSAT diagnostic word \\
+  \hline
+  irgamask=240   & set bits hi 
+                  that must be hi in LiCor diagnostic word \\
+  \hline
+  agclimit=60.   & max. accepted value for LiCor auto gain control \\
+  \hline
+\end{tabular}
+\subsubsection{value representing nans in despiked output}
+\begin{tabular}{|p{0.2\textwidth}|p{0.7\textwidth}|}
+  \hline
+  outnan=nan & \\
+  \hline
+\end{tabular}
+\subsubsection{1 spikes}
+\begin{tabular}{|p{0.2\textwidth}|p{0.7\textwidth}|}
+  \hline
+  L1=300. & \\
+  \hline
+  spth=3.5 & \\
+  \hline
+  spin=0.2 & \\
+  \hline
+  spco=3 & \\
+  \hline
+  spcr=0.01 & \\
+  \hline
+\end{tabular}
+\subsubsection{2 amplitude resolution}
+\begin{tabular}{|p{0.2\textwidth}|p{0.7\textwidth}|}
+  \hline
+  widampres=1000 & \\
+  \hline
+  mxem=0.5 & \\
+  \hline
+\end{tabular}
+\subsubsection{3 dropouts}
+\begin{tabular}{|p{0.2\textwidth}|p{0.7\textwidth}|}
+  \hline
+  widdropout=1000 & \\
+  \hline
+  maxcon1=0.10 & \\
+  \hline
+  maxcon2=0.06 & \\
+\end{tabular}
+\subsubsection{4 absolute limits}
+\begin{tabular}{|p{0.2\textwidth}|p{0.7\textwidth}|}
+  \hline
+  limu=30.  & \\
+  \hline
+  limw=5.  & \\
+  \hline
+  limtl=-30.  & \\
+  \hline
+  limth=50.  & \\
+  \hline
+  limql=0.  & \\
+  \hline
+  limqh=30.  & \\
+  \hline
+  limcl=0.  & \\
+  \hline
+  limch=2500.  & \\
+  \hline
+\end{tabular}
+\subsubsection{5 higher moments}
+\begin{tabular}{|p{0.2\textwidth}|p{0.7\textwidth}|}
+  \hline
+  maxskew(1)=1 & \\
+  \hline
+  maxskew(2)=2 & \\
+  \hline
+  minkurt(1)=2 & \\
+  \hline
+  maxkurt(1)=5 & \\
+  \hline
+  minkurt(2)=1 & \\
+  \hline
+  maxkurt(2)=8 & \\
+  \hline
+\end{tabular}
+\subsubsection{7 nonstationarity}
+\begin{tabular}{|p{0.2\textwidth}|p{0.7\textwidth}|}
+  \hline
+  minred=0.9 & \\
+  \hline
+  maxrn=0.5 & \\
+  \hline
+\end{tabular}
+\subsubsection{8 lag correlation}
+\begin{tabular}{|p{0.2\textwidth}|p{0.7\textwidth}|}
+  \hline
+  L2=2. & \\
+  \hline
+\end{tabular}
+\subsubsection{9 change rate spikes}
+\begin{tabular}{|p{0.2\textwidth}|p{0.7\textwidth}|}
+  \hline
+  chr\_u=5.    & m/s \\
+  \hline
+  chr\_w=5.    & m/s \\
+  \hline
+  chr\_t=5.    & K \\
+  \hline
+  chrh2o=3.6  & g/m$^3$  (0.714 kg/m$^3$ *  5.E-3 mol/mol) \\
+  \hline
+  chrco2=20.  & mg/m$^3$ (1.960 kg/m$^3$ * 10.E-6 mol/lol) \\
+  \hline
+  chrcr=0.01 & \\
+  \hline
+\end{tabular}
+\subsubsection{10 mad spikes}
+\begin{tabular}{|p{0.2\textwidth}|p{0.7\textwidth}|}
+  \hline
+  madth=1.48*3.5 & \\
+  \hline
+  madcr=0.01 & \\
+  \hline
+\end{tabular}
+\subsubsection{11 stationariry after Foken \& Wichura}
+\begin{tabular}{|p{0.2\textwidth}|p{0.7\textwidth}|}
+  \hline
+  fwsub=6 & \\
+  \hline
+  fwlimit=0.30 & \\
+  \hline
+\end{tabular}
+\subsubsection{12 stationarity from flux by linear trend}
+\begin{tabular}{|p{0.2\textwidth}|p{0.7\textwidth}|}
+  \hline
+  cotlimit=0.30 & \\
+  \hline
+\end{tabular}
+\subsubsection{13 Higher moments compared to beta distribution}
+\begin{tabular}{|p{0.2\textwidth}|p{0.7\textwidth}|}
+  \hline
+  bettol=1. & \\
+  \hline
+  betdet=1. & \\
+  \hline
+\end{tabular}
+\subsubsection{14 Stationarity of variance}
+\begin{tabular}{|p{0.2\textwidth}|p{0.7\textwidth}|}
+  \hline
+  vstlim=3. & \\
+  \hline
+\end{tabular}
+\subsubsection{15 Surviving values}
+\begin{tabular}{|p{0.2\textwidth}|p{0.7\textwidth}|}
+  msurv1=0.99 & \\
+  \hline
+  msurv2=0.90 & \\
+  \hline
+\end{tabular}
+\subsubsection{i. mean vertical wind}
+\begin{tabular}{|p{0.2\textwidth}|p{0.7\textwidth}|}
+  \hline
+  wlimit=5. & \\
+  \hline
+\end{tabular}
+\subsubsection{ii. integr. turb. characteristics after Foken \& Wichura}
+\begin{tabular}{|p{0.2\textwidth}|p{0.7\textwidth}|}
+  \hline
+  itclimit=0.3 & \\
+  \hline
+\end{tabular}
+\subsubsection{iii. excluded sector wind direction}
+
+  no default
+\subsubsection{iv. footprint model after Kormann \& Meixner}
+\begin{tabular}{|p{0.2\textwidth}|p{0.7\textwidth}|}
+  \hline
+  minfoot=0.75 & \\
+  \hline
+\end{tabular}
+\subsubsection{iv. exessive error}
+\begin{tabular}{|p{0.2\textwidth}|p{0.7\textwidth}|}
+  \hline
+  Herrmin=15. & \\
+  \hline
+  Herrfac=0.3 & \\
+  \hline
+  Eerrmin=15. & \\
+  \hline
+  Eerrfac=0.3 & \\
+  \hline
+  Cerrmin=6.5E-8 & \\
+  \hline
+  Cerrfac=0.3 & \\
+  \hline
+  terrmin=0.05 & \\
+  \hline
+  terrfac=0.12 & \\
+  \hline
+\end{tabular}
+\subsubsection{flux-flag dependecies}
+\begin{tabular}{|p{0.2\textwidth}|p{0.7\textwidth}|}
+  \hline
+  usetstt=255 & \\
+  \hline
+  usetsth=255 & \\
+  \hline
+  usetste=255 & \\
+  \hline
+  usetstc=255 & \\
+  \hline
+  usevalt=7 & \\
+  \hline
+  usevalh=39 & \\
+  \hline
+  usevale=55 & \\
+  \hline
+  usevalc=63 & \\
+  \hline
+  useptst=4 & \\
+  \hline
+  useptsh=4 & \\
+  \hline
+  useptse=4 & \\
+  \hline
+  useptsc=4 & \\
+  \hline
+\end{tabular}
+\subsection{Area-of-interest file}
+Polygon
 \section{Output files}
 \subsection{Preprocessor test results}
+
 \subsection{Postprocessor test results}
 \subsection{Quality-checked fluxes}
 \bibliographystyle{plainnat}
