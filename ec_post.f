@@ -25,23 +25,25 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
 
       integer, parameter :: mxrec=6*24*365
       integer, parameter :: mxp=128
-c post tests definitions
-      integer,parameter ::
-     &           flt=1, flh=2 ,fle=3 ,flc=4
-      integer, parameter :: nflx=4
-      character(len=3),parameter::
-     &  flx(nflx)=(/'tau','h_0','e_0','fc2'/)
-      integer,parameter::
-     &           mnw=1 ,itc=2 ,exs=3 ,fkm=4 ,exe=5
-      integer,parameter :: npts=5
-      character(len=3),parameter::
-     &  pts(npts)=(/'mnw','itc','exs','fkm','exe'/)
-c quality measures definitions
-      integer,parameter :: nq2=5
-      integer,parameter::
-     &           qmmnw=1,qmitt=2,qmitw=3,qmfkf=4,qmfkx=5
-      character(len=5),parameter::
-     &  q2n(nq2)=(/'qmmnw','qmitt','qmitw','qmfkf','qmfkx'/)
+
+! moved to ec_common
+! c post tests definitions
+!       integer,parameter ::
+!      &           flt=1, flh=2 ,fle=3 ,flc=4
+!       integer, parameter :: nflx=4
+!       character(len=3),parameter::
+!      &  flx(nflx)=(/'tau','h_0','e_0','fc2'/)
+!       integer,parameter::
+!      &           mnw=1 ,itc=2 ,exs=3 ,fkm=4 ,exe=5
+!       integer,parameter :: npts=5
+!       character(len=3),parameter::
+!      &  pts(npts)=(/'mnw','itc','exs','fkm','exe'/)
+! c quality measures definitions
+!       integer,parameter :: nq2=5
+!       integer,parameter::
+!      &           qmmnw=1,qmitt=2,qmitw=3,qmfkf=4,qmfkx=5
+!       character(len=5),parameter::
+!      &  q2n(nq2)=(/'qmmnw','qmitt','qmitw','qmfkf','qmfkx'/)
 
       integer :: i,j,k
      &          ,del(nflx)

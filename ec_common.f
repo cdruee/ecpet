@@ -2,7 +2,7 @@ c----------------------------------------------------------------------
       module ec_common
 c----------------------------------------------------------------------
 
-      character(len=*), parameter :: version='0.1.115'
+      character(len=*), parameter :: version='0.1.118'
 
 c slow values definitions
       integer,parameter :: spp=1,srh=2,stc=3
@@ -13,7 +13,7 @@ c turbulence values definitions
      &           diag_csat=8,diag_irga=9
       character(len=3),parameter::
      &  val(nval)=(/'ux_','uy_','uz_','co2','h2o','ts_','prs'/)
-c tests definitions
+c prepropresscor tests definitions
       integer,parameter::
      &           spk=1 ,res=2 ,drp=3 ,lim=4 ,mom=5 ,dis=6 ,nst=7 ,lag=8
      &          ,chr=9 ,mad=10,fws=11,cot=12,bet=13,vst=14,srv=15
@@ -35,6 +35,25 @@ c quality measures definitions
      &          ,'qmrns','qmlag','qmcsp','qmrat','qmmsp','qmfwd'
      &          ,'qmtrd','qmbdv','qmbpp','qmbpq','qmbpi','qmbpx'
      &          ,'qmvst','qmsrv'/)
+
+c postprocessor tests definitions
+      integer,parameter ::
+     &           flt=1, flh=2 ,fle=3 ,flc=4
+      integer, parameter :: nflx=4
+      character(len=3),parameter::
+     &  flx(nflx)=(/'tau','h_0','e_0','fc2'/)
+      integer,parameter::
+     &           mnw=1 ,itc=2 ,exs=3 ,fkm=4 ,exe=5
+      integer,parameter :: npts=5
+      character(len=3),parameter::
+     &  pts(npts)=(/'mnw','itc','exs','fkm','exe'/)
+c quality measures definitions
+      integer,parameter :: nq2=5
+      integer,parameter::
+     &           qmmnw=1,qmitt=2,qmitw=3,qmfkf=4,qmfkx=5
+      character(len=5),parameter::
+     &  q2n(nq2)=(/'qmmnw','qmitt','qmitw','qmfkf','qmfkx'/)
+
 
 c physical constants
       real, parameter ::
