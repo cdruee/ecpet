@@ -614,7 +614,7 @@ c iii. excluded sector wind direction
         endif
 c iv. footprint model after Kormann & Meixner
         if (.not.disable(fkm)) then
-          call int_phi(xp,yp,np,dd(k)
+          call int_phi_stab(xp,yp,np,dd(k)
      &                ,z_m-d_0,sig_v(k),ff(k),u_st(k),L_st(k)
      &                ,in,xmax(k))
           qm2(qmfkm,k)=in

@@ -12,12 +12,16 @@ c
       real, intent(in)::xp(:),yp(:),dd
       integer,intent(in)::np
       real, intent(in)::z,sigv,u,ust,Lst
-      real, intent(out)::in
-      real:: x,y,xr(np),yr(np),alpha,x0,y0,dx,phi,xmax
+      real, intent(out)::in,xmax
+      real:: x,y,xr(np),yr(np),alpha,x0,y0,dx,phi,level
       integer :: i,j,l,m,ix,iy,ex,ey,nx,ny,nd
-      double precision :: id,vd
+      double precision :: id,ic,vd
       real, parameter :: pi=3.141593,deg2rad=3.141593/180.
+      logical :: adapt=.true.
 c rotate polygon
+      adapt=.false.
+      entry int_phi_stab(xp,yp,np,dd,z,sigv,u,ust,Lst,in,xmax)
+      print *,'adapt = ',adapt
       alpha=deg2rad*(-dd)
       xr=0.
       yr=0.
@@ -26,38 +30,60 @@ c rotate polygon
         yr(i)=-sin(alpha)*yp(i)+cos(alpha)*xp(i)
 !         print *,xr(i),yr(i),' rot'
       enddo
+c call model to fin out maximum position
       call phi_km(0.,0.,z,sigv,u,ust,Lst,phi,xmax)
 !       print *,'xmax',xmax
-      nd=750
-      dx=125.*xmax/real(nd)
+      if (adapt) then
+        level=0.99
+        nd=9999
+        dx=xmax*(1./6.)
+      else
+        nd=750
+        dx=125.*xmax/real(nd)
+      endif
+      print *,'dx=',dx
       ix=0
       x0=0.
       ex=nd
       nx=ex-ix
-      ey=ceiling(3.*real(nd)*sigv/u)
-      iy=-ey
-      y0=dx*real(iy)+dx/2.
-      ny=ey-iy
-!       print *,ix,ex,nx,iy,ey,ny
       id=0.D0
+      ic=0.D0
       do i=1,nx
+c laterally integrate only within +/- 3 sigma
+        ey=ceiling(3.*real(i)*sigv/u)
+        iy=-ey
+        y0=dx*real(iy)+dx/2.
+        ny=ey-iy
         do j=1,ny
           x=x0+dx*float(i-1)
           y=y0+dx*float(j-1)
           call locpt (x,y,xr,yr,np,l,m)
-          if (l.ge.0) then
-!             print *,x,y,'1.',' mask'
+          if (adapt) then
+c call model everywhere to integrate complete footprint
             call phi_km(x,y,z,sigv,u,ust,Lst,phi,xmax)
             vd=dble(phi)*dble(dx**2)
-            id=id+vd
-!             print *,x,y,real(vd),' foot',real(id)
+            if (l.ge.0) then
+              id=id+vd
+            endif
+            ic=ic+vd
           else
-!             print *,x,y,'O.',' foot',real(id)
-!             print *,x,y,'O.',' mask'
+c call model only inside polygon
+            if (l.ge.0) then
+!               print *,x,y,'1.',' mask'
+              call phi_km(x,y,z,sigv,u,ust,Lst,phi,xmax)
+              vd=dble(phi)*dble(dx**2)
+              id=id+vd
+!               print *,x,y,real(vd),' foot',real(id)
+            else
+!               print *,x,y,'O.',' foot',real(id)
+!               print *,x,y,'O.',' mask'
+            endif
           endif
         enddo
+        if (x.gt.maxval(xr).or.(adapt.and.ic.ge.level)) exit
       enddo
       in=real(id)
+      print *,i,ic,id
       end subroutine int_phi
 c
 c----------------------------------------------------------------------
