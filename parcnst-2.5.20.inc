@@ -1,4 +1,4 @@
-C $Id: parcnst-2.5.20.inc,v 1.115 2011-05-15 18:23:59 clemens Exp $
+C $Id: parcnst-2.5.20.inc,v 1.119 2011-05-18 09:14:42 clemens Exp $
 C  parcnst.inc, part of ecpack
 C  
 C  Copyright (C) 
