@@ -200,7 +200,7 @@ c          "yyyy/mm/dd-hh:mm:ss.ss"
       ppath='ec-flux-conf'
       ofini='ts_despiked'
       intname='inter-ec.dat'
-      flgname='flags-ec.dat'
+      flgname='flags1-ec.dat'
       qcconf='ec-frame.conf'
       fcconf='format-ts-data.conf'
       scconf='format-rpv-data.conf'
@@ -249,9 +249,9 @@ c paths
         case ('InterName')
           intname=unquote(string)
           write (*,*) 'interval file      :',trim(intname)
-        case ('FlagsName')
+        case ('FlagsNamePre')
           flgname=unquote(string)
-          write (*,*) 'qc-flags file      :',trim(flgname)
+          write (*,*) 'preproc. flags file:',trim(flgname)
 c variable names
         case ('U_var')
           varnamf(ux)=trim(unquote(string))
@@ -714,7 +714,7 @@ c     initialize
       open(22,file=trim(ppath)//'/'//trim(intname),status="replace")
       write (22,'(999(x,a))') 'doy1 h1 m1 doy2 h2 m2',
      &                 'q p_pa ncfile imedfile'
-      open(23,file=trim(ppath)//'/'//trim(flgname),status="replace")
+      open(23,file=trim(opath)//'/'//trim(flgname),status="replace")
       write (23,'(999(x,a))') 'doy1 h1 m1 doy2 h2 m2',
      &                 ((val(iv)//'_'//tst(it),iv=1,nval),it=1,ntst),
      &                 ((val(iv)//'_'//qmn(it),iv=1,nval),it=1,nqm)

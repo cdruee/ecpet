@@ -138,7 +138,7 @@ c
       opath='tmp'
       ppath='ec-flux-conf'
       intname='inter-ec.dat'
-      flgname='flags-ec.dat'
+      flgname='flags1-ec.dat'
       fl2name='flags2-ec.dat'
       flxname='ec-flux.dat'
       qcconf='ec-frame.conf'
@@ -202,9 +202,12 @@ c extensions
         case ('QCConf')
           qcconf=unquote(string)
           write (*,*) 'qc config file     :',trim(qcconf)
-        case ('FlagsName')
+        case ('FlagsNamePre')
           flgname=unquote(string)
-          write (*,*) 'qc-flags file      :',trim(flgname)
+          write (*,*) 'preproc. flags file:',trim(flgname)
+        case ('FlagsNamePost')
+          fl2name=unquote(string)
+          write (*,*) 'postpr. flags file :',trim(fl2name)
         case ('QCdisable')
           do i=1,npts
             if (index(trim(string),pts(i)).gt.0) then
@@ -373,7 +376,7 @@ c
 c
 c flags file
 c
-      filnam=trim(ppath)//'/'//trim(flgname)
+      filnam=trim(opath)//'/'//trim(flgname)
       open(23,file=trim(filnam),status="old")
       read (23,'(a)',iostat=iostat) line
       if (index(line,'ux__spk').ne.0.and.iostat.eq.0) then
@@ -706,7 +709,7 @@ c
 c
 c wite flags to flags file
 c
-      open(30,file=trim(ppath)//'/'//trim(fl2name),status="replace")
+      open(30,file=trim(opath)//'/'//trim(fl2name),status="replace")
       write (30,'(999(x,a))') 'doy1 h1 m1 doy2 h2 m2',
      &      ((flx(iflx)//'_'//pts(ipts),iflx=1,nflx),ipts=1,npts),
      &      (q2n(iq2),iq2=1,nq2)
