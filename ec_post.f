@@ -13,7 +13,7 @@ c done   Ko-Abhängigkeit der Fluss-Flags durch Korrekturen: tau > LE & H >
 CO2
 c
 c        Quantifizierung systematischer Fehler  (Energiebilanz,abschnittsweise in Abhängigkeit von Ernte, Blattfall etc., mindestens monatlich), wir wollen vergleichen, ob Berechnung für alle oder nur für z/L<0, E-Bil-Ratio: S(Rn-G)/S(H+LE)=f unterschiedlich, danach f*LE, H, CO2 falls z/L<0, Ausgabe der Fehler in Einheiten der Flüsse
-c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (13 Tage überlappung), Outlyer-Test, BoxCox-Test, wie Tino Rau
+c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (13 Tage Überlappung), Outlyer-Test, BoxCox-Test, wie Tino Rau
 
       use ec_common
       use ec_nan
@@ -37,11 +37,11 @@ c post tests definitions
       character(len=3),parameter::
      &  pts(npts)=(/'mnw','itc','exs','fkm','exe'/)
 c quality measures definitions
-      integer,parameter :: nq2=4
+      integer,parameter :: nq2=5
       integer,parameter::
-     &           qmmnw=1,qmitt=2,qmitw=3,qmfkm=4
+     &           qmmnw=1,qmitt=2,qmitw=3,qmfkf=4,qmfkx=5
       character(len=5),parameter::
-     &  q2n(nq2)=(/'qmmnw','qmitt','qmitw','qmfkm'/)
+     &  q2n(nq2)=(/'qmmnw','qmitt','qmitw','qmfkf','qmfkx'/)
 
       integer :: i,j,k
      &          ,del(nflx)
@@ -614,10 +614,11 @@ c iii. excluded sector wind direction
         endif
 c iv. footprint model after Kormann & Meixner
         if (.not.disable(fkm)) then
-          call int_phi_stab(xp,yp,np,dd(k)
+          call int_phi(xp,yp,np,dd(k)
      &                ,z_m-d_0,sig_v(k),ff(k),u_st(k),L_st(k)
      &                ,in,xmax(k))
-          qm2(qmfkm,k)=in
+          qm2(qmfkf,k)=in
+          qm2(qmfkx,k)=xmax(k)
           if (in.lt.minfoot) then
             print *,'footprint (K&M) off source area'
      &             ,in

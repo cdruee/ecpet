@@ -19,9 +19,6 @@ c
       real, parameter :: pi=3.141593,deg2rad=3.141593/180.
       logical :: adapt=.true.
 c rotate polygon
-      adapt=.false.
-      entry int_phi_stab(xp,yp,np,dd,z,sigv,u,ust,Lst,in,xmax)
-      print *,'adapt = ',adapt
       alpha=deg2rad*(-dd)
       xr=0.
       yr=0.
@@ -33,19 +30,19 @@ c rotate polygon
 c call model to fin out maximum position
       call phi_km(0.,0.,z,sigv,u,ust,Lst,phi,xmax)
 !       print *,'xmax',xmax
-      if (adapt) then
-        level=0.99
-        nd=9999
-        dx=xmax*(1./6.)
-      else
-        nd=750
-        dx=125.*xmax/real(nd)
-      endif
-      print *,'dx=',dx
+c intagrate over at most 99% of the footprint
+      level=0.99
+c limit to 1000 integration intervals
+      nd=9999
+c 1/6th of the xmax distance was the minimal step
+c that alays reached 99% for the test dataset
+      dx=xmax*(1./6.)
+!       print *,'dx=',dx
       ix=0
       x0=0.
       ex=nd
       nx=ex-ix
+c reset integrals
       id=0.D0
       ic=0.D0
       do i=1,nx
@@ -58,32 +55,26 @@ c laterally integrate only within +/- 3 sigma
           x=x0+dx*float(i-1)
           y=y0+dx*float(j-1)
           call locpt (x,y,xr,yr,np,l,m)
-          if (adapt) then
 c call model everywhere to integrate complete footprint
             call phi_km(x,y,z,sigv,u,ust,Lst,phi,xmax)
             vd=dble(phi)*dble(dx**2)
             if (l.ge.0) then
-              id=id+vd
-            endif
-            ic=ic+vd
-          else
-c call model only inside polygon
-            if (l.ge.0) then
-!               print *,x,y,'1.',' mask'
-              call phi_km(x,y,z,sigv,u,ust,Lst,phi,xmax)
-              vd=dble(phi)*dble(dx**2)
+c integrate id inside polygon
               id=id+vd
 !               print *,x,y,real(vd),' foot',real(id)
-            else
+!             else
 !               print *,x,y,'O.',' foot',real(id)
 !               print *,x,y,'O.',' mask'
             endif
-          endif
+c integrate ic everywhere
+            ic=ic+vd
         enddo
-        if (x.gt.maxval(xr).or.(adapt.and.ic.ge.level)) exit
+c exit loop if we are outside the polygon
+c or ...% of the footprint have been integrated
+        if (x.gt.maxval(xr).or.ic.ge.level) exit
       enddo
       in=real(id)
-      print *,i,ic,id
+!       print *,i,ic,id
       end subroutine int_phi
 c
 c----------------------------------------------------------------------
@@ -143,6 +134,8 @@ c----------------------------------------------------------------------
      &            -.5395239384953d-5/),
      &  sqrt2pi=  2.5066282746310005d0,
      &  y=        5.0d0
+c     formula and coefficients are taken from the book
+c     "Numerical recipes in Fortran 77"
       zz=z-1.
       fac=zz+y+0.5d0
       bracket=1.000000000190015d0
