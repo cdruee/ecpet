@@ -25,12 +25,23 @@
 
 \maketitle
 
+to be done
+\begin{itemize}
+ \item file structure
+ \item qccfile example
+ \item comment chars
+ \item output file1
+ \item output file2
+ \item data output
+\end{itemize}
+
 \clearpage
 
 \setcounter{tocdepth}{3}
 \tableofcontents
 
 \clearpage
+
 
 \section{General}
 \label{sec:general}
@@ -232,7 +243,16 @@ than \verb|cotlimit| the record is rejected.
 
 \subsubsection{Beta distribution}
 \label{sec:bet}
-This test is suggested by A. Graf.
+This test is suggested by \citet{gsg_bm10}, who showed
+that the skewness–kurtosis relation of their data can
+be described by the beta distribution in more than 
+90\% of all cases.
+I turn, records are hard flagged, if the point in the
+skewness-kurtosis corresponding to this record
+if more than a given torlarnce value off the curve
+describing the beta distibution.
+EC-Frame contains a slightly improved version
+supplied by A. Graf (personal communication).
 
 \subsubsection{Variance stationarity}
 \label{sec:vst}
