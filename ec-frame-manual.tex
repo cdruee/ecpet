@@ -4,6 +4,7 @@
 \usepackage{longtable}
 \usepackage{fancyvrb}
 
+\renewcommand*\arraystretch{1.5}
 \setlength{\parindent}{0.33\parindent}
 % \setlength{\parindent}{0cm}
 
@@ -32,7 +33,7 @@
 \clearpage
 
 \section{General}
-
+\label{sec:general}
 The Package EC-Frame is intended to be used as a wrapper
 for for ECPACK, the eddy-correlation software by A. Moene
 and A. Van Dijk from Wageningen University \cite{vmd_04}.
@@ -52,17 +53,24 @@ applied results in a flag the can take the follwoing values:
 $0\,=\,$good, $1\,=\,$suspicious, $2\,=\,$bad.
 \subsection{Tests}
 \label{sec:tests}
-
-The tests implemented fall into two categories. Test in the first one
-- the preprocessor test - operate on the individual measured input variables.
-Tests in the second one operate on mean values, fluxes an other
+The tests implemented fall into two categories.
+Test in the first one - the preprocessor test -
+operate on the individual measured input variables
+Tests in the second one - the postprocessor test -
+operate on mean values, fluxes and other 
 turbulence characteristics, calculated by ECPACK.
+The tests are gathered from various authors
+\citep[e.g.]{vim_jaot97,fow_aafm96a} or are 
+under development. Tests not taken from 
+in literature are described after the test overview list.
 
-The preprocessor test consist of the series of tests described
-by \citet{vim_jaot97} as well as test by other authors
-\citep[e.g.]{fow_aafm96a} and test currently under development.
+\subsubsection{Overview}
+\label{sec:testlist}
+The tests implemented in the preprocessor are:
+\setlength\LTleft{0pt}
+\setlength\LTright{0pt}
 \begin{longtable}%
-  {|p{0.05\textwidth}|p{0.05\textwidth}|p{0.25\textwidth}|p{0.50\textwidth}|}
+  {@{\extracolsep\fill}|p{0.05\textwidth}|p{0.05\textwidth}|p{0.25\textwidth}|p{0.50\textwidth}|}
   \hline
   {\bf Nr}&{\bf code}&{\bf Test}&{\bf Description} \endhead
   \hline
@@ -81,7 +89,8 @@ by \citet{vim_jaot97} as well as test by other authors
         as described by \citet{vim_jaot97}\\
   \hline
   4 & lim& absolute limits &
-        detects and removes unrealistic or physically impossible values,
+        detects and removes unrealistic 
+        or physically impossible values,
         as described by \citet{vim_jaot97}\\
   \hline
   5 & mom& higher moments &
@@ -98,37 +107,36 @@ by \citet{vim_jaot97} as well as test by other authors
         as described by \citet{vim_jaot97}\\
   \hline
   7 & nst& nonstationarity &
-        rejects records with insufficient stationarity of the horizontal wind.
+        rejects records with insufficient stationarity 
+        of the horizontal wind.
         Tree measured are used : wind speed reduction
         (ratio vector averaged wind to the averaged wind speed),
         the alongwind relative nonstationarity
         (mean relative increase of the mean wind over the record),
         the crosswind relative nonstationarity
-        (mean relative increase of the crossmean wind over the record), and
+        (mean relative increase of the crossmean 
+        wind over the record), and
         the vector relative nonstationarity
-        (mean relative increase of the wind vector amount over the record),
+        (mean relative increase of the wind 
+        vector amount over the record),
         as described by \citet{vim_jaot97}\\
   \hline
   8 & lag& lag correlation &
         rejects records where the maximum correlation between
-        anemometer and gas analyzer measurements occurs. A flag is raised,
-        if the correlation at zero lag is too small compared to the
-        maximum correlation,
+        anemometer and gas analyzer measurements occurs. 
+        A flag is raised, if the correlation at zero lag 
+        is too small compared to the maximum correlation,
         as described by \citet{vim_jaot97}\\
   \hline
   9 & chr& Change rate spike &
-        detects and removes spikes. Spikes are detected, where
+        detects and removes spikes, where
         the variable changes from one value tor the next by more
         than a threshold value,
         as described by \citet{kor_07}\\
   \hline
   10 &mad& MAD spike &
-        detects and removes spikes. Spikes are detected, where
-        a variable differs more than a threshold value from the
-        full-record median of its value.
-        The threshold is calculated as a then median absolute
-        resolution multiplied by a factor,
-        under development.\\
+        detects and removes spikes, using median absolute deviation,
+        see section \ref{sec:mad}.\\
   \hline
   11& fws& flux stationarity &
         rejects records, where the stationarity of the
@@ -136,22 +144,19 @@ by \citet{vim_jaot97} as well as test by other authors
         subrecord covariances to the full-record covariance,
         as described by \citet{fow_aafm96a}\\
   \hline
-  12& cot& covariance and trend &
+  12& cot& covariance trend relation&
         rejects records, where detrending of the input variables
         changes the covariances too much,
-        under development.\\
+        see section \ref{sec:cot}.\\
   \hline
   13& bet& beta distribution &
         rejects records, where the input variables
         violate the assumption of a gaussian distribution,
-        under development.\\
+        see section \ref{sec:bet}.\\
   \hline
   14& vst& variance stationarity &
-        rejects records coherent changes
-        (difference of the variance in two half-windows,
-        normalized by the full-record variance).
-        This is a simplified version of ''dis'',
-        under development.\\
+        rejects records where variance are instationary,
+        see section \ref{sec:vst}.\\
   \hline
   15& srv& surviving values &
         rejects records, where too few data survive
@@ -160,111 +165,197 @@ by \citet{vim_jaot97} as well as test by other authors
   \hline
 \end{longtable}
 
-The postprocessor tests are gathered from various authors
-\citep[e.g.]{fow_aafm96a} or are trivial.
-\begin{center}\begin{tabular}%
-  {|p{0.05\textwidth}|p{0.05\textwidth}|p{0.25\textwidth}|p{0.50\textwidth}|}
+The postprocessor tests are:
+\setlength\LTleft{0pt}
+\setlength\LTright{0pt}
+\begin{longtable}%
+  {@{\extracolsep\fill}|p{0.05\textwidth}|p{0.05\textwidth}
+   |p{0.25\textwidth}|p{0.50\textwidth}|}
   \hline
   {\bf Nr}&{\bf code}&{\bf Test}&{\bf Description} \\
   \hline
-  1 &mnw& mean w & \\
+  1 &mnw& mean w & rejects records where the mean vertical
+        wind \emph{after} applying wind field correction.\\
   \hline
-  1 &itc& integral turbulence characteristics & \\
+  2 &itc& integral turbulence characteristics & 
+        rejects records if the difference between the measured
+        and the calculated integral characteristics value 
+        is too large \citep{fow_aafm96a}.\\
   \hline
-  1 &exs& excluded sector & \\
+  3 &exs& excluded sector & 
+        rejects records if the mean horizontal wind comes from
+        one or more sectors defined as bad.\\
   \hline
-  1 &fkm& footprint fraction& \\
+  4 &fkm& footprint fraction& \\
   \hline
-  1 &exe& excess error & \\
+  5 &exe& excess error & \\
   \hline
-\end{tabular}\end{center}
+\end{longtable}
 
+\subsubsection{MAD spike}
+\label{sec:mad}
+Median and median absolute deviation (MAD)
+provide estimators for a quantitiy and its dispersion
+that are much mor ruobust aigainst outliers than
+mean and standard deviation.
+Hence, several authors \citep[e.g.]{lek_asaspito85}
+suggest detekting outliers using the record MAD.
+Since MAD is rubust against extreme outlieras at the
+fringes of the value distribution,
+MAD does not change if outliers are removed.
+In turn spikes can be removed in one single pass,
+in contrast to the ``spk'' that iterates
+as long as needed.
+Althoug this method has been found useful for finding
+out-of-range flux values \citep{pra_b06}, ist usefulness
+for quality control of raw data still has to be proven.
 
-% A series of automated tests is developed for tower and aircraft time series to identify instrumentation problems, flux sampling problems, and physically plausible but unusual situations.
-%
-% a. Spikes
-%
-% Data spikes can be caused by random electronic spikes in the monitoring or recording systems as might occur during precipitation when water can collect on the transducers of sonic anemometers. Here we consider electronic spikes to have a maximum width of three consecutive points in the time series and amplitude of several standard deviations away from the mean.
-%
-% The spike detection and removal method is similar to that of Højstrup (1993). The method computes the mean and standard deviation for a series of moving windows of length L1. The window moves one point at a time through the series. Any point in the window that is more than 3.5 standard deviations from the window mean is considered a spike. The point is replaced using linear interpolation between data points. When four or more consecutive points are detected, they are not considered spikes and are not replaced. The entire process is repeated until no more spikes are detected. During the second pass, when the standard deviations may be smaller if spikes were replaced on the previous pass, the threshold for spike detection increases to 3.6 standard deviations and a like amount for each subsequent pass. The record is hard flagged when the total number of spikes replaced exceeds 1% of the total number of data points.
-%
-% The threshold of 3.5 standard deviations, limiting spike events to 3 or fewer consecutive points, and the 1% criteria for the tolerated number of spikes are somewhat arbitrary. We base our selection on visual inspection of especially spike filled records before and after spike removal and on tests that evaluate the sensitivity of the change in the flux calculated before and after spike removal to the number of spikes removed. All subsequent quality control and flux sampling procedures use the records with the spikes removed.
-%
-% Only seven records are verified hard flags due to the spiking criteria (Table A1, appendix). Figure 1a shows a temperature field that is initially hard flagged for an excessive number of spikes. The spikes are all positive and are actually associated with unusually narrow updrafts embedded in larger-scale thermals. In this case, the spikes appear to be real subthermal structure and are classified as physical, and the hard flag is changed to a soft flag.
-% b. Amplitude resolution
-%
-% For some records with weak variance (weak winds and stable conditions), the amplitude resolution of the recorded data may not be sufficient to capture the fluctuations, leading to a step ladder appearance in the data. A resolution problem also might result from a faulty instrument or data recording and processing systems. A problem is detected by computing a series of discrete frequency distributions for half-overlapping windows of length 1000 data points. These windows move one-half the window width at a time through the series. For each window position, the number of bins is set to 100 and the interval for the distribution is taken as the smaller of seven standard deviations and the range. When the number of empty bins in the discrete frequency distribution exceeds a critical threshold value, the record is hard flagged as a resolution problem. The threshold values were determined based on numerical experiments that artificially decrease the resolution and examine the corresponding change of the flux. These studies show that the flux is insensitive to the resolution (less than 2% flux change) until the percent of empty bins exceeds 50% for 16-Hz aircraft data and 70% for 10-Hz tower data. Accordingly, records are hard flagged at these thresholds.
-%
-% Four records in Microfronts95 and three in RASEX are hard flagged and verified as resolution problems (Table A1, appendix). As an example, in the hard flagged RASEX virtual temperature record shown in Fig. 1b, the physical fluctuations are small and approach the resolution of the instrument (0.02°C), and the heat flux cannot be reliably calculated.
-% c. Dropouts
-%
-% Dropouts are defined as locations where the time series “sticks” at a constant value. Data dropouts may be indicative of an unresponsive instrument or electronic recording problems. Dropouts are identified using the same window and frequency distributions used for the resolution problem (section 6b). Consecutive points that fall into the same bin of the frequency distribution are tentatively identified as dropouts. When the total number of dropouts in the record exceeds a threshold value, the record is flagged for dropouts.
-%
-% A series of numerical experiments were performed to estimate the sensitivity of the flux to dropouts. When the value recorded for the dropout is near the mean of the series, the flux decreases smoothly with the number of dropouts. The experiments show that the flux is insensitive (less than 2% flux change) to dropouts that are near the record mean value until the number of dropouts in a 1000 point window exceeds 5% for the aircraft and 10% for the tower. When the dropout value is near the extremes of the distribution, the flux can be sensitive when the dropouts exceed 3% for the aircraft and 6% for the tower. “Extreme” values here are defined as less than the 10th or greater than the 90th percentile values of the distribution. Records are hard flagged at these thresholds.
-%
-% Four records in RASEX, three in BOREAS, and 12 in Microfronts95 are hard flagged for dropouts (appendix) and subsequently verified as instrument problems. Figure 1c presents a virtual temperature record from the RASEX sonic anemometer that is a verified hard flag for dropouts. The flag is caused by a sharp discontinuity of 0.4°C lasting for 1 min. Constant precipitation was recorded during this offshore flow record and is a probable cause of the virtual temperature discontinuity.
-%
-% Figure 2a shows a Microfronts95 temperature record hard flagged for dropouts but classified as physical. During a 10-min section of the record, which begins at 1600 local time, the temperature and vertical velocity variance decrease sharply and the heat flux decreases from 200 W m−2 to near zero (Fig. 2b). After this 10-min section, both the temperature and vertical velocity return to prior behavior. The observed net radiation on this day shows large net surface heating during the middle of the day (500 W m−2) and intermittent clouds beginning at 1500. The net radiation for this record (shown in panel a) shows a large decrease in surface heating corresponding to the decay of turbulence. In this case, the cloudiness appears to substantially reduce the heat flux and buoyancy generation of turbulence. This leads to rapid decay of the turbulence and temperature variance on a timescale of a few minutes.
-%
-% Data dropouts are also sometimes simultaneously flagged by the resolution flag (section 6b). A sudden increase or decrease in a quantity expands the range used in the frequency distribution and thus expands the width of the discrete bins. This can increase the probability of empty bins and of consecutive points falling into the same bin.
-% d. Absolute limits
-%
-% Unrealistic data values may occur for a number of reasons. These are detected and hard flagged by simply comparing the minimum and maximum value of all points in the record to some fixed limits considered unphysical. For this data, the absolute limits are 30 m s−1 for the horizontal wind components, 5 m s−1 for the verical wind, −20° to +60°C for air temperature, and 2–30 g kg−1 for specific humidity.
-%
-% Several records in Microfronts95 are hard flagged by the absolute limits test (appendix, Table A1). The majority of these (18 out of 22) are obvious instrument problems. However, four records hard flagged for vertical velocity values exceeding 5 m s−1 are classified as physical after further inspection. In these cases, the large vertical velocities are associated with exceptionally high turbulence levels and strong surface heating, and the hard flags are changed to soft flags.
-% e. Higher-moment statistics
-%
-% Higher-moment statistics are used to detect possible instrument or recording problems and physical but unusual behavior. Any linear trend in the series is removed prior to computing the higher moment statistics to remove any potential contribution of the trend to the skewness and kurtosis. The linear detrending of the data is applied only for the purpose of calculating the higher moment statistics and is not used for the rest of the tests. The skewness and kurtosis of the fields are computed for the entire record. The record is hard flagged when the skewness is outside the range (−2, 2) or the kurtosis is outside the range (1, 8). Skewness and kurtosis values outside this range represent excursions from the mean that are beyond normal physical expectations. These limits are empirically based on the datasets considered here. The record is soft flagged when the skewness is outside the range (−1, 1) or the kurtosis is outside (2, 5).
-%
-% Approximately a dozen records are verified hard flags for each kurtosis and skewness in both RASEX and Microfronts95 (appendix). These flags occur less frequently for the BOREAS aircraft data. In RASEX, several of the cases with large virtual temperature kurtosis appear to be related to frequent spiking associated with water collecting on the transducers. The duration of the resulting contamination of the signal is too long to qualify for the spiking flag and too erratic to be flagged by the dropout criteria.
-%
-% Figure 3a shows a RASEX virtual temperature record hard flagged for large skewness and kurtosis. During this period, the winds are strong (9.5 m s−1) and from the west with long ocean fetch. The fluctuations of 3°C are too large to be physical. There was precipitation during this period.
-%
-% Figure 3b shows a BOREAS vertical velocity record hard flagged for exceeding the absolute limits, skewness, kurtosis, dropouts, and Haar variance (see next section) thresholds. Near the 5-km mark into the record, the measured alongwind component, vertical velocity, static pressure, and the aircraft airspeed are all affected by the same electronic problem.
-% f. Discontinuities
-%
-% Discontinuities in the data are detected using the Haar transform (Mahrt 1991). The Haar transform calculates the difference in some quantity over two half-window means. Large values of the transform identify changes that are coherent on the scale of the window. The goal is to detect discontinuities that lead to semipermanent changes as opposed to sharp changes associated with smaller-scale fluctuations. The transform is computed for a series of moving windows of width L1 and then normalized by the smaller of the standard deviation for the entire record and one-fourth the range for the entire record. The record is hard flagged if the absolute value of any single normalized transform exceeds 3 and soft flagged at 2.
-%
-% To identify coherent changes over the window width L1 in the intensity of the fluctuations, we compute the variance for each half-window and then compute the difference normalized by the variance over the entire record. The record is hard flagged if the absolute value of any single normalized transform exceeds 3 and soft flagged at 2.
-%
-% For the RASEX record in Fig. 3c, the Haar transform of the mean virtual temperature is hard flagged. There is no evidence in the winds or turbulence intensity to support a sharp increase in virtual temperature of this magnitude, nor is there any supporting evidence from the other sonic anemometer and the hard flag is verified as an instrument problem.
-%
-% Figure 4 shows three of the RASEX 10-m sonic records hard flagged by Haar criteria but classified as physical after further analysis. Figure 4a shows a RASEX vertical velocity record hard flagged for kurtosis and the Haar variance during a transition from near laminar flow to strong turbulence. The horizontal wind components and the virtual temperature from the sonic anemometer support this transition and the cup anemometers measured an eightfold increase in the variance of the wind speed. Figure 4b shows a possible gravity wave train that was hard flagged for the Haar mean and variance of virtual temperature. The crosswind component and the virtual temperature are correlated (R = −0.70) consistent with a gravity wave train. The 32-m sonic also shows this behavior. Figure 4c shows an intermittent turbulence case hard flagged for the Haar variance of the vertical velocity. Changes in the local variances of the horizontal wind components and virtual temperature are positively correlated with the changes in the vertical velocity variance and appear to be related to intermittent turbulence.
-%
-% Figure 5a shows a BOREAS example of a land-based, warm, and dry turbulent boundary layer that is advected over Candle Lake during strong (8 m s−1) winds. The aircraft intersects a cool, moist, and less turbulent internal boundary layer approximately 8 km downwind from the upwind edge of the lake. The hard flag for the change in variance of the vertical velocity is associated with the aircraft intersection of the internal boundary layer and is physical.
-%
-% Figure 5b shows outflow from an internal boundary layer over Candle Lake into the mixed forest in BOREAS. The record is hard flagged for the skewness and kurtosis of temperature and the Haar mean and variance of specific humidity. A cool moist lake breeze from Candle Lake (the lake is off the right of the figure) flows 1.5 km from the lake into the mixed forest region at the aircraft altitude.
-%
-% In all of the above records deemed physically plausible, the hard flag is changed to a soft flag. Hard flagging these apparently physical cases could be avoided by relaxing the flag threshold values; however, this change would then omit some verified instrumentation problems. There is no one threshold value that cleanly separates all instrumentation problems from unusual physical situations and visual inspection of individual hard-flagged records is always required.
-% g. Nonstationarity of the horizontal wind
-%
-% In section 5b we presented test criteria for identifying nonstationarity of the turbulent fluxes. Here we develop simple measures of the nonstationarity of the horizontal wind.
-%
-% Nonstationary records most often occur with weak large-scale flow and significant mesoscale variability. In these cases, the exchange coefficients for numerical models, which are necessarily based on the speed of the vector averaged wind, will be different from that computed with the average wind speed. Four measures of the nonstationarity are computed and soft flags are assigned.
-%
-% The wind speed reduction is defined as the ratio of the speed of the vector averaged wind to the averaged instantaneous speed. When this ratio falls below 0.9, there is some cancellation in the vector average of the wind components and a soft flag is raised.
-%
-% The alongwind relative nonstationarity is calculated using linear regression to estimate the difference in the alongwind component between the beginning and end of the record δu. This difference normalized by the record mean of the alongwind component u is used to compute the relative nonstationarity
-% Positive (negative) RNu corresponds to accelerating (decelerating) winds over the record.
-%
-% The crosswind relative nonstationarity RNv is computed from the difference based on the regression of the crosswind component δv, such that
-% Any systematic wind direction change over the record is proportional to RNv.
-%
-% The vector wind relative nonstationarity is given by
-%
-% The flow is classified as nonstationary (RNu, RNv, or RNS > 0.50) 15% of the time in RASEX, 55% in BOREAS, and 18% in Microfronts95. These results suggest that nonstationarity (inhomogeneity) occurs more frequently over heterogeneous land surfaces such as the Boreal forest than at the offshore tower site or the homogeneous Kansas grass site.
-% h. Lag correlation
-%
-% A lag correlation analysis is performed for temperature and specific humidity with the vertical velocity. While a lagged correlation with vertical velocity may be physical in certain instances, a systematic lag may indicate possible instrumentation problems, and may cause underestimation of the fluxes of heat and moisture. Lag may be due to different placements of the vertical velocity and temperature or moisture instrumentation or may be due to different instrument response times. The ratio Lcor is computed as
-% where Rmax is the absolute value maximum correlation coefficient at any lag up to plus or minus 2 s and R0 is the absolute correlation at zero lag. The record is soft flagged when Lcor exceeds 0.10. When the data are frequently flagged and the lag is systematic, phase shifting of the temperature or specific humidity fields may be recommended.
-%
-% Approximately 15%, 10%, and 5% of the RASEX, Microfronts95, and BOREAS records were soft flagged by the lag correlation test, respectively. In almost all of these cases, the correlation at zero lag was small and the lag was not systematic. These cases are not considered to be instrument problems. This flag was generally unimportant because much of the data had been preshifted for lag prior to release to the community.
+This test calulates median and MAD of a variable over theirfull record. Then all values that differ from the median by more than
+\verb|madth| times MAD are removed as spikes.
 
+A record is hard flagged if a fraction geater than \verb|madcr|
+of all values is removed.
 
+\subsubsection{Covariance trend relation}
+\label{sec:cot}
+There is an ongoing controverse discussion wheter
+linear detrending of raw data before calulation 
+of covariances is useful or even permissible. 
+This test is designed to exlude records that
+could be endoubted by either party.
+
+This test is only applied to scalar quantities.
+It calculates covariance between vertical wind
+and the quantity once with detrending and once without.
+If the relative difference of both results differs by more
+than \verb|cotlimit| the record is rejected.
+
+\subsubsection{Beta distribution}
+\label{sec:bet}
+This test is suggested by A. Graf.
+
+\subsubsection{Variance stationarity}
+\label{sec:vst}
+Since sudden changes of the mean are not exclusively bound
+to instrument errors but also occur in natural flows
+\citep[e.g.]{kek_map00}, the discontinuities test
+by \citet{vim_jaot97} (''dis'') may be too restrictive.
+In particular, if such changes are associated
+to flux contributions at low wavenumbers
+\citep[see e.g.]{mah_bm10},
+it might prevent proper enrgy balance closure.
+However, if turbulence becomes intermittent,
+the time fraction of turbulent and non-turbulent
+flow may significantly influence flux calulation
+\citep{drh_bm07}.
+
+This test rejects records if the variance of
+a variable exhibits strung sudden changes.
+Similar to ''dis'', the varaince for both halves of
+a 1000-point window mowing in 500-point steps is calculated.
+A record is flagged, if both variances differ by more
+than a factor \verb|vstlim| anywhere in the record.
+
+\subsubsection{Surviving values}
+\label{sec:srv}
+This test flags records if after deleting values flagged by
+the instruments, deleting values outside the absolute limits, 
+and removing spikes less than a predefeined fraction 
+\verb|minsurv1/2| of values is left.
+Two values may be supplied that serev as threshold
+for a soft or hard flag, respectively.
+
+\subsubsection{Excluded sector}
+\label{sec:exs}
+At least since the Kansas experiment,
+flow distortion by the strctures supporting the turbulence
+mesurements has been an issue \citep{wyn_bm88}.
+Especially if sensors are in the lee of a measrement tower,
+a range of wind directions is assciated to significantly
+changed readings \citep{dab_joam68}.
+And a Campbell CSAT3, by design, cannot measure
+correctly when the flow comes from a 20$^\circ$ sector
+behind its support \citep{fhb_jaot09}.
+
+To remove such records, where measurements are surely disturbed
+by nearby obstacles, this test allows to define 
+one or more excluded sector(s).
+A hard flag ist raisd, if the mean wind direction of a
+record falls into on of these sectors.
+
+\subsubsection{Footprint fraction}
+\label{sec:fkm}
+In order to ensure sufficient fetch for the measurements,
+a the matching of flux footprint and the area of interest
+is assessed using an analytical footprint model.
+For EC-Frame, the model by \citet{kom_bm01} was chosen,
+since ist usability for this purpose has been proven
+by several authors \citep[e.g.]{nsa_ep08}.
+
+In literature, two variants of definign the area of interst
+are found. One group defines a grid of variables 
+desribing land use, roughness lenght, and so on
+\citep[e.g.]{grf_aafm04}. The other group uses 
+polygons to define (fairly) homogenous source areas
+\citep[e.g.]{nsa_ep08}.
+For simplicity, EC-Fram allows only the definition of one
+single polygon that represents the area of interest (AOI).
+The polygon is rotated for each record in a way,
+so the mean flow comes from on the positive $x$ axis 
+of the integration plane
+
+To ensure adequate accuracy while keeping the computational
+load reasonable the model is integrated over a cone centered
+along the $x$ axis. The with of this cone is chosen to cover
+99.9\% ($3\sigma$) of the flux. 
+Inside this cone, the footprint is integrated over all
+grid cells whos center is inside the AOI polygon.
+The integration is stopped
+at the distance $x$, where more than 99\% of the footprint
+have been covered or $x$ exceeds the maximum extension of the 
+AOI polygon in $x$ direction, whatever occurs first.
+The grid spacing is chosen
+as 0.125 
+\footnote{
+To determine this value, the resolution was reduced for
+different situation, until the integral dropped below 
+99\% of its value determined at a very high resolution.
+}
+times the distance $x_\mathrm{max}$ of the maximum
+of the footprint function $\phi$.
+
+A record if hard flagged, if the flux fraction stemming from
+the AOI is below the specified threshold.
+
+\subsubsection{Excess error}
+\label{sec:exe}
+A simple method to accept or reject values, if their
+uncertainty is known, is to remove values wit ``a large error''.
+However, if values change very much in magnitude,
+neither an absolute nor relative error may be used as sole
+citerion.
+To allow for the strongly varying magnitude of fluxes,
+EC-Frame defines the error threshold for a variable $\zeta$ as
+\begin{equation}
+  u_\mathrm{max}(\zeta) ~=~ 
+  \sqrt{ ~ u_\mathrm{\,min}^2 
+        ~+~ (\zeta \cdot u_\mathrm{\,fac})^2}
+\end{equation}
+where $u_\mathrm{\,min}$ is the absolute error threshold
+(at $\zeta=0$) and $u_\mathrm{\,fac}$ the relative
+error threshold (approached for large $\zeta$).
+
+A record is hard flagged, if the flux error $d\zeta$
+calculated by ECPACK exceeds $u_\mathrm{max}(\zeta)$.
 
 \subsection{Usage}
 \label{sec:usage}
+Full data processing is intended to be done in three
+steps: preprocessing, flux calculation and postprocessing.
 
+\paragraph{Preprocessing}
+is done by the program \verb|ec_pre|. 
+The calling sequence is
 \begin{verbatim}
  ec_pre
       [-b <begin processing timestamp>]
@@ -273,13 +364,33 @@ The postprocessor tests are gathered from various authors
       [-o <output directory>]
       [-s <slow data input files> ]
       [-f <fast data input files> ]
+      [-q]
       < configfile
 \end{verbatim}
+where all bracketed command line options are optional.
+The format of the argument(s) to each option 
+are equal to the format of the options to the corresponding
+token in the main configuration file (section \ref{sec:mainformat})
+Command line options override settings in configuration files.
+Note that arguments - at least in a unix shell - 
+allow file name substition 
+(for example \verb|-f fast_data.2010*.toa5| for 
+``all fast data taken in 2010'').
 
+\paragraph{Flux calculation}
+is intended to be done by ECPACK. See its documentation
+for futher detail. Usually the call would look like this
+\begin{verbatim}
+ planang < configfile
+ ec_netcdf < configfile
+\end{verbatim}
 
-\verb|ec_netcdf < configfile|
-
-\verb|ec_post < configfile|
+\paragraph{Postprocessing}
+can be done upon successful compeletion of the flux calculation by
+\begin{verbatim}
+ ec_post < configfile
+\end{verbatim}
+which does not take command line options.
 
 \subsection{Misc}
 EC-Frame uses some third-party routines, namely the quicksort
@@ -296,6 +407,7 @@ coefficient mentioned by \citet{ptv_86}.
 
 \section{Configuration files}
 \subsection{Main configuration file}
+\label{sec:mainformat}
 EC-Frame uses the same main configuration file as ECPACK.
 Not all, but some tokena used by ECPACK are also
 used by EC-Frame.
@@ -306,7 +418,9 @@ should be ignored by ECPACK.
 \subsubsection{Shared tokens}
 Valid tokens shared between EC-Frame and ECPACK are (as defined) by the ECPACK user manual are listed in the following table.
 Note changed od additional meanings markes in bold:
-\begin{longtable}[c]{|p{0.20\textwidth}|p{0.70\textwidth}|}
+\setlength\LTleft{0pt}
+\setlength\LTright{0pt}
+\begin{longtable}{@{\extracolsep\fill}|p{0.20\textwidth}|p{0.70\textwidth}|}
   \hline
   {\bf Token} & {\bf meaning} \endhead
   \hline
@@ -369,40 +483,45 @@ Note changed od additional meanings markes in bold:
 
 \subsubsection{Extended tokens}
 Valid tokens introduced by EC-Frame are:
-\begin{longtable}[c]{|p{0.20\textwidth}|p{0.70\textwidth}|}
+\setlength\LTleft{0pt}
+\setlength\LTright{0pt}
+\begin{longtable}{@{\extracolsep\fill}|p{0.20\textwidth}|p{0.70\textwidth}|}
   \hline
   {\bf Token} & {\bf meaning} \endhead
   \hline
-  QCConf& quality-control settings file (see section \ref{sec:qccformat}),
-                 expected in the directory specified by ``Parmdir``\\
+  QCConf& quality-control settings file 
+         (see section \ref{sec:qccformat}),
+         expected in the directory specified by ``Parmdir``\\
   \hline
-  FlagsNamePre& file name for flags and output produced by the preprocessor,
-                 expected in the directory specified by ``Outdir``\\
+  FlagsNamePre& file name for flags and output by the preprocessor,
+         expected in the directory specified by ``Outdir``\\
   \hline
-  FlagsNamePost& file name for flags and output produced by the postprocessor,
-                 expected in the directory specified by ``Outdir``\\
+  FlagsNamePost& file name for flags and output by the postprocessor,
+         expected in the directory specified by ``Outdir``\\
   \hline
   SourceArea& file name for the definition of the area of interest
-                (see \ref{sec:area}),
-                 expected in the directory specified by ``Parmdir``\\
+         (see \ref{sec:area}),
+         expected in the directory specified by ``Parmdir``\\
   \hline
   RawDir& directory containing the raw data in TOA5 format\\
   \hline
   RawFastData& space-separated list containing
-               of the file names of the fast sensor raw data,
-               \textbf{will be overridden by command line arguments}\\
+         of the file names of the fast sensor raw data,
+         \textbf{will be overridden by command line arguments}\\
   \hline
-  RawFastFormat& format description file valid for fast sensor raw data,
-                 expected in the directory specified by ``Parmdir``,
-                 (see section \ref{sec:rawformat})\\
+  RawFastFormat& format description file valid for 
+         fast sensor raw data,
+         expected in the directory specified by ``Parmdir``,
+         (see section \ref{sec:rawformat})\\
   \hline
   RawSlowData& space-separated list containing
-               of the file names of the slow reference raw data,
-               \textbf{will be overridden by command line arguments}\\
+         of the file names of the slow reference raw data,
+         \textbf{will be overridden by command line arguments}\\
   \hline
-  RawSlowFormat& format description file valid for slow reference raw data,
-                 expected in the directory specified by ``Parmdir``,
-                 (see section \ref{sec:rawformat})\\
+  RawSlowFormat& format description file valid for
+         slow reference raw data,
+         expected in the directory specified by ``Parmdir``,
+         (see section \ref{sec:rawformat})\\
   \hline
   Press\_var& name of fast pressure variable in
          TOA5 colmun definition, will be used also for the
@@ -429,73 +548,92 @@ Valid tokens introduced by EC-Frame are:
          (relative humidity should be in Celsius)\\
   \hline
   DateBegin& beginning time of the period to process,
-             format : \verb|yyyy/mm/dd-hh:mm:ss.ss|,
-               \textbf{will be overridden by command line arguments}\\
+         format : \verb|yyyy/mm/dd-hh:mm:ss.ss|,
+         \textbf{will be overridden by command line arguments}\\
   \hline
   DateEnd&   end time of the period to process,
-             format : \verb|yyyy/mm/dd-hh:mm:ss.ss|,
-               \textbf{will be overridden by command line arguments}\\
+         format : \verb|yyyy/mm/dd-hh:mm:ss.ss|,
+         \textbf{will be overridden by command line arguments}\\
   \hline
   AvgInterval& averaging interval in seconds,
-               \textbf{will be overridden by command line arguments}\\
+         \textbf{will be overridden by command line arguments}\\
   \hline
   PreOutFormat& selection of the data format for despiked data used
                 as input for ECPACK, valid selections are:
      \begin{description}
-       \setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
-       \item {\verb|NetCDF|} write NetCDF data, as would \texttt{csi2ncdf}
-       \item {\verb|TOA5|} write TOA5 format, as would a Capbell logger
+       \setlength{\itemsep}{1pt}
+       \setlength{\parskip}{0pt}
+       \setlength{\parsep}{0pt}
+       \item{\verb|NetCDF|} 
+            write NetCDF data, as would
+       \texttt{csi2ncdf}
+       \item{\verb|TOA5|}
+            write TOA5 format, as would a Capbell logger
        \item{(empty)} do not generate output,
-                    just apply (preprocessor) tests
+            just apply (preprocessor) tests
       \end{description}\\
   \hline
   Despiking& select despiking method:
        \begin{description}
-       \setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
+       \setlength{\itemsep}{1pt}
+       \setlength{\parskip}{0pt}
+       \setlength{\parsep}{0pt}
        \item{\verb|spk|} use despiking by \citet{vim_jaot97}
-                          based on standard deviation over a moving window
-       \item{\verb|chr|} use despiking based on point-to-point change rate
-                          as used by \citet{kor_07}
+            based on standard deviation over a moving window
+       \item{\verb|chr|} use despiking 
+            based on value-to-value change rate
+            as used by \citet{kor_07}
        \item{\verb|mad|} use despiking
-                          based on the median absolute deviation (MAD) of each full
-                          record, similar to methods described in
-                          \citet{lek_asaspito85}.
-       \item{(empty)}     do not apply despiking
+            based on the median absolute deviation (MAD)
+            of the full record,
+            see section \ref{sec:mad}.
+       \item{(empty)}    do not apply despiking
       \end{description}\\
   \hline
-  QCdisable& space-sparated list of quality control tests do disable
-             for faster processing, use three-letter codes mentioned in
-             \ref{sec:tests}\\
+  QCdisable& space-sparated list of quality control tests do 
+             disable for faster processing, 
+             use three-letter codes mentioned in
+             \ref{sec:testlist}\\
   \hline
   Qflags& select special was to treat diagnostic words
           (useful if the Campbell-supplied logger prgram is used):
        \begin{description}
-       \setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\setlength{\parsep}{0pt}
-       \item {\verb|noirga|} simulate missing IRGA diag word'
-       \item {\verb|Campbell|} expect CSAT diag to be scrambled by the
-                            Campbell-supplied example program
+       \setlength{\itemsep}{1pt}
+       \setlength{\parskip}{0pt}
+       \setlength{\parsep}{0pt}
+       \item{\verb|noirga|} simulate missing IRGA diag word,
+            based on the difference in IRGA humidity and
+            slow reference
+       \item{\verb|Campbell|} rebuild CSAT diagnostic flag,
+            if it was scrambled by the
+            Campbell-supplied example program
        \end{description}\\
   \hline
   ExcludeSector& definition of one ore more excluded sectors
-                (for example, where the senors are downwind from a tower).
-                This directive has to repeated for each sector.
-                Start and end of each sector should be supplied as
-                space-separated list in degrees from north (0-360).
-                Sectors including north have to be split at 0$^\circ$.\\
+       (for example, where the senors are downwind from a tower).
+       This directive has to repeated for each sector.
+       Start and end of each sector should be supplied as
+       space-separated list in degrees from north (0-360).
+       Sectors including north have to be split at 0$^\circ$.\\
   \hline
   Displacement& aerodynamic displacement height at the instrument site\\
   \hline
   UseTest& space-separated list of tests to be included ind the
-           overall flag for a record. Use the three-letter codes mentioned in
-           section \ref{sec:tests}\\
-         & May be specified for all fluxes or for separately for each flux.
-           To select a flux the first element of the list must contain
-           the three-letter code of the flux (see \ref{sec:tests})\\
+           overall flag for a record. Use the three-letter codes
+           mentioned in section \ref{sec:testlist}\\
+         & May be specified for all fluxes or 
+           separately for each flux.
+           To select a flux the first element of the list 
+           must contain the three-letter code of the flux 
+           (see \ref{sec:general})\\
   \hline
-  UseVal&  space-separated list of input variables to be tested with the
-           tests selected by ''UseTest'' to generate the overall flag for a record.
-           Use the three-letter codes mentioned in  section \ref{sec:tests}\\
-         & May be specified for all fluxes or for separately for each flux.
+  UseVal&  space-separated list of input variables to be tested 
+           with the tests selected by ''UseTest'' 
+           to generate the overall flag for a record.
+           Use the three-letter codes mentioned in  section
+           \ref{sec:tests}\\
+         & May be specified for all fluxes or for separately 
+           for each flux.
            To select a flux the first element of the list must contain
            the three-letter code of the flux (see \ref{sec:tests})\\
   \hline
@@ -509,10 +647,10 @@ It should be noted that if these values are
 changed, the user is not actually applying the
 tests as documented in literature.
 
-\subsubsection{Instrument flags}
+\paragraph{Instrument flags}~\\*[2ex]
 Error flags raised by the instruments usually void usability
 of the data. Values not meeting these criteria are treated as missing.\\
-\begin{center}\begin{tabular}{|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
   \hline
   {\bf Parameter}&{\bf Default} & {\bf Meaning} \\
   \hline
@@ -522,16 +660,16 @@ of the data. Values not meeting these criteria are treated as missing.\\
   \hline
   agclimit&60.   & max. accepted value for LiCor auto gain control \\
   \hline
-\end{tabular}\end{center}
-\subsubsection{Value representing nans in despiked output}
-\begin{center}\begin{tabular}{|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\end{tabular*}
+\paragraph{Value representing nans in despiked output}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
   \hline
   outnan&NaN & produces ``Nan'' in TOA5 and missing value in NetCDF.
                Other values may be selected if needed.\\
   \hline
-\end{tabular}\end{center}
-\subsubsection{1 spikes}
-\begin{center}\begin{tabular}{|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\end{tabular*}
+\paragraph{1 spikes}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
   \hline
   L1&300. & averaging subrecord width in s\\
   \hline
@@ -543,17 +681,17 @@ of the data. Values not meeting these criteria are treated as missing.\\
   \hline
   spcr&0.01 & max. acceptable fraction of values removed as spikes\\
   \hline
-\end{tabular}\end{center}
-\subsubsection{2 amplitude resolution}
-\begin{center}\begin{tabular}{|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\end{tabular*}
+\paragraph{2 amplitude resolution}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
   \hline
   widampres&1000 & averaging subrecord width in data points\\
   \hline
   mxem&0.5 & max. acceptable fraction of empty cells in histogram\\
   \hline
-\end{tabular}\end{center}
-\subsubsection{3 dropouts}
-\begin{center}\begin{tabular}{|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\end{tabular*}
+\paragraph{3 dropouts}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
   \hline
   widdropout&1000 &  averaging subrecord width in data points\\
   \hline
@@ -565,9 +703,9 @@ of the data. Values not meeting these criteria are treated as missing.\\
                  that fall into the same bin outside 10\% to 90\% of
                  the subrecord value range\\
   \hline
-\end{tabular}\end{center}
-\subsubsection{4 absolute limits}
-\begin{center}\begin{tabular}{|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\end{tabular*}
+\paragraph{4 absolute limits}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
   \hline
   limu&30.  & mean wind limit in m\,s$^{-1}$\\
   \hline
@@ -585,9 +723,9 @@ of the data. Values not meeting these criteria are treated as missing.\\
   \hline
   limch&2500.  & upper C02 concentration in ppm \\
   \hline
-\end{tabular}\end{center}
-\subsubsection{5 higher moments}
-\begin{center}\begin{tabular}{|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\end{tabular*}
+\paragraph{5 higher moments}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
   \hline
   maxskew\_1 &1 & skewness threshold for soft flag\\
   \hline
@@ -601,30 +739,30 @@ of the data. Values not meeting these criteria are treated as missing.\\
   \hline
   maxkurt\_2 &8 & upper kurtosis threshold for hard flag\\
   \hline
-\end{tabular}\end{center}
-\subsubsection{6 discontinuities}
-\begin{center}\begin{tabular}{|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\end{tabular*}
+\paragraph{6 discontinuities}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
   \hline
   L1&300. & averaging subrecord width in s\\
   \hline
-\end{tabular}\end{center}
-\subsubsection{7 nonstationarity}
-\begin{center}\begin{tabular}{|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\end{tabular*}
+\paragraph{7 nonstationarity}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
   \hline
   minred&0.9 & min. acceptable reduction of mean wind vector amound
                compared to mean wind speed\\
   \hline
   maxrn&0.5 & max. acceptable mean, cross, and vector wind relative instationarity\\
   \hline
-\end{tabular}\end{center}
-\subsubsection{8 lag correlation}
-\begin{center}\begin{tabular}{|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\end{tabular*}
+\paragraph{8 lag correlation}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
   \hline
   L2&2. & lag search window in s\\
   \hline
-\end{tabular}\end{center}
-\subsubsection{9 change rate spikes}
-\begin{center}\begin{tabular}{|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\end{tabular*}
+\paragraph{9 change rate spikes}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
   \hline
   chr\_u&5.    & max. horizontal wind change in m\,s$^{-1}$ \\
   \hline
@@ -642,50 +780,50 @@ of the data. Values not meeting these criteria are treated as missing.\\
   \hline
   chrcr&0.01 & max. acceptable fraction of values removed as spikes\\
   \hline
-\end{tabular}\end{center}
-\subsubsection{10 mad spikes}
-\begin{center}\begin{tabular}{|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\end{tabular*}
+\paragraph{10 mad spikes}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
   \hline
   madth&5.18 & threshold for spike detection in median absolute deviations (MAD)
                Note: for normal distribution 1.48 MAD correspond to 1 stdev.\\
   \hline
   madcr&0.01 &  max. acceptable fraction of values removed as spikes\\
   \hline
-\end{tabular}\end{center}
-\subsubsection{11 stationariry after Foken \& Wichura}
-\begin{center}\begin{tabular}{|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\end{tabular*}
+\paragraph{11 stationariry after Foken \& Wichura}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
   \hline
   fwsub&6 & number of subrecords\\
   \hline
   fwlimit&0.30 & max. acceptable relative difference between subrecord
                  and full record variances\\
   \hline
-\end{tabular}\end{center}
-\subsubsection{12 stationarity from flux by linear trend}
-\begin{center}\begin{tabular}{|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\end{tabular*}
+\paragraph{12 stationarity from flux by linear trend}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
   \hline
   cotlimit&0.30 & max. acceptable relative difference between
                  covariances with and without detrending\\
   \hline
-\end{tabular}\end{center}
-\subsubsection{13 Higher moments compared to beta distribution}
-\begin{center}\begin{tabular}{|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\end{tabular*}
+\paragraph{13 Higher moments compared to beta distribution}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
   \hline
   bettol&1. & max. tolerated deviation from borderline beta / gamma distribution\\
   \hline
   betdet&1. & apply detrending, 0 = no , 1 = yes \\
   \hline
-\end{tabular}\end{center}
-\subsubsection{14 Stationarity of variance}
-\begin{center}\begin{tabular}{|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\end{tabular*}
+\paragraph{14 Stationarity of variance}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
   \hline
   L1&300. & averaging subrecord width in s\\
   \hline
   vstlim&3. & max. variance change between left and right side of a subrecord\\
   \hline
-\end{tabular}\end{center}
-\subsubsection{15 Surviving values}
-\begin{center}\begin{tabular}{|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\end{tabular*}
+\paragraph{15 Surviving values}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
   \hline
   msurv1&0.99 & min. acceptable fraction of surviving values
                 before raising a soft flag\\
@@ -693,31 +831,30 @@ of the data. Values not meeting these criteria are treated as missing.\\
   msurv2&0.90 & min. acceptable fraction of surviving values
                 before raising a hard flag\\
   \hline
-\end{tabular}\end{center}
-\subsubsection{i. mean vertical wind}
-\begin{center}\begin{tabular}{|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\end{tabular*}
+\paragraph{i. mean vertical wind}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
   \hline
   wlimit&5. & max. acceptable magnitude of mean vertical wind\\
   \hline
-\end{tabular}\end{center}
-\subsubsection{ii. integr. turb. characteristics after Foken \& Wichura}
-\begin{center}\begin{tabular}{|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\end{tabular*}
+\paragraph{ii. integr. turb. characteristics after Foken \& Wichura}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
   \hline
   itclimit&0.3 & max. acceptable relative difference between measured and modeled
                  integr. turb. characteristics (ITC)\\
   \hline
-\end{tabular}\end{center}
-\subsubsection{iii. excluded sector wind direction}
-
+\end{tabular*}
+\paragraph{iii. excluded sector wind direction}~\\*[2ex]
   no configurable parameters (sectors are defined in main configuration file).
-\subsubsection{iv. footprint model after Kormann \& Meixner}
-\begin{center}\begin{tabular}{|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\paragraph{iv. footprint model after Kormann \& Meixner}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
   \hline
   minfoot&0.75 & min. acceptable fraction of footprint in the area of interest\\
   \hline
-\end{tabular}\end{center}
-\subsubsection{iv. exessive error}
-\begin{center}\begin{tabular}{|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\end{tabular*}
+\paragraph{iv. exessive error}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
   \hline
   Herrmin&15. & max. acceptable absolute error in sensible heat flux
                 in W\,m$^{-2}$\\
@@ -739,8 +876,8 @@ of the data. Values not meeting these criteria are treated as missing.\\
   \hline
   terrfac&0.12 & max. acceptable relative error in momentum flux\\
   \hline
-\end{tabular}\end{center}
-\subsubsection{flux-flag dependecies}
+\end{tabular*}
+\paragraph{flux-flag dependecies}~\\*[2ex]
 The values are constructed as binary numbers.
 Test \#1 corresponds to bit \#1 ($2^0$),
 test \#2 corresponds to bit \#2 ($2^1$),
@@ -751,7 +888,7 @@ and roman numbers (postprocessor) given in the titles of this section.
 The input value order is: ux=1, uy=2, uz=3, co2=4, h2o=5, ts=6, pres=7.
 These settings \textbf{will be overridden by the ''UseTest'' and ''UseVal''
 token in then main configuration file}.\\
-\begin{center}\begin{tabular}{|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
   \hline
   usetstt&255 & preprocessor tests used to create overall flag
                 for momentum flux\\
@@ -789,7 +926,7 @@ token in then main configuration file}.\\
   useptsc&4 &  postprocessor tests used to create overall flag
                 for CO2 flux\\
   \hline
-\end{tabular}\end{center}
+\end{tabular*}
 \subsection{Raw data format file}
 \label{sec:rawformat}
 EC-Frame parses format description files used for \verb|csi2ncdf|
