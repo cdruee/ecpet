@@ -2,7 +2,7 @@ c----------------------------------------------------------------------
       module ec_common
 c----------------------------------------------------------------------
 
-      character(len=*), parameter :: version='0.1.119'
+      character(len=*), parameter :: version='0.1.125'
 
 c slow values definitions
       integer,parameter :: spp=1,srh=2,stc=3

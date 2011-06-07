@@ -447,8 +447,14 @@ c
 c adjust paths
 c
       if (len_trim(ppath).eq.0) ppath='.'
-      if (len_trim(ipath).eq.0) ipath='.'
       if (len_trim(opath).eq.0) opath='.'
+      if (len_trim(ipath).eq.0) ipath='.'
+      do ifil=1,nis
+        isname(ifil)=trim(ipath)//'/'//trim(isname(ifil))
+      enddo
+      do ifil=1,nif
+        ifname(ifil)=trim(ipath)//'/'//trim(ifname(ifil))
+      enddo
 c
 c quality check configuartion
 c
@@ -1163,6 +1169,13 @@ c     interpolate gap at the end
               enddo
               irm=irm+ii
       endif
+c     count nan values
+      ii=0
+      do j=1,nbuf
+        if (isna(j)) ii=ii+1
+      enddo
+      qm(ux:uz,qmnan)=real(ii)/real(nbuf)
+      qm(ts,qmnan)   =real(ii)/real(nbuf)
       if (inan.gt.0) print *,'NAN values CSAT :',inan,' removed:',irm
 c     LICOR
       inan=0;irm=0
@@ -1237,7 +1250,8 @@ c     count nan values
       do j=1,nbuf
         if (isna(j)) ii=ii+1
       enddo
-      qm(:,qmnan)=real(ii)/real(nbuf)
+      qm(h2o,qmnan)=real(ii)/real(nbuf)
+      qm(co2,qmnan)=real(ii)/real(nbuf)
       if (inan.gt.0) print *,'NAN values LiCor:',inan,' removed:',irm
 c
 c     Quality checks after Vickers & Mahrt
