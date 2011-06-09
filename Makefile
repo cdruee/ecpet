@@ -1,5 +1,13 @@
+SHELL='/bin/bash'
 
 all: ec_pre.x64 ec_post.x64
+
+windows:
+	if [ ! -d win ]; then mkdir win; fi; \
+  cp Makefile.win win/Makefile; \
+  pushd win; \
+  make; \
+  popd
 
 ec_pre.x64: ec_pre.f ec_common.o ec_nan.o ec_datetime.o ec_qcvm.o ec_qcext.o slatec_routines.o
 	gfortran -fbounds-check -g -O3 \
@@ -16,12 +24,6 @@ ec_post.x64: ec_post.f ec_common.o ec_nan.o ec_datetime.o ec_ecpack.o ec_foot.o 
 	         ec_common.o ec_nan.o ec_datetime.o \
 	         ec_ecpack.o ec_foot.o nswc_routines.o \
 	         ec_post.f -o ec_post.x64
-
-ec_foot_test.x64: ec_foot_test.f ec_common.o ec_nan.o ec_datetime.o ec_ecpack.o nswc_routines.o
-	gfortran -fbounds-check -g -O3 \
-	         ec_common.o ec_nan.o ec_datetime.o \
-	         ec_ecpack.o nswc_routines.o \
-	         ec_foot_test.f -o ec_foot_test.x64
 
 ec_nan.o: ec_nan.f
 	gfortran -c -fbounds-check -g -fno-range-check $<
