@@ -27,7 +27,7 @@
 \maketitle
 \begin{center}
 {\bf\large
-                    Version 0.1.126
+                    Version 0.1.127
 }
 \end{center}
 
@@ -450,6 +450,10 @@ should be ignored by ECPACK.
 \paragraph{Comments:} Lines starting with a double slash
 (\verb|//|) are ignored as comments.
 
+The sequence \verb|//$|, however is ignored by EC-Frame, but not by ECPACK.
+This allows to prevent error messages from ECPACK about unknown
+extended tokens intended for the EC-Frame.
+
 \subsubsection{Shared tokens}
 Valid tokens shared between EC-Frame and ECPACK are (as defined) by the ECPACK user manual are listed in the following table.
 Note changed or additional meanings marked in bold:
@@ -517,6 +521,8 @@ Note changed or additional meanings marked in bold:
 \end{longtable}
 
 \subsubsection{Extended tokens}
+Extended tokens must be hidden from ECPACK by prefixing lines containing
+such tokens with the sequence \verb|//$|.
 Valid tokens introduced by EC-Frame are:
 \setlength\LTleft{0pt}
 \setlength\LTright{0pt}
