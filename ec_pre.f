@@ -103,6 +103,7 @@ c variables
      &          ,invarr(7,2)
      &          ,isidx(mxif)
      &          ,iof,icol
+     &          ,iprf
      &          ,L1,L2
      &          ,maxcons
      &          ,narg
@@ -115,7 +116,7 @@ c variables
      &          ,nodat
      &          ,spco
      &          ,status
-     &          ,varid(10)
+     &          ,varid(12)
      &          ,widampres,widdropout,wid
       real ::    ec(nval,mxrec)
      &          ,agc,agclimit
@@ -220,6 +221,13 @@ c
 c read line
         read (*,'(a)',iostat=iostat) line
         if (iostat.ne.0) exit
+c strip pre/postprocessor prefix
+        iprf=index(line,'//$')
+        if (iprf.gt.1) then 
+          line(iprf:len_trim(line)-3)=line(iprf+3:len_trim(line))//'   '
+        else if (iprf.eq.1) then 
+          line=line(4:len_trim(line))//'   '
+        endif
 c strip comments
         if (index(line,'//').gt.1) then 
           line=line(1:index(line,'//')-1)
@@ -817,6 +825,16 @@ c             ! assign attribute values
      &                             ,"units",varunit(icol))
                 if (status.ne.NF90_NOERR) call handle_err(status)
               enddo
+              if (col_f(diag_csat).gt.0) then
+                status=nf90_def_var(ncid,varnamf(diag_csat),NF90_FLOAT
+     &                             ,dimid,varid(11))
+                if (status.ne.NF90_NOERR) call handle_err(status)
+              endif
+              if (col_f(diag_irga).gt.0) then
+                status=nf90_def_var(ncid,varnamf(diag_irga),NF90_FLOAT
+     &                             ,dimid,varid(12))
+                if (status.ne.NF90_NOERR) call handle_err(status)
+              endif
               status=nf90_def_var(ncid,"clock",NF90_DOUBLE
      &                             ,dimid,clid)
               if (status.ne.NF90_NOERR) call handle_err(status)
@@ -860,6 +878,20 @@ c           ! provide new variable values
      &           ,count=spread(nbuf,1,1))
               if (status.ne.NF90_NOERR) call handle_err(status)
             enddo
+            if (col_f(diag_csat).gt.0) then
+              status=nf90_put_var(ncid, varid(11)
+     &           ,float(csat(1:nbuf))
+     &           ,start=spread(nodat,1,1)
+     &           ,count=spread(nbuf,1,1))
+                if (status.ne.NF90_NOERR) call handle_err(status)
+            endif
+            if (col_f(diag_irga).gt.0) then
+              status=nf90_put_var(ncid, varid(12)
+     &           ,float(irga(1:nbuf))
+     &           ,start=spread(nodat,1,1)
+     &           ,count=spread(nbuf,1,1))
+              if (status.ne.NF90_NOERR) call handle_err(status)
+            endif
 c           ! close: save new netCDF dataset
             status=nf90_close(ncid)
             if (status.ne.NF90_NOERR) call handle_err(status)
@@ -920,7 +952,7 @@ c use existing output file
 c write slow data to interval file and flags to flags file
 !            write (oftmp,'(a,''_'',i4.4,''_'',i2.2,''_''i2.2,'//
 !      &            '''_0000'')') trim(ofini),(invarr(j,1),j=1,3)
-           oftmp=ofname(iof)
+!            oftmp=ofname(iof)
            write (22,
      &       '(2(i3.3,x,i2.2,x,i2.2,x)'//
      &       ',f10.8,x,f8.2,x,a,x,a)')
@@ -1744,6 +1776,8 @@ c if found use file else use defaults
         print *,'using fast data conf file ',trim(fccfile)
         do while (iostat.eq.0)
           read (28,'(a)',iostat=iostat) iline
+c ignore empty lines
+          if (iline.eq."".or.iostat.lt.0) cycle
 c remove double spaces
           do while (index(trim(iline),'  ').gt.0)
             iline(index(trim(iline),'  '):len_trim(iline))
@@ -1781,7 +1815,7 @@ c remove quotes
      &        =vu(index(trim(vu),'"')+1:len_trim(vu))//' '
           enddo
 c find columns
-          do ii=1,8
+          do ii=1,9
             if (trim(vn).eq.trim(varnamf(ii))) then
               col_f(ii)=vc-3  ! for compatibilty with csi2ncdf !!
               print *,col_f(ii),' -> ',trim(varnamf(ii))

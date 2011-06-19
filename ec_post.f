@@ -57,6 +57,7 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
      &          ,idir(2)
      &          ,iflx,itst,ipts,iq2,ival
      &          ,iostat
+     &          ,iprf
      &          ,itmp
      &          ,it,iv
      &          ,inttime(2,3,mxrec)
@@ -163,6 +164,13 @@ c
 c read line
         read (*,'(a)',iostat=iostat) line
         if (iostat.ne.0) exit
+c strip pre/postprocessor prefix
+        iprf=index(line,'//$')
+        if (iprf.gt.1) then 
+          line(iprf:len_trim(line)-3)=line(iprf+3:len_trim(line))//'   '
+        else if (iprf.eq.1) then 
+          line=line(4:len_trim(line))//'   '
+        endif
 c strip comments
         if (index(line,'//').gt.1) then 
           line=line(1:index(line,'//')-1)
