@@ -674,12 +674,12 @@ c do quick subwindow variances with nan removal
           endif
         endif
         if (ln.gt.2) then
-          varl=real(sqrt(lx2/dble(ln-1)-(lx**2)/(dble(ln)*dble(ln-1))))
+          varl=real(lx2/dble(ln-1)-(lx**2)/(dble(ln)*dble(ln-1)))
         else
           varl=nan
         endif
         if (rn.gt.2) then
-          varr=real(sqrt(rx2/dble(rn-1)-(rx**2)/(dble(rn)*dble(rn-1))))
+          varr=real(rx2/dble(rn-1)-(rx**2)/(dble(rn)*dble(rn-1)))
         else
           varr=nan
         endif
