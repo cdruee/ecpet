@@ -38,38 +38,6 @@ c general array sizes
       integer,parameter :: mxif=512
       integer,parameter :: mxint=20000
       integer,parameter :: mxf=128
-! pushed to ec_common
-! c slow values definitions
-!       integer,parameter :: spp=1,srh=2,stc=3
-! c turbulence values definitions
-!       integer,parameter :: nval=7
-!       integer,parameter ::
-!      &           ux=1,uy=2,uz=3,co2=4,h2o=5,ts=6,pres=7,
-!      &           diag_csat=8,diag_irga=9
-!       character(len=3),parameter::
-!      &  val(nval)=(/'ux_','uy_','uz_','co2','h2o','ts_','prs'/)
-!       integer,parameter::
-!      &           spk=1 ,res=2 ,drp=3 ,lim=4 ,mom=5 ,dis=6 ,nst=7 ,lag=8
-!      &          ,chr=9 ,mad=10,fws=11,cot=12,bet=13,vst=14,srv=15
-! c tests definitions
-!       integer,parameter :: ntst=15
-!       character(len=3),parameter::
-!      &  tst(ntst)=(/'spk','res','drp','lim','mom','dis','nst','lag'
-!      &             ,'chr','mad','fws','cot','bet','vst','srv'/)
-! c quality measures definitions
-!       integer,parameter :: nqm=25
-!       integer,parameter::
-!      &           qmnan=1,qmspk=2,qmebi=3,qmcon=4,qmskw=5,qmkrt=6
-!      &          ,qmtrs=7,qmvrn=8,qmred=9,qmrnu=10,qmrnv=11
-!      &          ,qmrns=12,qmlag=13,qmcsp=14,qmrat=15,qmmsp=16,qmfwd=17
-!      &          ,qmtrd=18,qmbdv=19,qmbpp=20,qmbpq=21,qmbpi=22,qmbpx=23
-!      &          ,qmvst=24,qmsrv=25
-!       character(len=5),parameter::
-!      &  qmn(nqm)=(/'qmnan','qmspk','qmebi','qmcon','qmskw','qmkrt'
-!      &          ,'qmtrs','qmvrn','qmred','qmrnu','qmrnv'
-!      &          ,'qmrns','qmlag','qmcsp','qmrat','qmmsp','qmfwd'
-!      &          ,'qmtrd','qmbdv','qmbpp','qmbpq','qmbpi','qmbpx'
-!      &          ,'qmvst','qmsrv'/)
 
 c variables
       double precision :: clock(mxrec)
@@ -104,7 +72,7 @@ c variables
      &          ,isidx(mxif)
      &          ,iof,icol
      &          ,iprf
-     &          ,L1,L2
+     &          ,L1,L2,Lf
      &          ,maxcons
      &          ,narg
      &          ,ncid
@@ -145,6 +113,7 @@ c variables
      &          ,tmpec(mxrec)
      &          ,value
      &          ,vstlim
+     &          ,fturbmin
       logical    bad_remove
      &          ,bad_interpol
      &          ,camp_ex_flags
@@ -1479,7 +1448,18 @@ c     14. Stationarity of variance
         flag(:,vst)=0
         qm(:,qmvst)=nan
       endif
-c     15. Fraction of surviving data
+c     15. turbulent fraction
+      if (.not.disable(ftu)) then
+        wid=real(Lf)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
+        do v=4,6
+          call qcfturb (ec(uz,:),ec(v,:),mxrec,nbuf,wid,fturbmin
+     &                ,qm(v,qmftu),flag(v,ftu))
+        enddo
+      else
+        flag(:,ftu)=0
+        qm(:,qmftu)=nan
+      endif
+c     16. Fraction of surviving data
       if (.not.disable(srv)) then
         do v=1,6
           surv=real(nbuf-count(ch(v,1:nbuf)))/real(nbuf)
@@ -1610,7 +1590,10 @@ c 13 Higher moments compared to beta distribution
       betdet=1.
 c 14 Stationarity of variance
       vstlim=3.
-c 15 Surving values
+c 15 Turbulent fraction
+      Lf=75
+      fturbmin=0.70
+c 16 Surving values
       msurv1=0.99
       msurv2=0.90
 c value representing nans in despiked output
@@ -1740,7 +1723,12 @@ c 13 Higher moments compared to beta distribution
 c 14 Stationarity of variance
               case ('vstlim')
                 vstlim=value
-c 15 Surving values
+c 16 Surving values
+              case ('Lf')
+                Lf=value
+              case ('fturbmin')
+                fturbmin=value
+c 16 Surving values
               case ('msurv1')
                 msurv1=value
               case ('msurv2')

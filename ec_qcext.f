@@ -704,5 +704,93 @@ c        print *,'max. variance change:',varmax
       end subroutine
 
 c----------------------------------------------------------------------
+
+      subroutine qcfturb (dat1,dat2,mxn,n,l,ftmin,fturb,flag)
+
+c----------------------------------------------------------------------
+c     Stationarity Test after Forken & Wichura 1996:
+c     in : DAT1 series (w)    : real (mxn)
+c          DAT2 series (T,q,) : real (mxn)
+c          MXN array dim.     : int
+c          Number of data     : int
+c          subwindow Length   : real
+c          F_Turb min. acceptd: real
+c     out: F_TURB             : real
+c          qualtiy FLAG       : int
+c----------------------------------------------------------------------
+
+      implicit none
+      integer :: mxn,n,l
+      real    :: dat1(mxn),dat2(mxn),ftmin,fturb
+      integer :: flag
+
+      integer :: il(n),ir(n),nv(n)
+     &          ,i,j,nsub,need,in
+      real    :: x(n),y(n),xy(n)
+     &          ,covi(n),cova(n)
+     &          ,covsum,cumsum,ft,flrat
+      logical :: ok(n),free(n)
+
+!       print *,'qcfturb'
+c fraction of total flux used as threshold
+      flrat=0.90
+c determine the subrecords
+      nsub=n/l
+      do i=1,nsub
+        il(i)=1+(i-1)*l
+        ir(i)=i*l
+      enddo
+c find the not-nan values
+      where (.not.isnan(dat1(1:n)).and..not.isnan(dat2(1:n)))
+        ok=.true.
+      elsewhere
+        ok=.false.
+      endwhere
+c caculate subrecord variances and their sum
+      x=0.
+      y=0.
+      xy=0.
+      nv=0
+      covi=0.
+      cova=0.
+      free=.false.
+      do i=1,nsub
+        do j=il(i),ir(i)
+          if (ok(j)) then
+            x(i) =x(i) +dat1(j)
+            y(i) =y(i) +dat2(j)
+            xy(i)=xy(i)+dat1(j)*dat2(j)
+            nv(i)=nv(i)+1
+          endif
+        enddo
+        covi(i)=1./real(nv(i)-1)*(xy(i)-(x(i)*y(i))/real(nv(i)))
+        cova(i)=abs(covi(i))
+        free(i)=.true.
+      enddo
+      covsum=sum(covi,free)
+c sum subrecord covariances, statring with the largest amounts
+c and remember when 90% of full-record value are reached
+      need=1
+      cumsum=0
+      do i=1,nsub
+        in=maxloc(cova,1,free)
+        in=i
+        free(in)=.false.
+        cumsum=cumsum+covi(in)
+        if (cumsum/covsum.lt.flrat) then
+          need=i
+        endif
+!         print *,i,cumsum/covsum,need
+      enddo
+      ft=real(need)/real(nsub)
+      fturb=min(1.0,ft/flrat)
+c flag if too large differnces
+      if (fturb.lt.ftmin) then
+        flag = 2
+        print *,'qcfturb: turbulence too intermittent :',100.*fturb,'%'
+      endif
+      end subroutine
+
+c----------------------------------------------------------------------
       end module ec_qcext
 c**********************************************************************

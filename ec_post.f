@@ -989,9 +989,9 @@ c iv. exessive error
       terrfac=0.12
 c flux-flag dependecies
 c     &           spk=1 ,res=2 ,drp=3 ,lim=4 ,mom=5 ,dis=6 ,nst=7 ,lag=8
-c     &          ,chr=9 ,mad=10,fws=11,cot=12,bet=13,vst=14,srv=15
+c     &          ,chr=9 ,mad=10,fws=11,cot=12,bet=13,vst=14,ftu=15,srv=16
       deftst=(/.true.,.true.,.true.,.true.,.true.,.true.,.true.,.true.,
-     &       .false.,.false.,.false.,.false.,.false.,.false.,.false./)
+     &.false.,.false.,.false.,.false.,.false.,.false.,.false.,.false./)
       tmptst(flt,:)=deftst(:)
       tmptst(flh,:)=deftst(:)
       tmptst(fle,:)=deftst(:)

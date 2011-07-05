@@ -15,26 +15,26 @@ c turbulence values definitions
      &  val(nval)=(/'ux_','uy_','uz_','co2','h2o','ts_','prs'/)
 c prepropresscor tests definitions
       integer,parameter::
-     &           spk=1 ,res=2 ,drp=3 ,lim=4 ,mom=5 ,dis=6 ,nst=7 ,lag=8
-     &          ,chr=9 ,mad=10,fws=11,cot=12,bet=13,vst=14,srv=15
-      integer,parameter :: ntst=15
+     &          spk=1 ,res=2 ,drp=3 ,lim=4 ,mom=5 ,dis=6 ,nst=7 ,lag=8
+     &         ,chr=9 ,mad=10,fws=11,cot=12,bet=13,vst=14,ftu=15,srv=16
+      integer,parameter :: ntst=16
       character(len=3),parameter::
      &  tst(ntst)=(/'spk','res','drp','lim','mom','dis','nst','lag'
-     &             ,'chr','mad','fws','cot','bet','vst','srv'/)
+     &             ,'chr','mad','fws','cot','bet','vst','ftu','srv'/)
 c quality measures definitions
-      integer,parameter :: nqm=25
+      integer,parameter :: nqm=26
       integer,parameter::
      &           qmnan=1,qmspk=2,qmebi=3,qmcon=4,qmskw=5,qmkrt=6
      &          ,qmtrs=7,qmvrn=8,qmred=9,qmrnu=10,qmrnv=11
      &          ,qmrns=12,qmlag=13,qmcsp=14,qmrat=15,qmmsp=16,qmfwd=17
      &          ,qmtrd=18,qmbdv=19,qmbpp=20,qmbpq=21,qmbpi=22,qmbpx=23
-     &          ,qmvst=24,qmsrv=25
+     &          ,qmvst=24,qmftu=25,qmsrv=26
       character(len=5),parameter::
      &  qmn(nqm)=(/'qmnan','qmspk','qmebi','qmcon','qmskw','qmkrt'
      &          ,'qmtrs','qmvrn','qmred','qmrnu','qmrnv'
      &          ,'qmrns','qmlag','qmcsp','qmrat','qmmsp','qmfwd'
      &          ,'qmtrd','qmbdv','qmbpp','qmbpq','qmbpi','qmbpx'
-     &          ,'qmvst','qmsrv'/)
+     &          ,'qmvst','qmftu','qmsrv'/)
 
 c postprocessor tests definitions
       integer,parameter ::
