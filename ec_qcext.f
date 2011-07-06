@@ -705,7 +705,7 @@ c        print *,'max. variance change:',varmax
 
 c----------------------------------------------------------------------
 
-      subroutine qcfturb (dat1,dat2,mxn,n,l,ftmin,fturb,flag)
+      subroutine qcfturb (dat1,dat2,mxn,n,l,ftmin1,ftmin2,fturb,flag)
 
 c----------------------------------------------------------------------
 c     Stationarity Test after Forken & Wichura 1996:
@@ -714,14 +714,15 @@ c          DAT2 series (T,q,) : real (mxn)
 c          MXN array dim.     : int
 c          Number of data     : int
 c          subwindow Length   : real
-c          F_Turb min. acceptd: real
+c          F_Turb min. soft fl: real
+c          F_Turb min. hard fl: real
 c     out: F_TURB             : real
 c          qualtiy FLAG       : int
 c----------------------------------------------------------------------
 
       implicit none
       integer :: mxn,n,l
-      real    :: dat1(mxn),dat2(mxn),ftmin,fturb
+      real    :: dat1(mxn),dat2(mxn),ftmin1,ftmin2,fturb
       integer :: flag
 
       integer :: il(n),ir(n),nv(n)
@@ -785,7 +786,10 @@ c and remember when 90% of full-record value are reached
       ft=real(need)/real(nsub)
       fturb=min(1.0,ft/flrat)
 c flag if too large differnces
-      if (fturb.lt.ftmin) then
+      if (fturb.lt.ftmin1) then
+        flag = 1
+      endif
+      if (fturb.lt.ftmin2) then
         flag = 2
         print *,'qcfturb: turbulence too intermittent :',100.*fturb,'%'
       endif

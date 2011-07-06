@@ -113,7 +113,7 @@ c variables
      &          ,tmpec(mxrec)
      &          ,value
      &          ,vstlim
-     &          ,fturbmin
+     &          ,ftmin1,ftmin2
       logical    bad_remove
      &          ,bad_interpol
      &          ,camp_ex_flags
@@ -1452,7 +1452,8 @@ c     15. turbulent fraction
       if (.not.disable(ftu)) then
         wid=real(Lf)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
         do v=4,6
-          call qcfturb (ec(uz,:),ec(v,:),mxrec,nbuf,wid,fturbmin
+          call qcfturb (ec(uz,:),ec(v,:),mxrec,nbuf,wid
+     &                ,ftmin1,ftmin2
      &                ,qm(v,qmftu),flag(v,ftu))
         enddo
       else
@@ -1592,7 +1593,8 @@ c 14 Stationarity of variance
       vstlim=3.
 c 15 Turbulent fraction
       Lf=75
-      fturbmin=0.70
+      ftmin1=0.70
+      ftmin2=0.50
 c 16 Surving values
       msurv1=0.99
       msurv2=0.90
@@ -1726,8 +1728,10 @@ c 14 Stationarity of variance
 c 16 Surving values
               case ('Lf')
                 Lf=value
-              case ('fturbmin')
-                fturbmin=value
+              case ('ftmin1')
+                ftmin1=value
+              case ('ftmin2')
+                ftmin2=value
 c 16 Surving values
               case ('msurv1')
                 msurv1=value
