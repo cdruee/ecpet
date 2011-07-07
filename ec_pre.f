@@ -162,8 +162,8 @@ c
       data timeunit /'-','-','-','-'/
 
 c          "yyyy/mm/dd-hh:mm:ss.ss"
-      dati="1970/01/01"
-      datf="1970/01/01"
+      dati='1970/01/01'
+      datf='1970/01/01'
       avi=1800
       ipath=''
       opath='tmp'
@@ -693,11 +693,11 @@ c     initialize
       invarr(:,2)=time2arr(invtime(2))
       ofidx=0 ! current open file
       nbuf=0 ! buffer counter
-      ofname=""
-      open(22,file=trim(ppath)//'/'//trim(intname),status="replace")
+      ofname=''
+      open(22,file=trim(ppath)//'/'//trim(intname),status='replace')
       write (22,'(999(x,a))') 'doy1 h1 m1 doy2 h2 m2',
      &                 'q p_pa ncfile imedfile'
-      open(23,file=trim(opath)//'/'//trim(flgname),status="replace")
+      open(23,file=trim(opath)//'/'//trim(flgname),status='replace')
       write (23,'(999(x,a))') 'doy1 h1 m1 doy2 h2 m2',
      &                 ((val(iv)//'_'//tst(it),iv=1,nval),it=1,ntst),
      &                 ((val(iv)//'_'//qmn(it),iv=1,nval),it=1,nqm)
@@ -739,7 +739,7 @@ c          replace nan by special value, if wanted
                  if (isnan(ec(icol,j))) ec(icol,j)=outnan
                enddo
              enddo
-             print *,"nan replaced by ",outnan
+             print *,'nan replaced by ',outnan
            endif
 c          look at the clock
            print *,'done processing at ',Ctime(int(time8()))
@@ -783,7 +783,7 @@ c             ! assign attribute values
      &                             ,dimid,varid(icol))
                 if (status.ne.NF90_NOERR) call handle_err(status)
                 status=nf90_put_att(ncid, varid(icol)
-     &                             ,"units",timeunit(icol))
+     &                             ,'units',timeunit(icol))
                 if (status.ne.NF90_NOERR) call handle_err(status)
               enddo
               do icol=1,6
@@ -791,7 +791,7 @@ c             ! assign attribute values
      &                             ,dimid,varid(icol+4))
                 if (status.ne.NF90_NOERR) call handle_err(status)
                 status=nf90_put_att(ncid, varid(icol+4)
-     &                             ,"units",varunit(icol))
+     &                             ,'units',varunit(icol))
                 if (status.ne.NF90_NOERR) call handle_err(status)
               enddo
               if (col_f(diag_csat).gt.0) then
@@ -804,7 +804,7 @@ c             ! assign attribute values
      &                             ,dimid,varid(12))
                 if (status.ne.NF90_NOERR) call handle_err(status)
               endif
-              status=nf90_def_var(ncid,"clock",NF90_DOUBLE
+              status=nf90_def_var(ncid,'clock',NF90_DOUBLE
      &                             ,dimid,clid)
               if (status.ne.NF90_NOERR) call handle_err(status)
 c             ! end definitions: leave define mode
@@ -888,7 +888,7 @@ c use existing output file
      &               ,position='append')
             endif
             do j=1,nbuf
-              outstr=","
+              outstr=','
               ptr=len_trim(outstr)+1
               write (outstr(ptr:len(outstr)),*) irec(j)
               do icol=1,7
@@ -999,6 +999,7 @@ c recognize values and NAN
 !             print *,i2,line(1:i2)
             if (i2.lt.1
      &         .or.index(line(1:i2),'*').ne.0
+     &         .or.index(line(1:i2),'INF').ne.0
      &         .or.index(line(1:i2),'NAN').ne.0) then
               value=nan
             else
@@ -1519,7 +1520,7 @@ c----------------------------------------------------------------------
         integer, intent ( in) :: status
         if(status /= nf90_noerr) then
           print *, trim(nf90_strerror(status))
-          stop "Stopped"
+          stop 'Stopped'
         end if
       end subroutine handle_err
 c----------------------------------------------------------------------
@@ -1769,7 +1770,7 @@ c if found use file else use defaults
         do while (iostat.eq.0)
           read (28,'(a)',iostat=iostat) iline
 c ignore empty lines
-          if (iline.eq."".or.iostat.lt.0) cycle
+          if (iline.eq.''.or.iostat.lt.0) cycle
 c remove double spaces
           do while (index(trim(iline),'  ').gt.0)
             iline(index(trim(iline),'  '):len_trim(iline))

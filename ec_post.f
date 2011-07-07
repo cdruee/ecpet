@@ -439,6 +439,16 @@ c old format          dMeanW           #CO2
           read(24,'(a)',iostat=iostat) line
           if (iostat.eq.0) then
             nd=nd+1
+c change strange error codes to "NAN"
+            do while (index(line,'-1.#IND0').gt.0)
+              i=index(line,'-1.#IND0')
+              write (line(i:i+7),'(a8)') '     NaN'
+            enddo
+            do while (index(line,' 1.#QNAN').gt.0)
+              i=index(line,' 1.#QNAN')
+              write (line(i:i+7),'(a8)') '     NaN'
+            enddo
+c change "NAN" to NAN value
             do while (index(line,'            NaN').gt.0)
               i=index(line,'            NaN')
               write (line(i:i+14),'(g15.5)') DUMMY
