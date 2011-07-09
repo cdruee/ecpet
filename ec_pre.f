@@ -146,6 +146,20 @@ c
       write (*,*) '(c) 2011 '//
      &            'Clemens Druee, Umweltmeteorologie, Uni Trier'
       write (*,*)
+      narg=iargc()
+      if (narg.eq.0) then
+        write (*,*) 'usage: ec_pre '//
+     &              '[-b <begin processing timestamp>] '//
+     &              '[-e <end processing timestamp>] '//
+     &              '[-a <averaging interval>] '//
+     &              '[-o <output directory>] '//
+     &              '[-s <slow data input files> ]'//
+     &              '[-f <fast data input files> ]'//
+     &              ' < <ec-pack main config file>'
+        write (*,*) 'command line arguments override settings in '//
+     &              'ec-pack main config file'
+        write (*,*) 'timestamp format: yyyy/mm/dd-hh:mm:ss.ss'
+      endif
 c     look at the clock
       print *,'started at ',Ctime(int(time8()))
 c
@@ -354,7 +368,6 @@ c extensions
 c
 c read command line arguments
 c
-      narg=iargc()
       if (narg.gt.0) then
         nif=0
         nis=0
@@ -389,19 +402,6 @@ c
            isname(nis)=trim(line)
          endif
         enddo
-      else
-        write (*,*) 'usage: ec_pre '//
-     &              '[-b <begin processing timestamp>] '//
-     &              '[-e <end processing timestamp>] '//
-     &              '[-a <averaging interval>] '//
-     &              '[-o <output directory>] '//
-     &              '[-s <slow data input files> ]'//
-     &              '[-f <fast data input files> ]'//
-     &              ' < <ec-pack main config file>'
-        write (*,*) 'command line arguments override settings in '//
-     &              'ec-pack main config file'
-        write (*,*) 'timestamp format: yyyy/mm/dd-hh:mm:ss.ss'
-        stop
       endif
 c
 c convert time strings and ajust to even interval boundaries
@@ -416,6 +416,10 @@ c
       timf=timf-mod(timf,avi*1000)
       if (timi.eq.timf) then
         write (*,*) 'processing data from (auto-detect interval)'
+      else if (timi.gt.timf) then
+        write (*,*) 'ERROR: begining time (',timestr(timi),
+     &            ') is after ending time (',timestr(timf),')'
+        stop
       else
         write (*,*) 'processing data from ',timestr(timi),
      &              ' to ',timestr(timf)

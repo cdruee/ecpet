@@ -432,7 +432,7 @@ c flag if too many spikes
       diff = (cov(2)-cov(1))/cov(2)
 !       print *,diff,cov(1),cov(2)
       flag = 0
-      if (diff.gt.mxdiff) then
+      if (abs(diff).gt.mxdiff) then
         flag = 2
         print *,'qccotrend: difference too large :',100.*diff,'%'
       endif
