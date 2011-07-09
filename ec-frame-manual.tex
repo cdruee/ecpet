@@ -27,7 +27,7 @@
 \maketitle
 \begin{center}
 {\bf\large
-                    Version 0.1.130
+                    Version 0.1.135
 }
 \end{center}
 
@@ -165,7 +165,10 @@ The tests implemented in the preprocessor are:
         rejects records where variance are instationary,
         see section \ref{sec:vst}.\\
   \hline
-  15& srv& surviving values &
+  15& ftu& fraction of turbulence &
+        rejects records, where turbulence is intermittent.\\
+  \hline
+  16& srv& surviving values &
         rejects records, where too few data survive
         depsiking, check of limits and check of instrument flags,
         under development.\\
@@ -283,6 +286,22 @@ Similar to ''dis'', the variance for both halves of
 a 1000-point window mowing in 500-point steps is calculated.
 A record is flagged, if both variances differ by more
 than a factor \verb|vstlim| anywhere in the record.
+
+\subsubsection{Fraction of turbulence}
+\label{sec:ftu}
+Although intermittence is does not change fluc calculation
+in principle, it leads to erroneaous results in spectral
+corrections \cite{mal_aafm02} and it is able to
+render the lag correlation test or covarianze maximization
+useless, due to indifferent autocorrelation.
+
+This test calulates covariances for windows of lenght
+\verb|Lf| seconds and soerts the values with descending
+magnitude. The number of subrecords which accumulatively
+account for 90\% of the full record covariance,
+divided by the number of subrecords is the tubulent fraction.
+This value is scaled by 1/0.9 and limited to 1.0, in order to
+span the value range zero to unity.
 
 \subsubsection{Surviving values}
 \label{sec:srv}
@@ -868,7 +887,19 @@ of the data. Values not meeting these criteria are treated as missing.\\
   vstlim&3. & max. variance change between left and right side of a subrecord\\
   \hline
 \end{tabular*}
-\paragraph{15 Surviving values}~\\*[2ex]
+\paragraph{15 Fraction of turbulence}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+  \hline
+  Lf    &75   & seconds subwindow length\\
+  \hline
+  ftmin1&0.7  & min. acceptable fraction
+                before raising a soft flag\\
+  \hline
+  ftmin2&0.5  & min. acceptable fraction
+                before raising a hard flag\\
+  \hline
+\end{tabular*}
+\paragraph{16 Surviving values}~\\*[2ex]
 \begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
   \hline
   msurv1&0.99 & min. acceptable fraction of surviving values
@@ -1173,6 +1204,9 @@ The quality measures output are:
  \item{\verb|qmvst|}
    maximum coherent variance change value
    (produced by \verb|vst|)
+ \item{\verb|qmftu|}
+   turbulent fraction
+   (produced by \verb|ftu|)
  \item{\verb|qmsrv|}
    fraction of values \emph{not} removed
    as spikes, due to instrument flags,
