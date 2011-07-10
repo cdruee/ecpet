@@ -1,4 +1,4 @@
-! c**********************************************************************
+! ! c**********************************************************************
       program ec_post
 c
 c TODO List
@@ -101,7 +101,6 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
      &          ,T_st
      &          ,tauerr
      &          ,tauerrthr,terrmin,terrfac
-     &          ,valtmp(2)
      &          ,wlimit
      &          ,z_m
      &          ,xp(mxp),yp(mxp)
@@ -113,6 +112,7 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
      &         ,useval(nflx,nval)
      &         ,usepts(nflx,npts)
 
+      character(len=10):: valtmp(2)
       character(len=22):: dati,datf,datstr
       character(len=32):: token
       character(len=256):: fmt
@@ -368,13 +368,29 @@ c
           read (22,'(a)',iostat=iostat) line
           if (iostat.eq.0) then
             ni=ni+1
+            print *,trim(line)
             read (line,
      &         '(2(i3.3,x,i2.2,x,i2.2,x)'//
-     &         ',f10.8,x,f8.2,x,a,x,a)')
+     &         ',a10,x,a8,x,a,x,a)')
+!     &         ',f10.8,x,f8.2,x,a,x,a)')
      &         (inttime(1,i,ni),i=1,3),
      &         (inttime(2,i,ni),i=1,3),
      &         (valtmp(i),i=1,2)
-            pp(ni)=valtmp(2)     ! in Pa
+c try reading
+            read(valtmp(2),*,iostat=i) pp(ni) ! in Pa
+c set to nan value, if read failed
+            if (i.ne.0.or.isnan(pp(ni))) then
+              if (ni.gt.1) then
+                if (.not.isnan(pp(ni-1))) then
+                  pp(ni)=pp(ni-1)
+                else
+                  pp(ni)=nan
+                endif
+              else
+                pp(ni)=pnull
+              endif
+            endif
+            print *,pp(ni)
           endif
         enddo
         write (*,*) 'read ',ni,' intervals from '//trim(filnam)
