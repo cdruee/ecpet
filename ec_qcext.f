@@ -106,7 +106,7 @@ c flag if too many spikes
 
 c----------------------------------------------------------------------
 
-      subroutine qcmadspike (data,mxn,n,limit,mxfrac,frac,flag)
+      subroutine qcmadspike (data,mxn,n,der,limit,mxfrac,frac,flag)
 
 c----------------------------------------------------------------------
 c     Spike detection based on MAD (median absolute deviation)
@@ -115,6 +115,7 @@ c       returns despiked data
 c     in/out : DATA series        : real (mxn)
 c     in : MXN array dim.         : int
 c          Number of data         : int
+c          DERivative to apply    : int
 c          LIMIT (max mad)        : real
 c          MaX FRACtion of spikes : real
 c     out: FRACtion of spikes     : real
@@ -123,88 +124,72 @@ c----------------------------------------------------------------------
       implicit none
       integer :: mxn,n
       real    :: data(mxn),limit,mxfrac,frac
-      integer :: flag
+      integer :: der,flag
 
-      real    :: diff(n),dat(n)
+      real    :: values(mxn),diff(n),dat(n)
       integer :: sv,sd
       logical :: srt(n),ok(n),spike(n)
       real    :: median,mad,lv
       integer :: i,ii,nval,li,nspike,nremoved,err,order(n)
 
 !       print *,'qcmadspike'
-
-! pure fortran but slow
-! c find the not-nan values
-!       where (isnan(data(1:n)))
-!         ok=.false.
-!       elsewhere
-!         ok=.true.
-!       endwhere
-!       nval=count(ok)
-! c sort each non-nan value
-!       srt=ok
-!       do i=1,nval/2
-!         sv=minloc(data(1:n),1,srt)
-! !         print *,i,sv(i)
-!         srt(sv)=.false.
-!       enddo
-! c     median and differences
-!       median=data(sv)
-!       do i=1,n
-!         if (ok(i)) then
-!           diff(i)=abs(data(i)-median)
-!         else
-!           diff(i)=nan
-!         endif
-!       enddo
-! c sort each not-nan difference
-!       srt=ok
-!       do i=1,nval/2
-!         sd=minloc(diff,1,srt)
-!         srt(sd)=.false.
-!       enddo
-! c median absolute deviation
-!       mad=diff(sd)
-! using numerical recipes quicksort
-! c find the not-nan values
-!       nval=0
-!       do i=1,n
-!         if (isnan(data(i))) then
-!           ok(i)=.false.
-!         else
-!           nval=nval+1
-!           dat(nval)=data(i)
-!           ok(i)=.true.
-!         endif
-!       enddo
-!       if (nval.le.2) then
-! !         print *,'qcmadspike: WARNING no data good'
-!         flag=0
-!         frac=0.
-!         return
-!       endif
-! c sort each non-nan value
-!       call sort(dat(1:nval))
-! c     median = n odd -> center value
-! c             n even -> mean of two most central values
-!       median=(dat((nval+1)/2)+dat(nval/2))/2.
-!       diff=abs(dat-median)
-!       call sort(diff(1:nval))
-!       mad=(diff((nval+1)/2)+diff(nval/2))/2.
 ! using slatec quicksort
+
+c derive (drivative nan if data nan)
+      if (der.eq.0) then
+        values(1:n)=data(1:n)
+      else if (der.gt.1) then
+        do i=2,n
+          if (notnan(data(i))
+     &        .and.notnan(data(i-1))) then
+            values(i)=data(i)-data(i-1)
+          else
+            values(i)=nan
+          endif
+        enddo
+        if (notnan(values(n))) then
+          values(n)=values(n-1)
+        else
+          values(n)=nan
+        endif
+      else if (der.eq.2) then
+        do i=2,n-1
+          if (notnan(data(i+1))
+     &        .and.notnan(data(i))
+     &        .and.notnan(data(i-1))) then
+            values(i)=data(i+1)+data(i-1)-2*data(i)
+          else
+            values(i)=nan
+          endif
+        enddo
+        if (notnan(values(1))) then
+          values(1)=values(2)
+        else
+          values(1)=nan
+        endif
+        if (notnan(values(n))) then
+          values(n)=values(n-1)
+        else
+          values(n)=nan
+        endif
+      else
+        print *,'qcmadspike: WARNING desired derivative '
+     &         ,der,'not implemented: skipping test'
+        return
+      endif
 c find the not-nan values
       nval=0
       do i=1,n
-        if (isnan(data(i))) then
+        if (isnan(values(i))) then
           ok(i)=.false.
         else
           nval=nval+1
-          dat(nval)=data(i)
+          dat(nval)=values(i)
           ok(i)=.true.
         endif
       enddo
       if (nval.le.2) then
-!         print *,'qcmadspike: WARNING no data good'
+!         print *,'qcmadspike: WARNING no values good'
         flag=0
         frac=0.
         return
@@ -223,7 +208,7 @@ c find spikes
       spike=.false.
       nspike=0
       do i=1,n
-        if (ok(i).and.abs(data(i)-median).gt.limit*mad) then
+        if (ok(i).and.abs(values(i)-median).gt.limit*mad) then
           spike(i)=.true.
           nspike=nspike+1
         endif

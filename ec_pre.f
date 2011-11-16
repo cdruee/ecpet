@@ -73,6 +73,7 @@ c variables
      &          ,iof,icol
      &          ,iprf
      &          ,L1,L2,Lf
+     &          ,mader
      &          ,maxcons
      &          ,narg
      &          ,ncid
@@ -1391,7 +1392,7 @@ c     10. Spikes based on median absolute deviation
       if (.not.disable(mad)) then
         do v=1,6
           tmpec=ec(v,:)
-          call qcmadspike (tmpec,mxrec,nbuf,madth,madcr
+          call qcmadspike (tmpec,mxrec,nbuf,mader,madth,madcr
      &                    ,qm(v,qmmsp),flag(v,mad))
           if (despike.eq.mad) then
             do i=1,nbuf
@@ -1584,6 +1585,7 @@ c 9 change rate spikes
       chrco2=20.      !mg/m^3 (1.960 kg/m^3 * 10.E-6 mol/lol)
       chrcr=0.01
 c 10 mad spikes
+      mader=0
       madth=1.48*3.5
       madcr=0.01
 c 11 stationariry after Foken & Wichura
@@ -1710,6 +1712,8 @@ c 9 change rate spikes
               case ('chrcr')
                 chrcr=value
 c 10 mad spikes
+              case ('mader')
+                mader=nint(value)
               case ('madth')
                 madth=value
               case ('madcr')
