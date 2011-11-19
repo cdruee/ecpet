@@ -11,7 +11,7 @@ c----------------------------------------------------------------------
 
 c----------------------------------------------------------------------
 
-      subroutine qcratespike (data,mxn,n,mxrate,mxfrac,rate,frac,flag)
+      subroutine qcratespike (data,mxn,n,mxrate,mxfr,f,rate,frac,flag)
 
 c----------------------------------------------------------------------
 c     Spike detection based on MAD (median absolute deviation)
@@ -22,13 +22,14 @@ c     in : MXN array dim.                  : int
 c          Number of data                  : int
 c          MaX charnge RATE (val-to-val)   : real
 c          MaX FRACtion of spikes          : real
+c          Fill (><0) or nan (=0)spikes    : int
 c     out: FRACtion of spikes              : real
 c          FLAG (0=good, 1=soft, 2=hard)   : integer
 c----------------------------------------------------------------------
 
       implicit none
-      integer mxn,n
-      real data(mxn),mxrate,rate,mxfrac,frac
+      integer mxn,n,f
+      real data(mxn),mxrate,rate,mxfr,frac
       integer flag
 
       logical :: ok(mxn),spike(mxn)
@@ -51,8 +52,9 @@ c find spikes
         rate=max(rate,abs(data(i+1)-data(i)))
         if (ok(i)
      &      .and.abs(data(i)-data(i-1)).gt.mxrate
-     &      .and.abs(data(i+1)-data(i)).gt.mxrate
-     &      .and.(data(i)-data(i-1))*(data(i+1)-data(i)).lt.0.
+! C. Rebmann: only value after jump is spike
+!      &      .and.abs(data(i+1)-data(i)).gt.mxrate
+!      &      .and.(data(i)-data(i-1))*(data(i+1)-data(i)).lt.0.
      &      ) then
           spike(i)=.true.
           nspike=nspike+1
@@ -64,27 +66,40 @@ c remove spikes
       do i=1,n
         if ((ok(i).and..not.spike(i)).or.i.eq.n) then
           if (li.eq.0.and.i.eq.n) then
+            data(1:n)=nan
 !             print *,'qcratespike: WARNING no data '
             return
           elseif (li.eq.0.and.i.gt.1) then
             do ii=1,i
               if (spike(ii)) then
-                data(ii)=data(i)
+                if (f.ne.0) then
+                  data(ii)=data(i)
+                else
+                  data(ii)=nan
+                endif
               endif
             enddo
           elseif (li.le.i-1.and.i.eq.n) then
             do ii=li,n
               if (spike(ii)) then
-                data(ii)=data(li)
+                if (f.ne.0) then
+                  data(ii)=data(li)
+                else
+                  data(ii)=nan
+                endif
               endif
             enddo
           elseif (li.lt.i-1) then
             do ii=li+1,i-1
               if (spike(ii)) then
-                data(ii)=data(li)
-     &                  +(data(i)-data(li))
-     &                  *real(ii-li)/real(i-li)
-              endif
+                if (f.ne.0) then
+                  data(ii)=data(li)
+     &                    +(data(i)-data(li))
+     &                    *real(ii-li)/real(i-li)
+                  else
+                  data(ii)=nan
+                endif
+            endif
             enddo
           endif
           li=i
@@ -94,7 +109,7 @@ c flag if too many spikes
       frac=real(nspike)/real(nval)
 !       print *,frac
       flag=0
-      if (frac.gt.mxfrac) then
+      if (frac.gt.mxfr) then
         flag = 1
         print *,'qcratespike: numerous spikes :',nint(frac*100.),'%'
       endif
@@ -106,7 +121,7 @@ c flag if too many spikes
 
 c----------------------------------------------------------------------
 
-      subroutine qcmadspike (data,mxn,n,der,limit,mxfrac,frac,flag)
+      subroutine qcmadspike (data,mxn,n,der,limit,mxfr,f,frac,flag)
 
 c----------------------------------------------------------------------
 c     Spike detection based on MAD (median absolute deviation)
@@ -123,8 +138,8 @@ c----------------------------------------------------------------------
 
       implicit none
       integer :: mxn,n
-      real    :: data(mxn),limit,mxfrac,frac
-      integer :: der,flag
+      real    :: data(mxn),limit,mxfr,frac
+      integer :: der,f,flag
 
       real    :: values(mxn),diff(n),dat(n)
       integer :: sv,sd
@@ -221,7 +236,11 @@ c remove spikes
           if (li.eq.0.and.i.gt.1) then
             do ii=1,i
               if (spike(ii)) then
-                data(ii)=data(i)
+                if (f.ne.0) then
+                  data(ii)=data(i)
+                else
+                  data(ii)=nan
+                endif
                 spike(ii)=.false.
                 nremoved=nremoved+1
               endif
@@ -229,7 +248,11 @@ c remove spikes
           elseif (i.eq.n) then
             do ii=li+1,n
               if (spike(ii)) then
-                data(ii)=data(li)
+                if (f.ne.0) then
+                  data(ii)=data(li)
+                else
+                  data(ii)=nan
+                endif
                 spike(ii)=.false.
                 nremoved=nremoved+1
               endif
@@ -237,9 +260,13 @@ c remove spikes
           elseif (li.lt.i-1) then
             do ii=li+1,i-1
               if (spike(ii)) then
-                data(ii)=data(li)
-     &                  +(data(i)-data(li))
-     &                  *real(ii-li)/real(i-li)
+                if (f.ne.0) then
+                  data(ii)=data(li)
+     &                    +(data(i)-data(li))
+     &                    *real(ii-li)/real(i-li)
+                else
+                  data(ii)=nan
+                endif
                 spike(ii)=.false.
                 nremoved=nremoved+1
               endif
@@ -252,7 +279,7 @@ c flag if too many spikes
       frac=real(nspike)/real(nval)
       flag=0
 !       print *,frac,nspike,nremoved
-      if (frac.gt.mxfrac) then
+      if (frac.gt.mxfr) then
         flag = 1
         print *,'qcmadspike: numerous spikes :',nint(frac*100.),'%'
       endif

@@ -10,7 +10,7 @@ c----------------------------------------------------------------------
 
 c----------------------------------------------------------------------
 
-      subroutine qcspike (data,mxn,n,l,limit,inc,cons,crit,frac,flag)
+      subroutine qcspike (data,mxn,n,l,limit,inc,cons,crit,f,frac,flag)
 
 c----------------------------------------------------------------------
 c     removes spikes from data series
@@ -22,12 +22,14 @@ c         LIMIT for spikes (in stdevs)  : real
 c         INCrement LIMIT per iteration : real
 c         do not remove CONSecutive
 c            data classified as spikes  : int
+c         CRIT: flage more than .. spks :real
+c         Fill (><0) or nan (=0)spikes  : int
 c     out:FRACtion of spikes removed    : real
 c         FLAG for left spikes          : int
 c----------------------------------------------------------------------
 
       implicit none
-      integer cons,mxcons
+      integer cons,mxcons,f
       parameter (mxcons=16)
       real limit,inc,crit
       integer it,i,j,ii,nsum
@@ -136,9 +138,13 @@ c remove short sequences of outliers as spikes
               endif
               if (notnan(vl).and.notnan(vr)) then
                 do ii=il+1,ir-1
-                  data(ii)=vl+(vr-vl)*real(ii-il)/real(ir-il)  ! del spike
-                  rm(ii)=.true.
+                  if (f.ne.0) then ! interpolate spike
+                    data(ii)=vl+(vr-vl)*real(ii-il)/real(ir-il)
+                  else            ! set nan spike
+                    data(ii)=nan
+                  endif
                 enddo
+                rm(ii)=.true.
               else
                 do ii=il+1,ir-1
                   data(ii)=nan

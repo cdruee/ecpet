@@ -83,6 +83,7 @@ c variables
      &          ,ninv
      &          ,ofidx
      &          ,nodat
+     &          ,spfill
      &          ,spco
      &          ,status
      &          ,varid(12)
@@ -1268,7 +1269,7 @@ c     a. Spikes
         wid=(L1)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
         do v=1,6
           tmpec=ec(v,:)
-          call qcspike(tmpec,mxrec,nbuf,wid,spth,spin,spco,spcr
+          call qcspike(tmpec,mxrec,nbuf,wid,spth,spin,spco,spcr,spfill
      &                ,qm(v,qmspk),flag(v,spk))
           if (despike.eq.spk) then
             do i=1,nbuf
@@ -1379,7 +1380,7 @@ c     9. Spikes based on changerate
       mrate(6)=chrco2
       do v=1,6
         tmpec=ec(v,:)
-        call qcratespike (tmpec,mxrec,nbuf,mrate(v),chrcr
+        call qcratespike (tmpec,mxrec,nbuf,mrate(v),chrcr,spfill
      &                   ,qm(v,qmrat),qm(v,qmcsp),flag(v,chr))
         if (despike.eq.chr) then
           do i=1,nbuf
@@ -1392,7 +1393,7 @@ c     10. Spikes based on median absolute deviation
       if (.not.disable(mad)) then
         do v=1,6
           tmpec=ec(v,:)
-          call qcmadspike (tmpec,mxrec,nbuf,mader,madth,madcr
+          call qcmadspike (tmpec,mxrec,nbuf,mader,madth,madcr,spfill
      &                    ,qm(v,qmmsp),flag(v,mad))
           if (despike.eq.mad) then
             do i=1,nbuf
@@ -1606,6 +1607,7 @@ c 16 Surving values
       msurv1=0.99
       msurv2=0.90
 c value representing nans in despiked output
+      spfill=1     ! interpolate spikes
       outnan=nan
 c
 c then read configuartion file if present
@@ -1747,6 +1749,8 @@ c 16 Surving values
               case ('msurv2')
                 msurv2=value
 c value representing nans in despiked output
+              case ('spfill')
+                spfill=value
               case ('outnan')
                 outnan=value
               case default
