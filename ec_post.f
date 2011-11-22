@@ -26,30 +26,13 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
       integer, parameter :: mxrec=6*24*365
       integer, parameter :: mxp=128
 
-! moved to ec_common
-! c post tests definitions
-!       integer,parameter ::
-!      &           flt=1, flh=2 ,fle=3 ,flc=4
-!       integer, parameter :: nflx=4
-!       character(len=3),parameter::
-!      &  flx(nflx)=(/'tau','h_0','e_0','fc2'/)
-!       integer,parameter::
-!      &           mnw=1 ,itc=2 ,exs=3 ,fkm=4 ,exe=5
-!       integer,parameter :: npts=5
-!       character(len=3),parameter::
-!      &  pts(npts)=(/'mnw','itc','exs','fkm','exe'/)
-! c quality measures definitions
-!       integer,parameter :: nq2=5
-!       integer,parameter::
-!      &           qmmnw=1,qmitt=2,qmitw=3,qmfkf=4,qmfkx=5
-!       character(len=5),parameter::
-!      &  q2n(nq2)=(/'qmmnw','qmitt','qmitw','qmfkf','qmfkx'/)
 
       integer :: i,j,k
      &          ,del(nflx)
      &          ,flag1(nval,ntst,mxrec)
      &          ,flag2(nval,npts,mxrec)
      &          ,flag(nflx,mxrec)
+     &          ,flagtmp(nflx)
      &          ,flgtime(2,3,mxrec)
      &          ,flxtime(2,3,mxrec)
      &          ,i1,i2
@@ -66,6 +49,7 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
      &          ,nex
      &          ,ni,nf,nd
      &          ,np
+     &          ,tfn,tfval(nval*(ntst+npts))
       real  ::   dd(mxrec)
      &          ,ff(mxrec)
      &          ,H0(mxrec),H0_err(mxrec)
@@ -101,7 +85,7 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
      &          ,T_st
      &          ,tauerr
      &          ,tauerrthr,terrmin,terrfac
-     &          ,wlimit
+     &          ,wlimit1,wlimit2
      &          ,z_m
      &          ,xp(mxp),yp(mxp)
 
@@ -109,14 +93,10 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
      &         ,terr
      &         ,tmpflag
      &         ,ffound
-     &         ,fl1use(nval,ntst,nflx)
-     &         ,fl1inc(nval,ntst,nflx)
-     &         ,fl2use(nval,npts,nflx)
-     &         ,fl2inc(nval,npts,nflx)
 
       character(len=10):: valtmp(2)
       character(len=22):: dati,datf,datstr
-      character(len=7):: flgname(nval,ntst)
+      character(len=7):: flgname(nval,ntst),tfnam(nval*(ntst+npts))
       character(len=32):: token
       character(len=256):: fmt
       character(len=512):: qcconf
@@ -125,6 +105,8 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
       character(len=512):: outname,ff2name,sonname,filnam
       character(len=512):: opath,ppath
       character(len=2048):: line,outstr
+      character(len=2048):: frules(nflx),irules
+      character(len=2048):: frutmp(nflx),irutmp
 c
 c
 c say hello
@@ -150,9 +132,8 @@ c
       polname='area.dat'
       d_0=0.
       disable=.false.
-!       usetst=.false.
-!       useval=.false.
-!       usepts=.false.
+      frules=""
+      irules=""
       nex=0
       kill=2
 c
@@ -241,96 +222,24 @@ c extensions
           line=unquote(string)
           read (line,*) d_0
           write (*,*) 'diplacement height  :',d_0,'m'
-        case ('FlagUse')
-          line=adjustl(unquote(string))
-          iflx=flselect(line)
-          call flagmat(nval,val,ntst,tst,line,fl1use(:,:,iflx))
-          call flagmat(nval,val,npts,pts,line,fl2use(:,:,iflx))
-          if (len_trim(line).gt.0) then 
-            write (*,*) 'WARNING: unrecognized flag(s) '//
-     &                  line//' for use with flux'//flx(iflx)
+        case ('FlagRules')
+          line=unquote(string)
+          iflx=-1
+          do i=1,nflx
+!             print *,flx(i),index(trim(line),flx(i))
+            if (index(line,flx(i)).eq.1) then
+            iflx=i
+            endif
+          enddo
+          if (iflx.gt.0) then
+            frules(iflx)=adjustl(line(4:))
+            print *,'FlagRules for ',flx(iflx),':',frules(iflx)
+          else
+            write (*,*) 'ERROR: no flux in flagrule:'//line
           endif
-        case ('FlagInc')
-          line=adjustl(unquote(string))
-          iflx=flselect(line)
-          call flagmat(nval,val,ntst,tst,line,fl1inc(:,:,iflx))
-          call flagmat(nval,val,npts,pts,line,fl2inc(:,:,iflx))
-          if (len_trim(line).gt.0) then 
-            write (*,*) 'WARNING: unrecognized flag(s) '//
-     &                  line//' increasing flux'//flx(iflx)
-          endif
-!         case ('UseTest')
-!           line=unquote(string)
-!           do while (len_trim(line).gt.0.and.line(1:1).eq.' ')
-!             line=line(2:)
-!           enddo
-!           iflx=0
-!           do i=1,nflx
-! !             print *,flx(i),index(trim(line),flx(i))
-!             if (index(trim(line),flx(i)).eq.1) then
-!               iflx=i
-!             endif
-!           enddo
-!           if (iflx.eq.0) then
-!             write (*,*) 'WARNING: no flux selected: '//
-!      &                  'using selected tests for all fluxes'
-!             i1=1
-!             i2=nflx
-!           else
-!             i1=iflx
-!             i2=iflx
-!           endif
-!           do iflx=i1,i2
-!             usetst(iflx,:)=.false.
-!             do itst=1,ntst
-!               if (index(trim(string),tst(itst)).gt.0) then
-!                 usetst(iflx,itst)=.true.
-!               endif
-!             enddo
-!             do ipts=1,npts
-!               if (index(trim(string),pts(ipts)).gt.0) then
-!                 usepts(iflx,ipts)=.true.
-!               endif
-!             enddo
-!             line=flx(iflx)//' : '
-!             do itst=1,ntst
-!               if (usetst(iflx,itst)) line=trim(line)//' '//tst(itst)
-!             enddo
-!             line=trim(line)//' & '
-!             do ipts=1,npts
-!               if (usepts(iflx,ipts)) line=trim(line)//' '//pts(ipts)
-!             enddo
-!             write (*,*) 'user selected test used for ',trim(line)
-!           enddo
-!         case ('UseVal')
-!           iflx=0
-!           do i=1,nflx
-!             if (index(trim(string),flx(i)).eq.1) then
-!               iflx=i
-!             endif
-!           enddo
-!           if (iflx.eq.0) then
-!             write (0,*) 'WARNING no flux selected: '//
-!      &                  'using selected input values for all fluxes'
-!             i1=1
-!             i2=nflx
-!           else
-!             i1=iflx
-!             i2=iflx
-!           endif
-!           do iflx=i1,i2
-!             useval(iflx,:)=.false.
-!             do ival=1,nval
-!               if (index(trim(string),val(ival)).gt.0) then
-!                 useval(iflx,ival)=.true.
-!               endif
-!             enddo
-!             line=flx(iflx)//' : '
-!             do ival=1,nval
-!               if (useval(iflx,ival)) line=trim(line)//' '//val(ival)
-!             enddo
-!             write (*,*) 'user selected values used for ',trim(line)
-!           enddo
+        case ('InterRules')
+          irules=unquote(string)
+          print *,'InterRules:',frules(iflx)
         end select
       enddo
 c
@@ -402,20 +311,21 @@ c
       read (23,'(a)',iostat=iostat) line
       if (index(line,'ux__spk').ne.0.and.iostat.eq.0) then
 c throw away time column names
+        line=adjustl(line)
         do i=1,6
           print *,"ignoring cloumn '"//line(1:index(line," ")-1)//"'"
           line=line(index(line," ")+1:len_trim(line))
         enddo
 c read flag names
-        do iv=1,nval
-          do it=1,ntst
+        do it=1,ntst
+          do iv=1,nval
             flgname(iv,it)=line(1:index(line," ")-1)
             line=line(index(line," ")+1:len_trim(line))
-            print *,"val",iv,"tst",it,"name '"//flgname(iv,itst)//"'"
-            if (flgname(iv,itst).ne.val(iv)//'_'//tst(it)) then
+            print *,"val",iv,"tst",it,"name '"//flgname(iv,it)//"'"
+            if (flgname(iv,it).ne.val(iv)//'_'//tst(it)) then
               write (0,*) 'ERROR: expected ',
      &                    'flag ',val(iv)//'_'//tst(it),
-     &                    ', got ',flgname(iv,itst)
+     &                    ', got ',flgname(iv,it)
               stop
             endif
           enddo
@@ -623,13 +533,17 @@ c Quality checks
 c
       flag2=0
       do k=1,nd
-          print *,'currently working on:',(flxtime(1,j,k),j=1,3)
+          print *,'post-processing:',(flxtime(1,j,k),j=1,3)
 c i. mean vertical wind
         if (.not.disable(mnw)) then
 !           print *,(flxtime(1,j,k),j=1,3),abs(wmean(k))
           qm2(qmmnw,k)=abs(wmean(k))
-          if (abs(wmean(k)).gt.wlimit) then
-            print *,'mean w: limit exeeded at',(flxtime(1,j,k),j=1,3)
+          if (abs(wmean(k)).gt.wlimit1) then
+            print *,'mean w: limit1 exeeded at',(flxtime(1,j,k),j=1,3)
+            flag2(:,mnw,k)=1
+          endif
+          if (abs(wmean(k)).gt.wlimit2) then
+            print *,'mean w: limit2 exeeded at',(flxtime(1,j,k),j=1,3)
             flag2(:,mnw,k)=2
           endif
         endif
@@ -719,29 +633,26 @@ c Apply quality flags
 c
       del=0
       do k=1,nd
+        print *,'applying flags:',(flxtime(1,j,k),j=1,3)
         do iflx=1,nflx
-          flag(iflx,k)=0
+          print *,'... for flux:',flx(iflx)
+          tfn=0
           do iv=1,nval
-            do it=1,itst
-              if (fl1use(iv,it,iflx)) then
-                flag(iflx,k)=max(flag(iflx,k),flag1(iv,it,k))
-              endif
-              if (fl1inc(iv,it,iflx)) then
-                if  (flag1(iv,it,k).eq.2)
-     &            flag(iflx,k)=min(2,flag(iflx,k)+1)
-              endif
+            do it=1,ntst
+              tfn=tfn+1
+              tfnam(tfn)=val(iv)//'_'//tst(it)
+              tfval(tfn)=flag1(iv,it,k)
             enddo
-            do it=1,ipts
-              if (fl2use(iv,it,iflx)) then
-                flag(iflx,k)=max(flag(iflx,k),flag2(iv,it,k))
-              endif
-              if (fl2inc(iv,it,iflx)) then
-                if  (flag2(iv,it,k).eq.2)
-     &            flag(iflx,k)=min(2,flag(iflx,k)+1)
-              endif
+            do it=1,npts
+              tfn=tfn+1
+              tfnam(tfn)=val(iv)//'_'//pts(it)
+              tfval(tfn)=flag2(iv,it,k)
             enddo
           enddo
+          call flapply (tfn,tfnam,tfval,frules(iflx),flag(iflx,k))
         enddo
+        flagtmp=flag(:,k)
+        call flinter(nflx,flx,trim(irules),flagtmp,flag(:,k))
         if (flag(flt,k).ge.kill) then
           u_st(k)=DUMMY
           u_st_err(k)=DUMMY
@@ -765,46 +676,6 @@ c
           del(flc)=del(flc)+1
         endif
       enddo
-!       del=0
-!       do k=1,nd
-!         do iflx=1,nflx
-!           flag(iflx,k)=0
-!           do itst=1,ntst
-!             do ival=1,nval
-!               if (usetst(iflx,itst).and.useval(iflx,ival)) then
-!                 flag(iflx,k)=max(flag(iflx,k),flag1(ival,itst,k))
-!               endif
-!             enddo
-!           enddo
-!           do ipts=1,npts
-!               if (usepts(iflx,ipts)) then
-!                 flag(iflx,k)=max(flag(iflx,k),flag2(iflx,ipts,k))
-!               endif
-!           enddo
-!         enddo
-!         if (flag(flt,k).ge.kill) then
-!           u_st(k)=DUMMY
-!           u_st_err(k)=DUMMY
-!           del(flt)=del(flt)+1
-!         endif
-!         if (flag(flh,k).ge.kill) then
-!           H0(k)=DUMMY
-!           H0_err(k)=DUMMY
-!           del(flh)=del(flh)+1
-!         endif
-!         if (flag(fle,k).ge.kill) then
-!           E0(k)=DUMMY
-!           E0_err(k)=DUMMY
-!           del(fle)=del(fle)+1
-!         endif
-!         if (flag(flc,k).ge.kill) then
-!           C0(k)=DUMMY
-!           C0_err(k)=DUMMY
-!           Cn(k)=DUMMY
-!           Cn_err(k)=DUMMY
-!           del(flc)=del(flc)+1
-!         endif
-!       enddo
 c
 c wite flags to flags file
 c
@@ -1048,18 +919,18 @@ c
       integer :: i,iostat,ival,iflx
       real :: value
       logical :: deftst(ntst),defpts(npts)
-!      &         ,tmptst(nflx,ntst)
-!      &         ,tmpval(nflx,nval)
-!      &         ,tmppts(nflx,npts)
-
-c
+     &         ,t1use(nval,ntst,nflx)
+     &         ,t1inc(nval,ntst,nflx)
+     &         ,t2use(nval,npts,nflx)
+     &         ,t2inc(nval,npts,nflx)
 c
 c first set defaults
 c
 c i. mean vertical wind
-      wlimit=5.
+      wlimit1=0.1
+      wlimit2=0.15
 c ii. integr. turb. characteristics after Foken & Wichura
-      itclimit=0.3
+      itclimit=1.0
 c iii. excluded sector wind direction
 c     no default
 c iv. footprint model after Kormann & Meixner
@@ -1075,62 +946,35 @@ c iv. exessive error
       Cerrfac=0.3    
       terrmin=0.05
       terrfac=0.12
-! c flux-flag dependecies
-      line='ux__lim uy__lim uz__lim '//
-     &     'ux__srv uy__srv uz__srv '//
-     &     'ux__fws uy__fws '//
-     &     'uz__mnw '//
-     &     'ux__exs '//
-     &     'ux__itc uz__itc'
-      call flagmat(nval,val,ntst,tst,line,fl1use(:,:,flt))
-      line='ts__lim uz__lim '//
-     &     'ts__srv uz__srv '//
-     &     'ts__fws '//
-     &     'uz__mnw '//
-     &     'ux__exs '//
-     &     'ts__itc uz__itc'
-      call flagmat(nval,val,ntst,tst,line,fl1use(:,:,flh))
-      line='h2o_lim uz__lim '//
-     &     'h2o_srv uz__srv '//
-     &     'h2o_fws '//
-     &     'h2o_lag '//
-     &     'uz__mnw '//
-     &     'ux__exs '//
-     &     'uz__itc'
-      call flagmat(nval,val,ntst,tst,line,fl1use(:,:,fle))
-      line='co2_lim uz__lim '//
-     &     'co2_srv uz__srv '//
-     &     'co2_fws '//
-     &     'co2_lag '//
-     &     'uz__mnw '//
-     &     'ux__exs '//
-     &     'uz__itc'
-      call flagmat(nval,val,ntst,tst,line,fl1use(:,:,flc))
-
-! c     &           spk=1 ,res=2 ,drp=3 ,lim=4 ,mom=5 ,dis=6 ,nst=7 ,lag=8
-! c     &          ,chr=9 ,mad=10,fws=11,cot=12,bet=13,vst=14,ftu=15,srv=16
-!       deftst=(/.true.,.true.,.true.,.true.,.true.,.true.,.true.,.true.,
-!      &.false.,.false.,.false.,.false.,.false.,.false.,.false.,.false./)
-!       tmptst(flt,:)=deftst(:)
-!       tmptst(flh,:)=deftst(:)
-!       tmptst(fle,:)=deftst(:)
-!       tmptst(flc,:)=deftst(:)
-! c     &           ux=1,uy=2,uz=3,co2=4,h2o=5,ts=6,pres=7
-! 
-!       tmpval(flt,:)=(/.true.,.true.,.true.,
-!      &                .false.,.false.,.false.,.false./)
-!       tmpval(flh,:)=(/.true.,.true.,.true.,
-!      &               .false.,.false.,.true.,.false./)
-!       tmpval(fle,:)=(/.true.,.true.,.true.,
-!      &                .false.,.true.,.true.,.false./)
-!       tmpval(flc,:)=(/.true.,.true.,.true.,
-!      &                .true.,.true.,.true.,.false./)
-! c     &           mnw=1 ,itc=2 ,exs=3 ,fkm=4 ,exe=5
-!       defpts=(/.false.,.false.,.true.,.false.,.false./)
-!       tmppts(flt,:)=defpts(:)
-!       tmppts(flh,:)=defpts(:)
-!       tmppts(fle,:)=defpts(:)
-!       tmppts(flc,:)=defpts(:)
+c flux-flag dependecies
+      frutmp(flt)='ux__lim uy__lim uz__lim '//
+     &            'ux__srv uy__srv uz__srv '//
+     &            'ux__fws uy__fws '//
+     &            'uz__mnw '//
+     &            'ux__exs '//
+     &            'ux__itc uz__itc'
+      frutmp(flh)='ts__lim uz__lim h2o_limi2 co2_limi2 '//
+     &            'ts__srv uz__srv h2o_srvi2 co2_srvi2 '//
+     &            'ts__fws '//
+     &            'uz__mnwi1 uz__mnwh2 '//
+     &            'ux__exs '//
+     &            'ts__itc uz__itc'
+      frutmp(fle)='h2o_lim uz__lim '//
+     &            'h2o_srv uz__srv '//
+     &            'h2o_fws '//
+     &            'h2o_lag '//
+     &            'uz__mnwi1 uz__mnwh2 '//
+     &            'ux__exs '//
+     &            'uz__itc'
+      frutmp(flc)='co2_lim uz__lim '//
+     &            'co2_srv uz__srv '//
+     &            'co2_fws '//
+     &            'co2_lag '//
+     &            'uz__mnwi1 uz__mnwh2 '//
+     &            'ux__exs '//
+     &            'uz__itc'
+c flux-flag interdependecies
+      irutmp='fc2ih_0e_0 e_0ih_0'
 c then read configuartion file if present
 c
       open (29,file=qccfile,status='old',iostat=iostat)
@@ -1156,8 +1000,10 @@ c strip appended comments
               ival=nint(value)
               select case (trim(inam))
 c i. mean vertical wind
-              case ('wlimit')
-                wlimit=value
+              case ('wlimit1')
+                wlimit1=value
+              case ('wlimit2')
+                wlimit2=value
 c ii. integr. turb. characteristics after Foken & Wichura
               case ('itclimit')
                 itclimit=value
@@ -1186,123 +1032,22 @@ c iv. exessive error
               case ('cerrfac')
                 Cerrfac=value
 c flux-flag dependecies
-              case ('flaguse')
+              case ('flagrule')
                 line=adjustl(unquote(istr))
-                iflx=flselect(istr)
-                call flagmat(nval,val,ntst,tst,line,fl1use(:,:,iflx))
-                call flagmat(nval,val,npts,pts,line,fl2use(:,:,iflx))
-                if (len_trim(istr).gt.0) then 
-                write (*,*) 'WARNING: config unrecognized flag(s) '//
-     &                      line//' for use with flux'//flx(iflx)
+                iflx=-1
+                do i=1,nflx
+!                 print *,flx(i),index(trim(line),flx(i))
+                  if (index(line,flx(i)).eq.1) then
+                    iflx=i
+                  endif
+                enddo
+                if (iflx.gt.0) then
+                  frutmp(iflx)=adjustl(line(4:))
+                else
+                  write (*,*) 'ERROR: no flux in flagrule:'//line
                 endif
-              case ('flaginc')
-                istr=adjustl(unquote(istr))
-                iflx=flselect(istr)
-                call flagmat(nval,val,ntst,tst,istr,fl1inc(:,:,iflx))
-                call flagmat(nval,val,npts,pts,istr,fl2inc(:,:,iflx))
-                if (len_trim(istr).gt.0) then 
-                write (*,*) 'WARNING: conf unrecognized flag(s) '//
-     &                       line//' increasing flux'//flx(iflx)
-          endif
-! c preprocessor tests
-!               case ('usetstt')
-!                 do i=1,ntst
-!                   if (iand(ival,2**i).gt.0) then
-!                     tmptst(flt,i)=.true.
-!                   else
-!                     tmptst(flt,i)=.false.
-!                   endif
-!                 enddo
-!               case ('usetsth')
-!                 do i=1,ntst
-!                   if (iand(ival,2**i).gt.0) then
-!                     tmptst(flh,i)=.true.
-!                   else
-!                     tmptst(flh,i)=.false.
-!                   endif
-!                 enddo
-!               case ('usetste')
-!                 do i=1,ntst
-!                   if (iand(ival,2**i).gt.0) then
-!                     tmptst(fle,i)=.true.
-!                   else
-!                     tmptst(fle,i)=.false.
-!                   endif
-!                 enddo
-!               case ('usetstc')
-!                 do i=1,ntst
-!                   if (iand(ival,2**i).gt.0) then
-!                     tmptst(flc,i)=.true.
-!                   else
-!                     tmptst(flc,i)=.false.
-!                   endif
-!                 enddo
-! c input variable tests
-!               case ('usevalt')
-!                 do i=1,nval
-!                   if (iand(ival,2**i).gt.0) then
-!                     tmpval(flt,i)=.true.
-!                   else
-!                     tmpval(flt,i)=.false.
-!                   endif
-!                 enddo
-!               case ('usevalh')
-!                 do i=1,nval
-!                   if (iand(ival,2**i).gt.0) then
-!                     tmpval(flh,i)=.true.
-!                   else
-!                     tmpval(flh,i)=.false.
-!                   endif
-!                 enddo
-!               case ('usevale')
-!                 do i=1,nval
-!                   if (iand(ival,2**i).gt.0) then
-!                     tmpval(fle,i)=.true.
-!                   else
-!                     tmpval(fle,i)=.false.
-!                   endif
-!                 enddo
-!               case ('usevalc')
-!                 do i=1,nval
-!                   if (iand(ival,2**i).gt.0) then
-!                     tmpval(flc,i)=.true.
-!                   else
-!                     tmpval(flc,i)=.false.
-!                   endif
-!                 enddo
-! c postprocessor tests
-!               case ('useptst')
-!                 do i=1,npts
-!                   if (iand(ival,2**i).gt.0) then
-!                     tmppts(flt,i)=.true.
-!                   else
-!                     tmppts(flt,i)=.false.
-!                   endif
-!                 enddo
-!               case ('useptsh')
-!                 do i=1,npts
-!                   if (iand(ival,2**i).gt.0) then
-!                     tmppts(flh,i)=.true.
-!                   else
-!                     tmppts(flh,i)=.false.
-!                   endif
-!                 enddo
-!               case ('useptse')
-!                 do i=1,npts
-!                   if (iand(ival,2**i).gt.0) then
-!                     tmppts(fle,i)=.true.
-!                   else
-!                     tmppts(fle,i)=.false.
-!                   endif
-!                 enddo
-!               case ('useptsc')
-!                 do i=1,npts
-!                   if (iand(ival,2**i).gt.0) then
-!                     tmppts(flc,i)=.true.
-!                   else
-!                     tmppts(flc,i)=.false.
-!                   endif
-!                 enddo
+              case ('interrule')
+                irutmp=adjustl(unquote(istr))
 c flag kill value
               case ('kill')
                 kill=nint(value)
@@ -1315,50 +1060,24 @@ c flag kill value
       else
         print *,'using qc configuration defaults'
       endif
-! c 
-! c skip flux-flag dependecies if user settings are found
-!       do iflx=1,nflx
-!         if (count(usetst(iflx,:))+count(useval(iflx,:)).eq.0) then
-!           print *,'using tests  from qc configuration for '//flx(iflx)
-!           usetst(iflx,:)=tmptst(iflx,:)
-!           usepts(iflx,:)=tmppts(iflx,:)
-!         else
-!         endif
-!         if (count(useval(iflx,:)).eq.0) then
-!           print *,'using values from qc configuration for '//flx(iflx)
-!           useval(iflx,:)=tmpval(iflx,:)
-!         else
-!         endif
-!       enddo
-      close(29)
-      end subroutine
-c----------------------------------------------------------------------
-      integer function flselect(line)
-      integer if
-      logical ffound
-      character(len=*) line
-      ffound=.false.
-      if=0
-      do i=1,nflx
-!        print *,flx(i),index(trim(line),flx(i))
-        if (index(trim(line),flx(i)).eq.1) then
-          if (.not.ffound) then
-            iflx=i
-            ffound=.true.
-          else
-            write (*,*) 'ERROR: >1 flux selected: '//
-     &                  line
-            stop
-          endif
+c 
+c skip flux-flag dependecies if user settings are found
+      do iflx=1,nflx
+        if (len_trim(frules(iflx)).eq.0) then
+          print *,'use flagrules from qc configuration for '//flx(iflx)
+          frules(iflx)=frutmp(iflx)
+        else
+          print *,'use flagrules from command line for '//flx(iflx)
         endif
       enddo
-      if (iflx.eq.0) then
-        write (*,*) 'ERROR: no flux selected: '//
-     &              line
-        stop
+      if (len_trim(irules).eq.0) then
+        print *,'use interrules from qc configuration'
+        irules=irutmp
+      else
+        print *,'use interrules from command line'
       endif
-      flselect=if
-      end function
+      close(29)
+      end subroutine
 c----------------------------------------------------------------------
       subroutine flagmat(nx,xx,ny,yy,str,mat)
       integer nx,ny,ix,iy,i
@@ -1375,6 +1094,138 @@ c----------------------------------------------------------------------
           endif
         enddo
       enddo
+      end subroutine
+c----------------------------------------------------------------------
+      subroutine flapply(nf,fnam,fval,rstr,outf)
+      integer nf,fval(nf),outf
+      integer i,j,ll,thr
+      character(len=7) fnam(nf)
+      character(len=1) r,action
+      character(len=*) rstr
+      character(len=2048) str
+      str=rstr ! dereference
+      outf=0
+      do while (len_trim(str).gt.0)
+        str=adjustl(str)
+!         print *,'#'//trim(str)//'#'
+        do
+          if (str(1:1).eq." ".or.len_trim(str).eq.0) exit
+          i=-1
+          do j=1,nf
+            if (str(1:7).eq.fnam(j)) i=j
+          enddo
+          if (i.eq.-1) then
+            write (*,*) 'ERROR: unknown condition in FluxIncr rules'
+            stop
+          else
+          endif
+          ll=index(str," ")
+          if (ll.eq.8) then
+            action='u'
+            thr=0
+          elseif (ll.eq.10) then
+            action=str(8:8)
+            read (str(9:9),'(i1)') thr
+          else
+            action='q'
+            thr=0
+          endif
+!           print *,'fapply cond ',fnam(i),' action ',action,' thr ',thr
+          select case (action)
+          case ('u')
+            outf=max(outf,fval(i))
+            if (fval(i).gt.0) then
+              print *,'... fapply uses      ',fnam(i),'=',fval(i)
+            endif
+          case ('i')
+            if (fval(i).ge.thr) then
+              outf=min(2,outf+1)
+              print *,'... fapply increase  ',fnam(i),'=',fval(i)
+            endif
+          case ('s')
+            if (fval(i).ge.thr) then
+              outf=max(outf,1)
+              print *,'... fapply soft flag ',fnam(i),'=',fval(i)
+            endif
+          case ('h')
+            if (fval(i).ge.thr) then
+              outf=max(outf,1)
+              print *,'... fapply hard flag ',fnam(i),'=',fval(i)
+            endif
+          case default
+            write (*,*) 'ERROR: unknown action in fapply'
+            stop
+          end select  
+          str=adjustl(str(ll:))
+        enddo
+      enddo 
+      end subroutine
+c----------------------------------------------------------------------
+      subroutine flinter(nf,ff,rstr,inpf,outf)
+      integer nf,inpf(nf),outf(nf)
+      integer a,i,j,o
+      character(len=3) ff(nf)
+      character(len=1) r
+      character(len=*) rstr
+      character(len=2048) str
+      logical yes
+      outf=inpf
+      str=rstr
+      do while (len_trim(str).gt.0)
+        str=adjustl(str)
+!         print *,'#'//trim(str)//'#'
+        o=-1
+        do j=1,nf
+          if (str(1:3).eq.ff(j)) o=j
+        enddo
+        if (o.eq.-1) then
+          write (*,*) 'ERROR: unknown target flux in FluxInter rules'
+          stop
+        else
+!           print *,'FluxInter target',ff(o)
+        endif
+        r=str(4:4)
+        str=str(5:)
+        if (str(1:1).eq." ") then
+          write (*,*) 'ERROR: missing condition in FluxInter rules'
+          stop
+        endif
+        yes=.true.
+        do
+          if (str(1:1).eq." ".or.len_trim(str).eq.0) exit
+          i=-1
+          do j=1,nf
+            if (str(1:3).eq.ff(j)) i=j
+          enddo
+          if (i.eq.-1) then
+            write (*,*) 'ERROR: unknown condition in FluxInter rules'
+            stop
+          else
+!             print *,'FluxInter condition',ff(i)
+          endif
+          if (inpf(i).ge.2.and.yes) then
+            yes=.true.
+!             print *,'                   ... yes'
+          else
+            yes=.false.
+!             print *,'                   ... no'
+          endif
+          str=str(4:)
+        enddo
+        if (yes) then
+          select case (r)
+          case ('d')
+            outf(o)=2
+            print *,'... FluxInter mark bad ',ff(o)
+          case ('i')
+            outf(o)=min(2,outf(o)+1)
+            print *,'... FluxInter increase ',ff(o)
+          case default
+            write (*,*) 'ERROR: unknown action in FluxInter rules'
+            stop
+          end select  
+        endif
+      enddo 
       end subroutine
 c----------------------------------------------------------------------
       end program ec_post
