@@ -1408,8 +1408,9 @@ c     10. Spikes based on median absolute deviation
       endif
 c     11. Stationarity following Foken & Wichura
       if (.not.disable(fws)) then
-        do v=4,6
-          call qcfwstat (ec(uz,:),ec(v,:),mxrec,nbuf,fwsub,fwlimit
+        do v=1,6
+         if (v.ne.3)
+     &    call qcfwstat (ec(uz,:),ec(v,:),mxrec,nbuf,fwsub,fwlimit
      &                  ,qm(v,qmfwd),flag(v,fws))
         enddo
       else
