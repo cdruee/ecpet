@@ -79,7 +79,7 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
      &          ,in
      &          ,itcwm,itcwc
      &          ,itctm,itctc
-     &          ,itclimit
+     &          ,itclimit,itchmin
      &          ,minfoot
      &          ,qm2(npts,mxrec)
      &          ,T_st
@@ -549,7 +549,7 @@ c i. mean vertical wind
         endif
 c ii. integr. turb. characteristics after Foken & Wichura
         if (.not.disable(itc)) then
-         if (L_st(k).lt.0) then
+         if (L_st(k).lt.0.and.H0(k).ge.itchmin) then
           itcwm=sig_w(k)/u_st(k)
           T_st=H0(k)/(rho(k)*cp*u_st(k))
           itctm=sig_t(k)/T_st
@@ -931,6 +931,7 @@ c i. mean vertical wind
       wlimit2=0.15
 c ii. integr. turb. characteristics after Foken & Wichura
       itclimit=1.0
+      itchmin=10.
 c iii. excluded sector wind direction
 c     no default
 c iv. footprint model after Kormann & Meixner
@@ -1007,6 +1008,8 @@ c i. mean vertical wind
 c ii. integr. turb. characteristics after Foken & Wichura
               case ('itclimit')
                 itclimit=value
+              case ('itchmin')
+                itchmin=value
 c iii. excluded sector wind direction
 c     set in main configutation file, if needed
 c iv. footprint model after Kormann & Meixner
@@ -1077,23 +1080,6 @@ c skip flux-flag dependecies if user settings are found
         print *,'use interrules from command line'
       endif
       close(29)
-      end subroutine
-c----------------------------------------------------------------------
-      subroutine flagmat(nx,xx,ny,yy,str,mat)
-      integer nx,ny,ix,iy,i
-      character(len=2048) str
-      character(len=3) xx(nx),yy(ny)
-      logical mat(nx,ny)
-      mat=.false.
-      do ix=1,nx
-        do iy=1,ny
-          i=index(line,xx(ix)//'_'//yy(iy))
-          if (i.gt.0) then
-            mat(ix,iy)=.true.
-            str(i:i+6)="       "
-          endif
-        enddo
-      enddo
       end subroutine
 c----------------------------------------------------------------------
       subroutine flapply(nf,fnam,fval,rstr,outf)
