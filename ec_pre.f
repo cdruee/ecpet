@@ -64,6 +64,7 @@ c variables
      &          ,flag(nval,ntst)
      &          ,i1,i2
      &          ,iostat
+     &          ,iotmp
      &          ,irec(mxrec)
      &          ,ntc,nrh,npp
      &          ,nbuf
@@ -661,19 +662,26 @@ c         break up line and use data
             else
               i2=i2-1
             endif
-            if (line(1:5).ne.'"NAN"') then
-              read (line(1:i2),*) value
-              if (j.eq.col_s(srh)) then
-                rh=rh+value
-                nrh=nrh+1
-              endif
-              if (j.eq.col_s(stc)) then
-                tc=tc+value
-                ntc=ntc+1
-              endif
-              if (j.eq.col_s(spp)) then
-                pp=pp+value
-                npp=npp+1
+            if (index(line(1:i2),'*').eq.0
+     &         .and.index(line(1:i2),'INF').eq.0
+     &         .and.index(line(1:i2),'NAN').eq.0) then
+              iotmp=0
+              read (line(1:i2),*,iostat=iotmp) value
+              if (iotmp.ne.0) then
+                print *,datstr,': omitted unknown non-numric value',line(1:i2)
+              else
+                if (j.eq.col_s(srh)) then
+                  rh=rh+value
+                  nrh=nrh+1
+                endif
+                if (j.eq.col_s(stc)) then
+                  tc=tc+value
+                  ntc=ntc+1
+                endif
+                if (j.eq.col_s(spp)) then
+                  pp=pp+value
+                  npp=npp+1
+                endif
               endif
             endif
           enddo
@@ -1009,7 +1017,12 @@ c recognize values and NAN
      &         .or.index(line(1:i2),'NAN').ne.0) then
               value=nan
             else
-              read (line(1:i2),*) value
+              iotmp=0
+              read (line(1:i2),*,iostat=iotmp) value
+              if (iotmp.ne.0) then
+                print *,'unknown non-number (set to nan): ',line(1:i2)
+                value=nan
+              endif
             endif
 c put values into arrays
             if (j.eq.2) irec(nbuf+1)=nint(value)
