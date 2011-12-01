@@ -1,4 +1,4 @@
-! c**********************************************************************
+c**********************************************************************
       program ec_pre
 c
 c TODO List
@@ -96,6 +96,7 @@ c variables
      &          ,cotlimit
      &          ,est,e,q
      &          ,fwlimit
+     &          ,limrrfl,limrrfh,limrtcl,limrtch,limrppl,limrpph
      &          ,limu,limw,limtl,limth,limql,limqh,limcl,limch
      &          ,madth,madcr
      &          ,mrate(nval)
@@ -124,6 +125,7 @@ c variables
      &          ,havedata(mxint)
      &          ,isif
      &          ,isis
+     &          ,lwrh,lwtc,lwpp
      &          ,ncout
      &          ,simul_irga
      &          ,toaout
@@ -596,6 +598,7 @@ c
       ofidx=0 ! current open file
       rh=0.; tc=0.; pp=0.
       nrh=0; ntc=0; npp=0
+      lwrh=.true.;lwtc=.true.;lwpp=.true.
 !     loop intervals
       do while (ifil.le.nis.and.intv.le.ninv)
         if (ifil.ne.ofidx) then
@@ -647,6 +650,7 @@ c         next interval reached or end of last file
           invtime(2)=invtime(1)+int8(avi)*int8(1000)
           rh=0.; tc=0.; pp=0.
           nrh=0; ntc=0; npp=0
+          lwrh=.true.;lwtc=.true.;lwpp=.true.
         endif
         if (iostat.eq.0.and.
      &      time.gt.invtime(1).and.time.le.invtime(2)) then
@@ -671,16 +675,37 @@ c         break up line and use data
                 print *,datstr,': omitted unknown non-numric value',line(1:i2)
               else
                 if (j.eq.col_s(srh)) then
-                  rh=rh+value
-                  nrh=nrh+1
+                  if (value.ge.limrrfl.and.value.le.limrrfh) then
+                    rh=rh+value
+                    nrh=nrh+1
+                  else 
+                    if (lwrh) then
+                      print *,datstr,' ref out of range: relhum ',value
+                      lwrh=.false.
+                    endif
+                  endif
                 endif
                 if (j.eq.col_s(stc)) then
-                  tc=tc+value
-                  ntc=ntc+1
+                  if (value.ge.limrtcl.and.value.le.limrtch) then
+                    tc=tc+value
+                    ntc=ntc+1
+                  else 
+                    if (lwtc) then
+                      print *,datstr,' ref out of range: temp. ',value
+                      lwtc=.false.
+                    endif
+                  endif
                 endif
                 if (j.eq.col_s(spp)) then
-                  pp=pp+value
-                  npp=npp+1
+                  if (value.ge.limrppl.and.value.le.limrpph) then
+                    pp=pp+value
+                    npp=npp+1
+                  else 
+                    if (lwpp) then
+                      print *,datstr,' ref out of range: press ',value
+                      lwpp=.false.
+                    endif
+                  endif
                 endif
               endif
             endif
@@ -938,7 +963,7 @@ c write slow data to interval file and flags to flags file
 !            oftmp=ofname(iof)
            write (22,
      &       '(2(i3.3,x,i2.2,x,i2.2,x)'//
-     &       ',f10.8,x,f8.2,x,a,x,a)')
+     &       ',f10.8,x,f8.1,x,a,x,a)')
      &       doy(invarr(1,1),invarr(2,1),invarr(3,1)),
      &       invarr(4,1),invarr(5,1),
      &       doy(invarr(1,2),invarr(2,2),invarr(3,2)),
@@ -1177,7 +1202,7 @@ c           interpolate gap at the beginning
         endif
       enddo
 c     interpolate gap at the end
-      if (ii.gt.0.and.ii.le.spco.and.bad_interpol) then
+      if (ii.gt.0.and.ii.le.spco.and.ii.lt.nbuf.and.bad_interpol) then
               do jj=nbuf-ii+1,nbuf
                 ec(ux,jj)=ec(ux,nbuf-ii)
                 ch(ux,jj)=.true.
@@ -1554,6 +1579,13 @@ c
 c
 c first set defaults
 c
+c slow reference consitency limits
+      limrrfl=0.
+      limrrfh=100.
+      limrtcl=-30.
+      limrtch=50.
+      limrppl=750.
+      limrpph=1100.
 c instrument flags
       csatmask=b'1111000000000000' ! bits that must me lo
       irgamask=b'11110000'         ! bits that must be hi
@@ -1646,6 +1678,19 @@ c strip appended comments
               inam=iline(1:(index(iline,' ')-1))
               read(iline((index(iline,' ')+1):len_trim(iline)),*)value
               select case (trim(inam))
+c slow reference consitency limits
+              case ('limrrfl')
+                limrrfl=value
+              case ('limrrfh')
+                limrrfh=value
+              case ('limrtcl')
+                limrtcl=value
+              case ('limrtch')
+                limrtch=value
+              case ('limrppl')
+                limrppl=value
+              case ('limrpph')
+                limrpph=value
 c instrument flags
               case ('csatmask')
                 csatmask=nint(value)

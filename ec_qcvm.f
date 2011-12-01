@@ -220,7 +220,12 @@ c  create non-nan mask
       elsewhere
         ok=.false.
       endwhere
-      if (n.lt.wid) stop 'ERROR:  qcampres: not enough data (min 1000)'
+      if (n.lt.wid) then
+        print *,'qcampres: WARNING: not enough data'
+        fracempty=1.
+        flag=2
+        return
+      endif
       do i=1,n-wid,wid/2
        if (numnotnan(data(i:(i+wid-1))).gt.2) then
 c calculate bin range from mean and stdv and range of data
@@ -302,7 +307,11 @@ c  create non-nan mask
       elsewhere
         ok=.false.
       endwhere
-      if (n.lt.wid) stop 'ERROR:  qcdroput: not enough data'
+      if (n.lt.wid) then
+        print *,'qcdroput: WARNING: not enough data'
+        flag=2
+        return
+      endif
       do i=1,n-wid,wid/2
 c  jump over empty intervals
         if (count(ok(i:i+wid-1)).le.2) cycle
