@@ -389,7 +389,7 @@ c  create non-nan mask
         ok=.false.
       endwhere
       if (count(ok).le.5) then
-        print *, 'ERROR: qchimom: too many NAN data'
+        print *, 'qchimom: WARNING: too many NAN data'
         return
       endif
 c  linear regression of non-nan values to eliminate trend
@@ -485,7 +485,7 @@ c  create non-nan mask
         ok=.false.
       endwhere
       if (count(ok).le.5) then
-        print *, 'ERROR: qcdisco: too many NAN data'
+        print *, 'qcdisco: WARNING: too many NAN data'
         return
       endif
 c calculate mean and stdv and range

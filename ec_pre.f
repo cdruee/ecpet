@@ -999,14 +999,14 @@ c write the data
      &       invarr(4,2),invarr(5,2),
      &       ((flag(iv,it),iv=1,nval),it=1,ntst),
      &       ((qm(iv,it),iv=1,nval),it=1,nqm)
-           call flush()
+c           look at the clock
+           print *,'data written at   ',Ctime(int(time8()))
            qm=0.
            flag=0
           else
            print *,timestr(invtime(2)),' no data'
           endif
-c         look at the clock
-          print *,'data written at   ',Ctime(int(time8()))
+          call flush()
 c         reset fields
           intv=intv+1 ! interval pointer
 !          invtime(1)=timi+(intv-1)*avi*1000

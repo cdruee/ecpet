@@ -634,7 +634,7 @@ c  create non-nan mask
         ok=.false.
       endwhere
       if (count(ok).le.5) then
-        print *, 'ERROR: qcvarmax: too many NAN data'
+        print *, 'qcvarstat: WARNING: too many NAN data'
         return
       endif
 c calculate mean and stdv and range
@@ -748,7 +748,15 @@ c----------------------------------------------------------------------
 c fraction of total flux used as threshold
       flrat=0.90
 c determine the subrecords
+      if (l.le.0) then
+        print *, 'qcfturb: WARNING: subwindow too short'
+        return
+      endif
       nsub=n/l
+      if (nsub.le.2) then
+        print *, 'qcfturb: WARNING: not enough data'
+        return
+      endif
       do i=1,nsub
         il(i)=1+(i-1)*l
         ir(i)=i*l
@@ -776,11 +784,19 @@ c caculate subrecord variances and their sum
             nv(i)=nv(i)+1
           endif
         enddo
-        covi(i)=1./real(nv(i)-1)*(xy(i)-(x(i)*y(i))/real(nv(i)))
+        if (nv(i).gt.1) then
+          covi(i)=1./real(nv(i)-1)*(xy(i)-(x(i)*y(i))/real(nv(i)))
+        else
+          covi(i)=0.
+        endif
         cova(i)=abs(covi(i))
         free(i)=.true.
       enddo
       covsum=sum(covi,free)
+      if (covsum.eq.0) then
+        print *, 'qcfturb: WARNING: not enough covariances'
+        return
+      endif
 c sum subrecord covariances, statring with the largest amounts
 c and remember when 90% of full-record value are reached
       need=1
