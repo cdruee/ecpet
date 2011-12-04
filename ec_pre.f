@@ -1497,10 +1497,11 @@ c     14. Stationarity of variance
 c     15. turbulent fraction
       if (.not.disable(ftu)) then
         wid=real(Lf)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
-        do v=4,6
-          call qcfturb (ec(uz,:),ec(v,:),mxrec,nbuf,wid
-     &                ,ftmin1,ftmin2
-     &                ,qm(v,qmftu),flag(v,ftu))
+        do v=1,6
+          if (v.ne.3)
+     &      call qcfturb (ec(uz,:),ec(v,:),mxrec,nbuf,wid
+     &                  ,ftmin1,ftmin2
+     &                  ,qm(v,qmftu),flag(v,ftu))
         enddo
       else
         flag(:,ftu)=0
