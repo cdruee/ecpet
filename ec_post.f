@@ -35,11 +35,13 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
      &          ,flagtmp(nflx)
      &          ,flgtime(2,3,mxrec)
      &          ,flxtime(2,3,mxrec)
+     &          ,fverb
      &          ,i1,i2
      &          ,iarg
      &          ,idir(2)
      &          ,iflx,itst,ipts,iq2,ival
      &          ,iostat
+     &          ,iotmp
      &          ,iprf
      &          ,itmp
      &          ,it,iv,if
@@ -62,9 +64,7 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
      &          ,pp(mxrec)
      &          ,q(mxrec)
      &          ,rho(mxrec)
-     &          ,sig_T(mxrec)
-     &          ,sig_v(mxrec)
-     &          ,sig_w(mxrec)
+     &          ,sigma(nval,mxrec)
      &          ,Tl(mxrec)
      &          ,Theta(mxrec)
      &          ,Theta_v(mxrec)
@@ -73,15 +73,18 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
       real  ::   a_theta
      &          ,C0_errthr,Cerrmin,Cerrfac
      &          ,d_0
+     &          ,ditc
      &          ,E0_errthr,Eerrmin,Eerrfac
      &          ,ex(2,mxp)
+     &          ,f
      &          ,H0_errthr,Herrmin,Herrfac
      &          ,in
-     &          ,itcwm,itcwc
-     &          ,itctm,itctc
+     &          ,itcm,itcc
      &          ,itclimit,itchmin
+     &          ,lat,lon
      &          ,minfoot
-     &          ,qm2(npts,mxrec)
+     &          ,qm2(nq2,mxrec)
+     &          ,q_st
      &          ,T_st
      &          ,tauerr
      &          ,tauerrthr,terrmin,terrfac
@@ -218,6 +221,14 @@ c extensions
           endif
           write (*,*) 'excluded sector #',nex
      &               ,'(',ex(1,nex),'--',ex(2,nex),')'
+        case ('InstLatLon')
+          line=unquote(string)
+          do while (index(line,",").gt.0)
+            line(index(line,","):index(line,","))=" "
+          enddo
+          read (line,*) lat,lon
+          write (*,*) 'instrument position lat: ',lat,'°',
+     &                ' lon: ',lon,'°'
         case ('Displacement')
           line=unquote(string)
           read (line,*) d_0
@@ -451,9 +462,12 @@ c dereference variables
             C0_err(nd)=dPhys(QPSumFCO2)
             u_st(nd)=Phys(QPUstar)
             u_st_err(nd)=dPhys(QPUstar)
-            sig_T(nd)=Std(Tsonic)
-            sig_v(nd)=Std(V)
-            sig_w(nd)=Std(W)
+            sigma(ux,nd)=Std(U)
+            sigma(uy,nd)=Std(V)
+            sigma(uz,nd)=Std(W)
+            sigma(co2,nd)=Std(specCO2)
+            sigma(h2o,nd)=Std(SpecHum)
+            sigma(ts,nd)=Std(Tsonic)
             Tl(nd)=Mean(TSonic)
             q(nd)=Mean(SpecHum)
             wmean(nd)=Mean(W)
@@ -549,26 +563,54 @@ c i. mean vertical wind
         endif
 c ii. integr. turb. characteristics after Foken & Wichura
         if (.not.disable(itc)) then
-         if (L_st(k).lt.0.and.H0(k).ge.itchmin) then
-          itcwm=sig_w(k)/u_st(k)
+          f=2.*omega*sin(lat*deg2rad)
           T_st=H0(k)/(rho(k)*cp*u_st(k))
-          itctm=sig_t(k)/T_st
-          itcwc=itc_w((z_m-d_0)/L_st(k))
-          itctc=itc_t((z_m-d_0)/L_st(k))
-!           print *,sig_w(k),u_st(k),sig_t(k),T_st,L_st(k)
-          qm2(qmitt,k)=abs(itctc-itctm)/abs(itctm)
-          if (abs(itctc-itctm).gt.itclimit*abs(itctm)) then
-            print *,'ITC: t limit exeeded'
-     &             ,itctm,itctc,abs(itctc-itctm)/abs(itctm)
-            flag2(:,itc,k)=2
-          endif
-          qm2(qmitw,k)=abs(itcwc-itcwm)/abs(itcwm)
-          if (abs(itcwc-itcwm).gt.itclimit*abs(itcwm)) then
-            print *,'ITC: w limit exeeded'
-     &             ,itcwm,itcwc,abs(itcwc-itcwm)/abs(itcwm)
-            flag2(:,itc,k)=2
-          endif
-         endif
+          q_st=E0(k)/(rho(k)*L_v*u_st(k))
+          print *,'qcitc',(z_m-d_0)/L_st(k),u_st(k),T_st,q_st
+          do ival=1,6
+            if (ival.eq.ux) then
+c             test u
+              itcm=sigma(ux,k)/u_st(k)
+              itcc=itc_u((z_m-d_0)/L_st(k),u_st(k),f)
+            elseif (ival.eq.uz) then
+c             test w
+              itcm=sigma(uz,k)/u_st(k)
+              itcc=itc_w((z_m-d_0)/L_st(k),u_st(k),f)
+            elseif (ival.eq.h2o) then
+c             test q
+              itcm=abs(sigma(h2o,k)/q_st)
+              itcc=itc_t((z_m-d_0)/L_st(k))
+            elseif (ival.eq.ts) then
+c             test t
+              if (abs(H0(k)).lt.itchmin) then
+c               dont appply test if  if |H0| > 10 W/m^2
+                itcm=1.
+                itcc=1.
+              else
+                itcm=abs(sigma(ts,k)/T_st)
+                itcc=itc_t((z_m-d_0)/L_st(k))
+              endif
+            else
+c             no test for v and co2
+              itcm=1.
+              itcc=1.
+            endif
+            ditc=abs(itcc-itcm)/abs(itcc)
+            if (ival.eq.1) then
+              qm2(qmitu,k)=ditc
+            elseif (ival.eq.3) then
+              qm2(qmitw,k)=ditc
+            elseif (ival.eq.5) then
+              qm2(qmitq,k)=ditc
+            elseif (ival.eq.6) then
+              qm2(qmitt,k)=ditc
+            endif
+            print *,val(ival),sigma(ival,k),ditc
+            if (ditc.gt.itclimit) then
+              print *,'ITC: limit exeeded ',val(ival),ditc
+              flag2(ival,itc,k)=2
+            endif
+          enddo
         endif
 c iii. excluded sector wind direction
         if (.not.disable(exs)) then
@@ -585,7 +627,7 @@ c iii. excluded sector wind direction
 c iv. footprint model after Kormann & Meixner
         if (.not.disable(fkm)) then
           call int_phi(xp,yp,np,dd(k)
-     &                ,z_m-d_0,sig_v(k),ff(k),u_st(k),L_st(k)
+     &                ,z_m-d_0,sigma(uz,k),ff(k),u_st(k),L_st(k)
      &                ,in,xmax(k))
           qm2(qmfkf,k)=in
           qm2(qmfkx,k)=xmax(k)
@@ -632,10 +674,12 @@ c
 c Apply quality flags
 c
       del=0
+      fverb=1
       do k=1,nd
         print *,'applying flags:',(flxtime(1,j,k),j=1,3)
         do iflx=1,nflx
           print *,'... for flux:',flx(iflx)
+c test flag dependences
           tfn=0
           do iv=1,nval
             do it=1,ntst
@@ -649,10 +693,14 @@ c
               tfval(tfn)=flag2(iv,it,k)
             enddo
           enddo
-          call flapply (tfn,tfnam,tfval,frules(iflx),flag(iflx,k))
+          call fapply (tfn,tfnam,tfval,frules(iflx),fverb,flag(iflx,k))
         enddo
+c       run fapply only once verbosely
+        if (fverb.gt.0) fverb=0
+c flux flag interdependences
         flagtmp=flag(:,k)
         call flinter(nflx,flx,trim(irules),flagtmp,flag(:,k))
+c delete bad flux values
         if (flag(flt,k).ge.kill) then
           u_st(k)=DUMMY
           u_st_err(k)=DUMMY
@@ -702,14 +750,19 @@ c
       filnam=trim(opath)//'/'//trim(outname)
       open(31,file=trim(filnam),status="replace")
          fmt='(2(I3,1X,2(I2,1X)),'//
-     &       '16(2(G15.5:,1X)))'
+     &       '4(3(G15.5:,1X)),'//
+     &       '12(2(G15.5:,1X)))'
       write (31,'(a)')
      &  'DOY Hr Mn '//
      &  'DOY Hr Mn     '//
      &  'UStar_qc        dUStar_qc       '//
+     &  'UStar_flag      '//
      &  'H_qc            dH_qc           '//
+     &  'H_flag          '//
      &  'LvE_qc          dLvE_qc         '//
+     &  'LvE_flag        '//
      &  'FCO2_qc         dFCO2           '//
+     &  'FCO2_flag       '//
      &  'FmolCO2_qc      dFmolCO2        '//
      &  'Dir             Mean(vectorU)   '//
      &  'Thetason        Mean(q)         '//
@@ -719,9 +772,13 @@ c
      &  '-   -  -  '//
      &  '-   -  -      '//
      &  '[m/s]           [m/s]           '//
+     &  '[index]         '//
      &  '[W/m^2]         [W/m^2]         '//
+     &  '[index]         '//
      &  '[W/m^2]         [W/m^2]         '//
+     &  '[index]         '//
      &  '[kg/m^2]        [kg/m^2]        '//
+     &  '[index]         '//
      &  '[umol/m^2]      [umol/m^2]      '//
      &  '[deg]           [m/s]           '//
      &  '[K]             [kg/kg]         '//
@@ -732,9 +789,13 @@ c
      &       (flxtime(1,i,k),i=1,3),
      &       (flxtime(2,i,k),i=1,3),
      &       u_st(k),u_st_err(k),
+     &       real(flag(flt,k)),
      &       H0(k),H0_err(k),
+     &       real(flag(flh,k)),
      &       E0(k),E0_err(k),
+     &       real(flag(fle,k)),
      &       C0(k),C0_err(k),
+     &       real(flag(flc,k)),
      &       Cn(k),Cn_err(k),
      &       dd(k),ff(k),
      &       Theta(k),q(k),
@@ -759,24 +820,91 @@ c----------------------------------------------------------------------
 c----------------------------------------------------------------------
 c Integral Turbulence Characteristics:   Universal Funtions
 c
-      real function itc_u(zeta)
-c Foken & Wichura 1996, Table 4
-      real , intent(in) :: zeta
+      real function itc_u(zeta,ust,f)
+c Combined Thomas (2001) & Foken (1997), as in TK3
+      real , intent(in) :: zeta,ust,f
       real :: res
-      if (zeta.lt.-1.) then
-        res=2.83*(-zeta)**(1./6.)
-      elseif (zeta.lt.-0.0625) then
-        res=2.83*(-zeta)**(1./8.)
-      elseif  (zeta.lt.0.) then
-        res=1.99
+      real :: zplus=1.0
+      if (zeta.lt.-0.2) then
+        res=4.15*(-zeta)**(1./8.)
+      elseif (zeta.lt.0.4) then
+        res=0.44*log(zplus*f/ust)+6.3
       else
-        res=nan
+        res=2.7
       endif
       itc_u=res
       end function
 
+c       real function itc_u(zeta,ust,f)
+c c Thomas & Foken (2002)
+c       real , intent(in) :: zeta,ust,f
+c       real :: res
+c       real :: zplus=1.0
+c       if (zeta.lt.-3.0) then
+c         res=nan
+c       elseif (zeta.lt.-0.2) then
+c         res=4.15*(-zeta)**(1./8.)
+c       elseif (zeta.lt.0.4) then
+c         res=0.44*log(zplus*f/ust)+6.3
+c       else
+c         res=nan
+c       endif
+c       itc_u=res
+c       end function
+
+c       real function itc_u(zeta)
+c c Foken & Wichura (1996), refered to as Foken (1991) but
+c c NOT in Foken (1991)
+c       real , intent(in) :: zeta
+c       real :: res
+c       if (zeta.lt.-1.) then
+c         res=2.83*(-zeta)**(1./6.)
+c       elseif (zeta.lt.-0.0625) then
+c         res=2.83*(-zeta)**(1./8.)
+c       elseif  (zeta.lt.0.) then
+c         res=1.99
+c       else
+c         res=nan
+c       endif
+c       itc_u=res
+c       end function
+
+
+      real function itc_w(zeta,ust,f)
+c Combined Thomas (2001) & Foken (1997), as in TK3
+      real , intent(in) :: zeta,ust,f
+      real :: res
+      real :: zplus=1.0
+      if (zeta.lt.-0.2) then
+        res=2.0*(-zeta)**(1./8.)
+      elseif (zeta.lt.0.4) then
+        res=0.21*log(zplus*f/ust)+3.1
+      else
+        res=1.3
+      endif
+      itc_w=res
+      end function
+
+c       real function itc_w(zeta,ust,f)
+c c Thomas & Foken (2002)
+c       real , intent(in) :: zeta,ust,f
+c       real :: res
+c       real :: zplus=1.0
+c       if (zeta.lt.-3.0) then
+c         res=nan
+c       elseif (zeta.lt.-0.2) then
+c         res=1.30*(1.-2.*zeta)**(1./3.)
+c       elseif (zeta.lt.0.4) then
+c         res=0.21*log(zplus*f/ust)+3.1
+c       else
+c         res=nan
+c       endif
+c       itc_w=res
+c       end function
+
 c       real function itc_w(zeta)
-c c Foken & Wichura 1996, Table 4
+c c Foken (1991)
+c c Foken & Wichura (1996), Table 4
 c       real , intent(in) :: zeta
 c       real :: res
 c       if (zeta.lt.-1.) then
@@ -791,22 +919,26 @@ c       endif
 c       itc_w=res
 c       end function
 
-      real function itc_w(zeta)
-c Foken (1991), after C Thomas (2001) Table1
+      real function itc_t(zeta)
+c Thomas & Foken (2002)
+c also as in TK3
       real , intent(in) :: zeta
       real :: res
       if (zeta.lt.-1.) then
-        res=2.00*(-zeta)**(1./6.)
+        res=1.00*abs(zeta)**(-1./3.)
       elseif (zeta.lt.-0.0625) then
-        res=2.00*(-zeta)**(1./8.)
+        res=1.00*abs(zeta)**(-1./4.)
+      elseif (zeta.lt.0.02) then
+        res=0.50*abs(zeta)**(-1./2.)
       else
-        res=1.41
+        res=1.40*abs(zeta)**(-1./4.)
       endif
-      itc_w=res
+      itc_t=res
       end function
 
 c       real function itc_t(zeta)
-c c Foken & Wichura 1996, Table 4
+c c Foken (1991)
+c c Foken & Wichura (1996) Table 4
 c       real , intent(in) :: zeta
 c       real :: res
 c       if (zeta.lt.-1.) then
@@ -815,25 +947,9 @@ c       elseif (zeta.lt.-0.0625) then
 c         res=1.00*(-zeta)**(-1./4.)
 c       elseif (zeta.lt.0.) then
 c         res=0.50*(-zeta)**(-1./2.)
-c       else
-c         res=nan
 c       endif
 c       itc_t=res
 c       end function
-
-      real function itc_t(zeta)
-c Foken (1991), after C Thomas (2001) Table1
-      real , intent(in) :: zeta
-      real :: res
-      if (zeta.lt.-1.) then
-        res=1.00*(-zeta)**(-1./3.)
-      elseif (zeta.lt.-0.0625) then
-        res=1.00*(-zeta)**(-1./4.)
-      elseif (zeta.lt.0.) then
-        res=0.50*(-zeta)**(-1./2.)
-      endif
-      itc_t=res
-      end function
 c c----------------------------------------------------------------------
 c c Stability Functions
 c c
@@ -926,6 +1042,8 @@ c
 c
 c first set defaults
 c
+c inst. position
+c     set in main configutation file, if needed
 c i. mean vertical wind
       wlimit1=0.1
       wlimit2=0.15
@@ -997,8 +1115,13 @@ c strip appended comments
 !               print *,trim(iline)
               inam=iline(1:(index(iline,' ')-1))
               istr=iline((index(iline,' ')+1):len_trim(iline))
-              read(istr,*)value
-              ival=nint(value)
+              read(istr,*,iostat=iotmp) value
+              if (iotmp.ne.0) then
+                value=nan
+                ival=0
+              else
+                ival=nint(value)
+              endif
               select case (trim(inam))
 c i. mean vertical wind
               case ('wlimit1')
@@ -1082,8 +1205,8 @@ c skip flux-flag dependecies if user settings are found
       close(29)
       end subroutine
 c----------------------------------------------------------------------
-      subroutine flapply(nf,fnam,fval,rstr,outf)
-      integer nf,fval(nf),outf
+      subroutine fapply(nf,fnam,fval,rstr,verb,outf)
+      integer nf,fval(nf),verb,outf
       integer i,j,ll,thr
       character(len=7) fnam(nf)
       character(len=1) r,action
@@ -1093,7 +1216,7 @@ c----------------------------------------------------------------------
       outf=0
       do while (len_trim(str).gt.0)
         str=adjustl(str)
-!         print *,'#'//trim(str)//'#'
+        if (verb.gt.1) print *,'#'//trim(str)//'#'
         do
           if (str(1:1).eq." ".or.len_trim(str).eq.0) exit
           i=-1
@@ -1101,7 +1224,7 @@ c----------------------------------------------------------------------
             if (str(1:7).eq.fnam(j)) i=j
           enddo
           if (i.eq.-1) then
-            write (*,*) 'ERROR: unknown condition in FluxIncr rules'
+            write (*,*) 'ERROR: unknown condition in flagrules'
             stop
           else
           endif
@@ -1116,7 +1239,9 @@ c----------------------------------------------------------------------
             action='q'
             thr=0
           endif
-!           print *,'fapply cond ',fnam(i),' action ',action,' thr ',thr
+          if (verb.gt.0) then
+           print *,'fapply cond ',fnam(i),' action ',action,' thr ',thr
+          endif
           select case (action)
           case ('u')
             outf=max(outf,fval(i))

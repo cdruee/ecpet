@@ -48,11 +48,13 @@ c postprocessor tests definitions
       character(len=3),parameter::
      &  pts(npts)=(/'mnw','itc','exs','fkm','exe'/)
 c quality measures definitions
-      integer,parameter :: nq2=5
+      integer,parameter :: nq2=7
       integer,parameter::
-     &           qmmnw=1,qmitt=2,qmitw=3,qmfkf=4,qmfkx=5
+     &           qmmnw=1,qmitu=2,qmitw=3,qmitq=4,qmitt=5
+     &          ,qmfkf=6,qmfkx=7
       character(len=5),parameter::
-     &  q2n(nq2)=(/'qmmnw','qmitt','qmitw','qmfkf','qmfkx'/)
+     &  q2n(nq2)=(/'qmmnw','qmitu','qmitw','qmitq','qmitt'
+     &            ,'qmfkf','qmfkx'/)
 
 
 c physical constants
@@ -63,6 +65,10 @@ c physical constants
      &          ,L_v = 2.50E6
      &          ,pnull= 100000.
      &          ,R_L = 287.
+     &          ,omega=7.2921E-5      ! earth rotation frequence
+     &          ,Pi=3.141592654
+     &          ,deg2rad=Pi/180.
+
 
 c----------------------------------------------------------------------
       contains

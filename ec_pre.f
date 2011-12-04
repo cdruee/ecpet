@@ -1575,6 +1575,7 @@ c get config values for quality checks
 c
       character(len=*) :: qccfile
       character (len=1024) :: iline
+      integer iotmp
 c
 c
 c first set defaults
@@ -1654,7 +1655,7 @@ c 16 Surving values
       msurv2=0.90
 c value representing nans in despiked output
       spfill=1     ! interpolate spikes
-      outnan=nan
+      outnan=-9999.
 c
 c then read configuartion file if present
 c
@@ -1676,7 +1677,10 @@ c strip appended comments
      &         .and. index(iline,' ').lt.len_trim(iline)) then
 !               print *,trim(iline)
               inam=iline(1:(index(iline,' ')-1))
-              read(iline((index(iline,' ')+1):len_trim(iline)),*)value
+              iotmp=0
+              read(iline((index(iline,' ')+1):len_trim(iline)),*
+     &            ,iostat=iotmp) value
+              if (iotmp.ne.0) value=nan
               select case (trim(inam))
 c slow reference consitency limits
               case ('limrrfl')
