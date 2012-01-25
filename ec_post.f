@@ -25,6 +25,7 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
 
       integer, parameter :: mxrec=6*24*365
       integer, parameter :: mxp=128
+      integer, parameter :: mxsrc=32
 
 
       integer :: i,j,k
@@ -50,7 +51,8 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
      &          ,narg
      &          ,nex
      &          ,ni,nf,nd
-     &          ,np
+     &          ,np(mxsrc)
+     &          ,nsrc
      &          ,tfn,tfval(nval*(ntst+npts))
       real  ::   dd(mxrec)
      &          ,ff(mxrec)
@@ -78,7 +80,7 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
      &          ,ex(2,mxp)
      &          ,f
      &          ,H0_errthr,Herrmin,Herrfac
-     &          ,in
+     &          ,in(mxsrc,mxrec)
      &          ,itcm,itcc
      &          ,itclimit,itchmin
      &          ,lat,lon
@@ -90,7 +92,7 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
      &          ,tauerrthr,terrmin,terrfac
      &          ,wlimit1,wlimit2
      &          ,z_m
-     &          ,xp(mxp),yp(mxp)
+     &          ,xp(mxsrc,mxp),yp(mxsrc,mxp)
 
       logical ::disable(npts)
      &         ,terr
@@ -102,9 +104,10 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
       character(len=7):: flgname(nval,ntst),tfnam(nval*(ntst+npts))
       character(len=32):: token
       character(len=256):: fmt
+      character(len=256):: srcstr
       character(len=512):: qcconf
       character(len=512):: string
-      character(len=512):: ff1name,intname,flxname,polname
+      character(len=512):: ff1name,intname,flxname,polname,poltmp
       character(len=512):: outname,ff2name,sonname,filnam
       character(len=512):: opath,ppath
       character(len=2048):: line,outstr
@@ -524,23 +527,41 @@ c
 c read source area
 c
       if (.not.disable(fkm)) then
-        np=0
-        filnam=trim(ppath)//'/'//trim(polname)
-        open(25,file=trim(filnam),status="old")
-        iostat=0
-        do while (iostat.eq.0)
-          read (25,'(a)',iostat=iostat) line
+        nsrc=0
+        poltmp=polname
+c       loop files
+        do while (len_trim(poltmp).gt.0)
+          poltmp=adjustl(poltmp)
+          nsrc=nsrc+1
+          np(nsrc)=0
+          if (index(poltmp,",")>0) then
+            j=index(poltmp,",")-1
+          else
+            j=len_trim(poltmp)
+          endif
+          filnam=trim(ppath)//'/'//trim(poltmp(1:j))
+          open(25,file=trim(filnam),status="old")
+          iostat=0
+          do while (iostat.eq.0)
+            read (25,'(a)',iostat=iostat) line
 c ignore comment lines and EOF
-          if (iostat.eq.0.and.index(line,'#').ne.1) then
+            if (iostat.eq.0.and.index(line,'#').ne.1) then
 c strip appended comments
-            if (index(line,'#').gt.1)
-     &        line=line(1:index(line,'#')-1)
-            read (line,*) xp(np+1),yp(np+1)
-            np=np+1
-            print *,'source polygon',np,xp(np),yp(np)
+              if (index(line,'#').gt.1)
+     &          line=line(1:index(line,'#')-1)
+              read (line,*) xp(nsrc,np+1),yp(nsrc,np+1)
+              np(nsrc)=np(nsrc)+1
+              print *,'source polygon #',nsrc,":"
+     &               ,np(nsrc),xp(nsrc,np),yp(nsrc,np)
+            endif
+          enddo
+          close(25)
+          if (index(poltmp,",")>0) then
+            poltmp=poltmp(index(poltmp,",")+1:len_trim(poltmp))
+          else
+            poltmp=""
           endif
         enddo
-        close(25)
       endif
 c
 c Quality checks
@@ -626,14 +647,14 @@ c iii. excluded sector wind direction
         endif
 c iv. footprint model after Kormann & Meixner
         if (.not.disable(fkm)) then
-          call int_phi(xp,yp,np,dd(k)
+          call int_phi(nsrc,xp,yp,np,dd(k)
      &                ,z_m-d_0,sigma(uz,k),ff(k),u_st(k),L_st(k)
-     &                ,in,xmax(k))
-          qm2(qmfkf,k)=in
+     &                ,in(:,k),xmax(k))
+          qm2(qmfkf,k)=in(1,k)
           qm2(qmfkx,k)=xmax(k)
-          if (in.lt.minfoot) then
-            print *,'footprint (K&M) off source area'
-     &             ,in
+          if (in(1,k).lt.minfoot) then
+            print *,'footprint (K&M) off source #1 area'
+     &             ,in(1,k)
             flag2(:,fkm,k)=2
 !           else
 !             print *,'footprint (K&M) fraction:      '
@@ -728,19 +749,42 @@ c
 c wite flags to flags file
 c
       open(30,file=trim(opath)//'/'//trim(ff2name),status="replace")
+      if (nsrc.le.1) then
+        srcstr =""
+      else
+        write (srcstr,'(''src'',i2.2,999(x,''src'',i2.2))')(i,i=1,nsrc)
+      endif
       write (30,'(999(x,a))') 'doy1 h1 m1 doy2 h2 m2',
      &      ((val(iv)//'_'//pts(ipts),iv=1,nval),ipts=1,npts),
-     &      (q2n(iq2),iq2=1,nq2)
-           write (fmt,'(a,i3.3,a,i3.3,a)')
+     &      (q2n(iq2),iq2=1,nq2),
+     &      trim(srcstr)
+      if (nsrc.le.1) then
+           write (fmt,'(a,i3.3,a,i3.3,a,i3.3,a)')
      &       '(2(i3.3,x,i2.2,x,i2.2,x),'
      &       ,nval*npts,'(x,i1),'
      &       ,nq2,'(x,g11.4))'
+      else
+           write (fmt,'(a,i3.3,a,i3.3,a,i3.3,a)')
+     &       '(2(i3.3,x,i2.2,x,i2.2,x),'
+     &       ,nval*npts,'(x,i1),'
+     &       ,nq2,'(x,g11.4))'
+     &       ,nsrc,'(x,g11.4))'
+      endif
       do k=1,nd
-        write(30,fmt)
+        if (nsrc.le.1) then
+          write(30,fmt)
      &       (flxtime(1,i,k),i=1,3),
      &       (flxtime(2,i,k),i=1,3),
      &       ((flag2(iv,ipts,k),iv=1,nval),ipts=1,npts),
      &       (qm2(iq2,k),iq2=1,nq2)
+        else
+          write(30,fmt)
+     &       (flxtime(1,i,k),i=1,3),
+     &       (flxtime(2,i,k),i=1,3),
+     &       ((flag2(iv,ipts,k),iv=1,nval),ipts=1,npts),
+     &       (qm2(iq2,k),iq2=1,nq2),
+     &       (in(i,k),i=1,nsrc)
+        endif
       enddo
       close(30)
 c

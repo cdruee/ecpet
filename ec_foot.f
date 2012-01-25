@@ -7,27 +7,30 @@ c**********************************************************************
 c----------------------------------------------------------------------
 c Footprint integration
 c
-      subroutine int_phi(xp,yp,np,dd,z,sigv,u,ust,Lst,in,xmax)
+      subroutine int_phi(nsrc,xp,yp,np,dd,z,sigv,u,ust,Lst,in,xmax)
       implicit none
-      real, intent(in)::xp(:),yp(:),dd
-      integer,intent(in)::np
+      real, intent(in)::xp(:,:),yp(:,:),dd
+      integer,intent(in)::np(:),nsrc
       real, intent(in)::z,sigv,u,ust,Lst
-      real, intent(out)::in,xmax
-      real:: x,y,xr(np),yr(np),alpha,x0,y0,dx,phi,level
-      integer :: i,j,l,m,ix,iy,ex,ey,nx,ny,nd
-      double precision :: id,ic,vd
+      real, intent(out)::in(nsrc),xmax
+      real:: x,y,xr(nsrc,maxval(np)),yr(nsrc,maxval(np))
+      real:: alpha,x0,y0,dx,phi,level
+      integer :: i,j,l,m,ix,iy,is,ex,ey,nx,ny,nd
+      double precision :: id(nsrc),ic,vd
       real, parameter :: pi=3.141593,deg2rad=3.141593/180.
       logical :: adapt=.true.
-c rotate polygon
+c rotate polygons
       alpha=deg2rad*(-dd)
       xr=0.
       yr=0.
-      do i=1,np
-        xr(i)= cos(alpha)*yp(i)+sin(alpha)*xp(i)
-        yr(i)=-sin(alpha)*yp(i)+cos(alpha)*xp(i)
+      do is=1,nsrc
+       do i=1,np(is)
+        xr(is,i)= cos(alpha)*yp(is,i)+sin(alpha)*xp(is,i)
+        yr(is,i)=-sin(alpha)*yp(is,i)+cos(alpha)*xp(is,i)
 !         print *,xr(i),yr(i),' rot'
+       enddo
       enddo
-c call model to fin out maximum position
+c call model to find out maximum position
       call phi_km(0.,0.,z,sigv,u,ust,Lst,phi,xmax)
 !       print *,'xmax',xmax
 c intagrate over at most 99% of the footprint
@@ -52,22 +55,26 @@ c laterally integrate only within +/- 3 sigma
         y0=dx*real(iy)+dx/2.
         ny=ey-iy
         do j=1,ny
+c calculate position
           x=x0+dx*float(i-1)
           y=y0+dx*float(j-1)
-          call locpt (x,y,xr,yr,np,l,m)
 c call model everywhere to integrate complete footprint
-            call phi_km(x,y,z,sigv,u,ust,Lst,phi,xmax)
-            vd=dble(phi)*dble(dx**2)
+          call phi_km(x,y,z,sigv,u,ust,Lst,phi,xmax)
+          vd=dble(phi)*dble(dx**2)
+c loop sources
+          do is=1,nsrc
+            call locpt (x,y,xr(is,1:np(is)),yr(is,1:np(is)),np(is),l,m)
             if (l.ge.0) then
 c integrate id inside polygon
-              id=id+vd
+              id(is)=id(is)+vd
 !               print *,x,y,real(vd),' foot',real(id)
 !             else
 !               print *,x,y,'O.',' foot',real(id)
 !               print *,x,y,'O.',' mask'
             endif
+          enddo
 c integrate ic everywhere
-            ic=ic+vd
+          ic=ic+vd
         enddo
 c exit loop if we are outside the polygon
 c or ...% of the footprint have been integrated
