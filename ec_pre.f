@@ -4,25 +4,6 @@ c
 c TODO List
 c
 c      comment declarations
-c done separate file for quality measures
-c done make qctest selectable
-c done make despiking selectable
-c      new QC:
-c ntbd     Instrumentelle Limits, 
-c ntdb     Plausibilitaets-Limits (standortspezifisch)
-c done     CSAT (0-63 ist OK) und LI-7500 240-251/AGC bzw. Baseline+3
-c done     Aenderungsraten
-c ntbd     vm94_spk
-c done     MAD fuer 30min-Zeitreihe
-c done     90% der Zeitreihe muss erhalten sein,
-c done   Statinarity Foken & Wichura (1996)/Foken et al. (2004), Kl 0
-c done   VGL entrendete (linear) Zeitreihen und nichtenttrendet
-c done   Skewness, Kurtosis wie durch A. Graf vorgeschlagen
-c done   Diskontinuitaeten der Varianz
-c      post QC:
-c        create flux flags
-c        w nach planar fit > 0.125m/s, flag 1, Schwellwert suchen
-c        ITC Foken & Wichura (1996)/Foken et al. (2004), Kl 0
 
       use ec_common
       use ec_nan
@@ -94,6 +75,7 @@ c variables
      &          ,bettol,betdet
      &          ,chr_u,chr_w,chr_t,chrh2o,chrco2,chrcr
      &          ,cotlimit
+     &          ,dt
      &          ,est,e,q
      &          ,fwlimit
      &          ,limrrfl,limrrfh,limrtcl,limrtch,limrppl,limrpph
@@ -109,12 +91,15 @@ c variables
      &          ,outnan
      &          ,partmp(4)
      &          ,pp,rh,tc
+     &          ,posson(3),poshyg(3),posco2(3)
      &          ,qm(nval,nqm)
      &          ,rho
      &          ,s_pp(mxint),s_qf(mxint),s_tc(mxint)
      &          ,spth,spin,spcr
      &          ,surv
      &          ,tmpec(mxrec)
+     &          ,uhdg,xhdg
+     &          ,uyaw,xyaw
      &          ,value
      &          ,vstlim
      &          ,ftmin1,ftmin2
@@ -139,7 +124,8 @@ c variables
       character(len=512):: qcconf,fcconf,scconf
       character(len=512):: ifname(mxif),isname(mxif)
       character(len=512):: ofname(mxif),oftmp,ofini,flgname,intname
-      character(len=512):: string
+      character(len=512):: filnam,string
+      character(len=512):: sonname,hygname,co2name
       character(len=512):: ipath,opath,ppath
       character(len=1024):: line,outstr
 c
@@ -201,6 +187,7 @@ c          "yyyy/mm/dd-hh:mm:ss.ss"
       simul_irga=.false.
       bad_remove=.true.
       bad_interpol=.true.
+      xyaw=0.
 c
 c read stdin (ec-pack main config file syntax)
 c
@@ -248,6 +235,15 @@ c paths
         case ('FlagsNamePre')
           flgname=unquote(string)
           write (*,*) 'preproc. flags file:',trim(flgname)
+        case ('SonName')
+          sonname=unquote(string)
+          write (*,*) 'sonic      calibration  :',trim(sonname)
+        case ('HygName')
+          hygname=unquote(string)
+          write (*,*) 'hygrometer calibration  :',trim(hygname)
+        case ('CO2Name')
+          co2name=unquote(string)
+          write (*,*) 'co2 probe  calibration  :',trim(co2name)
 c variable names
         case ('U_var')
           varnamf(ux)=trim(unquote(string))
@@ -445,6 +441,26 @@ c
 c quality check configuartion
 c
       call preconfig(trim(ppath)//'/'//trim(qcconf))
+c
+c get sensor positions from calfiles
+c
+      filnam=trim(ppath)//'/'//trim(sonname)
+      call getcalconfig(filnam,'QQX',posson(1))
+      call getcalconfig(filnam,'QQY',posson(2))
+      call getcalconfig(filnam,'QQZ',posson(3))
+      write (*,'(a,3(x,f8.3))') 'anemometer position:',(posson(i),i=1,3)
+      call getcalconfig(filnam,'QQYaw',uyaw)
+      write (*,'(a,3(x,f8.3))') 'anemometer yaw angl:',uyaw
+      filnam=trim(ppath)//'/'//trim(hygname)
+      call getcalconfig(filnam,'QQX',poshyg(1))
+      call getcalconfig(filnam,'QQY',poshyg(2))
+      call getcalconfig(filnam,'QQZ',poshyg(3))
+      write (*,'(a,3(x,f8.3))') 'hygrometer position:',(poshyg(i),i=1,3)
+      filnam=trim(ppath)//'/'//trim(co2name)
+      call getcalconfig(filnam,'QQX',posco2(1))
+      call getcalconfig(filnam,'QQY',posco2(2))
+      call getcalconfig(filnam,'QQZ',posco2(3))
+      write (*,'(a,3(x,f8.3))') 'co2 sensor position:',(posco2(i),i=1,3)
 c
 c fast data column  configuartion
 c
@@ -1300,11 +1316,16 @@ c     count nan values
       qm(co2,qmnan)=real(ii)/real(nbuf)
       if (inan.gt.0) print *,'NAN values LiCor:',inan,' removed:',irm
 c
-c     Quality checks after Vickers & Mahrt
+c     Quality checks:
+c     letter mark tests after Vickers & Mahrt
+c     numbers mark extended tests and corrections
 c
+c     time between data points
+      dt=((ectime(nbuf)-ectime(1))/(1000.*real(nbuf)))
 c     a. Spikes
       if (.not.disable(spk)) then
-        wid=(L1)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
+!         wid=(L1)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
+        wid=(L1)/dt
         do v=1,6
           tmpec=ec(v,:)
           call qcspike(tmpec,mxrec,nbuf,wid,spth,spin,spco,spcr,spfill
@@ -1320,6 +1341,41 @@ c     a. Spikes
       else
         flag(:,spk)=0
         qm(:,qmspk)=nan
+      endif
+c     9. Spikes based on changerate
+      mrate(1)=chr_u
+      mrate(2)=chr_u
+      mrate(3)=chr_w
+      mrate(4)=chr_t
+      mrate(5)=chrh2o
+      mrate(6)=chrco2
+      do v=1,6
+        tmpec=ec(v,:)
+        call qcratespike (tmpec,mxrec,nbuf,mrate(v),chrcr,spfill
+     &                   ,qm(v,qmrat),qm(v,qmcsp),flag(v,chr))
+        if (despike.eq.chr) then
+          do i=1,nbuf
+            if (ec(v,i).ne.tmpec(i)) ch(v,i)=.true.
+          enddo
+          ec(v,:)=tmpec
+        endif
+      enddo
+c     10. Spikes based on median absolute deviation
+      if (.not.disable(mad)) then
+        do v=1,6
+          tmpec=ec(v,:)
+          call qcmadspike (tmpec,mxrec,nbuf,mader,madth,madcr,spfill
+     &                    ,qm(v,qmmsp),flag(v,mad))
+          if (despike.eq.mad) then
+            do i=1,nbuf
+              if (ec(v,i).ne.tmpec(i)) ch(v,i)=.true.
+            enddo
+          ec(v,:)=tmpec
+          endif
+        enddo
+      else
+        flag(:,mad)=0
+!         qm(:,qmspk)=nan
       endif
 c     b. Amplitude Resolution
       if (.not.disable(res)) then
@@ -1366,9 +1422,28 @@ c     e. Higher Moments
         qm(:,qmskw)=nan
         qm(:,qmkrt)=nan
       endif
+c     13. Higher moments compared to beta distribution
+      if (.not.disable(bet)) then
+        do v=1,6
+          call qcbeta(ec(v,:),mxrec,nbuf,bettol,(betdet.ne.0)
+     &               ,qm(v,qmbdv),partmp,flag(v,bet))
+          qm(v,qmbpp)=partmp(1)
+          qm(v,qmbpq)=partmp(2)
+          qm(v,qmbpi)=partmp(3)
+          qm(v,qmbpx)=partmp(4)
+        enddo
+      else
+        flag(:,bet)=0
+        qm(:,qmbdv)=nan
+        qm(:,qmbpp)=nan
+        qm(:,qmbpq)=nan
+        qm(:,qmbpi)=nan
+        qm(:,qmbpx)=nan
+      endif
 c     f. Discontinuities
       if (.not.disable(dis)) then
-        wid=(L1)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
+!         wid=(L1)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
+        wid=real(L1)/dt
         do v=1,6
           call qcdisco(ec(v,:),mxrec,nbuf,wid
      &                ,qm(v,qmtrs),qm(v,qmvrn),flag(v,dis))
@@ -1395,55 +1470,6 @@ c     g. Nonsationarity
           qm(:,v)=nan
         enddo
       endif
-c     h. Lag correlation
-      if (.not.disable(lag)) then
-        wid=(L2)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
-        call qclagcor (ec(h2o,:),ec(uz,:),mxrec,nbuf,wid
-     &                ,qm(1,qmlag),flag(1,lag))
-        flag(2:nval,lag)=flag(1,lag)
-        qm(2:6,qmlag)=qm(1,qmlag)
-      else
-        flag(:,lag)=0
-        qm(:,qmlag)=nan
-      endif
-c
-c     Extended checks start here
-c
-c     9. Spikes based on changerate
-      mrate(1)=chr_u
-      mrate(2)=chr_u
-      mrate(3)=chr_w
-      mrate(4)=chr_t
-      mrate(5)=chrh2o
-      mrate(6)=chrco2
-      do v=1,6
-        tmpec=ec(v,:)
-        call qcratespike (tmpec,mxrec,nbuf,mrate(v),chrcr,spfill
-     &                   ,qm(v,qmrat),qm(v,qmcsp),flag(v,chr))
-        if (despike.eq.chr) then
-          do i=1,nbuf
-            if (ec(v,i).ne.tmpec(i)) ch(v,i)=.true.
-          enddo
-          ec(v,:)=tmpec
-        endif
-      enddo
-c     10. Spikes based on median absolute deviation
-      if (.not.disable(mad)) then
-        do v=1,6
-          tmpec=ec(v,:)
-          call qcmadspike (tmpec,mxrec,nbuf,mader,madth,madcr,spfill
-     &                    ,qm(v,qmmsp),flag(v,mad))
-          if (despike.eq.mad) then
-            do i=1,nbuf
-              if (ec(v,i).ne.tmpec(i)) ch(v,i)=.true.
-            enddo
-          ec(v,:)=tmpec
-          endif
-        enddo
-      else
-        flag(:,mad)=0
-!         qm(:,qmspk)=nan
-      endif
 c     11. Stationarity following Foken & Wichura
       if (.not.disable(fws)) then
         do v=1,6
@@ -1465,27 +1491,10 @@ c     12. Stationarity from flux by linear trend
         flag(:,cot)=0
         qm(:,qmtrd)=nan
       endif
-c     13. Higher moments compared to beta distribution
-      if (.not.disable(bet)) then
-        do v=1,6
-          call qcbeta(ec(v,:),mxrec,nbuf,bettol,(betdet.ne.0)
-     &               ,qm(v,qmbdv),partmp,flag(v,bet))
-          qm(v,qmbpp)=partmp(1)
-          qm(v,qmbpq)=partmp(2)
-          qm(v,qmbpi)=partmp(3)
-          qm(v,qmbpx)=partmp(4)
-        enddo
-      else
-        flag(:,bet)=0
-        qm(:,qmbdv)=nan
-        qm(:,qmbpp)=nan
-        qm(:,qmbpq)=nan
-        qm(:,qmbpi)=nan
-        qm(:,qmbpx)=nan
-      endif
 c     14. Stationarity of variance
       if (.not.disable(dis)) then
-        wid=(L1)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
+!         wid=(L1)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
+        wid=real(L1)/dt
         do v=1,6
           call qcvarstat (ec(v,:),mxrec,nbuf,wid,vstlim
      &                ,qm(v,qmvst),flag(v,vst))
@@ -1496,7 +1505,8 @@ c     14. Stationarity of variance
       endif
 c     15. turbulent fraction
       if (.not.disable(ftu)) then
-        wid=real(Lf)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
+!         wid=real(Lf)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
+        wid=real(Lf)/dt
         do v=1,6
           if (v.ne.3)
      &      call qcfturb (ec(uz,:),ec(v,:),mxrec,nbuf,wid
@@ -1519,6 +1529,29 @@ c     16. Fraction of surviving data
       else
         flag(:,vst)=0
         qm(:,qmvst)=nan
+      endif
+c     h. Lag correlation
+      if (.not.disable(lag)) then
+!         wid=(L2)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
+        wid=(L2)/dt
+        call qclagcor (ec(h2o,:),ec(uz,:),mxrec,nbuf,wid
+     &                ,qm(1,qmlag),flag(1,lag))
+        flag(2:nval,lag)=flag(1,lag)
+        qm(2:6,qmlag)=qm(1,qmlag)
+      else
+        flag(:,lag)=0
+        qm(:,qmlag)=nan
+      endif
+c     i. covariance maximization by lag correction
+      if (.not.disable(cmx)) then
+        qm(:,qmcmx)=nan
+        wid=(L2)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
+        xhdg=xyaw+90.
+        uhdg=uyaw+90.
+        call dolagcor(ec(ux,:),ec(uy,:),ec(uz,:),posson,poshyg
+     &         ,uhdg,xhdg,mxrec,nbuf,wid,dt,ec(h2o,:),qm(h2o,qmcmx))
+        call dolagcor(ec(ux,:),ec(uy,:),ec(uz,:),posson,posco2
+     &         ,uhdg,xhdg,mxrec,nbuf,wid,dt,ec(co2,:),qm(co2,qmcmx))
       endif
 
       end subroutine

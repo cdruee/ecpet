@@ -4,14 +4,6 @@ c
 c TODO List
 c
 c      comment declarations
-c      post QC:
-c done   w nach planar fit > 0.125m/s, flag 1, Schwellwert suchen
-c done   ITC Foken & Wichura (1996)/Foken et al. (2004), Kl 0
-c ntbd   Quantifizierung zufälliger Fehler
-c done   Footprint: zB.: nach Kormann & Meixner (2001)
-c done   Ko-Abhängigkeit der Fluss-Flags durch Korrekturen: tau > LE & H >
-CO2
-c
 c        Quantifizierung systematischer Fehler  (Energiebilanz,abschnittsweise in Abhängigkeit von Ernte, Blattfall etc., mindestens monatlich), wir wollen vergleichen, ob Berechnung für alle oder nur für z/L<0, E-Bil-Ratio: S(Rn-G)/S(H+LE)=f unterschiedlich, danach f*LE, H, CO2 falls z/L<0, Ausgabe der Fehler in Einheiten der Flüsse
 c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (13 Tage Überlappung), Outlyer-Test, BoxCox-Test, wie Tino Rau
 
@@ -187,7 +179,7 @@ c paths
           write (*,*) 'param. path        :',trim(ppath)
         case ('SonName')
           sonname=unquote(string)
-          write (*,*) 'sonic calibartion  :',trim(sonname)
+          write (*,*) 'sonic calibration  :',trim(sonname)
         case ('InterName')
           intname=unquote(string)
           write (*,*) 'interval file      :',trim(intname)
@@ -797,6 +789,9 @@ c
      &       '4(3(G15.5:,1X)),'//
      &       '12(2(G15.5:,1X)))'
       write (31,'(a)')
+     &  '# EC-FRAME version '//version//
+     &  'generated '//timestr(time8())
+      write (31,'(a)')
      &  'DOY Hr Mn '//
      &  'DOY Hr Mn     '//
      &  'UStar_qc        dUStar_qc       '//
@@ -811,7 +806,8 @@ c
      &  'Dir             Mean(vectorU)   '//
      &  'Thetason        Mean(q)         '//
      &  'CO2Mixr         dCO2Mixr        '//
-     &  'rho             LStar           '
+     &  'rho             LStar           '//
+     &  'FPTarget        '
       write (31,'(a)')
      &  '-   -  -  '//
      &  '-   -  -      '//
@@ -827,7 +823,8 @@ c
      &  '[deg]           [m/s]           '//
      &  '[K]             [kg/kg]         '//
      &  '[umol/mol]      [umol/mol]      '//
-     &  '[kg/m^3]        [m]             '
+     &  '[kg/m^3]        [m]             '//
+     &  '[percent]       '
       do k=1,nd
         write(31,fmt)
      &       (flxtime(1,i,k),i=1,3),
@@ -844,7 +841,8 @@ c
      &       dd(k),ff(k),
      &       Theta(k),q(k),
      &       molco2(k),molco2_err(k),
-     &       rho(k),L_st(k)
+     &       rho(k),L_st(k),
+     &       in(1,k)*100.
       enddo
       close(31)
 c     statistics
@@ -1024,50 +1022,6 @@ c         res=1.
 c       endif
 c       phi_m=res
 c       end function
-c----------------------------------------------------------------------
-      subroutine getcalconfig(calfile,calpar,calval)
-      implicit none
-      character(len=*),intent(in) :: calfile
-      character (len=*),intent(in) :: calpar
-      real, intent(out) :: calval
-      character (len=1024) :: iline,inam
-      integer :: iostat
-      real :: value
-      calval=nan
-      open (28,file=calfile,status='old',iostat=iostat)
-c if found use file else use defaults
-      if (iostat.eq.0) then
-        print *,'using sonic calibration file ',trim(calfile)
-        do while (iostat.eq.0)
-          read (28,'(a)',iostat=iostat) iline
-c ignore comment lines and EOF
-          if (iostat.eq.0.and.index(iline,'!').ne.1) then
-c strip appended comments
-            if (index(iline,'!').gt.1)
-     &        iline=iline(1:index(iline,'!')-1)
-            do while (iline(1:1).eq.' '.and.len_trim(iline).gt.1)
-              iline=iline(2:len_trim(iline))
-            enddo
-            if (len_trim(iline).gt.0
-     &         .and. index(iline,' ').lt.len_trim(iline)) then
-              inam=iline((index(trim(iline),' ',.true.)+1)
-     &                   :len_trim(iline))
-              read (iline(1:(index(iline,' ')-1)),*) value
-!               print *,index(trim(iline),' ',.true.)+1,len_trim(iline)
-!      &               ,trim(inam),value
-              if (trim(inam).eq.trim(calpar)) then
-                calval=value
-              endif
-            endif
-          endif
-        enddo
-      endif
-      close(28)
-      if (isnan(calval)) then
-        print *,'WARNING: Calibration value "'//trim(calpar)//
-     &          '" not found in '//trim(calfile)
-      endif
-      end subroutine getcalconfig
 c----------------------------------------------------------------------
       subroutine postconfig(qccfile)
       implicit none

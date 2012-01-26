@@ -17,24 +17,26 @@ c prepropresscor tests definitions
       integer,parameter::
      &          spk=1 ,res=2 ,drp=3 ,lim=4 ,mom=5 ,dis=6 ,nst=7 ,lag=8
      &         ,chr=9 ,mad=10,fws=11,cot=12,bet=13,vst=14,ftu=15,srv=16
-      integer,parameter :: ntst=16
+     &         ,cmx=17
+      integer,parameter :: ntst=17
       character(len=3),parameter::
      &  tst(ntst)=(/'spk','res','drp','lim','mom','dis','nst','lag'
-     &             ,'chr','mad','fws','cot','bet','vst','ftu','srv'/)
+     &             ,'chr','mad','fws','cot','bet','vst','ftu','srv'
+     &             ,'cmx'/)
 c quality measures definitions
-      integer,parameter :: nqm=26
+      integer,parameter :: nqm=27
       integer,parameter::
      &           qmnan=1,qmspk=2,qmebi=3,qmcon=4,qmskw=5,qmkrt=6
      &          ,qmtrs=7,qmvrn=8,qmred=9,qmrnu=10,qmrnv=11
      &          ,qmrns=12,qmlag=13,qmcsp=14,qmrat=15,qmmsp=16,qmfwd=17
      &          ,qmtrd=18,qmbdv=19,qmbpp=20,qmbpq=21,qmbpi=22,qmbpx=23
-     &          ,qmvst=24,qmftu=25,qmsrv=26
+     &          ,qmvst=24,qmftu=25,qmsrv=26,qmcmx=27
       character(len=5),parameter::
      &  qmn(nqm)=(/'qmnan','qmspk','qmebi','qmcon','qmskw','qmkrt'
      &          ,'qmtrs','qmvrn','qmred','qmrnu','qmrnv'
      &          ,'qmrns','qmlag','qmcsp','qmrat','qmmsp','qmfwd'
      &          ,'qmtrd','qmbdv','qmbpp','qmbpq','qmbpi','qmbpx'
-     &          ,'qmvst','qmftu','qmsrv'/)
+     &          ,'qmvst','qmftu','qmsrv','qmcmx'/)
 
 c postprocessor tests definitions
       integer,parameter ::
@@ -110,5 +112,50 @@ c
       endif
       unquote=out
       end function unquote
+c----------------------------------------------------------------------
+      subroutine getcalconfig(calfile,calpar,calval)
+      use ec_nan
+      implicit none
+      character(len=*),intent(in) :: calfile
+      character (len=*),intent(in) :: calpar
+      real, intent(out) :: calval
+      character (len=1024) :: iline,inam
+      integer :: iostat
+      real :: value
+      calval=nan
+      open (28,file=calfile,status='old',iostat=iostat)
+c if found use file else use defaults
+      if (iostat.eq.0) then
+        print *,'using sonic calibration file ',trim(calfile)
+        do while (iostat.eq.0)
+          read (28,'(a)',iostat=iostat) iline
+c ignore comment lines and EOF
+          if (iostat.eq.0.and.index(iline,'!').ne.1) then
+c strip appended comments
+            if (index(iline,'!').gt.1)
+     &        iline=iline(1:index(iline,'!')-1)
+            do while (iline(1:1).eq.' '.and.len_trim(iline).gt.1)
+              iline=iline(2:len_trim(iline))
+            enddo
+            if (len_trim(iline).gt.0
+     &         .and. index(iline,' ').lt.len_trim(iline)) then
+              inam=iline((index(trim(iline),' ',.true.)+1)
+     &                   :len_trim(iline))
+              read (iline(1:(index(iline,' ')-1)),*) value
+!               print *,index(trim(iline),' ',.true.)+1,len_trim(iline)
+!      &               ,trim(inam),value
+              if (trim(inam).eq.trim(calpar)) then
+                calval=value
+              endif
+            endif
+          endif
+        enddo
+      endif
+      close(28)
+      if (isnan(calval)) then
+        print *,'WARNING: Calibration value "'//trim(calpar)//
+     &          '" not found in '//trim(calfile)
+      endif
+      end subroutine getcalconfig
 c----------------------------------------------------------------------
       end module ec_common

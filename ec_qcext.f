@@ -1,6 +1,7 @@
 c**********************************************************************
       module ec_qcext
       use ec_nan
+      use ec_common, only: deg2rad
       use slatec_routines
 c----------------------------------------------------------------------
 c     Extended quality checks
@@ -824,5 +825,142 @@ c flag if too large differnces
       end subroutine
 
 c----------------------------------------------------------------------
+c
+      subroutine dolagcor (uwnd,vwnd,wwnd,posson,posdat,uhdg,xhdg
+     &                    ,mxn,n,l,dt,data,tshift)
+c
+c----------------------------------------------------------------------
+c     Do lag correction:
+c     find shift for maximum correlation and then
+c     shift data to a lag that corresponds to the eddy-travel time
+c     between anemometer and scalar sensor
+c     in : U-WiND series      : real (mxn)
+c          v-WiND series      : real (mxn)
+c          W-WiND series      : real (mxn)
+c          POSition SONic     : real (3)
+c          POSition DATa sensr: real (3)
+c          U-wind HeaDinG     : real
+c          X-coord. HeaDinG   : real
+c          MXN array dim.     : int
+c          Number of data     : int
+c          max. Lag (rec)     : int
+c          Delta Time of data : real
+c     i/o: scalar DATA        : real (mxn)
+c     out: shIft for MAX.cor. : int
+c          shIft for sepearat.: int
+c----------------------------------------------------------------------
+c
+      implicit none
+      integer,intent(in)   :: mxn,n,l
+      real,intent(in)      :: uwnd(mxn),vwnd(mxn),wwnd(mxn)
+      real,intent(in)      :: posson(3),posdat(3),uhdg,xhdg,dt
+      real,intent(inout)   :: data(mxn)
+c
+      real, parameter      :: limit=0.10
+      integer              :: i,j,imax,nn,ip,l1(2),l2(2),l3(2)
+      integer              :: isep,shift,i1,i2
+      double precision     :: sumx,sumy,sumxy,sumx2,sumy2,cov,sigx,sigy
+      real                 :: r,rmax,rnul,lcor,rquit
+      real                 :: umean,vmean,ugeo,vgeo
+      real                 :: dx,dy,dxgeo,dygeo
+      real                 :: sep,wsep,tsep,tshift
+c
+      print *,'dolagcor'
+      rmax = 0
+      imax = 0
+      l1=(/0,-1/)
+      l2=(/l,-l/)
+      l3=(/1,-1/)
+c loop over all lags
+      pass: do ip=1,2
+!        print *,'ip',ip,l1(ip),l2(ip),l3(ip)
+       do i=l1(ip),l2(ip),l3(ip)
+        sumx = 0.
+        sumy = 0.
+        sumx2= 0.
+        sumy2= 0.
+        sumxy= 0.
+        nn=0
+c compute each correlation
+        do j=l+1,n-l
+          if (notnan(data(j-i)).and.notnan(wwnd(j))) then
+            sumx  = sumx  +dble(data(j-i))
+            sumx2 = sumx2 +dble(data(j-i)*data(j-i))
+            sumy  = sumy  +dble(wwnd(j))
+            sumy2 = sumy2 +dble(wwnd(j)*wwnd(j))
+            sumxy = sumxy +dble(data(j-i)*wwnd(j))
+            nn=nn+1
+          endif
+        enddo
+c compute correlations only if data are present
+        if (nn.gt.2) then
+          cov  = (sumxy-sumx*sumy/dble(nn))/dble(nn)
+          sigx = sqrt((sumx2-sumx*sumx/dble(nn))/dble(nn-1))
+          sigy = sqrt((sumy2-sumy*sumy/dble(nn))/dble(nn-1))
+          r = sngl(cov/(sigx*sigy))
+          if (abs(r).gt.rmax) then
+            rmax = abs(r)
+            imax = i
+          endif
+        else
+          r=nan
+          imax=0
+        endif
+!         print *,i,r,(r-rnul)/rnul,rmax
+c remember zero-lag correlation only if data are present
+        if (i.eq.0) then
+          if (notnan(r)) then
+            rnul = abs(r)
+            rquit=rnul*(1.-limit)
+!             print *,'quit below',rquit
+          else
+            rnul=nan
+c quit subroutine if zero-lag correlation is nan
+            return
+          endif
+        else
+c quit ip if lag correlation drops off
+          if (notnan(r).and.abs(r).lt.rquit) then
+!             print *,'ip ',ip,' quit at',abs(i),' of ',l
+            cycle pass
+          endif
+        endif
+       enddo
+      enddo pass
+      print *,'  best correlation at ',imax,'records shift :',rmax
+      print *,'  max response ratio: ',(rmax-rnul)/rnul,rmax,rnul
+c compute expected lag due to wind
+c     mean wind
+      umean=mean_nan(uwnd(1:n))
+      vmean=mean_nan(vwnd(1:n))
+c     mean wind in geographic corrdinates
+      ugeo=sin(uhdg*deg2rad)*umean-cos(uhdg*deg2rad)*vmean
+      vgeo=cos(uhdg*deg2rad)*umean+sin(uhdg*deg2rad)*vmean
+c     sensor separation (anemometer to scalar)
+      dx=posdat(1)-posson(1)
+      dy=posdat(2)-posson(2)
+c     sensor separation in geographic corrdinates
+      dxgeo=sin(xhdg*deg2rad)*dx-cos(xhdg*deg2rad)*dy
+      dygeo=cos(xhdg*deg2rad)*dx+sin(xhdg*deg2rad)*dy
+c     sensor separation direction unity vector
+      sep=sqrt(dxgeo**2+dygeo**2)
+      dxgeo=dxgeo/sep
+      dygeo=dygeo/sep
+c     scalar product is wind speed compunent along separation
+      wsep=ugeo*dxgeo+vgeo*dygeo
+      tsep=sep/wsep
+      isep=nint(tsep/dt)
+      print *,'  mean wind along separation: ',wsep,' m/s'
+      print *,'  corresponding shift: ',tsep,' s or ',isep,' rec'
+c apply correction
+      shift=isep+imax
+      i1=min(1,isep+1)
+      i2=max(n,n-isep)
+      data(i1:i2)=data(i1-isep:i2-isep)
+c output
+      tshift=dt*shift
+      end subroutine
+
+c--c----------------------------------------------------------------------
       end module ec_qcext
 c**********************************************************************
