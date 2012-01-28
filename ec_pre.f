@@ -77,7 +77,7 @@ c variables
      &          ,cotlimit
      &          ,dt
      &          ,est,e,q
-     &          ,fwlimit
+     &          ,fwlim1,fwlim2
      &          ,limrrfl,limrrfh,limrtcl,limrtch,limrppl,limrpph
      &          ,limu,limw,limtl,limth,limql,limqh,limcl,limch
      &          ,madth,madcr
@@ -1322,6 +1322,15 @@ c     numbers mark extended tests and corrections
 c
 c     time between data points
       dt=((ectime(nbuf)-ectime(1))/(1000.*real(nbuf)))
+c     d. Absolute limits
+      if (.not.disable(lim)) then
+        call qclimit (ec(ux,:),ec(uy,:),ec(uz,:)
+     &               ,ec(ts,:),qec,ppm,mxrec,nbuf
+     &               ,limu,limw,limtl,limth,limql,limqh,limcl,limch
+     &               ,flag(1:6,lim))
+      else
+        flag(:,lim)=0
+      endif
 c     a. Spikes
       if (.not.disable(spk)) then
 !         wid=(L1)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
@@ -1401,15 +1410,6 @@ c     c. Dropouts
         flag(:,drp)=0
         qm(:,qmcon)=nan
       endif
-c     d. Absolute limits
-      if (.not.disable(lim)) then
-        call qclimit (ec(ux,:),ec(uy,:),ec(uz,:)
-     &               ,ec(ts,:),qec,ppm,mxrec,nbuf
-     &               ,limu,limw,limtl,limth,limql,limqh,limcl,limch
-     &               ,flag(1:6,lim))
-      else
-        flag(:,lim)=0
-      endif
 c     e. Higher Moments
       if (.not.disable(mom)) then
         do v=1,6
@@ -1439,6 +1439,42 @@ c     13. Higher moments compared to beta distribution
         qm(:,qmbpq)=nan
         qm(:,qmbpi)=nan
         qm(:,qmbpx)=nan
+      endif
+c     h. Lag correlation
+      if (.not.disable(lag)) then
+!         wid=(L2)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
+        wid=(L2)/dt
+        call qclagcor (ec(h2o,:),ec(uz,:),mxrec,nbuf,wid
+     &                ,qm(1,qmlag),flag(1,lag))
+        flag(2:nval,lag)=flag(1,lag)
+        qm(2:6,qmlag)=qm(1,qmlag)
+      else
+        flag(:,lag)=0
+        qm(:,qmlag)=nan
+      endif
+c     i. covariance maximization by lag correction
+      if (.not.disable(cmx)) then
+        qm(:,qmcmx)=nan
+        wid=(L2)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
+        xhdg=xyaw+90.
+        uhdg=uyaw+90.
+        call dolagcor(ec(ux,:),ec(uy,:),ec(uz,:),posson,poshyg
+     &         ,uhdg,xhdg,mxrec,nbuf,wid,dt,ec(h2o,:),qm(h2o,qmcmx))
+        call dolagcor(ec(ux,:),ec(uy,:),ec(uz,:),posson,posco2
+     &         ,uhdg,xhdg,mxrec,nbuf,wid,dt,ec(co2,:),qm(co2,qmcmx))
+      endif
+c     16. Fraction of surviving data
+      if (.not.disable(srv)) then
+        do v=1,6
+          surv=real(nbuf-count(ch(v,1:nbuf)))/real(nbuf)
+          flag(v,srv)=0
+          if (surv.lt.msurv1) flag(v,srv)=1
+          if (surv.lt.msurv2) flag(v,srv)=2
+          qm(v,qmsrv)=surv
+        enddo
+      else
+        flag(:,vst)=0
+        qm(:,qmvst)=nan
       endif
 c     f. Discontinuities
       if (.not.disable(dis)) then
@@ -1474,7 +1510,8 @@ c     11. Stationarity following Foken & Wichura
       if (.not.disable(fws)) then
         do v=1,6
          if (v.ne.3)
-     &    call qcfwstat (ec(uz,:),ec(v,:),mxrec,nbuf,fwsub,fwlimit
+     &    call qcfwstat (ec(uz,:),ec(v,:),mxrec,nbuf,fwsub
+     &                  ,fwlim1,fwlim2
      &                  ,qm(v,qmfwd),flag(v,fws))
         enddo
       else
@@ -1516,42 +1553,6 @@ c     15. turbulent fraction
       else
         flag(:,ftu)=0
         qm(:,qmftu)=nan
-      endif
-c     16. Fraction of surviving data
-      if (.not.disable(srv)) then
-        do v=1,6
-          surv=real(nbuf-count(ch(v,1:nbuf)))/real(nbuf)
-          flag(v,srv)=0
-          if (surv.lt.msurv1) flag(v,srv)=1
-          if (surv.lt.msurv2) flag(v,srv)=2
-          qm(v,qmsrv)=surv
-        enddo
-      else
-        flag(:,vst)=0
-        qm(:,qmvst)=nan
-      endif
-c     h. Lag correlation
-      if (.not.disable(lag)) then
-!         wid=(L2)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
-        wid=(L2)/dt
-        call qclagcor (ec(h2o,:),ec(uz,:),mxrec,nbuf,wid
-     &                ,qm(1,qmlag),flag(1,lag))
-        flag(2:nval,lag)=flag(1,lag)
-        qm(2:6,qmlag)=qm(1,qmlag)
-      else
-        flag(:,lag)=0
-        qm(:,qmlag)=nan
-      endif
-c     i. covariance maximization by lag correction
-      if (.not.disable(cmx)) then
-        qm(:,qmcmx)=nan
-        wid=(L2)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
-        xhdg=xyaw+90.
-        uhdg=uyaw+90.
-        call dolagcor(ec(ux,:),ec(uy,:),ec(uz,:),posson,poshyg
-     &         ,uhdg,xhdg,mxrec,nbuf,wid,dt,ec(h2o,:),qm(h2o,qmcmx))
-        call dolagcor(ec(ux,:),ec(uy,:),ec(uz,:),posson,posco2
-     &         ,uhdg,xhdg,mxrec,nbuf,wid,dt,ec(co2,:),qm(co2,qmcmx))
       endif
 
       end subroutine
@@ -1624,7 +1625,7 @@ c slow reference consitency limits
 c instrument flags
       csatmask=b'1111000000000000' ! bits that must me lo
       irgamask=b'11110000'         ! bits that must be hi
-      agclimit=60.
+      agclimit=70.
 c 1 spikes
       L1=300.
       spth=3.5
@@ -1639,14 +1640,14 @@ c 3 dropouts
       maxcon1=0.10
       maxcon2=0.06
 c 4 absolute limits
-      limu=30.
-      limw=5.
-      limtl=-30.
+      limu=50.
+      limw=10.
+      limtl=-20.
       limth=50.
       limql=0.
       limqh=30.
-      limcl=0.
-      limch=2500.
+      limcl=30.
+      limch=1000.
 c 5 higher moments
       maxskew(1)=1
       maxskew(2)=2
@@ -1668,11 +1669,12 @@ c 9 change rate spikes
       chrcr=0.01
 c 10 mad spikes
       mader=0
-      madth=1.48*3.5
+      madth=1.48*7.0
       madcr=0.01
 c 11 stationariry after Foken & Wichura
       fwsub=6
-      fwlimit=0.30
+      fwlim1=0.30
+      fwlim2=0.75
 c 12 stationarity from flux by linear trend
       cotlimit=0.30
 c 13 Higher moments compared to beta distribution
@@ -1818,8 +1820,10 @@ c 10 mad spikes
               case ('madcr')
                 madcr=value
 c 11 stationariry after Foken & Wichura
-              case ('fwlimit')
-                fwlimit=value
+              case ('fwlim1')
+                fwlim1=value
+              case ('fwlim2')
+                fwlim2=value
               case ('fwsub')
                 fwsub=value
 c 12 stationarity from flux by linear trend

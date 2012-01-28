@@ -74,7 +74,7 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
      &          ,H0_errthr,Herrmin,Herrfac
      &          ,in(mxsrc,mxrec)
      &          ,itcm,itcc
-     &          ,itclimit,itchmin
+     &          ,itclim1,itclim2,itchmin
      &          ,lat,lon
      &          ,minfoot
      &          ,qm2(nq2,mxrec)
@@ -619,7 +619,10 @@ c             no test for v and co2
               qm2(qmitt,k)=ditc
             endif
             print *,val(ival),sigma(ival,k),ditc
-            if (ditc.gt.itclimit) then
+            if (ditc.gt.itclim1) then
+              flag2(ival,itc,k)=1
+            endif
+            if (ditc.gt.itclim2) then
               print *,'ITC: limit exeeded ',val(ival),ditc
               flag2(ival,itc,k)=2
             endif
@@ -1046,14 +1049,15 @@ c i. mean vertical wind
       wlimit1=0.1
       wlimit2=0.15
 c ii. integr. turb. characteristics after Foken & Wichura
-      itclimit=1.0
+      itclim1=0.3
+      itclim2=1.0
       itchmin=10.
 c iii. excluded sector wind direction
 c     no default
 c iv. footprint model after Kormann & Meixner
 c      z_m=36.
 c      d_0=24.
-      minfoot=0.75
+      minfoot=0.70
 c iv. exessive error
       Herrmin=15.
       Herrfac=0.3
@@ -1065,33 +1069,31 @@ c iv. exessive error
       terrfac=0.12
 c flux-flag dependecies
       frutmp(flt)='ux__lim uy__lim uz__lim '//
-     &            'ux__srv uy__srv uz__srv '//
+     &            'ux__srvh2 uy__srvh2 uz__srvh2 '//
      &            'ux__fws uy__fws '//
-     &            'uz__mnw '//
+     &            'uz__mnwi1 uz__mnwh2 '//
      &            'ux__exs '//
      &            'ux__itc uz__itc'
-      frutmp(flh)='ts__lim uz__lim h2o_limi2 co2_limi2 '//
-     &            'ts__srv uz__srv h2o_srvi2 co2_srvi2 '//
+      frutmp(flh)='ts__lim uz__lim '//
+     &            'ts__srvh2 uz__srvh2 '//
      &            'ts__fws '//
      &            'uz__mnwi1 uz__mnwh2 '//
      &            'ux__exs '//
-     &            'ts__itc uz__itc'
+     &            'uz__itc'
       frutmp(fle)='h2o_lim uz__lim '//
-     &            'h2o_srv uz__srv '//
+     &            'h2o_srvh2 uz__srvh2 '//
      &            'h2o_fws '//
-     &            'h2o_lag '//
      &            'uz__mnwi1 uz__mnwh2 '//
      &            'ux__exs '//
      &            'uz__itc'
       frutmp(flc)='co2_lim uz__lim '//
-     &            'co2_srv uz__srv '//
+     &            'co2_srvh2 uz__srvh2 '//
      &            'co2_fws '//
-     &            'co2_lag '//
      &            'uz__mnwi1 uz__mnwh2 '//
      &            'ux__exs '//
      &            'uz__itc'
 c flux-flag interdependecies
-      irutmp='fc2ih_0e_0 e_0ih_0'
+      irutmp='h_0ie_0 fc2ie_0'
 c then read configuartion file if present
 c
       open (29,file=qccfile,status='old',iostat=iostat)
@@ -1127,8 +1129,10 @@ c i. mean vertical wind
               case ('wlimit2')
                 wlimit2=value
 c ii. integr. turb. characteristics after Foken & Wichura
-              case ('itclimit')
-                itclimit=value
+              case ('itclim1')
+                itclim1=value
+              case ('itclim2')
+                itclim2=value
               case ('itchmin')
                 itchmin=value
 c iii. excluded sector wind direction

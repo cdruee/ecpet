@@ -297,7 +297,7 @@ c flag if too many spikes
 
 c----------------------------------------------------------------------
 
-      subroutine qcfwstat (dat1,dat2,mxn,n,nsub,mxdiff,diff,flag)
+      subroutine qcfwstat (dat1,dat2,mxn,n,nsub,mdif1,mdif2,diff,flag)
 
 c----------------------------------------------------------------------
 c     Stationarity Test after Forken & Wichura 1996:
@@ -312,7 +312,7 @@ c----------------------------------------------------------------------
 
       implicit none
       integer :: mxn,n,nsub
-      real    :: dat1(mxn),dat2(mxn),mxdiff,diff
+      real    :: dat1(mxn),dat2(mxn),mdif1,mdif2,diff
       integer :: flag
 
       integer :: il(nsub),ir(nsub),nv(nsub)
@@ -357,7 +357,11 @@ c calculate full-record covariance (after F&w 1996, NOT F&etal.2004)
       coo=1./real(sum(nv)-1)*(sum(xy)-sum(x)*sum(y)/real(sum(nv)))
       diff=abs((com-coo)/coo)
 c flag if too large differnces
-      if (diff.gt.mxdiff) then
+      if (diff.gt.mdif1) then
+        flag = 1
+!         print *,'qcfwstat: difference elevated  :',100.*diff,'%'
+      endif
+      if (diff.gt.mdif2) then
         flag = 2
         print *,'qcfwstat: difference too large :',100.*diff,'%'
       endif
