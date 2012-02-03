@@ -762,7 +762,7 @@ c
            write (fmt,'(a,i3.3,a,i3.3,a,i3.3,a)')
      &       '(2(i3.3,x,i2.2,x,i2.2,x),'
      &       ,nval*npts,'(x,i1),'
-     &       ,nq2,'(x,g11.4))'
+     &       ,nq2,'(x,g11.4)'
      &       ,nsrc,'(x,g11.4))'
       endif
       do k=1,nd
