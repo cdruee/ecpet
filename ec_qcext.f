@@ -951,16 +951,18 @@ c     sensor separation direction unity vector
       dxgeo=dxgeo/sep
       dygeo=dygeo/sep
 c     scalar product is wind speed compunent along separation
-      wsep=ugeo*dxgeo+vgeo*dygeo
+      wsep=-ugeo*dxgeo-vgeo*dygeo
       tsep=sep/wsep
       isep=nint(tsep/dt)
       print *,'  mean wind along separation: ',wsep,' m/s'
       print *,'  corresponding shift: ',tsep,' s or ',isep,' rec'
 c apply correction
       shift=isep+imax
-      i1=min(1,isep+1)
-      i2=max(n,n-isep)
-      data(i1:i2)=data(i1-isep:i2-isep)
+      if (isep.gt.0) then
+        data(1+isep:n)=data(1:n-isep)
+      elseif (isep.lt.0) then
+        data(1:n+isep)=data(1-isep:n)
+      endif
 c output
       tshift=dt*shift
       end subroutine
