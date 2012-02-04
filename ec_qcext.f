@@ -938,7 +938,7 @@ c     mean wind
       umean=mean_nan(uwnd(1:n))
       vmean=mean_nan(vwnd(1:n))
 c     mean wind in geographic corrdinates
-      phi=uyaw+90.
+      phi=uyaw+180.
       ugeo=sin(phi*deg2rad)*umean-cos(phi*deg2rad)*vmean
       vgeo=cos(phi*deg2rad)*umean+sin(phi*deg2rad)*vmean
 c     sensor separation (anemometer to scalar)

@@ -98,7 +98,6 @@ c variables
      &          ,spth,spin,spcr
      &          ,surv
      &          ,tmpec(mxrec)
-     &          ,uhdg,xhdg
      &          ,uyaw,xyaw
      &          ,value
      &          ,vstlim
@@ -1456,12 +1455,10 @@ c     i. covariance maximization by lag correction
       if (.not.disable(cmx)) then
         qm(:,qmcmx)=nan
         wid=(L2)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
-        xhdg=xyaw+90.
-        uhdg=uyaw+90.
         call dolagcor(ec(ux,:),ec(uy,:),ec(uz,:),posson,poshyg
-     &         ,uhdg,xhdg,mxrec,nbuf,wid,dt,ec(h2o,:),qm(h2o,qmcmx))
+     &         ,uyaw,xyaw,mxrec,nbuf,wid,dt,ec(h2o,:),qm(h2o,qmcmx))
         call dolagcor(ec(ux,:),ec(uy,:),ec(uz,:),posson,posco2
-     &         ,uhdg,xhdg,mxrec,nbuf,wid,dt,ec(co2,:),qm(co2,qmcmx))
+     &         ,uyaw,xyaw,mxrec,nbuf,wid,dt,ec(co2,:),qm(co2,qmcmx))
       endif
 c     16. Fraction of surviving data
       if (.not.disable(srv)) then
