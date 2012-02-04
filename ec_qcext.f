@@ -830,7 +830,7 @@ c flag if too large differnces
 
 c----------------------------------------------------------------------
 c
-      subroutine dolagcor (uwnd,vwnd,wwnd,posson,posdat,uhdg,xhdg
+      subroutine dolagcor (uwnd,vwnd,wwnd,posson,posdat,uyaw,xyaw
      &                    ,mxn,n,l,dt,data,tshift)
 c
 c----------------------------------------------------------------------
@@ -857,7 +857,7 @@ c
       implicit none
       integer,intent(in)   :: mxn,n,l
       real,intent(in)      :: uwnd(mxn),vwnd(mxn),wwnd(mxn)
-      real,intent(in)      :: posson(3),posdat(3),uhdg,xhdg,dt
+      real,intent(in)      :: posson(3),posdat(3),uyaw,xyaw,dt
       real,intent(inout)   :: data(mxn)
 c
       real, parameter      :: limit=0.10
@@ -865,7 +865,7 @@ c
       integer              :: isep,shift,i1,i2
       double precision     :: sumx,sumy,sumxy,sumx2,sumy2,cov,sigx,sigy
       real                 :: r,rmax,rnul,lcor,rquit
-      real                 :: umean,vmean,ugeo,vgeo
+      real                 :: umean,vmean,ugeo,vgeo,phi
       real                 :: dx,dy,dxgeo,dygeo
       real                 :: sep,wsep,tsep,tshift
 c
@@ -938,14 +938,15 @@ c     mean wind
       umean=mean_nan(uwnd(1:n))
       vmean=mean_nan(vwnd(1:n))
 c     mean wind in geographic corrdinates
-      ugeo=sin(uhdg*deg2rad)*umean-cos(uhdg*deg2rad)*vmean
-      vgeo=cos(uhdg*deg2rad)*umean+sin(uhdg*deg2rad)*vmean
+      phi=uyaw+90.
+      ugeo=sin(phi*deg2rad)*umean-cos(phi*deg2rad)*vmean
+      vgeo=cos(phi*deg2rad)*umean+sin(phi*deg2rad)*vmean
 c     sensor separation (anemometer to scalar)
       dx=posdat(1)-posson(1)
       dy=posdat(2)-posson(2)
 c     sensor separation in geographic corrdinates
-      dxgeo=sin(xhdg*deg2rad)*dx-cos(xhdg*deg2rad)*dy
-      dygeo=cos(xhdg*deg2rad)*dx+sin(xhdg*deg2rad)*dy
+      dxgeo=sin(xyaw*deg2rad)*dx-cos(xyaw*deg2rad)*dy
+      dygeo=cos(xyaw*deg2rad)*dx+sin(xyaw*deg2rad)*dy
 c     sensor separation direction unity vector
       sep=sqrt(dxgeo**2+dygeo**2)
       dxgeo=dxgeo/sep
@@ -954,6 +955,8 @@ c     scalar product is wind speed compunent along separation
       wsep=-ugeo*dxgeo-vgeo*dygeo
       tsep=sep/wsep
       isep=nint(tsep/dt)
+      print *,'  mean wind direction       : '
+     &       ,mod(180.+ATAN2(ugeo,vgeo)/deg2rad,360.),' deg'
       print *,'  mean wind along separation: ',wsep,' m/s'
       print *,'  corresponding shift: ',tsep,' s or ',isep,' rec'
 c apply correction
