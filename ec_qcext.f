@@ -931,8 +931,8 @@ c quit ip if lag correlation drops off
         endif
        enddo
       enddo pass
-      print *,'  best correlation at ',imax,'records shift :',rmax
       print *,'  max response ratio: ',(rmax-rnul)/rnul,rmax,rnul
+      print *,'  corresponding shift: ',imax*dt,' s or ',imax,' rec'
 c compute expected lag due to wind
 c     mean wind
       umean=mean_nan(uwnd(1:n))
@@ -957,11 +957,13 @@ c     scalar product is wind speed compunent along separation
       print *,'  mean wind along separation: ',wsep,' m/s'
       print *,'  corresponding shift: ',tsep,' s or ',isep,' rec'
 c apply correction
-      shift=isep+imax
-      if (isep.gt.0) then
-        data(1+isep:n)=data(1:n-isep)
-      elseif (isep.lt.0) then
-        data(1:n+isep)=data(1-isep:n)
+!       shift=isep+imax
+      shift=imax-isep
+      print *,'  shift applied      : ',shift*dt,' s or ',shift,' rec'
+      if (shift.gt.0) then
+        data(1+shift:n)=data(1:n-shift)
+      elseif (shift.lt.0) then
+        data(1:n+shift)=data(1-shift:n)
       endif
 c output
       tshift=dt*shift
