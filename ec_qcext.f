@@ -955,8 +955,9 @@ c     scalar product is wind speed compunent along separation
       wsep=-ugeo*dxgeo-vgeo*dygeo
       tsep=sep/wsep
       isep=nint(tsep/dt)
-      print *,'  mean wind direction       : '
-     &       ,mod(180.+ATAN2(ugeo,vgeo)/deg2rad,360.),' deg'
+      print *,'  mean wind: '
+     &       ,sqrt(ugeo**2+vgeo**2),' m/s from '
+     &       ,nint(mod(180.+ATAN2(ugeo,vgeo)/deg2rad,360.)),' deg'
       print *,'  mean wind along separation: ',wsep,' m/s'
       print *,'  corresponding shift: ',tsep,' s or ',isep,' rec'
 c apply correction
