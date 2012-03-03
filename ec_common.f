@@ -1,9 +1,34 @@
 c----------------------------------------------------------------------
+c $Id: ec_common.f,v 1.141 2012-03-03 00:34:27 clemens Exp $
+c----------------------------------------------------------------------
       module ec_common
 c----------------------------------------------------------------------
-
+c
       character(len=*), parameter :: version='0.1.47'
-
+c
+c unit numbers
+      integer,parameter :: cfgfid=5
+      integer,parameter :: insfid=20
+      integer,parameter :: inffid=21
+      integer,parameter :: intfid=22
+      integer,parameter :: flgfid=23
+      integer,parameter :: incfid=25
+      integer,parameter :: calfid=26
+      integer,parameter :: sccfid=27
+      integer,parameter :: fccfid=28
+      integer,parameter :: qccfid=29
+      integer,parameter :: toafid=30
+c
+c configuration buffer
+      integer,parameter         :: MConf=256
+      character(len=8),parameter:: sonprefix= 'soncal. '
+      character(len=8),parameter:: coupprefix='coupcal.'
+      character(len=8),parameter:: hygprefix= 'hygcal. '
+      character(len=8),parameter:: co2prefix= 'co2cal. '
+      character(len=8),parameter:: parprefix= 'par.    '
+      character(len=8),parameter:: qc_prefix= 'qcconf. '
+      character(len=255)        :: ConfTok(MConf),ConfVal(MConf)
+      integer                   :: NConf
 c slow values definitions
       integer,parameter :: spp=1,srh=2,stc=3
 c turbulence values definitions
@@ -13,6 +38,8 @@ c turbulence values definitions
      &           diag_csat=8,diag_irga=9
       character(len=3),parameter::
      &  val(nval)=(/'ux_','uy_','uz_','co2','h2o','ts_','prs'/)
+c
+c
 c prepropresscor tests definitions
       integer,parameter::
      &          spk=1 ,res=2 ,drp=3 ,lim=4 ,mom=5 ,dis=6 ,nst=7 ,lag=8
@@ -37,7 +64,8 @@ c quality measures definitions
      &          ,'qmrns','qmlag','qmcsp','qmrat','qmmsp','qmfwd'
      &          ,'qmtrd','qmbdv','qmbpp','qmbpq','qmbpi','qmbpx'
      &          ,'qmvst','qmftu','qmsrv','qmcmx'/)
-
+c
+c
 c postprocessor tests definitions
       integer,parameter ::
      &           flt=1, flh=2 ,fle=3 ,flc=4
@@ -57,8 +85,8 @@ c quality measures definitions
       character(len=5),parameter::
      &  q2n(nq2)=(/'qmmnw','qmitu','qmitw','qmitq','qmitt'
      &            ,'qmfkf','qmfkx'/)
-
-
+c
+c
 c physical constants
       real, parameter ::
      &           cp = 1004.
@@ -70,8 +98,8 @@ c physical constants
      &          ,omega=7.2921E-5      ! earth rotation frequence
      &          ,Pi=3.141592654
      &          ,deg2rad=Pi/180.
-
-
+c
+c
 c----------------------------------------------------------------------
       contains
 c----------------------------------------------------------------------
@@ -87,11 +115,12 @@ c
       endif
       end function file
 c----------------------------------------------------------------------
-      character(len=512) function unquote(full)
+      function unquote(full)
 c
 c remove quotes enclosing a string
 c
-      character(len=512) full,out
+      character*(*) full
+      character*(len(full)) unquote,out
       character(len=1) qu
       integer i1,i2
       if (index(full,"'").eq.0.and.index(full,'"').eq.0) then
@@ -112,23 +141,185 @@ c
       endif
       unquote=out
       end function unquote
+c
 c----------------------------------------------------------------------
-      subroutine getcalconfig(calfile,calpar,calval)
+      function upcase(str)
+c
+c convert string to uppercase
+c
+      character*(*) :: str
+      character*(len(str)):: out,upcase
+      integer :: i,a
+      upcase=str
+      do i=1,len(str)
+        a=iachar(str(i:i))
+        if (a.ge.97.and.a.lt.123) upcase(i:i) = achar(a-32)
+      enddo
+      end function upcase
+c
+c----------------------------------------------------------------------
+      subroutine conf2buf(confunit) ! => nconf,conftok,confval
+c----------------------------------------------------------------------
+c     routine to read configutaion into buffer array
+c     in : confunit (file unit)              : int
+! c     out: nconf (# configration statements) : int
+! c          conftok (configuration tokens)    : char*(*)
+! c          confval (config value strings)    : char*(*)
+c----------------------------------------------------------------------
+      implicit none
+c
+      integer         confunit
+c
+      integer         minc,iinc
+      parameter       (minc=2)
+      integer         i,kindex,iostat
+      integer         incunit(minc)
+      character*1024  line
+      character*512   tokline, valline, dumstring
+      character*255   parmdir
+      character*255   incfile(minc)
+      character*1     cmtchar
+      data            cmtchar /'#'/
+c
+c     clear arrays
+      do i = 1,mconf
+        conftok(i)=''
+        confval(i)=''
+      enddo
+      nconf=0
+      do i = 1,minc
+        incunit(i)=0
+        incfile(i)=''
+      enddo
+      iinc=1
+      incunit(1)=confunit
+      incfile(1)='-'
+c
+c     read the data
+      do while (iinc.gt.0)
+c      after reading the main config process included files
+       if (iinc.gt.1) then
+         iostat=0
+         dumstring=''
+         if (len_trim(parmdir) .gt. 0) then
+           dumstring = trim(parmdir)//'/'//trim(incfile(iinc))
+         endif
+         open(incunit(iinc),file=dumstring, status='old', iostat=iostat)
+         if (iostat .ne. 0) then
+           write(*,*) 'error: include file not found ',trim(dumstring)
+           stop
+         else 
+           write(*,*) 'info: reading include file ',trim(dumstring)
+         endif
+       endif
+c
+c      process the input
+       iostat=0
+       do while (iostat.eq.0)
+        read (incunit(iinc),'(a)',iostat=iostat) line
+        if (iostat.eq.0) then
+c
+c         strip old-style pre/postprocessor prefix
+          kindex=index(line,'//$')
+          if (kindex.gt.1) then 
+            line(kindex:len_trim(line)-3)
+     &        =line(kindex+3:len_trim(line))//'   '
+          else if (kindex.eq.1) then 
+            line=line(4:len_trim(line))//'   '
+          endif
+c
+c         strip comments
+          kindex=index(line,cmtchar)
+          if (kindex.gt.1) then
+            line=line(:kindex-1)
+          elseif (kindex.eq.1) then
+            line=''
+          endif
+c         strip old-sytle main-config comments
+          kindex=index(line,'//')
+          if (kindex.gt.1) then
+            line=line(:kindex-1)
+          elseif (kindex.eq.1) then
+            line=''
+          endif
+c
+c         only process non-empty lines
+          if (len_trim(line).gt.0) then
+c         find the equality sign
+!             print *,'>',trim(line),'<'
+            kindex = index(line, '=')
+!             print *,'>=<',kindex
+            if (kindex .eq. 0) then
+                write(*,*) 'warning: no equality sign found in ', line
+                write(*,*) 'assuming an empty line'
+            else
+c              split into token and value
+!             print *,'>',line(:kindex-1),'||',line(kindex+1:),'<'
+               tokline=trim(line(:kindex-1))
+               tokline=unquote(tokline)
+               valline=trim(line(kindex+1:))
+               valline=unquote(valline)
+!             print *,'>',trim(tokline),'||',trim(valline),'<'
+c              put into buffer
+               nconf=nconf+1
+               conftok(nconf)=trim(tokline)
+               confval(nconf)=trim(valline)
+               write (*,*) trim(conftok(nconf)),' = '
+     &                    ,trim(confval(nconf))
+     &                    ,iinc,'.lvl'
+c              remember includes and where the are stored
+               tokline=upcase(tokline)
+               if (trim(tokline).eq.upcase('parmdir')) then
+                 parmdir = trim(valline)
+               else if(trim(tokline).eq.upcase('include')) then
+                 if (iinc.ge.2) then 
+                   write (*,*) 'error: includes not allowed ',
+     &                         'in included files:',trim(incfile(iinc))
+                   stop
+                 else
+                   iinc=iinc+1
+                   incfile(iinc) = trim(valline)
+                   incunit(iinc) = incfid
+!                    write (*,*) 'info: including :',trim(incfile(iinc))
+                   exit
+                 endif
+               endif
+            endif
+          endif
+        else
+          close(incunit(iinc))
+          write (*,*) 'info: end of include :',trim(incfile(iinc))
+          iinc=iinc-1
+        endif
+       enddo
+      enddo
+c
+      end subroutine conf2buf
+c
+c
+c----------------------------------------------------------------------
+      subroutine getcalconfig(calfile,path,prefix,calpar,calval)
       use ec_nan
       implicit none
-      character(len=*),intent(in) :: calfile
-      character (len=*),intent(in) :: calpar
-      real, intent(out) :: calval
-      character (len=1024) :: iline,inam
-      integer :: iostat
-      real :: value
+      character(len=*),intent(in) :: calfile,path
+      character (len=*),intent(in):: prefix
+      character (len=*),intent(in):: calpar
+      real, intent(out)           :: calval
+      character (len=1024)        :: iline,inam,filename
+      character (len=512)         :: string
+      character (len=32)          :: token,pattern
+      integer                     :: iconf,iostat,iotmp
+      real                        :: value
       calval=nan
-      open (28,file=calfile,status='old',iostat=iostat)
+c read from command buffer (if filename empty) or file
+      if (calfile.ne.'-') then
+       filename=trim(path)//'/'//trim(calfile)
+       open (calfid,file=trim(filename),status='old',iostat=iostat)
 c if found use file else use defaults
-      if (iostat.eq.0) then
+       if (iostat.eq.0) then
         print *,'using sonic calibration file ',trim(calfile)
         do while (iostat.eq.0)
-          read (28,'(a)',iostat=iostat) iline
+          read (calfid,'(a)',iostat=iostat) iline
 c ignore comment lines and EOF
           if (iostat.eq.0.and.index(iline,'!').ne.1) then
 c strip appended comments
@@ -150,12 +341,32 @@ c strip appended comments
             endif
           endif
         enddo
+       endif
+       close(calfid)
+c read from command buffer
+      else
+       do iconf=1,nconf
+         token=upcase(conftok(iconf))
+         pattern=upcase(trim(prefix)//trim(calpar))
+         string=trim(confval(iconf))
+         if (trim(token).eq.trim(pattern)) then
+           read (string,*,iostat=iotmp) value
+           if (iotmp.eq.0) then
+             calval=value
+           else
+             write (*,*) 'ERROR: failed to convert '//
+     &          'calibration value "'//trim(token)//
+     &          '" :"'//trim(string)//'"'
+           endif
+         endif
+       enddo
       endif
-      close(28)
       if (isnan(calval)) then
         print *,'WARNING: Calibration value "'//trim(calpar)//
      &          '" not found in '//trim(calfile)
       endif
       end subroutine getcalconfig
+c
+c
 c----------------------------------------------------------------------
       end module ec_common

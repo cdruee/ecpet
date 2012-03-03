@@ -1,4 +1,6 @@
 c**********************************************************************
+c $Id: ec_pre.f,v 1.148 2012-03-03 00:34:27 clemens Exp $
+c**********************************************************************
       program ec_pre
 c
 c TODO List
@@ -48,6 +50,7 @@ c variables
      &          ,iotmp
      &          ,irec(mxrec)
      &          ,ntc,nrh,npp
+     &          ,iconf
      &          ,nbuf
      &          ,ifidx(mxif)
      &          ,invarr(7,2)
@@ -119,7 +122,7 @@ c variables
       character(len=22):: dati,datf,datstr
       character(len=32):: inam,varnamf(9),varnams(3),token,timevar(4)
       character(len=32):: varunit(9),timeunit(4)
-      character(len=256):: fmt
+      character(len=255):: fmt
       character(len=512):: qcconf,fcconf,scconf
       character(len=512):: ifname(mxif),isname(mxif)
       character(len=512):: ofname(mxif),oftmp,ofini,flgname,intname
@@ -176,6 +179,9 @@ c          "yyyy/mm/dd-hh:mm:ss.ss"
       intname='inter-ec.dat'
       flgname='flags1-ec.dat'
       qcconf='ec-frame.conf'
+      sonname='-'
+      hygname='-'
+      co2name='-'
       fcconf='format-ts-data.conf'
       scconf='format-rpv-data.conf'
       ncout=.true.
@@ -190,88 +196,71 @@ c          "yyyy/mm/dd-hh:mm:ss.ss"
 c
 c read stdin (ec-pack main config file syntax)
 c
-      iostat=0
-      do while (iostat.eq.0)
-c read line
-        read (*,'(a)',iostat=iostat) line
-        if (iostat.ne.0) exit
-c strip pre/postprocessor prefix
-        iprf=index(line,'//$')
-        if (iprf.gt.1) then 
-          line(iprf:len_trim(line)-3)=line(iprf+3:len_trim(line))//'   '
-        else if (iprf.eq.1) then 
-          line=line(4:len_trim(line))//'   '
-        endif
-c strip comments
-        if (index(line,'//').gt.1) then 
-          line=line(1:index(line,'//')-1)
-        else if (index(line,'//').eq.1) then 
-          line=''
-        endif
-c ignore lines without assignments
-        if (line.eq.''.or.index(line,'=').eq.0) cycle
-!         print *,'>>'//trim(line)
-c break up line and interpret data
-        token=trim(line(1:index(line,'=')-1))
-        string=trim(line(index(line,'=')+1:len_trim(line)))
-        select case (token)
+      write (*,*) 'read main configuration'
+      call conf2buf(cfgfid) ! => nconf,conftok,confval
+      write (*,*) '... done'
+c
+      do iconf = 1,nconf
+c interpret data
+        token=upcase(trim(conftok(iconf)))
+        string=trim(confval(iconf))
 c paths
-        case ('DatDir')
+        if (trim(token).eq.upcase('DatDir')) then
           opath=unquote(string)
           if (opath(len_trim(opath):len_trim(opath)).eq.'/') then
             opath=opath(1:len_trim(opath)-1)
           endif
           write (*,*) 'output path        :',trim(opath)
-        case ('Parmdir')
+        else if (trim(token).eq.upcase('Parmdir')) then
           ppath=unquote(string)
           if (ppath(len_trim(ppath):len_trim(ppath)).eq.'/') then
             ppath=ppath(1:len_trim(ppath)-1)
           endif
           write (*,*) 'param. path        :',trim(ppath)
-        case ('InterName')
+        else if (trim(token).eq.upcase('InterName')) then
           intname=unquote(string)
           write (*,*) 'interval file      :',trim(intname)
-        case ('FlagsNamePre')
+        else if (trim(token).eq.upcase('FlagsNamePre')) then
           flgname=unquote(string)
           write (*,*) 'preproc. flags file:',trim(flgname)
-        case ('SonName')
+        else if (trim(token).eq.upcase('SonName')) then
           sonname=unquote(string)
           write (*,*) 'sonic      calibration  :',trim(sonname)
-        case ('HygName')
+        else if (trim(token).eq.upcase('HygName')) then
           hygname=unquote(string)
           write (*,*) 'hygrometer calibration  :',trim(hygname)
-        case ('CO2Name')
+        else if (trim(token).eq.upcase('CO2Name')) then
           co2name=unquote(string)
           write (*,*) 'co2 probe  calibration  :',trim(co2name)
 c variable names
-        case ('U_var')
+        else if (trim(token).eq.upcase('U_var')) then
           varnamf(ux)=trim(unquote(string))
-        case ('V_var')
+        else if (trim(token).eq.upcase('V_var')) then
           varnamf(uy)=trim(unquote(string))
-        case ('W_var')
+        else if (trim(token).eq.upcase('W_var')) then
           varnamf(uz)=trim(unquote(string))
-        case ('CO2_var')
+        else if (trim(token).eq.upcase('CO2_var')) then
           varnamf(co2)=trim(unquote(string))
-        case ('Humidity_var')
+        else if (trim(token).eq.upcase('Humidity_var')) then
           varnamf(h2o)=trim(unquote(string))
-        case ('Tsonic_var')
+        else if (trim(token).eq.upcase('Tsonic_var')) then
           varnamf(ts)=trim(unquote(string))
-        case ('diag_var')
+        else if (trim(token).eq.upcase('diag_var')) then
           varnamf(diag_csat)=trim(unquote(string))
-        case ('Doy_var')
+        else if (trim(token).eq.upcase('Doy_var')) then
           timevar(2)=trim(unquote(string))
-        case ('Hourmin_var')
+        else if (trim(token).eq.upcase('Hourmin_var')) then
           timevar(3)=trim(unquote(string))
-        case ('sec_var')
+        else if (trim(token).eq.upcase('sec_var')) then
           timevar(4)=trim(unquote(string))
 c extensions
-        case ('RawDir')
+        else if (trim(token).eq.upcase('RawDir')) then
           ipath=unquote(string)
           if (ipath(len_trim(ipath):len_trim(ipath)).eq.'/') then
             ipath=ipath(1:len_trim(ipath)-1)
           endif
           write (*,*) 'input path         :',trim(ipath)
-        case ('RawFastData')
+        else if (trim(token).eq.upcase('RawFastData')) then
           line=unquote(string)
           nif=0
           do while (len_trim(line).gt.0)
@@ -283,9 +272,9 @@ c extensions
             endif
             ifname(nif)=trim(line)
           enddo
-        case ('RawFastFormat')
+        else if (trim(token).eq.upcase('RawFastFormat')) then
           fcconf=unquote(string)
-        case ('RawSlowData')
+        else if (trim(token).eq.upcase('RawSlowData')) then
           line=unquote(string)
           nis=0
           do while (len_trim(line).gt.0)
@@ -297,28 +286,28 @@ c extensions
             endif
             ifname(nis)=trim(line)
           enddo
-        case ('RawSlowFormat')
+        else if (trim(token).eq.upcase('RawSlowFormat')) then
           scconf=unquote(string)
-        case ('Press_var')
+        else if (trim(token).eq.upcase('Press_var')) then
           varnamf(pres)=trim(unquote(string))
-        case ('agc_var')
+        else if (trim(token).eq.upcase('agc_var')) then
           varnamf(diag_irga)=trim(unquote(string))
-        case ('Press_ref')
+        else if (trim(token).eq.upcase('Press_ref')) then
           varnams(spp)=trim(unquote(string))
-        case ('RelHum_ref')
+        else if (trim(token).eq.upcase('RelHum_ref')) then
           varnams(srh)=trim(unquote(string))
-        case ('Temp_ref')
+        else if (trim(token).eq.upcase('Temp_ref')) then
           varnams(stc)=trim(unquote(string))
-        case ('DateBegin')
+        else if (trim(token).eq.upcase('DateBegin')) then
           dati=unquote(string)
-        case ('DateEnd')
+        else if (trim(token).eq.upcase('DateEnd')) then
           datf=unquote(string)
-        case ('AvgInterval')
+        else if (trim(token).eq.upcase('AvgInterval')) then
           line=unquote(string)
           read (line(1:len_trim(line)),*) avi
-        case ('QCConf')
+        else if (trim(token).eq.upcase('QCConf')) then
           qcconf=unquote(string)
-        case ('PreOutFormat')
+        else if (trim(token).eq.upcase('PreOutFormat')) then
           ncout=.false.
           toaout=.false.
           if (index(unquote(string),'NetCDF').gt.0) then
@@ -332,7 +321,7 @@ c extensions
           if (.not.ncout.and..not.toaout) then
             write (*,*) 'selected despiked output format: (none)'
           endif
-        case ('Despiking')
+        else if (trim(token).eq.upcase('Despiking')) then
           if (index(unquote(string),'spk').gt.0) then
             despike=spk
           else if (index(unquote(string),'chr').gt.0) then
@@ -347,14 +336,14 @@ c extensions
           else
             write (*,*) 'selected test for despiking : (no despiking)'
           endif
-        case ('QCdisable')
+        else if (trim(token).eq.upcase('QCdisable')) then
           do i=1,ntst
             if (index(trim(string),tst(i)).gt.0) then
               disable(i)=.true.
               write (*,*) 'disabled qc test '//tst(i)
             endif
           enddo
-        case ('Qflags')
+        else if (trim(token).eq.upcase('Qflags')) then
           if (index(unquote(string),'noirga').gt.0) then
             simul_irga=.true.
             write (*,*) 'simulate missing IRGA diag word'
@@ -363,7 +352,7 @@ c extensions
             camp_ex_flags=.true.
             write (*,*) 'expect CSAT diag to be scrambled by Campbell'
           endif
-        end select
+        endif
       enddo
 c
 c read command line arguments
@@ -439,26 +428,23 @@ c
 c
 c quality check configuartion
 c
-      call preconfig(trim(ppath)//'/'//trim(qcconf))
+      call preconfig(trim(qcconf),trim(ppath),qc_prefix)
 c
 c get sensor positions from calfiles
 c
-      filnam=trim(ppath)//'/'//trim(sonname)
-      call getcalconfig(filnam,'QQX',posson(1))
-      call getcalconfig(filnam,'QQY',posson(2))
-      call getcalconfig(filnam,'QQZ',posson(3))
+      call getcalconfig(sonname,ppath,sonprefix,'QQX',posson(1))
+      call getcalconfig(sonname,ppath,sonprefix,'QQY',posson(2))
+      call getcalconfig(sonname,ppath,sonprefix,'QQZ',posson(3))
       write (*,'(a,3(x,f8.3))') 'anemometer position:',(posson(i),i=1,3)
-      call getcalconfig(filnam,'QQYaw',uyaw)
+      call getcalconfig(sonname,ppath,sonprefix,'QQYaw',uyaw)
       write (*,'(a,3(x,f8.3))') 'anemometer yaw angl:',uyaw
-      filnam=trim(ppath)//'/'//trim(hygname)
-      call getcalconfig(filnam,'QQX',poshyg(1))
-      call getcalconfig(filnam,'QQY',poshyg(2))
-      call getcalconfig(filnam,'QQZ',poshyg(3))
+      call getcalconfig(hygname,ppath,hygprefix,'QQX',poshyg(1))
+      call getcalconfig(hygname,ppath,hygprefix,'QQY',poshyg(2))
+      call getcalconfig(hygname,ppath,hygprefix,'QQZ',poshyg(3))
       write (*,'(a,3(x,f8.3))') 'hygrometer position:',(poshyg(i),i=1,3)
-      filnam=trim(ppath)//'/'//trim(co2name)
-      call getcalconfig(filnam,'QQX',posco2(1))
-      call getcalconfig(filnam,'QQY',posco2(2))
-      call getcalconfig(filnam,'QQZ',posco2(3))
+      call getcalconfig(co2name,ppath,co2prefix,'QQX',posco2(1))
+      call getcalconfig(co2name,ppath,co2prefix,'QQY',posco2(2))
+      call getcalconfig(co2name,ppath,co2prefix,'QQZ',posco2(3))
       write (*,'(a,3(x,f8.3))') 'co2 sensor position:',(posco2(i),i=1,3)
 c
 c fast data column  configuartion
@@ -474,14 +460,14 @@ c
       write (*,*) 'scanning slow data input files'
       istime=-1
       do ifil=1,nis
-        open(20,file=isname(ifil),status='old',iostat=iostat)
+        open(insfid,file=isname(ifil),status='old',iostat=iostat)
         ilin=1
         j=1
-        read (20,'(x,a4)',iostat=iostat) line
+        read (insfid,'(x,a4)',iostat=iostat) line
         if (iostat.eq.0.and.line.eq.'TOA5') then
           write (*,*) '  found file ',trim(file(isname(ifil)))
           do while (iostat.eq.0)
-            read (20,'(a)',iostat=iostat) line
+            read (insfid,'(a)',iostat=iostat) line
             if (iostat.eq.0) then
               ilin=ilin+1
               i1=index(line,'"')+1
@@ -503,7 +489,7 @@ c
         else
           write (*,*) '  error opening ',trim(isname(ifil))
         endif
-        close(20)
+        close(insfid)
         call flush()
       enddo
 c
@@ -512,14 +498,14 @@ c
       write (*,*) 'scanning fast data input files'
       iftime=-1
       do ifil=1,nif
-        open(20,file=ifname(ifil),status='old',iostat=iostat)
+        open(inffid,file=ifname(ifil),status='old',iostat=iostat)
         ilin=1
         j=1
-        read (20,'(x,a4)',iostat=iostat) line
+        read (inffid,'(x,a4)',iostat=iostat) line
         if (iostat.eq.0.and.line.eq.'TOA5') then
           write (*,*) '  found file ',trim(file(ifname(ifil)))
           do while (iostat.eq.0)
-            read (20,'(a)',iostat=iostat) line
+            read (inffid,'(a)',iostat=iostat) line
             if (iostat.eq.0) then
               ilin=ilin+1
               i1=index(line,'"')+1
@@ -541,7 +527,7 @@ c
         else
           write (*,*) '  error opening ',trim(ifname(ifil))
         endif
-        close(20)
+        close(inffid)
         call flush()
       enddo
 c
@@ -617,14 +603,15 @@ c
 !     loop intervals
       do while (ifil.le.nis.and.intv.le.ninv)
         if (ifil.ne.ofidx) then
-          inquire(20,opened=openfile)
-          if (openfile) close(20)
-          open(20,file=isname(isidx(ifil)),status='old',iostat=iostat)
+          inquire(insfid,opened=openfile)
+          if (openfile) close(insfid)
+          open(insfid,file=isname(isidx(ifil)),status='old'
+     &        ,iostat=iostat)
           print *,'opened ',ifil,trim(file(isname(isidx(ifil))))
           ofidx=ifil
           ilin=0 ! line number
         endif
-        read(20,'(a)',iostat=iostat) line
+        read(insfid,'(a)',iostat=iostat) line
         ilin=ilin+1 ! line number
 !         print *,ilin,line(1:50)
 c       read time
@@ -687,7 +674,8 @@ c         break up line and use data
               iotmp=0
               read (line(1:i2),*,iostat=iotmp) value
               if (iotmp.ne.0) then
-                print *,datstr,': omitted unknown non-numric value',line(1:i2)
+                print *,datstr,': omitted unknown non-numric value'
+     &                        ,line(1:i2)
               else
                 if (j.eq.col_s(srh)) then
                   if (value.ge.limrrfl.and.value.le.limrrfh) then
@@ -748,24 +736,25 @@ c     initialize
       ofidx=0 ! current open file
       nbuf=0 ! buffer counter
       ofname=''
-      open(22,file=trim(ppath)//'/'//trim(intname),status='replace')
-      write (22,'(999(x,a))') 'doy1 h1 m1 doy2 h2 m2',
+      open(intfid,file=trim(ppath)//'/'//trim(intname),status='replace')
+      write (intfid,'(999(x,a))') 'doy1 h1 m1 doy2 h2 m2',
      &                 'q p_pa ncfile imedfile'
-      open(23,file=trim(opath)//'/'//trim(flgname),status='replace')
-      write (23,'(999(x,a))') 'doy1 h1 m1 doy2 h2 m2',
+      open(flgfid,file=trim(opath)//'/'//trim(flgname),status='replace')
+      write (flgfid,'(999(x,a))') 'doy1 h1 m1 doy2 h2 m2',
      &                 ((val(iv)//'_'//tst(it),iv=1,nval),it=1,ntst),
      &                 ((val(iv)//'_'//qmn(it),iv=1,nval),it=1,nqm)
 c     loop intervals
       do while (ifil.le.nif.and.intv.le.ninv)
         if (ifil.ne.ofidx) then
-          inquire(20,opened=openfile)
-          if (openfile) close(20)
-          open(20,file=ifname(ifidx(ifil)),status='old',iostat=iostat)
+          inquire(inffid,opened=openfile)
+          if (openfile) close(inffid)
+          open(inffid,file=ifname(ifidx(ifil)),status='old'
+     &        ,iostat=iostat)
           print *,'opened ',ifil,trim(file(ifname(ifidx(ifil))))
           ofidx=ifil
           ilin=0 ! line number
         endif
-        read(20,'(a)',iostat=iostat) line
+        read(inffid,'(a)',iostat=iostat) line
         ilin=ilin+1 ! line number
 c       read time
         i1=index(line,'"')+1
@@ -924,21 +913,23 @@ c           ! close: save new netCDF dataset
 c TOA5 output for despiked data
             if (ofnew) then
 c create new output file
-              open(21,file=trim(ofname(iof))//'.toa5',status='replace')
-              write (21,'(a)') '"TOA5",,,,,,,'
-              write (21,'(a)') '"TIMESTAMP","RECORD","Ux","Uy","Uz"'//
+              open(toafid,file=trim(ofname(iof))//'.toa5'
+     &            ,status='replace')
+              write (toafid,'(a)') '"TOA5",,,,,,,'
+              write (toafid,'(a)') 
+     &                         '"TIMESTAMP","RECORD","Ux","Uy","Uz"'//
      &                         ',"co2","h2o","Ts","press"'//
      &                         ',"diag_csat","diag_irga"'
-              write (21,'(a)') '"TS","RN","m/s","m/s","m/s"'//
+              write (toafid,'(a)') '"TS","RN","m/s","m/s","m/s"'//
      &                         ',"mg/m^3","g/m^3","C","kPa"'//
      &                         ',"unitless","unitless"'
-              write (21,'(a)') ' "","","Smp","Smp","Smp"'//
+              write (toafid,'(a)') ' "","","Smp","Smp","Smp"'//
      &                         ',"Smp","Smp","Smp","Smp"'//
      &                         ',"Smp","Smp"'
               ofnew=.false.
 c use existing output file
             else
-              open(21,file=trim(ofname(iof))//'.toa5',status='old'
+              open(toafid,file=trim(ofname(iof))//'.toa5',status='old'
      &               ,position='append')
             endif
             do j=1,nbuf
@@ -967,16 +958,16 @@ c use existing output file
                   ptr=ptr+1
                 endif
               enddo
-              write (21,'(''"'',a22,''"'',a)') 
+              write (toafid,'(''"'',a22,''"'',a)') 
      &              timestr(ectime(j)),trim(outstr)
             enddo
-            close (21)
+            close (toafid)
            endif
 c write slow data to interval file and flags to flags file
 !            write (oftmp,'(a,''_'',i4.4,''_'',i2.2,''_''i2.2,'//
 !      &            '''_0000'')') trim(ofini),(invarr(j,1),j=1,3)
 !            oftmp=ofname(iof)
-           write (22,
+           write (intfid,
      &       '(2(i3.3,x,i2.2,x,i2.2,x)'//
      &       ',f10.8,x,f8.1,x,a,x,a)')
      &       doy(invarr(1,1),invarr(2,1),invarr(3,1)),
@@ -1007,7 +998,7 @@ c write the data
      &       '(2(i3.3,x,i2.2,x,i2.2,x),'
      &       ,nval*ntst,'(x,i1),'
      &       ,nval*nqm,'(x,g11.4))'
-           write (23,trim(fmt))
+           write (flgfid,trim(fmt))
      &       doy(invarr(1,1),invarr(2,1),invarr(3,1)),
      &       invarr(4,1),invarr(5,1),
      &       doy(invarr(1,2),invarr(2,2),invarr(3,2)),
@@ -1076,8 +1067,10 @@ c put values into arrays
           nbuf=nbuf+1
         endif
       enddo
-      close(22)
-      close(23)
+      close(insfid)
+      close(flgfid)
+      close(intfid)
+      close(flgfid)
       print *,'finished finally at ',Ctime(int(time8()))
 c----------------------------------------------------------------------
       contains
@@ -1601,13 +1594,14 @@ c----------------------------------------------------------------------
         end if
       end subroutine handle_err
 c----------------------------------------------------------------------
-      subroutine preconfig(qccfile)
+      subroutine preconfig(qccfile,path,prefix)
 c
 c get config values for quality checks
 c
-      character(len=*) :: qccfile
+      character(len=*) :: qccfile,path,prefix
       character (len=1024) :: iline
-      integer iotmp
+      integer:: iotmp,iconf
+      logical:: file
 c
 c
 c first set defaults
@@ -1692,175 +1686,212 @@ c value representing nans in despiked output
 c
 c then read configuartion file if present
 c
-      open (29,file=qccfile,status='old',iostat=iostat)
-c if found use file else use defaults
-      if (iostat.eq.0) then
-        print *,'using qc configuration file ',trim(qccfile)
-        do while (iostat.eq.0)
-          read (29,'(a)',iostat=iostat) iline
-c ignore comment lines and EOF
+c decide to read separate file of command buffer
+      if (trim(qccfile).ne.'-') then
+        file=.true.
+      else
+        file=.false.
+      endif
+c open file if needed
+      if (file) then
+        open (qccfid,file=qccfile,status='old',iostat=iostat)
+        if (iostat.eq.0) then
+          print *,'reading qc configuration from ',trim(qccfile)
+        endif
+      else
+        print *,'reading qc configuration from command buffer'
+      endif
+c loop declarations
+      iostat=0
+      iconf=1
+      do while (iostat.eq.0)
+        inam=''
+        value=nan
+        if (file) then
+c get one declaration from file
+          read (qccfid,'(a)',iostat=iostat) iline
+c         ignore comment lines and EOF
           if (iostat.eq.0.and.index(iline,'#').ne.1) then
-c strip appended comments
-            if (index(iline,'#').gt.1)
-     &        iline=iline(1:index(iline,'#')-1)
+c           strip appended comments
+            if (index(iline,'#').gt.1) then
+              iline=iline(1:index(iline,'#')-1)
+            endif
+c           strip leading blanks     
             do while (iline(1:1).eq.' '.and.len_trim(iline).gt.1)
               iline=iline(2:len_trim(iline))
             enddo
+c           cut remaning string at first space
             if (len_trim(iline).gt.0
      &         .and. index(iline,' ').lt.len_trim(iline)) then
-!               print *,trim(iline)
+!             print *,trim(iline)
               inam=iline(1:(index(iline,' ')-1))
               iotmp=0
               read(iline((index(iline,' ')+1):len_trim(iline)),*
      &            ,iostat=iotmp) value
-              if (iotmp.ne.0) value=nan
-              select case (trim(inam))
-c slow reference consitency limits
-              case ('limrrfl')
-                limrrfl=value
-              case ('limrrfh')
-                limrrfh=value
-              case ('limrtcl')
-                limrtcl=value
-              case ('limrtch')
-                limrtch=value
-              case ('limrppl')
-                limrppl=value
-              case ('limrpph')
-                limrpph=value
-c instrument flags
-              case ('csatmask')
-                csatmask=nint(value)
-              case ('irgamask')
-                irgamask=nint(value)
-              case ('agclimit')
-                agclimit=value
-c 1 spikes
-              case ('L1')
-                L1=value
-              case ('spth')
-                spth=value
-              case ('spin')
-                spin=value
-              case ('spco')
-                spco=nint(value)
-              case ('spcr')
-                spcr=value
-c 2 amplitude resolution
-              case ('widampres')
-                widampres=nint(value)
-              case ('mxem')
-                mxem=value
-c 3 dropouts
-              case ('widdropout')
-                widdropout=nint(value)
-              case ('maxcon1')
-                maxcon1=value
-              case ('maxcon2')
-                maxcon2=value
-c 4 absolute limits
-              case ('limu')
-                limu=value
-              case ('limw')
-                limw=value
-              case ('limtl')
-                limtl=value
-              case ('limth')
-                limth=value
-              case ('limql')
-                limql=value
-              case ('limqh')
-                limqh=value
-              case ('limcl')
-                limcl=value
-              case ('limch')
-                limch=value
-c 5 higher moments
-              case ('maxskew_1')
-                maxskew(1)=value
-              case ('maxskew_2')
-                maxskew(2)=value
-              case ('minkurt_1')
-                minkurt(1)=value
-              case ('maxkurt_1')
-                maxkurt(1)=value
-              case ('minkurt_2')
-                minkurt(2)=value
-              case ('maxkurt_2')
-                maxkurt(2)=value
-c 7 nonstationarity
-              case ('minred')
-                minred=value
-              case ('maxrn')
-                maxrn=value
-c 8 lag correlation
-              case ('L2')
-                L2=value
-c 9 change rate spikes
-              case ('chr_u')
-                chr_u=value
-              case ('chr_w')
-                chr_w=value
-              case ('chr_t')
-                chr_t=value
-              case ('chrh2o')
-                chrh2o=value
-              case ('chrco2')
-                chrco2=value
-              case ('chrcr')
-                chrcr=value
-c 10 mad spikes
-              case ('mader')
-                mader=nint(value)
-              case ('madth')
-                madth=value
-              case ('madcr')
-                madcr=value
-c 11 stationariry after Foken & Wichura
-              case ('fwlim1')
-                fwlim1=value
-              case ('fwlim2')
-                fwlim2=value
-              case ('fwsub')
-                fwsub=value
-c 12 stationarity from flux by linear trend
-              case ('cotlimit')
-                cotlimit=value
-c 13 Higher moments compared to beta distribution
-              case ('bettol')
-                bettol=value
-              case ('betdet')
-                betdet=value
-c 14 Stationarity of variance
-              case ('vstlim')
-                vstlim=value
-c 16 Surving values
-              case ('Lf')
-                Lf=value
-              case ('ftmin1')
-                ftmin1=value
-              case ('ftmin2')
-                ftmin2=value
-c 16 Surving values
-              case ('msurv1')
-                msurv1=value
-              case ('msurv2')
-                msurv2=value
-c value representing nans in despiked output
-              case ('spfill')
-                spfill=value
-              case ('outnan')
-                outnan=value
-              case default
-                print *,'WARNING: unkown config value: ',inam
-              end select
             endif
           endif
-        enddo
-      else
-        print *,'using qc configuration defaults'
+        else
+c get one declaration from command buffer
+          inam=upcase(trim(conftok(iconf)))
+          read(confval(iconf),*,iostat=iotmp) value
+          if (index(inam,trim(upcase(prefix))).ne.1) then
+            inam=''
+            iotmp=1
+          endif
+        endif
+        if (iotmp.ne.0) value=nan
+c interpret declarations:
+c ignore others
+        if (inam.eq.'') then
+c slow reference consitency limits
+        else if (trim(inam).eq.upcase('limrrfl')) then
+          limrrfl=value
+        else if (trim(inam).eq.upcase('limrrfh')) then
+          limrrfh=value
+        else if (trim(inam).eq.upcase('limrtcl')) then
+          limrtcl=value
+        else if (trim(inam).eq.upcase('limrtch')) then
+          limrtch=value
+        else if (trim(inam).eq.upcase('limrppl')) then
+          limrppl=value
+        else if (trim(inam).eq.upcase('limrpph')) then
+          limrpph=value
+c instrument flags
+        else if (trim(inam).eq.upcase('csatmask')) then
+          csatmask=nint(value)
+        else if (trim(inam).eq.upcase('irgamask')) then
+          irgamask=nint(value)
+        else if (trim(inam).eq.upcase('agclimit')) then
+          agclimit=value
+c 1 spikes
+        else if (trim(inam).eq.upcase('L1')) then
+          L1=value
+        else if (trim(inam).eq.upcase('spth')) then
+          spth=value
+        else if (trim(inam).eq.upcase('spin')) then
+          spin=value
+        else if (trim(inam).eq.upcase('spco')) then
+          spco=nint(value)
+        else if (trim(inam).eq.upcase('spcr')) then
+          spcr=value
+c 2 amplitude resolution
+        else if (trim(inam).eq.upcase('widampres')) then
+          widampres=nint(value)
+        else if (trim(inam).eq.upcase('mxem')) then
+          mxem=value
+c 3 dropouts
+        else if (trim(inam).eq.upcase('widdropout')) then
+          widdropout=nint(value)
+        else if (trim(inam).eq.upcase('maxcon1')) then
+          maxcon1=value
+        else if (trim(inam).eq.upcase('maxcon2')) then
+          maxcon2=value
+c 4 absolute limits
+        else if (trim(inam).eq.upcase('limu')) then
+          limu=value
+        else if (trim(inam).eq.upcase('limw')) then
+          limw=value
+        else if (trim(inam).eq.upcase('limtl')) then
+          limtl=value
+        else if (trim(inam).eq.upcase('limth')) then
+          limth=value
+        else if (trim(inam).eq.upcase('limql')) then
+          limql=value
+        else if (trim(inam).eq.upcase('limqh')) then
+          limqh=value
+        else if (trim(inam).eq.upcase('limcl')) then
+          limcl=value
+        else if (trim(inam).eq.upcase('limch')) then
+          limch=value
+c 5 higher moments
+        else if (trim(inam).eq.upcase('maxskew_1')) then
+          maxskew(1)=value
+        else if (trim(inam).eq.upcase('maxskew_2')) then
+          maxskew(2)=value
+        else if (trim(inam).eq.upcase('minkurt_1')) then
+          minkurt(1)=value
+        else if (trim(inam).eq.upcase('maxkurt_1')) then
+          maxkurt(1)=value
+        else if (trim(inam).eq.upcase('minkurt_2')) then
+          minkurt(2)=value
+        else if (trim(inam).eq.upcase('maxkurt_2')) then
+          maxkurt(2)=value
+c 7 nonstationarity
+        else if (trim(inam).eq.upcase('minred')) then
+          minred=value
+        else if (trim(inam).eq.upcase('maxrn')) then
+          maxrn=value
+c 8 lag correlation
+        else if (trim(inam).eq.upcase('L2')) then
+          L2=value
+c 9 change rate spikes
+        else if (trim(inam).eq.upcase('chr_u')) then
+          chr_u=value
+        else if (trim(inam).eq.upcase('chr_w')) then
+          chr_w=value
+        else if (trim(inam).eq.upcase('chr_t')) then
+          chr_t=value
+        else if (trim(inam).eq.upcase('chrh2o')) then
+          chrh2o=value
+        else if (trim(inam).eq.upcase('chrco2')) then
+          chrco2=value
+        else if (trim(inam).eq.upcase('chrcr')) then
+          chrcr=value
+c 10 mad spikes
+        else if (trim(inam).eq.upcase('mader')) then
+          mader=nint(value)
+        else if (trim(inam).eq.upcase('madth')) then
+          madth=value
+        else if (trim(inam).eq.upcase('madcr')) then
+          madcr=value
+c 11 stationariry after Foken & Wichura
+        else if (trim(inam).eq.upcase('fwlim1')) then
+          fwlim1=value
+        else if (trim(inam).eq.upcase('fwlim2')) then
+          fwlim2=value
+        else if (trim(inam).eq.upcase('fwsub')) then
+          fwsub=value
+c 12 stationarity from flux by linear trend
+        else if (trim(inam).eq.upcase('cotlimit')) then
+          cotlimit=value
+c 13 Higher moments compared to beta distribution
+        else if (trim(inam).eq.upcase('bettol')) then
+          bettol=value
+        else if (trim(inam).eq.upcase('betdet')) then
+          betdet=value
+c 14 Stationarity of variance
+        else if (trim(inam).eq.upcase('vstlim')) then
+          vstlim=value
+c 16 Surving values
+        else if (trim(inam).eq.upcase('Lf')) then
+          Lf=value
+        else if (trim(inam).eq.upcase('ftmin1')) then
+          ftmin1=value
+        else if (trim(inam).eq.upcase('ftmin2')) then
+          ftmin2=value
+c 16 Surving values
+        else if (trim(inam).eq.upcase('msurv1')) then
+          msurv1=value
+        else if (trim(inam).eq.upcase('msurv2')) then
+          msurv2=value
+c value representing nans in despiked output
+        else if (trim(inam).eq.upcase('spfill')) then
+          spfill=value
+        else if (trim(inam).eq.upcase('outnan')) then
+          outnan=value
+        else
+          print *,'WARNING: unkown config value: ',inam
+        endif
+        iconf=iconf+1
+        if (.not.file.and.iconf.gt.nconf) then
+          iostat=-2
+        endif
+      enddo
+      if (file) then
+        close(qccfid)
       endif
-      close(29)
+      print *,outnan
+      print *,'done reading qc configuration values:',iconf-1
       end subroutine
 c----------------------------------------------------------------------
       subroutine fast_columns (fccfile)
@@ -1873,12 +1904,12 @@ c
       integer :: vc,ic,iv,il,ii,iu
 c reset columns and open file
       col_f=-1
-      open (28,file=fccfile,status='old',iostat=iostat)
+      open (fccfid,file=fccfile,status='old',iostat=iostat)
 c if found use file else use defaults
       if (iostat.eq.0) then
         print *,'using fast data conf file ',trim(fccfile)
         do while (iostat.eq.0)
-          read (28,'(a)',iostat=iostat) iline
+          read (fccfid,'(a)',iostat=iostat) iline
 c ignore empty lines
           if (iline.eq.''.or.iostat.lt.0) cycle
 c remove double spaces
@@ -1939,7 +1970,7 @@ c find columns
       endif
 !       print *,'fast column order:'
 !       print *,col_f
-      close(28)
+      close(fccfid)
       end subroutine
 c----------------------------------------------------------------------
       subroutine slow_columns (sccfile)
@@ -1952,12 +1983,12 @@ c
       integer :: vc,ic,iv,il,ii,iu
 c reset columns and open file
       col_s=-1
-      open (27,file=sccfile,status='old',iostat=iostat)
+      open (sccfid,file=sccfile,status='old',iostat=iostat)
 c if found use file else use defaults
       if (iostat.eq.0) then
         print *,'using slow data conf file ',trim(sccfile)
         do while (iostat.eq.0)
-          read (27,'(a)',iostat=iostat) iline
+          read (sccfid,'(a)',iostat=iostat) iline
 c remove double spaces
           do while (index(trim(iline),'  ').gt.0)
             iline(index(trim(iline),'  '):len_trim(iline))
@@ -2010,7 +2041,7 @@ c find columns
       endif
 !       print *,'slow column order:'
 !       print *,col_s
-      close(27)
+      close(sccfid)
       end subroutine
 c----------------------------------------------------------------------
       end program
