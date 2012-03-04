@@ -1,5 +1,5 @@
 c----------------------------------------------------------------------
-c $Id: ec_common.f,v 1.141 2012-03-03 00:34:27 clemens Exp $
+c $Id: ec_common.f,v 1.142 2012-03-04 01:14:05 clemens Exp $
 c----------------------------------------------------------------------
       module ec_common
 c----------------------------------------------------------------------
@@ -20,13 +20,15 @@ c unit numbers
       integer,parameter :: toafid=30
 c
 c configuration buffer
-      integer,parameter         :: MConf=256
+      integer,parameter         :: MConf=512
       character(len=8),parameter:: sonprefix= 'soncal. '
       character(len=8),parameter:: coupprefix='coupcal.'
       character(len=8),parameter:: hygprefix= 'hygcal. '
       character(len=8),parameter:: co2prefix= 'co2cal. '
       character(len=8),parameter:: parprefix= 'par.    '
       character(len=8),parameter:: qc_prefix= 'qcconf. '
+      character(len=8),parameter:: sccprefix= 'slowfmt.'
+      character(len=8),parameter:: fccprefix= 'fastfmt.'
       character(len=255)        :: ConfTok(MConf),ConfVal(MConf)
       integer                   :: NConf
 c slow values definitions
@@ -195,6 +197,8 @@ c     clear arrays
       incunit(1)=confunit
       incfile(1)='-'
 c
+      write(*,*) cmtchar,'------8<-----------------------------'
+c
 c     read the data
       do while (iinc.gt.0)
 c      after reading the main config process included files
@@ -206,10 +210,11 @@ c      after reading the main config process included files
          endif
          open(incunit(iinc),file=dumstring, status='old', iostat=iostat)
          if (iostat .ne. 0) then
-           write(*,*) 'error: include file not found ',trim(dumstring)
+           write(*,*) 'ERROR: include file not found ',trim(dumstring)
            stop
          else 
-           write(*,*) 'info: reading include file ',trim(dumstring)
+           write(*,*) cmtchar,
+     &                     'INFO: reading include file ',trim(dumstring)
          endif
        endif
 c
@@ -250,8 +255,10 @@ c         find the equality sign
             kindex = index(line, '=')
 !             print *,'>=<',kindex
             if (kindex .eq. 0) then
-                write(*,*) 'warning: no equality sign found in ', line
-                write(*,*) 'assuming an empty line'
+                write(*,*) cmtchar,
+     &                     'warning: no equality sign found in ', line
+                write(*,*) cmtchar,
+     &                     'assuming an empty line'
             else
 c              split into token and value
 !             print *,'>',line(:kindex-1),'||',line(kindex+1:),'<'
@@ -264,16 +271,15 @@ c              put into buffer
                nconf=nconf+1
                conftok(nconf)=trim(tokline)
                confval(nconf)=trim(valline)
-               write (*,*) trim(conftok(nconf)),' = '
-     &                    ,trim(confval(nconf))
-     &                    ,iinc,'.lvl'
 c              remember includes and where the are stored
                tokline=upcase(tokline)
                if (trim(tokline).eq.upcase('parmdir')) then
                  parmdir = trim(valline)
+                 write (*,*) trim(conftok(nconf)),' == '
+     &                      ,trim(confval(nconf))
                else if(trim(tokline).eq.upcase('include')) then
                  if (iinc.ge.2) then 
-                   write (*,*) 'error: includes not allowed ',
+                   write (*,*) 'ERROR: includes not allowed ',
      &                         'in included files:',trim(incfile(iinc))
                    stop
                  else
@@ -283,16 +289,22 @@ c              remember includes and where the are stored
 !                    write (*,*) 'info: including :',trim(incfile(iinc))
                    exit
                  endif
+               else
+                 write (*,*) trim(conftok(nconf)),' = '
+     &                      ,trim(confval(nconf))
                endif
             endif
           endif
         else
           close(incunit(iinc))
-          write (*,*) 'info: end of include :',trim(incfile(iinc))
+          write (*,*) cmtchar,
+     &                'info: end of include :',trim(incfile(iinc))
           iinc=iinc-1
         endif
        enddo
       enddo
+c
+      write(*,*) cmtchar,'------8<-----------------------------'
 c
       end subroutine conf2buf
 c
@@ -317,7 +329,7 @@ c read from command buffer (if filename empty) or file
        open (calfid,file=trim(filename),status='old',iostat=iostat)
 c if found use file else use defaults
        if (iostat.eq.0) then
-        print *,'using sonic calibration file ',trim(calfile)
+        print *,'using calibration file ',trim(calfile)
         do while (iostat.eq.0)
           read (calfid,'(a)',iostat=iostat) iline
 c ignore comment lines and EOF

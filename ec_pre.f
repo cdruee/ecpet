@@ -1,5 +1,5 @@
 c**********************************************************************
-c $Id: ec_pre.f,v 1.148 2012-03-03 00:34:27 clemens Exp $
+c $Id: ec_pre.f,v 1.149 2012-03-04 01:14:07 clemens Exp $
 c**********************************************************************
       program ec_pre
 c
@@ -123,11 +123,12 @@ c variables
       character(len=32):: inam,varnamf(9),varnams(3),token,timevar(4)
       character(len=32):: varunit(9),timeunit(4)
       character(len=255):: fmt
-      character(len=512):: qcconf,fcconf,scconf
       character(len=512):: ifname(mxif),isname(mxif)
       character(len=512):: ofname(mxif),oftmp,ofini,flgname,intname
       character(len=512):: filnam,string
-      character(len=512):: sonname,hygname,co2name
+      character(len=512):: sonname,coupname,hygname,co2name
+      character(len=512):: qcconf,ecconf,fcconf,scconf
+      character(len=512):: prefs(8),files(8)
       character(len=512):: ipath,opath,ppath
       character(len=1024):: line,outstr
 c
@@ -178,12 +179,14 @@ c          "yyyy/mm/dd-hh:mm:ss.ss"
       ofini='ts_despiked'
       intname='inter-ec.dat'
       flgname='flags1-ec.dat'
-      qcconf='ec-frame.conf'
+      ecconf='-'
+      qcconf='-'
       sonname='-'
+      coupname='-'
       hygname='-'
       co2name='-'
-      fcconf='format-ts-data.conf'
-      scconf='format-rpv-data.conf'
+      fcconf='-'
+      scconf='-'
       ncout=.true.
       toaout=.false.
       disable=.false.
@@ -355,6 +358,27 @@ c extensions
         endif
       enddo
 c
+c ckeck consistency (old-style cfg fikles OR prefix assignenments)
+c
+      prefs = (/ sonprefix,coupprefix,hygprefix
+     &          ,co2prefix,parprefix,qc_prefix,sccprefix,fccprefix /)
+      files = (/ sonname,coupname,hygname
+     &          ,co2name,ecconf,qcconf,scconf,fcconf /)
+c      
+      do i=1,size(prefs)
+        do iconf=1,nconf
+          token=upcase(trim(conftok(iconf)))
+          if (token(1:len_trim(prefs(i))).eq.upcase(prefs(i))
+     &    .and.files(i).ne.'-') then
+            write(*,*) 'ERROR: found both: old-style config file'
+     &        ,trim(files(i)),' and assignments with prefix '
+     &        ,trim(prefs(i))
+            stop
+          endif
+        enddo
+      enddo
+c
+c
 c read command line arguments
 c
       if (narg.gt.0) then
@@ -449,11 +473,11 @@ c
 c
 c fast data column  configuartion
 c
-      call slow_columns(trim(ppath)//'/'//trim(scconf))
+      call slow_columns(trim(scconf),trim(ppath),trim(sccprefix))
 c
 c fast data column  configuartion
 c
-      call fast_columns(trim(ppath)//'/'//trim(fcconf))
+      call fast_columns(trim(fcconf),trim(ppath),trim(fccprefix))
 c
 c     scan slow data input files
 c
@@ -1076,6 +1100,7 @@ c----------------------------------------------------------------------
       contains
 c----------------------------------------------------------------------
       subroutine processing ()
+      implicit none
       integer v,jj,imax,inan,irm,irat
       real :: qec(mxrec),hdi(mxrec),ratio,meanratio,linrat
       real :: ppm(mxrec)
@@ -1587,6 +1612,7 @@ c     15. turbulent fraction
 !       end function unquote
 c----------------------------------------------------------------------
       subroutine handle_err(status)
+      implicit none
         integer, intent ( in) :: status
         if(status /= nf90_noerr) then
           print *, trim(nf90_strerror(status))
@@ -1598,8 +1624,10 @@ c----------------------------------------------------------------------
 c
 c get config values for quality checks
 c
+      implicit none
       character(len=*) :: qccfile,path,prefix
-      character (len=1024) :: iline
+      character (len=1024) :: iline,filename
+      character (len=32) :: token
       integer:: iotmp,iconf
       logical:: file
 c
@@ -1692,11 +1720,17 @@ c decide to read separate file of command buffer
       else
         file=.false.
       endif
+!       print *,'#',qccfile,'#',path,'#',prefix,'#',file
 c open file if needed
       if (file) then
-        open (qccfid,file=qccfile,status='old',iostat=iostat)
+        filename=trim(path)//'/'//trim(qccfile)
+        open (qccfid,file=trim(filename),status='old',iostat=iostat)
         if (iostat.eq.0) then
           print *,'reading qc configuration from ',trim(qccfile)
+        else
+          print *,'ERROR: failed to open qc configuration file: '
+     &           ,trim(qccfile)
+          stop
         endif
       else
         print *,'reading qc configuration from command buffer'
@@ -1705,7 +1739,7 @@ c loop declarations
       iostat=0
       iconf=1
       do while (iostat.eq.0)
-        inam=''
+        token=''
         value=nan
         if (file) then
 c get one declaration from file
@@ -1724,7 +1758,7 @@ c           cut remaning string at first space
             if (len_trim(iline).gt.0
      &         .and. index(iline,' ').lt.len_trim(iline)) then
 !             print *,trim(iline)
-              inam=iline(1:(index(iline,' ')-1))
+              token=iline(1:(index(iline,' ')-1))
               iotmp=0
               read(iline((index(iline,' ')+1):len_trim(iline)),*
      &            ,iostat=iotmp) value
@@ -1732,155 +1766,157 @@ c           cut remaning string at first space
           endif
         else
 c get one declaration from command buffer
-          inam=upcase(trim(conftok(iconf)))
+          token=upcase(trim(conftok(iconf)))
           read(confval(iconf),*,iostat=iotmp) value
-          if (index(inam,trim(upcase(prefix))).ne.1) then
-            inam=''
+          if (index(token,trim(upcase(prefix))).ne.1) then
+            token=''
             iotmp=1
+          else
+            token=token(len_trim(prefix)+1:)
           endif
         endif
         if (iotmp.ne.0) value=nan
 c interpret declarations:
 c ignore others
-        if (inam.eq.'') then
+        if (token.eq.'') then
 c slow reference consitency limits
-        else if (trim(inam).eq.upcase('limrrfl')) then
+        else if (trim(token).eq.upcase('limrrfl')) then
           limrrfl=value
-        else if (trim(inam).eq.upcase('limrrfh')) then
+        else if (trim(token).eq.upcase('limrrfh')) then
           limrrfh=value
-        else if (trim(inam).eq.upcase('limrtcl')) then
+        else if (trim(token).eq.upcase('limrtcl')) then
           limrtcl=value
-        else if (trim(inam).eq.upcase('limrtch')) then
+        else if (trim(token).eq.upcase('limrtch')) then
           limrtch=value
-        else if (trim(inam).eq.upcase('limrppl')) then
+        else if (trim(token).eq.upcase('limrppl')) then
           limrppl=value
-        else if (trim(inam).eq.upcase('limrpph')) then
+        else if (trim(token).eq.upcase('limrpph')) then
           limrpph=value
 c instrument flags
-        else if (trim(inam).eq.upcase('csatmask')) then
+        else if (trim(token).eq.upcase('csatmask')) then
           csatmask=nint(value)
-        else if (trim(inam).eq.upcase('irgamask')) then
+        else if (trim(token).eq.upcase('irgamask')) then
           irgamask=nint(value)
-        else if (trim(inam).eq.upcase('agclimit')) then
+        else if (trim(token).eq.upcase('agclimit')) then
           agclimit=value
 c 1 spikes
-        else if (trim(inam).eq.upcase('L1')) then
+        else if (trim(token).eq.upcase('L1')) then
           L1=value
-        else if (trim(inam).eq.upcase('spth')) then
+        else if (trim(token).eq.upcase('spth')) then
           spth=value
-        else if (trim(inam).eq.upcase('spin')) then
+        else if (trim(token).eq.upcase('spin')) then
           spin=value
-        else if (trim(inam).eq.upcase('spco')) then
+        else if (trim(token).eq.upcase('spco')) then
           spco=nint(value)
-        else if (trim(inam).eq.upcase('spcr')) then
+        else if (trim(token).eq.upcase('spcr')) then
           spcr=value
 c 2 amplitude resolution
-        else if (trim(inam).eq.upcase('widampres')) then
+        else if (trim(token).eq.upcase('widampres')) then
           widampres=nint(value)
-        else if (trim(inam).eq.upcase('mxem')) then
+        else if (trim(token).eq.upcase('mxem')) then
           mxem=value
 c 3 dropouts
-        else if (trim(inam).eq.upcase('widdropout')) then
+        else if (trim(token).eq.upcase('widdropout')) then
           widdropout=nint(value)
-        else if (trim(inam).eq.upcase('maxcon1')) then
+        else if (trim(token).eq.upcase('maxcon1')) then
           maxcon1=value
-        else if (trim(inam).eq.upcase('maxcon2')) then
+        else if (trim(token).eq.upcase('maxcon2')) then
           maxcon2=value
 c 4 absolute limits
-        else if (trim(inam).eq.upcase('limu')) then
+        else if (trim(token).eq.upcase('limu')) then
           limu=value
-        else if (trim(inam).eq.upcase('limw')) then
+        else if (trim(token).eq.upcase('limw')) then
           limw=value
-        else if (trim(inam).eq.upcase('limtl')) then
+        else if (trim(token).eq.upcase('limtl')) then
           limtl=value
-        else if (trim(inam).eq.upcase('limth')) then
+        else if (trim(token).eq.upcase('limth')) then
           limth=value
-        else if (trim(inam).eq.upcase('limql')) then
+        else if (trim(token).eq.upcase('limql')) then
           limql=value
-        else if (trim(inam).eq.upcase('limqh')) then
+        else if (trim(token).eq.upcase('limqh')) then
           limqh=value
-        else if (trim(inam).eq.upcase('limcl')) then
+        else if (trim(token).eq.upcase('limcl')) then
           limcl=value
-        else if (trim(inam).eq.upcase('limch')) then
+        else if (trim(token).eq.upcase('limch')) then
           limch=value
 c 5 higher moments
-        else if (trim(inam).eq.upcase('maxskew_1')) then
+        else if (trim(token).eq.upcase('maxskew_1')) then
           maxskew(1)=value
-        else if (trim(inam).eq.upcase('maxskew_2')) then
+        else if (trim(token).eq.upcase('maxskew_2')) then
           maxskew(2)=value
-        else if (trim(inam).eq.upcase('minkurt_1')) then
+        else if (trim(token).eq.upcase('minkurt_1')) then
           minkurt(1)=value
-        else if (trim(inam).eq.upcase('maxkurt_1')) then
+        else if (trim(token).eq.upcase('maxkurt_1')) then
           maxkurt(1)=value
-        else if (trim(inam).eq.upcase('minkurt_2')) then
+        else if (trim(token).eq.upcase('minkurt_2')) then
           minkurt(2)=value
-        else if (trim(inam).eq.upcase('maxkurt_2')) then
+        else if (trim(token).eq.upcase('maxkurt_2')) then
           maxkurt(2)=value
 c 7 nonstationarity
-        else if (trim(inam).eq.upcase('minred')) then
+        else if (trim(token).eq.upcase('minred')) then
           minred=value
-        else if (trim(inam).eq.upcase('maxrn')) then
+        else if (trim(token).eq.upcase('maxrn')) then
           maxrn=value
 c 8 lag correlation
-        else if (trim(inam).eq.upcase('L2')) then
+        else if (trim(token).eq.upcase('L2')) then
           L2=value
 c 9 change rate spikes
-        else if (trim(inam).eq.upcase('chr_u')) then
+        else if (trim(token).eq.upcase('chr_u')) then
           chr_u=value
-        else if (trim(inam).eq.upcase('chr_w')) then
+        else if (trim(token).eq.upcase('chr_w')) then
           chr_w=value
-        else if (trim(inam).eq.upcase('chr_t')) then
+        else if (trim(token).eq.upcase('chr_t')) then
           chr_t=value
-        else if (trim(inam).eq.upcase('chrh2o')) then
+        else if (trim(token).eq.upcase('chrh2o')) then
           chrh2o=value
-        else if (trim(inam).eq.upcase('chrco2')) then
+        else if (trim(token).eq.upcase('chrco2')) then
           chrco2=value
-        else if (trim(inam).eq.upcase('chrcr')) then
+        else if (trim(token).eq.upcase('chrcr')) then
           chrcr=value
 c 10 mad spikes
-        else if (trim(inam).eq.upcase('mader')) then
+        else if (trim(token).eq.upcase('mader')) then
           mader=nint(value)
-        else if (trim(inam).eq.upcase('madth')) then
+        else if (trim(token).eq.upcase('madth')) then
           madth=value
-        else if (trim(inam).eq.upcase('madcr')) then
+        else if (trim(token).eq.upcase('madcr')) then
           madcr=value
 c 11 stationariry after Foken & Wichura
-        else if (trim(inam).eq.upcase('fwlim1')) then
+        else if (trim(token).eq.upcase('fwlim1')) then
           fwlim1=value
-        else if (trim(inam).eq.upcase('fwlim2')) then
+        else if (trim(token).eq.upcase('fwlim2')) then
           fwlim2=value
-        else if (trim(inam).eq.upcase('fwsub')) then
+        else if (trim(token).eq.upcase('fwsub')) then
           fwsub=value
 c 12 stationarity from flux by linear trend
-        else if (trim(inam).eq.upcase('cotlimit')) then
+        else if (trim(token).eq.upcase('cotlimit')) then
           cotlimit=value
 c 13 Higher moments compared to beta distribution
-        else if (trim(inam).eq.upcase('bettol')) then
+        else if (trim(token).eq.upcase('bettol')) then
           bettol=value
-        else if (trim(inam).eq.upcase('betdet')) then
+        else if (trim(token).eq.upcase('betdet')) then
           betdet=value
 c 14 Stationarity of variance
-        else if (trim(inam).eq.upcase('vstlim')) then
+        else if (trim(token).eq.upcase('vstlim')) then
           vstlim=value
 c 16 Surving values
-        else if (trim(inam).eq.upcase('Lf')) then
+        else if (trim(token).eq.upcase('Lf')) then
           Lf=value
-        else if (trim(inam).eq.upcase('ftmin1')) then
+        else if (trim(token).eq.upcase('ftmin1')) then
           ftmin1=value
-        else if (trim(inam).eq.upcase('ftmin2')) then
+        else if (trim(token).eq.upcase('ftmin2')) then
           ftmin2=value
 c 16 Surving values
-        else if (trim(inam).eq.upcase('msurv1')) then
+        else if (trim(token).eq.upcase('msurv1')) then
           msurv1=value
-        else if (trim(inam).eq.upcase('msurv2')) then
+        else if (trim(token).eq.upcase('msurv2')) then
           msurv2=value
 c value representing nans in despiked output
-        else if (trim(inam).eq.upcase('spfill')) then
+        else if (trim(token).eq.upcase('spfill')) then
           spfill=value
-        else if (trim(inam).eq.upcase('outnan')) then
+        else if (trim(token).eq.upcase('outnan')) then
           outnan=value
         else
-          print *,'WARNING: unkown config value: ',inam
+          print *,'WARNING: unkown config value: ',token
         endif
         iconf=iconf+1
         if (.not.file.and.iconf.gt.nconf) then
@@ -1894,20 +1930,61 @@ c value representing nans in despiked output
       print *,'done reading qc configuration values:',iconf-1
       end subroutine
 c----------------------------------------------------------------------
-      subroutine fast_columns (fccfile)
+      subroutine fast_columns (fccfile,path,prefix)
 c
 c     parse csi2ncdf fomat description
 c
-      character (len=*) :: fccfile
-      character (len=1024) :: iline
+      implicit none
+      character (len=*) :: fccfile,path,prefix
+      character (len=1024) :: iline,filename
       character (len=32) :: vn,vu
       integer :: vc,ic,iv,il,ii,iu
 c reset columns and open file
       col_f=-1
-      open (fccfid,file=fccfile,status='old',iostat=iostat)
+c select source: buffer or file
+      if (fccfile.eq.'-') then
+       print *,'reading fast data format from command buffer'
+       do iconf=1,nconf
+         token=upcase(trim(conftok(iconf)))
+c inore other prefixes
+         if (index(token,trim(upcase(prefix))).eq.1) then
+           token=token(len_trim(prefix)+1:)
+           iotmp=1
+           if      (trim(token).eq.upcase('U_col')) then
+             read(confval(iconf),*,iostat=iotmp) col_f(ux)
+           else if (trim(token).eq.upcase('V_col')) then
+             read(confval(iconf),*,iostat=iotmp) col_f(uy)
+           else if (trim(token).eq.upcase('W_col')) then
+             read(confval(iconf),*,iostat=iotmp) col_f(uz)
+           else if (trim(token).eq.upcase('CO2_col')) then
+             read(confval(iconf),*,iostat=iotmp) col_f(co2)
+           else if (trim(token).eq.upcase('Humidity_col')) then
+             read(confval(iconf),*,iostat=iotmp) col_f(h2o)
+           else if (trim(token).eq.upcase('Tsonic_col')) then
+             read(confval(iconf),*,iostat=iotmp) col_f(ts)
+           else if (trim(token).eq.upcase('Press_col')) then
+             read(confval(iconf),*,iostat=iotmp) col_f(pres)
+           else if (trim(token).eq.upcase('diag_col')) then
+             read(confval(iconf),*,iostat=iotmp) col_f(diag_csat)
+           else if (trim(token).eq.upcase('agc_col')) then
+             read(confval(iconf),*,iostat=iotmp) col_f(diag_irga)
+           else 
+             write(*,*) 'WARNING: unkown token ',trim(conftok(iconf))
+           endif
+           if (iotmp.ne.0) then
+             write(*,*) 'ERROR in numeric value assigned to ',
+     &                  trim(token),': ',trim(confval(iconf))
+             STOP
+           endif
+         endif
+       enddo
+c selcted source: file
+      else
+       filename=trim(path)//'/'//trim(fccfile)
+       open (fccfid,file=filename,status='old',iostat=iostat)
 c if found use file else use defaults
-      if (iostat.eq.0) then
-        print *,'using fast data conf file ',trim(fccfile)
+       if (iostat.eq.0) then
+        print *,'using fast data format file ',trim(fccfile)
         do while (iostat.eq.0)
           read (fccfid,'(a)',iostat=iostat) iline
 c ignore empty lines
@@ -1952,40 +2029,75 @@ c find columns
           do ii=1,9
             if (trim(vn).eq.trim(varnamf(ii))) then
               col_f(ii)=vc-3  ! for compatibilty with csi2ncdf !!
-              print *,col_f(ii),' -> ',trim(varnamf(ii))
+!               print *,col_f(ii),' -> ',trim(varnamf(ii))
             endif
           enddo
         enddo
-      else
-        col_f(ux)=3
-        col_f(uy)=4
-        col_f(uz)=5
-        col_f(co2)=6
-        col_f(h2o)=7
-        col_f(ts)=8
-        col_f(pres)=9
-        col_f(diag_csat)=10
-        col_f(diag_irga)=-1
-        print *,'using fast data column defaults'
+       else
+!         col_f(ux)=3
+!         col_f(uy)=4
+!         col_f(uz)=5
+!         col_f(co2)=6
+!         col_f(h2o)=7
+!         col_f(ts)=8
+!         col_f(pres)=9
+!         col_f(diag_csat)=10
+!         col_f(diag_irga)=-1
+!         print *,'using fast data column defaults'
+        print *,'ERROR: opening fast data column file',trim(filename)
+        stop
+       endif
       endif
-!       print *,'fast column order:'
+      print *,'fast column order:'
+      do ii=1,9
+        print *,col_f(ii),' -> ',trim(varnamf(ii))
+      enddo
 !       print *,col_f
       close(fccfid)
       end subroutine
 c----------------------------------------------------------------------
-      subroutine slow_columns (sccfile)
+      subroutine slow_columns (sccfile,path,prefix)
 c
 c     parse csi2ncdf fomat description
 c
-      character (len=*) :: sccfile
-      character (len=1024) :: iline
+      implicit none
+      character (len=*) :: sccfile,path,prefix
+      character (len=1024) :: iline,filename
       character (len=32) :: vn,vu
-      integer :: vc,ic,iv,il,ii,iu
-c reset columns and open file
+      integer :: vc,ic,iv,il,ii,iu,ik
+c reset columns
       col_s=-1
-      open (sccfid,file=sccfile,status='old',iostat=iostat)
+c select source: buffer or file
+      if (sccfile.eq.'-') then
+       print *,'reading slow data format from command buffer'
+       do iconf=1,nconf
+         token=upcase(trim(conftok(iconf)))
+c inore other prefixes
+         if (index(token,trim(upcase(prefix))).eq.1) then
+           token=token(len_trim(prefix)+1:)
+           iotmp=1
+           if (trim(token).eq.upcase('Tref_col')) then
+             read(confval(iconf),*,iostat=iotmp) col_s(stc)
+           else if (trim(token).eq.upcase('RelHum_col')) then
+             read(confval(iconf),*,iostat=iotmp) col_s(srh)
+           else if (trim(token).eq.upcase('Pref_col')) then
+             read(confval(iconf),*,iostat=iotmp) col_s(spp)
+           else 
+             write(*,*) 'WARNING: unkown token ',trim(conftok(iconf))
+           endif
+           if (iotmp.ne.0) then
+             write(*,*) 'ERROR in numeric value assigned to ',
+     &                  trim(token),': ',trim(confval(iconf))
+             STOP
+           endif
+         endif
+       enddo
+c selcted source: file
+      else
+       filename=trim(path)//'/'//trim(sccfile)
+       open (sccfid,file=trim(filename),status='old',iostat=iostat)
 c if found use file else use defaults
-      if (iostat.eq.0) then
+       if (iostat.eq.0) then
         print *,'using slow data conf file ',trim(sccfile)
         do while (iostat.eq.0)
           read (sccfid,'(a)',iostat=iostat) iline
@@ -2033,13 +2145,19 @@ c find columns
             endif
           enddo
         enddo
-      else
-        col_s(stc)=3
-        col_s(srh)=4
-        col_s(spp)=6
-        print *,'using slow data column defaults'
+       else
+!         col_s(stc)=3
+!         col_s(srh)=4
+!         col_s(spp)=6
+!         print *,'using slow data column defaults'
+        print *,'ERROR: opening slow data column file',trim(filename)
+        stop
+       endif
       endif
-!       print *,'slow column order:'
+      print *,'slow column order:'
+      do ii=1,3
+        print *,col_s(ii),' -> ',trim(varnams(ii))
+      enddo
 !       print *,col_s
       close(sccfid)
       end subroutine
