@@ -1,5 +1,5 @@
 c**********************************************************************
-c $Id: ec_pre.f,v 1.149 2012-03-04 01:14:07 clemens Exp $
+c $Id: ec_pre.f,v 1.150 2012-03-06 15:20:44 clemens Exp $
 c**********************************************************************
       program ec_pre
 c
@@ -1750,7 +1750,7 @@ c           strip appended comments
             if (index(iline,'#').gt.1) then
               iline=iline(1:index(iline,'#')-1)
             endif
-c           strip leading blanks     
+c           strip leading blanks
             do while (iline(1:1).eq.' '.and.len_trim(iline).gt.1)
               iline=iline(2:len_trim(iline))
             enddo
@@ -1762,7 +1762,13 @@ c           cut remaning string at first space
               iotmp=0
               read(iline((index(iline,' ')+1):len_trim(iline)),*
      &            ,iostat=iotmp) value
+            else
+              iotmp=2
+              token=trim(iline)
             endif
+          else
+            iotmp=1
+            token=""
           endif
         else
 c get one declaration from command buffer
@@ -1926,7 +1932,6 @@ c value representing nans in despiked output
       if (file) then
         close(qccfid)
       endif
-      print *,outnan
       print *,'done reading qc configuration values:',iconf-1
       end subroutine
 c----------------------------------------------------------------------

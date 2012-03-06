@@ -31,6 +31,7 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
      &          ,fverb
      &          ,i1,i2
      &          ,iarg
+     &          ,iconf
      &          ,idir(2)
      &          ,iflx,itst,ipts,iq2,ival
      &          ,iostat
@@ -96,12 +97,12 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
       character(len=7):: flgname(nval,ntst),tfnam(nval*(ntst+npts))
       character(len=32):: token
       character(len=256):: fmt
-      character(len=256):: srcstr
       character(len=512):: qcconf
       character(len=512):: string
       character(len=512):: ff1name,intname,flxname,polname,poltmp
       character(len=512):: outname,ff2name,sonname,filnam
       character(len=512):: opath,ppath
+      character(len=1024):: srcstr
       character(len=2048):: line,outstr
       character(len=2048):: frules(nflx),irules
       character(len=2048):: frutmp(nflx),irutmp
@@ -125,7 +126,8 @@ c
       ff1name='flags1-ec.dat'
       ff2name='flags2-ec.dat'
       flxname='ec-flux.dat'
-      qcconf='ec-frame.conf'
+      qcconf='-'
+      sonname='-'
       outname='qced-flux.dat'
       polname='area.dat'
       d_0=0.
@@ -137,76 +139,60 @@ c
 c
 c read stdin (ec-pack main config file syntax)
 c
-      iostat=0
-      do while (iostat.eq.0)
-c read line
-        read (*,'(a)',iostat=iostat) line
-        if (iostat.ne.0) exit
-c strip pre/postprocessor prefix
-        iprf=index(line,'//$')
-        if (iprf.gt.1) then 
-          line(iprf:len_trim(line)-3)=line(iprf+3:len_trim(line))//'   '
-        else if (iprf.eq.1) then 
-          line=line(4:len_trim(line))//'   '
-        endif
-c strip comments
-        if (index(line,'//').gt.1) then 
-          line=line(1:index(line,'//')-1)
-        else if (index(line,'//').eq.1) then 
-          line=''
-        endif
-c ignore lines without assignments
-        if (line.eq.''.or.index(line,'=').eq.0) cycle
-c break up line and interpret data
-        token=trim(line(1:index(line,'=')-1))
-        string=trim(line(index(line,'=')+1:len_trim(line)))
-        select case (token)
+      write (*,*) 'read main configuration'
+      call conf2buf(cfgfid) ! => nconf,conftok,confval
+      write (*,*) '... done'
+c
+      do iconf = 1,nconf
+c interpret data
+        token=upcase(trim(conftok(iconf)))
+        string=trim(confval(iconf))
 c paths
-        case ('OutDir')
+        if (trim(token).eq.upcase('OutDir')) then
           opath=unquote(string)
           if (opath(len_trim(opath):len_trim(opath)).eq.'/') then
             opath=opath(1:len_trim(opath)-1)
           endif
           write (*,*) 'output path        :',trim(opath)
-        case ('FluxName')
+        else if (trim(token).eq.upcase('FluxName')) then
           flxname=unquote(string)
           write (*,*) 'ec-flux data file  :',trim(flxname)
-        case ('Parmdir')
+        else if (trim(token).eq.upcase('Parmdir')) then
           ppath=unquote(string)
           if (ppath(len_trim(ppath):len_trim(ppath)).eq.'/') then
             ppath=ppath(1:len_trim(ppath)-1)
           endif
           write (*,*) 'param. path        :',trim(ppath)
-        case ('SonName')
+        else if (trim(token).eq.upcase('SonName')) then
           sonname=unquote(string)
           write (*,*) 'sonic calibration  :',trim(sonname)
-        case ('InterName')
+        else if (trim(token).eq.upcase('InterName')) then
           intname=unquote(string)
           write (*,*) 'interval file      :',trim(intname)
 c extensions
-        case ('QCConf')
+        else if (trim(token).eq.upcase('QCConf')) then
           qcconf=unquote(string)
           write (*,*) 'qc config file     :',trim(qcconf)
-        case ('QCOutName')
+        else if (trim(token).eq.upcase('QCOutName')) then
           outname=unquote(string)
           write (*,*) 'qc flux output file:',trim(outname)
-        case ('FlagsNamePre')
+        else if (trim(token).eq.upcase('FlagsNamePre')) then
           ff1name=unquote(string)
           write (*,*) 'preproc. flags file:',trim(ff1name)
-        case ('FlagsNamePost')
+        else if (trim(token).eq.upcase('FlagsNamePost')) then
           ff2name=unquote(string)
           write (*,*) 'postpr. flags file :',trim(ff2name)
-        case ('QCdisable')
+        else if (trim(token).eq.upcase('QCdisable')) then
           do i=1,npts
             if (index(trim(string),pts(i)).gt.0) then
               disable(i)=.true.
               write (*,*) 'disabled post test '//pts(i)
             endif
           enddo
-        case ('SourceArea')
+        else if (trim(token).eq.upcase('SourceArea')) then
           polname=unquote(string)
           write (*,*) 'source area polygon file  :',trim(polname)
-        case ('ExcludeSector')
+        else if (trim(token).eq.upcase('ExcludeSector')) then
           line=unquote(string)
           nex=nex+1
           read(line,*) ex(1,nex),ex(2,nex)
@@ -216,7 +202,7 @@ c extensions
           endif
           write (*,*) 'excluded sector #',nex
      &               ,'(',ex(1,nex),'--',ex(2,nex),')'
-        case ('InstLatLon')
+        else if (trim(token).eq.upcase('InstLatLon')) then
           line=unquote(string)
           do while (index(line,",").gt.0)
             line(index(line,","):index(line,","))=" "
@@ -224,11 +210,11 @@ c extensions
           read (line,*) lat,lon
           write (*,*) 'instrument position lat: ',lat,'°',
      &                ' lon: ',lon,'°'
-        case ('Displacement')
+        else if (trim(token).eq.upcase('Displacement')) then
           line=unquote(string)
           read (line,*) d_0
           write (*,*) 'diplacement height  :',d_0,'m'
-        case ('FlagRules')
+        else if (trim(token).eq.upcase('FlagRules')) then
           line=unquote(string)
           iflx=-1
           do i=1,nflx
@@ -243,10 +229,10 @@ c extensions
           else
             write (*,*) 'ERROR: no flux in flagrule:'//line
           endif
-        case ('InterRules')
+        else if (trim(token).eq.upcase('InterRules')) then
           irules=unquote(string)
           print *,'InterRules:',frules(iflx)
-        end select
+        endif
       enddo
 c
 c adjust paths
@@ -256,25 +242,24 @@ c
 c
 c get anemometer heigth from configuartion file
 c
-      filnam=trim(ppath)//'/'//trim(sonname)
-      call getcalconfig(filnam,'QQZ',z_m)
+      call getcalconfig(sonname,ppath,sonprefix,'QQZ',z_m)
       print *,'anemometer height is ',z_m,'m'
 c
 c quality check configuartion
 c
-      call postconfig(trim(ppath)//'/'//trim(qcconf))
+      call postconfig(trim(qcconf),trim(ppath),qc_prefix)
 c
 c read data
 c
 c interval file
 c
       filnam=trim(ppath)//'/'//trim(intname)
-      open(22,file=trim(filnam),status="old")
-      read (22,'(a)',iostat=iostat) line
+      open(intfid,file=trim(filnam),status="old")
+      read (intfid,'(a)',iostat=iostat) line
       if (index(line,'ncfile').ne.0.and.iostat.eq.0) then
         ni=0
         do while (iostat.eq.0)
-          read (22,'(a)',iostat=iostat) line
+          read (intfid,'(a)',iostat=iostat) line
           if (iostat.eq.0) then
             ni=ni+1
             print *,trim(line)
@@ -308,13 +293,13 @@ c set to nan value, if read failed
      &              //':'//trim(filnam)
         stop
       endif
-      close(22)
+      close(intfid)
 c
 c flags file
 c
       filnam=trim(opath)//'/'//trim(ff1name)
-      open(23,file=trim(filnam),status="old")
-      read (23,'(a)',iostat=iostat) line
+      open(flgfid,file=trim(filnam),status="old")
+      read (flgfid,'(a)',iostat=iostat) line
       if (index(line,'ux__spk').ne.0.and.iostat.eq.0) then
 c throw away time column names
         line=adjustl(line)
@@ -344,7 +329,7 @@ c read flag values
         iostat=0
         nf=0
         do while (iostat.eq.0)
-          read (23,'(a)',iostat=iostat) line
+          read (flgfid,'(a)',iostat=iostat) line
           if (iostat.eq.0) then
             nf=nf+1
             read (line,trim(fmt))
@@ -359,30 +344,30 @@ c read flag values
      &              //':'//trim(filnam)
         stop
       endif
-      close(23)
+      close(flgfid)
 c
 c flux data file
 c
       filnam=trim(opath)//'/'//trim(flxname)
-      open(24,file=trim(filnam),status="old")
-      read (24,'(a)',iostat=iostat) line
+      open(flxfid,file=trim(filnam),status="old")
+      read (flxfid,'(a)',iostat=iostat) line
       if (index(line,'EC_NCDF').eq.0) then
         write (0,*) 'ERROR: flux data file is corrupt'
         stop
       endif
-      read (24,'(a)',iostat=iostat) line
+      read (flxfid,'(a)',iostat=iostat) line
 c old format          dMeanW           #CO2
       if (index(line,'dMeanW           #CO2').ne.0
      &    .and.iostat.eq.0) then
         write (*,*) 'old flux data format recognized'
         nd=0
-        read (24,*)
+        read (flxfid,*)
         do while (iostat.eq.0)
           fmt='(2(I3,1X,2(I2,1X)),9(I6,1X),2(I5,1X),'//
      &        '29(2(G15.5:,1X)),'//
      &        'I13,  1X,'//
      &        '7(2(G15.5:,1X)), 4(I15,1X), 12(G15.5:,1X))'
-          read(24,'(a)',iostat=iostat) line
+          read(flxfid,'(a)',iostat=iostat) line
           if (iostat.eq.0) then
             nd=nd+1
 c change strange error codes to "NAN"
@@ -487,7 +472,7 @@ c convert kg_m^-3 to mumol/mol
      &              //':'//trim(filnam)
         stop
       endif
-      close(24)
+      close(flxfid)
 c
 c test if files are consistent
 c
@@ -532,10 +517,10 @@ c       loop files
             j=len_trim(poltmp)
           endif
           filnam=trim(ppath)//'/'//trim(poltmp(1:j))
-          open(25,file=trim(filnam),status="old")
+          open(polfid,file=trim(filnam),status="old")
           iostat=0
           do while (iostat.eq.0)
-            read (25,'(a)',iostat=iostat) line
+            read (polfid,'(a)',iostat=iostat) line
 c ignore comment lines and EOF
             if (iostat.eq.0.and.index(line,'#').ne.1) then
 c strip appended comments
@@ -547,7 +532,7 @@ c strip appended comments
      &               ,np(nsrc),xp(nsrc,np),yp(nsrc,np)
             endif
           enddo
-          close(25)
+          close(polfid)
           if (index(poltmp,",")>0) then
             poltmp=poltmp(index(poltmp,",")+1:len_trim(poltmp))
           else
@@ -743,13 +728,13 @@ c delete bad flux values
 c
 c wite flags to flags file
 c
-      open(30,file=trim(opath)//'/'//trim(ff2name),status="replace")
+      open(ff2fid,file=trim(opath)//'/'//trim(ff2name),status="replace")
       if (nsrc.le.1) then
         srcstr =""
       else
         write (srcstr,'(''src'',i2.2,999(x,''src'',i2.2))')(i,i=1,nsrc)
       endif
-      write (30,'(999(x,a))') 'doy1 h1 m1 doy2 h2 m2',
+      write (ff2fid,'(999(x,a))') 'doy1 h1 m1 doy2 h2 m2',
      &      ((val(iv)//'_'//pts(ipts),iv=1,nval),ipts=1,npts),
      &      (q2n(iq2),iq2=1,nq2),
      &      trim(srcstr)
@@ -767,13 +752,13 @@ c
       endif
       do k=1,nd
         if (nsrc.le.1) then
-          write(30,fmt)
+          write(ff2fid,fmt)
      &       (flxtime(1,i,k),i=1,3),
      &       (flxtime(2,i,k),i=1,3),
      &       ((flag2(iv,ipts,k),iv=1,nval),ipts=1,npts),
      &       (qm2(iq2,k),iq2=1,nq2)
         else
-          write(30,fmt)
+          write(ff2fid,fmt)
      &       (flxtime(1,i,k),i=1,3),
      &       (flxtime(2,i,k),i=1,3),
      &       ((flag2(iv,ipts,k),iv=1,nval),ipts=1,npts),
@@ -781,20 +766,20 @@ c
      &       (in(i,k),i=1,nsrc)
         endif
       enddo
-      close(30)
+      close(ff2fid)
 c
 c wite output data
 c
       iostat=0
       filnam=trim(opath)//'/'//trim(outname)
-      open(31,file=trim(filnam),status="replace")
+      open(outfid,file=trim(filnam),status="replace")
          fmt='(2(I3,1X,2(I2,1X)),'//
      &       '4(3(G15.5:,1X)),'//
      &       '12(2(G15.5:,1X)))'
-      write (31,'(a)')
+      write (outfid,'(a)')
      &  '# EC-FRAME version '//version//
      &  'generated '//timestr(time8())
-      write (31,'(a)')
+      write (outfid,'(a)')
      &  'DOY Hr Mn '//
      &  'DOY Hr Mn     '//
      &  'UStar_qc        dUStar_qc       '//
@@ -811,7 +796,7 @@ c
      &  'CO2Mixr         dCO2Mixr        '//
      &  'rho             LStar           '//
      &  'FPTarget        '
-      write (31,'(a)')
+      write (outfid,'(a)')
      &  '-   -  -  '//
      &  '-   -  -      '//
      &  '[m/s]           [m/s]           '//
@@ -829,7 +814,7 @@ c
      &  '[kg/m^3]        [m]             '//
      &  '[percent]       '
       do k=1,nd
-        write(31,fmt)
+        write(outfid,fmt)
      &       (flxtime(1,i,k),i=1,3),
      &       (flxtime(2,i,k),i=1,3),
      &       u_st(k),u_st_err(k),
@@ -847,7 +832,7 @@ c
      &       rho(k),L_st(k),
      &       in(1,k)*100.
       enddo
-      close(31)
+      close(outfid)
 c     statistics
       do iflx=1,nflx
         print *,'flux '//flx(iflx)//
@@ -1026,15 +1011,18 @@ c       endif
 c       phi_m=res
 c       end function
 c----------------------------------------------------------------------
-      subroutine postconfig(qccfile)
+      subroutine postconfig(qccfile,path,prefix)
       implicit none
 c
 c get config values for quality checks
 c
-      character(len=*) :: qccfile
-      character (len=2048) :: iline,inam,istr
+      character(len=*) :: qccfile,path,prefix
+      character (len=1024) :: istr
+      character (len=1024) :: iline,filename
+      character (len=32) :: token
       integer :: i,iostat,ival,iflx
       real :: value
+      logical:: file
       logical :: deftst(ntst),defpts(npts)
      &         ,t1use(nval,ntst,nflx)
      &         ,t1inc(nval,ntst,nflx)
@@ -1094,73 +1082,124 @@ c flux-flag dependecies
      &            'uz__itc'
 c flux-flag interdependecies
       irutmp='h_0ie_0 fc2ie_0'
+c
 c then read configuartion file if present
 c
-      open (29,file=qccfile,status='old',iostat=iostat)
+c decide to read separate file of command buffer
+      if (trim(qccfile).ne.'-') then
+        file=.true.
+      else
+        file=.false.
+      endif
+!       print *,'#',qccfile,'#',path,'#',prefix,'#',file
+c open file if needed
+      if (file) then
+        filename=trim(path)//'/'//trim(qccfile)
+        open (qccfid,file=qccfile,status='old',iostat=iostat)
 c if found use file else use defaults
-      if (iostat.eq.0) then
-        print *,'using qc configuration file ',trim(qccfile)
-        do while (iostat.eq.0)
-          read (29,'(a)',iostat=iostat) iline
+        if (iostat.eq.0) then
+          print *,'using qc configuration file ',trim(qccfile)
+        else
+          print *,'ERROR: failed to open qc configuration file: '
+     &           ,trim(qccfile)
+          stop
+        endif
+      else
+        print *,'reading qc configuration from command buffer'
+      endif
+c loop declarations
+      iostat=0
+      iconf=1
+      do while (iostat.eq.0)
+        token=''
+        value=nan
+        if (file) then
+c get one declaration from file
+          read (qccfid,'(a)',iostat=iostat) iline
 c ignore comment lines and EOF
           if (iostat.eq.0.and.index(iline,'#').ne.1) then
 c strip appended comments
-            if (index(iline,'#').gt.1)
-     &        iline=iline(1:index(iline,'#')-1)
+            if (index(iline,'#').gt.1) then
+              iline=iline(1:index(iline,'#')-1)
+            endif
+c           strip leading blanks
             do while (iline(1:1).eq.' '.and.len_trim(iline).gt.1)
               iline=iline(2:len_trim(iline))
             enddo
+c           cut remaning string at first space
             if (len_trim(iline).gt.0
      &         .and. index(iline,' ').lt.len_trim(iline)) then
 !               print *,trim(iline)
-              inam=iline(1:(index(iline,' ')-1))
+              token=iline(1:(index(iline,' ')-1))
               istr=iline((index(iline,' ')+1):len_trim(iline))
+              iotmp=0
               read(istr,*,iostat=iotmp) value
-              if (iotmp.ne.0) then
-                value=nan
-                ival=0
-              else
-                ival=nint(value)
-              endif
-              select case (trim(inam))
+            else
+              iotmp=2
+              token=trim(iline)
+            endif
+          else
+            iotmp=1
+            token=""
+          endif
+        else
+c get one declaration from command buffer
+          token=upcase(trim(conftok(iconf)))
+          istr=trim(confval(iconf))
+          read(confval(iconf),*,iostat=iotmp) value
+          if (index(token,trim(upcase(prefix))).ne.1) then
+            token=''
+            iotmp=1
+          else
+            token=token(len_trim(prefix)+1:)
+          endif
+        endif
+        if (iotmp.ne.0) then
+          value=nan
+          ival=0
+        else
+          ival=nint(value)
+        endif
+c ignore others
+        if (token.eq.'') then
 c i. mean vertical wind
-              case ('wlimit1')
+        else if (trim(token).eq.upcase('wlimit1')) then
                 wlimit1=value
-              case ('wlimit2')
+        else if (trim(token).eq.upcase('wlimit2')) then
                 wlimit2=value
 c ii. integr. turb. characteristics after Foken & Wichura
-              case ('itclim1')
+        else if (trim(token).eq.upcase('itclim1')) then
                 itclim1=value
-              case ('itclim2')
+        else if (trim(token).eq.upcase('itclim2')) then
                 itclim2=value
-              case ('itchmin')
+        else if (trim(token).eq.upcase('itchmin')) then
                 itchmin=value
 c iii. excluded sector wind direction
 c     set in main configutation file, if needed
 c iv. footprint model after Kormann & Meixner
 c      z_m=36.
 c      d_0=24.
-              case ('minfoot')
+        else if (trim(token).eq.upcase('minfoot')) then
                 minfoot=value
 c iv. exessive error
-              case ('terrmin')
+        else if (trim(token).eq.upcase('terrmin')) then
                 terrmin=value
-              case ('terrfac')
+        else if (trim(token).eq.upcase('terrfac')) then
                 terrfac=value
-              case ('herrmin')
+        else if (trim(token).eq.upcase('herrmin')) then
                 Herrmin=value
-              case ('herrfac')
+        else if (trim(token).eq.upcase('herrfac')) then
                 Herrfac=value
-              case ('eerrmin')
+        else if (trim(token).eq.upcase('eerrmin')) then
                 Eerrmin=value
-              case ('eerrfac')
+        else if (trim(token).eq.upcase('eerrfac')) then
                 Eerrfac=value
-              case ('cerrmin')
+        else if (trim(token).eq.upcase('cerrmin')) then
                 Cerrmin=value
-              case ('cerrfac')
+        else if (trim(token).eq.upcase('cerrfac')) then
                 Cerrfac=value
 c flux-flag dependecies
-              case ('flagrule')
+        else if (trim(token).eq.upcase('flagrule')) then
                 line=adjustl(unquote(istr))
                 iflx=-1
                 do i=1,nflx
@@ -1174,21 +1213,24 @@ c flux-flag dependecies
                 else
                   write (*,*) 'ERROR: no flux in flagrule:'//line
                 endif
-              case ('interrule')
+        else if (trim(token).eq.upcase('interrule')) then
                 irutmp=adjustl(unquote(istr))
 c flag kill value
-              case ('kill')
+        else if (trim(token).eq.upcase('kill')) then
                 kill=nint(value)
-!               case default
-!                 print *,'WARNING: unkown config value: ',trim(inam)
-              end select
-            endif
-          endif
-        enddo
-      else
-        print *,'using qc configuration defaults'
+        else
+          print *,'WARNING: unkown config value: ',token
+        endif
+        iconf=iconf+1
+        if (.not.file.and.iconf.gt.nconf) then
+          iostat=-2
+        endif
+      enddo
+      if (file) then
+        close(qccfid)
       endif
-c 
+      print *,'done reading qc configuration values:',iconf-1
+c
 c skip flux-flag dependecies if user settings are found
       do iflx=1,nflx
         if (len_trim(frules(iflx)).eq.0) then

@@ -1,5 +1,5 @@
 c----------------------------------------------------------------------
-c $Id: ec_common.f,v 1.142 2012-03-04 01:14:05 clemens Exp $
+c $Id: ec_common.f,v 1.143 2012-03-06 15:20:44 clemens Exp $
 c----------------------------------------------------------------------
       module ec_common
 c----------------------------------------------------------------------
@@ -12,12 +12,16 @@ c unit numbers
       integer,parameter :: inffid=21
       integer,parameter :: intfid=22
       integer,parameter :: flgfid=23
+      integer,parameter :: flxfid=24
       integer,parameter :: incfid=25
       integer,parameter :: calfid=26
       integer,parameter :: sccfid=27
       integer,parameter :: fccfid=28
       integer,parameter :: qccfid=29
       integer,parameter :: toafid=30
+      integer,parameter :: polfid=31
+      integer,parameter :: ff2fid=32
+      integer,parameter :: outfid=33
 c
 c configuration buffer
       integer,parameter         :: MConf=512
