@@ -1,5 +1,5 @@
 c**********************************************************************
-c $Id: ec_pre.f,v 1.150 2012-03-06 15:20:44 clemens Exp $
+c $Id: ec_pre.f,v 1.151 2012-03-13 22:39:12 clemens Exp $
 c**********************************************************************
       program ec_pre
 c
@@ -514,7 +514,7 @@ c
           write (*,*) '  error opening ',trim(isname(ifil))
         endif
         close(insfid)
-        call flush()
+        call flush(6)
       enddo
 c
 c     scan fast data input files
@@ -552,7 +552,7 @@ c
           write (*,*) '  error opening ',trim(ifname(ifil))
         endif
         close(inffid)
-        call flush()
+        call flush(6)
       enddo
 c
 c     sort slow data input files
@@ -738,7 +738,7 @@ c         break up line and use data
             endif
           enddo
         endif
-        call flush()
+        call flush(6)
       enddo
 c
 c     process fast data
@@ -1036,7 +1036,7 @@ c           look at the clock
           else
            print *,timestr(invtime(2)),' no data'
           endif
-          call flush()
+          call flush(6)
 c         reset fields
           intv=intv+1 ! interval pointer
 !          invtime(1)=timi+(intv-1)*avi*1000
@@ -1369,23 +1369,25 @@ c     a. Spikes
         qm(:,qmspk)=nan
       endif
 c     9. Spikes based on changerate
-      mrate(1)=chr_u
-      mrate(2)=chr_u
-      mrate(3)=chr_w
-      mrate(4)=chr_t
-      mrate(5)=chrh2o
-      mrate(6)=chrco2
-      do v=1,6
-        tmpec=ec(v,:)
-        call qcratespike (tmpec,mxrec,nbuf,mrate(v),chrcr,spfill
-     &                   ,qm(v,qmrat),qm(v,qmcsp),flag(v,chr))
-        if (despike.eq.chr) then
-          do i=1,nbuf
-            if (ec(v,i).ne.tmpec(i)) ch(v,i)=.true.
-          enddo
-          ec(v,:)=tmpec
-        endif
-      enddo
+      if (.not.disable(spk)) then
+        mrate(1)=chr_u
+        mrate(2)=chr_u
+        mrate(3)=chr_w
+        mrate(4)=chr_t
+        mrate(5)=chrh2o
+        mrate(6)=chrco2
+        do v=1,6
+          tmpec=ec(v,:)
+          call qcratespike (tmpec,mxrec,nbuf,mrate(v),chrcr,spfill
+     &                     ,qm(v,qmrat),qm(v,qmcsp),flag(v,chr))
+          if (despike.eq.chr) then
+            do i=1,nbuf
+              if (ec(v,i).ne.tmpec(i)) ch(v,i)=.true.
+            enddo
+            ec(v,:)=tmpec
+          endif
+        enddo
+      endif
 c     10. Spikes based on median absolute deviation
       if (.not.disable(mad)) then
         do v=1,6
@@ -1544,7 +1546,7 @@ c     12. Stationarity from flux by linear trend
         qm(:,qmtrd)=nan
       endif
 c     14. Stationarity of variance
-      if (.not.disable(dis)) then
+      if (.not.disable(vst)) then
 !         wid=(L1)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
         wid=real(L1)/dt
         do v=1,6
