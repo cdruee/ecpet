@@ -81,7 +81,7 @@ The tests implemented in the preprocessor are:
   \hline
   {\bf Nr}&{\bf code}&{\bf Test}&{\bf Description} \endhead
   \hline
-  1 & spk & spike (std) &
+  1 & spk & (Standard deviation) spike &
         detects and removes spikes based on standard deviation
         over a moving window applied over multiple passes,
         as described by \citet{vim_jaot97}\\
@@ -457,8 +457,8 @@ coefficient mentioned by \citet{ptv_86}.
 
 
 
-\section{Configuration files}
-\subsection{Main configuration file}
+\section{Configuration}
+\subsection{Configuration file}
 \label{sec:mainformat}
 EC-Frame uses the same main configuration file as ECPACK.
 Not all, but some tokens used by ECPACK are also
@@ -466,8 +466,8 @@ used by EC-Frame.
 In addition to these, EC-Frame introduces several extensions that
 should be ignored by ECPACK.
 
-\paragraph{Comments:} Lines starting with a double slash
-(\verb|//|) are ignored as comments.
+\paragraph{Comments:} In each line, any characters behind either
+a double slash (\verb|//|) ore a hash (\#) are ignored as comments.
 
 The sequence \verb|//$|, however is ignored by EC-Frame, but not by ECPACK.
 This allows to prevent error messages from ECPACK about unknown
@@ -482,6 +482,8 @@ Note changed or additional meanings marked in bold:
   \hline
   {\bf Token} & {\bf meaning} \endhead
   \hline
+  \multicolumn{2}{|c|}{\bf Files and directories}\\
+  \hline
   DatDir & directory for data files \\
   \hline
   OutDir & directory for output files
@@ -491,11 +493,11 @@ Note changed or additional meanings marked in bold:
   Parmdir & directory for parameter file
     (processing parameters, calibration files, interval files)\\
   \hline
-  SonName & name of sonic calibration file\\
-  \hline
   InterName & name of interval file\\
   \hline
   FluxName & name of ECPACK flux output file\\
+  \hline
+  \multicolumn{2}{|c|}{\bf Variable names}\\
   \hline
   U\_var & name of u-velocity variable in
           \textbf{TOA5 column definition, will be used also for the}
@@ -537,20 +539,39 @@ Note changed or additional meanings marked in bold:
   \hline
   sec\_var & name of seconds variable in NetCDF \\
   \hline
+  \multicolumn{2}{|c|}{\bf Device calibration and positioning}\\
+  \hline
+  SonCal.QQX & Sonic x position (eastward) in m \\
+  \hline
+  SonCal.QQY & Sonic y position (northward) in m \\
+  \hline
+  SonCal.QQZ & Sonic z position (above ground) in m \\
+  \hline
+  SonCal.QQYaw & Sonic yaw angle (direction of the negative x axis) in deg \\
+  \hline
+  HygCal.QQX & Hygrometer x position (eastward) in m \\
+  \hline
+  HygCal.QQY & Hygrometer y position (northward) in m \\
+  \hline
+  HygCal.QQZ & Hygrometer z position (above ground) in m \\
+  \hline
 \end{longtable}
 
 \subsubsection{Extended tokens}
-Extended tokens must be hidden from ECPACK by prefixing lines containing
+\label{sec:exttok}
+Extended tokens must be hidden from ECPACK up to version 2.5.23 by prefixing lines containing
 such tokens with the sequence \verb|//$|.
-Valid tokens introduced by EC-Frame are:
+Valid tokens introduced by EC-Frame are listed in the following tables:
 \setlength\LTleft{0pt}
 \setlength\LTright{0pt}
 \begin{longtable}{@{\extracolsep\fill}|p{0.20\textwidth}|p{0.70\textwidth}|}
   \hline
   {\bf Token} & {\bf meaning} \endhead
   \hline
-  QCConf& quality-control settings file
-         (see section \ref{sec:qccformat}),
+  \multicolumn{2}{|c|}{\bf File names and format descriptions}\\
+  \hline
+  SourceArea& file name for the definition of the area of interest
+         (see \ref{sec:area}),
          expected in the directory specified by ``Parmdir``\\
   \hline
   FlagsNamePre& file name for flags and output by the preprocessor,
@@ -561,29 +582,15 @@ Valid tokens introduced by EC-Frame are:
   \hline
   QCOutName& file name for quality-controled flux data\\
   \hline
-  SourceArea& file name for the definition of the area of interest
-         (see \ref{sec:area}),
-         expected in the directory specified by ``Parmdir``\\
-  \hline
   RawDir& directory containing the raw data in TOA5 format\\
   \hline
   RawFastData& space-separated list containing
          of the file names of the fast sensor raw data,
          \textbf{will be overridden by command line arguments}\\
   \hline
-  RawFastFormat& format description file valid for
-         fast sensor raw data,
-         expected in the directory specified by ``Parmdir``,
-         (see section \ref{sec:rawformat})\\
-  \hline
   RawSlowData& space-separated list containing
          of the file names of the slow reference raw data,
          \textbf{will be overridden by command line arguments}\\
-  \hline
-  RawSlowFormat& format description file valid for
-         slow reference raw data,
-         expected in the directory specified by ``Parmdir``,
-         (see section \ref{sec:rawformat})\\
   \hline
   Press\_var& name of fast pressure variable in
          TOA5 column definition, will be used also for the
@@ -609,17 +616,6 @@ Valid tokens introduced by EC-Frame are:
          NetCDF file
          (relative humidity should be in Celsius)\\
   \hline
-  DateBegin& beginning time of the period to process,
-         format : \verb|yyyy/mm/dd-hh:mm:ss.ss|,
-         \textbf{will be overridden by command line arguments}\\
-  \hline
-  DateEnd&   end time of the period to process,
-         format : \verb|yyyy/mm/dd-hh:mm:ss.ss|,
-         \textbf{will be overridden by command line arguments}\\
-  \hline
-  AvgInterval& averaging interval in seconds,
-         \textbf{will be overridden by command line arguments}\\
-  \hline
   PreOutFormat& selection of the data format for despiked data used
                 as input for ECPACK, valid selections are:
      \begin{description}
@@ -634,6 +630,32 @@ Valid tokens introduced by EC-Frame are:
        \item{(empty)} do not generate output,
             just apply (preprocessor) tests
       \end{description}\\
+  \hline
+  \multicolumn{2}{|c|}{\bf Time selection}\\
+  \hline
+  DateBegin& beginning time of the period to process,
+         format : \verb|yyyy/mm/dd-hh:mm:ss.ss|,
+         \textbf{will be overridden by command line arguments}\\
+  \hline
+  DateEnd&   end time of the period to process,
+         format : \verb|yyyy/mm/dd-hh:mm:ss.ss|,
+         \textbf{will be overridden by command line arguments}\\
+  \hline
+  AvgInterval& averaging interval in seconds,
+         \textbf{will be overridden by command line arguments}\\
+  \hline
+  \multicolumn{2}{|c|}{\bf Site-specific information}\\
+  \hline
+  ExcludeSector& definition of one ore more excluded sectors
+       (for example, where the senors are downwind from a tower).
+       This directive has to repeated for each sector.
+       Start and end of each sector should be supplied as
+       space-separated list in degrees from north (0-360).
+       Sectors including north have to be split at 0$^\circ$.\\
+  \hline
+  Displacement& aerodynamic displacement height at the instrument site\\
+  \hline
+  \multicolumn{2}{|c|}{\bf Selection of tests and corrections}\\
   \hline
   Despiking& select despiking method:
        \begin{description}
@@ -657,7 +679,7 @@ Valid tokens introduced by EC-Frame are:
              use three-letter codes mentioned in
              \ref{sec:testlist}\\
   \hline
-  Qflags& select special was to treat diagnostic words
+  Qflags& select special ways to treat diagnostic words
           (useful if the Campbell-supplied logger prgram is used):
        \begin{description}
        \setlength{\itemsep}{1pt}
@@ -671,46 +693,130 @@ Valid tokens introduced by EC-Frame are:
             Campbell-supplied example program
        \end{description}\\
   \hline
-  ExcludeSector& definition of one ore more excluded sectors
-       (for example, where the senors are downwind from a tower).
-       This directive has to repeated for each sector.
-       Start and end of each sector should be supplied as
-       space-separated list in degrees from north (0-360).
-       Sectors including north have to be split at 0$^\circ$.\\
+  FlagRules& code for the flux the rule is valid for,
+           followed by a space-separated list of rules describing 
+           how the results (flags) of the individual tests 
+           should be combined to the final output flag.\\
+           & Note: Since this token only allows to define 
+           the rules for one output flux, 
+           this token can appear multiple times in one 
+           configuration file, once for each output flux.\\           
   \hline
-  Displacement& aerodynamic displacement height at the instrument site\\
-  \hline
-  UseTest& space-separated list of tests to be included ind the
-           overall flag for a record. Use the three-letter codes
-           mentioned in section \ref{sec:testlist}\\
-         & May be specified for all fluxes or
-           separately for each flux.
-           To select a flux the first element of the list
-           must contain the three-letter code of the flux
-           (see \ref{sec:general})\\
-  \hline
-  UseVal&  space-separated list of input variables to be tested
-           with the tests selected by ''UseTest''
-           to generate the overall flag for a record.
-           Use the three-letter codes mentioned in  section
-           \ref{sec:tests}\\
-         & May be specified for all fluxes or for separately
-           for each flux.
-           To select a flux the first element of the list must contain
-           the three-letter code of the flux (see \ref{sec:tests})\\
+  InterRules& space-separated list of rules describing 
+           the interdependence
+           of the final flags associated with different flux
+           values.\\
   \hline
 \end{longtable}
-\subsection{Quality-check configuration file}
-\label{sec:qccformat}
-The quality-check configuration file contains
-all configurable settings for the quality tests
-contained in EC-Frame.
+\paragraph{FlagRules}
+Each rule is of the form 
+\begin{quotation}
+  {\tt vvv\_ttt[al]}. 
+\end{quotation}
+
+{\tt vvv\_ttt} denotes one individual test
+result flag of test {\tt ttt} applied to
+input variable {\tt vvv}.
+The codes used for {\tt vvv} are the variable IDs
+codes defined in section \ref{sec:preout}. 
+The codes used for {\tt ttt} are the test 
+codes defined in section \ref{sec:testlist}. 
+Available actions are \\
+\begin{tabular}{@{\qquad}p{0.2\textwidth}@{:}p{0.6\textwidth}}
+''u'' (use)     & take the maximum value of ``used'' flags \\
+''i'' (increase)& increase,
+                  take the maximum value of ``used'' flags
+                  and increase this value by one
+                  (i.e. $0\rightarrow1$, $1\rightarrow2$, $2\rightarrow2$)\\
+''s'' (soft)    & set flag to 1 (suspicious), if no other condition
+                  implies a higher value\\
+''h'' (hard)    & set flag to 2 (bad), if no other condition
+                  implies a higher value\\
+\end{tabular}\\[1ex]
+If no action is specified, action ``u'' is assumed as default.
+{\tt l} denotes the minimum value of the flag {\tt vvv\_ttt}
+that triggers action {\tt a}.
+
+\paragraph{InterRules}
+Each rule is of the form 
+\begin{quotation}
+  {\tt fffaccc[ccc[ccc]]}. 
+\end{quotation}
+
+The codes used for {\tt fff} and {\tt ccc} are the output flux
+codes defined in section \ref{sec:postout}. 
+{\tt fff} denotes the target flux, of which the flag should be changed.
+{\tt a} is the action to be taken. Available actions are \\
+\begin{tabular}{@{\qquad}p{0.2\textwidth}@{:}p{0.6\textwidth}}
+''i'' (increase)& raise the flag of {\tt fff} by 1 
+  (i.e. $0\rightarrow1$, $1\rightarrow2$, $2\rightarrow2$).\\
+''d'' (delete)& set the flag of {\tt fff} to 2 (bad).
+\end{tabular}\\[1ex]
+{\tt ccc} denote(s) the condition fluxes. 
+Action {\tt a} is executed, if all of the fluxes named 
+as condition in the rule are 2 (bad).
+
+Note that the rules are applied in the order they are 
+stated in the configuration.
+
+
+\subsubsection{Input file format definition}
+\label{sec:coltok}
+The following settings for the quality tests
+contained in EC-Frame allow fine tuning of the tests applied.
+It should be noted that if these values are
+changed, the user is not actually applying the
+tests as documented in literature.
+{\bf
+Note the prefixes.
+}
+
+\begin{longtable}{@{\extracolsep\fill}|p{0.25\textwidth}|p{0.65\textwidth}|}
+  \hline
+  {\bf Token} & {\bf meaning} \endhead
+  \hline
+  \multicolumn{2}{|c|}{\bf Fast-measurements raw data}\\
+  \hline
+  FastFmt.U\_col& Wind in along device x axis in m\,s$^{-1}$\\
+  \hline
+  FastFmt.V\_col& Wind in along device y axis in m\,s$^{-1}$\\
+  \hline
+  FastFmt.W\_col& Wind in along device z axis in m\,s$^{-1}$\\
+  \hline
+  FastFmt.Humidity\_col& Water vapor density in g\,m$^{-3}$\\
+  \hline
+  FastFmt.TSonic\_col& Sonic temperature in $^\circ$C\\
+  \hline
+  FastFmt.Press\_col& Air pressure in kPa\\
+  \hline
+  FastFmt.diag\_col& CSAT3 diagnostic word\\
+  \hline
+  FastFmt.agc\_col& LiCor diagnostic word\\
+  \hline
+  \hline
+  \multicolumn{2}{|c|}{\bf Slow-reference raw data}\\
+  \hline
+  SlowFmt.TRef\_col& Air temperature in $^\circ$C\\
+  \hline
+  SlowFmt.RelHum\_col& Relative humidity in percent\\
+  \hline
+  SlowFmt.PRef\_col& Air pressure in hPa\\
+  \hline
+\end{longtable}
+
+\subsubsection{Configuration of tests and corrections}
+\label{sec:qcctok}
+The following settings for the quality tests
+contained in EC-Frame allow fine tuning of the tests applied.
 It should be noted that if these values are
 changed, the user is not actually applying the
 tests as documented in literature.
 
-\paragraph{Comments:} Lines starting with a hash sign (\verb|#|)
-or any characters follwing a hash sign are ignored as comments.
+{\bf
+Note:
+All tokens in this section (\ref{sec:qcctok}) must be prefixed
+with the string ``QCConf.''.
+}
 
 \paragraph{Instrument flags}~\\*[2ex]
 Error flags raised by the instruments usually void usability
@@ -731,6 +837,9 @@ of the data. Values not meeting these criteria are treated as missing.\\
   \hline
   outnan&NaN & produces ``Nan'' in TOA5 and missing value in NetCDF.
                Other values may be selected if needed.\\
+  \hline
+  spfill&0   & =0 : spikes are repplacd by ``Nan'',\\
+       ~&~   & $\neq$0 : spkies are interpolated\\
   \hline
 \end{tabular*}
 \paragraph{1 spikes}~\\*[2ex]
@@ -954,58 +1063,65 @@ of the data. Values not meeting these criteria are treated as missing.\\
   terrfac&0.12 & max. acceptable relative error in momentum flux\\
   \hline
 \end{tabular*}
-\paragraph{flux-flag dependecies}~\\*[2ex]
-The values are constructed as binary numbers.
-Test \#1 corresponds to bit \#1 ($2^0$),
-test \#2 corresponds to bit \#2 ($2^1$),
-and so on.
-Hi bits request to apply the respective test.
-Numbers correspond to arabic numbers (preprocessor)
-and roman numbers (postprocessor) given in the titles of this section.
-The input value order is: ux=1, uy=2, uz=3, co2=4, h2o=5, ts=6, pres=7.
-These settings \textbf{will be overridden by the ''UseTest'' and ''UseVal''
-token in then main configuration file}.\\[2ex]
-\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
-  \hline
-  usetstt&255 & preprocessor tests used to create overall flag
-                for momentum flux\\
-  \hline
-  usetsth&255 & preprocessor tests used to create overall flag
-                for sensible heat flux\\
-  \hline
-  usetste&255 & preprocessor tests used to create overall flag
-                for latent heat flux\\
-  \hline
-  usetstc&255 & preprocessor tests used to create overall flag
-                for CO2 flux\\
-  \hline
-  usevalt&7 &  input values used to create overall flag
-                for momentum flux\\
-  \hline
-  usevalh&39 & input values used to create overall flag
-                for sensible heat flux\\
-  \hline
-  usevale&55 & input values used to create overall flag
-                for latent heat flux\\
-  \hline
-  usevalc&63 & input values used to create overall flag
-                for CO2 flux\\
-  \hline
-  useptst&4 &  postprocessor tests used to create overall flag
-                for momentum flux\\
-  \hline
-  useptsh&4 &  postprocessor tests used to create overall flag
-                for sensible heat flux\\
-  \hline
-  useptse&4 &  postprocessor tests used to create overall flag
-                for latent heat flux\\
-  \hline
-  useptsc&4 &  postprocessor tests used to create overall flag
-                for CO2 flux\\
-  \hline
-\end{tabular*}
 
-\clearpage
+
+\subsection{Traditional multi-file configuration}
+
+Currently EC-Frame supports both unified-file and traditional 
+multi-file configuration. Both are however mutually exclusive.
+If any valid prefix and a declaration of one of the
+traditional-style files described in this section are 
+found in the (main) configuration file, processing
+will be aborted.
+
+\subsubsection{Main configuration file}
+If the traditional multi-file configuration used by ECPACK Version 2.5.23 
+and lower is used, the main cofiguration file additionally has to provide
+the names of the other files. These are assigned via the following
+additional tokens:
+\begin{longtable}{@{\extracolsep\fill}|p{0.20\textwidth}|p{0.70\textwidth}|}
+  \hline
+  {\bf Token} & {\bf meaning} \endhead
+  \hline
+  \multicolumn{2}{|c|}{Shared tokens}\\
+  \hline
+  SonName & name of sonic calibration file\\
+  \hline
+  \multicolumn{2}{|c|}{Extended tokens}\\
+  \hline
+  QCConf& quality-control settings file
+         (see section \ref{sec:qccformat}),
+         expected in the directory specified by ``Parmdir``\\
+  \hline
+  RawSlowFormat& format description file valid for
+         slow reference raw data,
+         expected in the directory specified by ``Parmdir``,
+         (see section \ref{sec:rawformat})\\
+  \hline
+  RawFastFormat& format description file valid for
+         fast sensor raw data,
+         expected in the directory specified by ``Parmdir``,
+         (see section \ref{sec:rawformat})\\
+  \hline
+\end{longtable}
+
+\subsubsection{Quality-check configuration file}
+\label{sec:qccformat}
+The quality-check configuration file contains
+all configurable settings for the quality tests
+contained in EC-Frame.
+It should be noted that if these values are
+changed, the user is not actually applying the
+tests as documented in literature.
+
+\paragraph{Comments:} Lines starting with a hash sign (\verb|#|)
+or any characters follwing a hash sign are ignored as comments.
+
+\paragraph{Statements:} Each line contains one assigment,
+consisting of one of the tokens listed in \ref{sec:qcctok}
+and the corresponding value, sepatarated by at least one
+blank.
+
 \paragraph{Example:}
 \begin{Verbatim}[frame=single,commandchars=\\\{\}]
 #
@@ -1026,7 +1142,7 @@ wlimit     5.
 \mbox{\vdots}
 \end{Verbatim}
 
-\subsection{Raw data format file}
+\subsubsection{Raw data format file}
 \label{sec:rawformat}
 EC-Frame parses format description files used for \verb|csi2ncdf|
 by Arnold Moene from Wangingen university.
@@ -1093,6 +1209,7 @@ or any characters follwing a hash sign are ignored as comments.
 
 \section{Output files}
 \subsection{Preprocessor test results}
+\label{sec:preout}
 The preprocessor test output results are written into one
 file. Each line corresponds to one record.
 Apart from the headers, each line in this file corresponds
@@ -1224,6 +1341,7 @@ The quality measures output are:
 \end{Verbatim}
 
 \subsection{Postprocessor test results}
+\label{sec:postout}
 The format is the same as for the preprocessor
 test results, except that test results are
 not grouped by individual variables
