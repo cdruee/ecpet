@@ -1,10 +1,10 @@
 c----------------------------------------------------------------------
-c $Id: ec_common.f,v 1.144 2012-03-06 15:22:19 clemens Exp $
+c $Id: ec_common.f,v 1.145 2012-03-17 20:25:31 clemens Exp $
 c----------------------------------------------------------------------
       module ec_common
 c----------------------------------------------------------------------
 c
-      character(len=*), parameter :: version='0.2.0'
+      character(len=*), parameter :: version='0.2.2'
 c
 c unit numbers
       integer,parameter :: cfgfid=5
