@@ -1,5 +1,5 @@
 c**********************************************************************
-c $Id: ec_pre.f,v 1.151 2012-03-13 22:39:12 clemens Exp $
+c $Id: ec_pre.f,v 1.152 2012-03-27 19:12:31 druee Exp $
 c**********************************************************************
       program ec_pre
 c
@@ -105,7 +105,8 @@ c variables
      &          ,value
      &          ,vstlim
      &          ,ftmin1,ftmin2
-      logical    bad_remove
+      logical    any_set
+     &          ,bad_remove
      &          ,bad_interpol
      &          ,camp_ex_flags
      &          ,disable(ntst)
@@ -220,6 +221,9 @@ c paths
             ppath=ppath(1:len_trim(ppath)-1)
           endif
           write (*,*) 'param. path        :',trim(ppath)
+        else if (trim(token).eq.upcase('ParmName')) then
+          ecconf=unquote(string)
+          write (*,*) 'ECPACK param  file :',trim(ecconf)
         else if (trim(token).eq.upcase('InterName')) then
           intname=unquote(string)
           write (*,*) 'interval file      :',trim(intname)
@@ -229,6 +233,9 @@ c paths
         else if (trim(token).eq.upcase('SonName')) then
           sonname=unquote(string)
           write (*,*) 'sonic      calibration  :',trim(sonname)
+        else if (trim(token).eq.upcase('CoupName')) then
+          coupname=unquote(string)
+          write (*,*) 'thcouple.  calibration  :',trim(coupname)
         else if (trim(token).eq.upcase('HygName')) then
           hygname=unquote(string)
           write (*,*) 'hygrometer calibration  :',trim(hygname)
@@ -366,8 +373,12 @@ c
      &          ,co2name,ecconf,qcconf,scconf,fcconf /)
 c      
       do i=1,size(prefs)
+        any_set=.false.
         do iconf=1,nconf
           token=upcase(trim(conftok(iconf)))
+          if (token(1:len_trim(prefs(i))).eq.upcase(prefs(i))) then
+            any_set=.true.
+          endif
           if (token(1:len_trim(prefs(i))).eq.upcase(prefs(i))
      &    .and.files(i).ne.'-') then
             write(*,*) 'ERROR: found both: old-style config file'
@@ -376,6 +387,32 @@ c
             stop
           endif
         enddo
+        if (.not.any_set.and.files(i).eq.'-') then
+          if (i.eq.1.or.i.eq.2.or.i.eq.3.or.i.eq.4) then
+            write(*,*) 'ERROR: no calibration information given ',
+     &        '(prefix ',trim(prefs(i)),')'
+            stop
+          else if (i.eq.5) then
+            write(*,*) 'ERROR: no ECPACK parameter given ',
+     &        '(prefix ',trim(prefs(i)),')'
+            stop
+          else if (i.eq.6) then
+            write(*,*) 'WARNING: no processing parameter given ',
+     &        '(prefix ',trim(prefs(i)),') assuming builtin defaults' 
+          else if (i.eq.7) then
+            write(*,*) 'ERROR: no slow-data input file format given ',
+     &        '(prefix ',trim(prefs(i)),')'
+            stop
+          else if (i.eq.7) then
+            write(*,*) 'ERROR: no fast-data input file format given ',
+     &        '(prefix ',trim(prefs(i)),')'
+            stop
+          else
+            write(*,*) 'ERROR: no information given ',
+     &        'for prefix ',trim(prefs(i))
+            stop
+          endif
+        endif
       enddo
 c
 c
@@ -799,6 +836,9 @@ c         next interval reached or end of last file
            print *,'=====> ',timestr(invtime(2)),nbuf,' datapoints'
 c          do quality control
            call processing()
+           write (*,'(9a10)') (varnamf(ii),ii=1,7)
+           write (*,'(9g10.3)') (maxval(ec(ii,1:nbuf)),ii=1,7)
+           write (*,'(9g10.3)') (minval(ec(ii,1:nbuf)),ii=1,7)
 c          replace nan by special value, if wanted
            if (.not.isnan(outnan)) then
              do icol=1,6
@@ -933,6 +973,7 @@ c           ! close: save new netCDF dataset
             if (status.ne.NF90_NOERR) call handle_err(status)
             nodat=nodat+nbuf
            endif
+!            print *,varid
            if (toaout) then
 c TOA5 output for despiked data
             if (ofnew) then
