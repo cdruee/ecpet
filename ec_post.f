@@ -86,7 +86,7 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
      &          ,wlimit1,wlimit2
      &          ,z_m
      &          ,xp(mxsrc,mxp),yp(mxsrc,mxp)
-
+     &          ,xtmp,ytmp
       logical ::disable(npts)
      &         ,terr
      &         ,tmpflag
@@ -521,15 +521,30 @@ c       loop files
           iostat=0
           do while (iostat.eq.0)
             read (polfid,'(a)',iostat=iostat) line
-c ignore comment lines and EOF
-            if (iostat.eq.0.and.index(line,'#').ne.1) then
+c ignore pure comment lines and EOF
+            if (iostat.eq.0) then
+c strip leading blanks
+              line=adjustl(line)
 c strip appended comments
-              if (index(line,'#').gt.1)
-     &          line=line(1:index(line,'#')-1)
-              read (line,*) xp(nsrc,np+1),yp(nsrc,np+1)
-              np(nsrc)=np(nsrc)+1
-              print *,'source polygon #',nsrc,":"
-     &               ,np(nsrc),xp(nsrc,np),yp(nsrc,np)
+              if (index(line,'#').eq.1) then
+                line=""
+              else if (index(line,'#').gt.1) then
+                line=line(1:index(line,'#')-1)
+              endif
+              if (len_trim(line).gt.0) then
+                read (line,*,iostat=iotmp) xtmp,ytmp
+              else
+                iotmp=-1
+              endif
+              if (iotmp.eq.0) then
+                xp(nsrc,np+1)=xtmp
+                yp(nsrc,np+1)=ytmp
+                np(nsrc)=np(nsrc)+1
+                print *,'source polygon #',nsrc,":"
+     &                 ,np(nsrc),xp(nsrc,np(nsrc)),yp(nsrc,np(nsrc))
+              else
+                print *,'ignoring coordinate :',trim(line)
+              endif
             endif
           enddo
           close(polfid)
