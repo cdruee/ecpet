@@ -48,7 +48,7 @@ c     calculates ms since 1970
       integer(kind=8),intent(in)::time
       integer(kind=8)::tmp
       integer:: yhr,mon,day,hh,mm,ss,ms
-      integer:: i,days,leap(12)
+      integer:: i,days,leap(12),nxtlp
 c     break up
       tmp=time
       ms=mod(tmp,1000)
@@ -60,17 +60,20 @@ c     break up
       hh=mod(tmp,24)
       tmp=tmp/24+1
       yhr=1970
-      do while (tmp>365)
+      nxtlp=0
+      do while (tmp>365+nxtlp)
         yhr=yhr+1
-        i=yhr-1
-        if(mod(i,4).eq.0.and.(mod(i,100).ne.0.or.mod(i,400).eq.0)) then
-          tmp=tmp-366
+        tmp=tmp-365-nxtlp
+        if(mod(yhr,4).eq.0.and.
+     &     (mod(yhr,100).ne.0.or.mod(yhr,400).eq.0)) then
+          nxtlp=1
         else
-          tmp=tmp-365
+          nxtlp=0
         endif
       enddo
       if(mod(yhr,4).eq.0.and.
      &     (mod(yhr,100).ne.0.or.mod(yhr,400).eq.0)) then
+        leap(1:2)=0
         leap(3:12)=1
       else
         leap=0
@@ -78,6 +81,10 @@ c     break up
       i=12
       do while (manf(i)+leap(i)>=tmp)
         i=i-1
+        if (i.eq.0) then
+          write(*,*) 'oups! jul=',tmp
+          stop 
+        endif
       enddo
       mon=i
       day=tmp-manf(i)
@@ -110,6 +117,7 @@ c----------------------------------------------------------------------
       integer leap(12),n
       if(mod(yhr,4).eq.0.and.
      &     (mod(yhr,100).ne.0.or.mod(yhr,400).eq.0)) then
+        leap(1:2)=0
         leap(3:12)=1
       else
         leap=0
