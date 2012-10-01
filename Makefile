@@ -9,22 +9,31 @@ windows:
   make; \
   popd
 
-ec_pre.x64: ec_pre.f ec_common.o ec_nan.o ec_datetime.o ec_qcvm.o ec_qcext.o slatec_routines.o
-	gfortran -fbounds-check -g -O3 \
+.PHONY: clean
+clean:
+	rm *.mod *.o
+  
+  
+ec_pre.x64: ec_nan.o ec_common.o ec_datetime.o ec_qcvm.o ec_qcext.o slatec_routines.o ec_pre.f
+	gfortran -g -O3 \
 	         -I/usr/include \
+	         ec_pre.f \
 	         -L/usr/lib -lnetcdff -lnetcdf \
+	         -fbounds-check -o ec_pre.x64 \
 	         ec_common.o ec_nan.o ec_datetime.o \
-	         ec_qcvm.o ec_qcext.o slatec_routines.o \
-	         ec_pre.f -o ec_pre.x64
+	         ec_qcvm.o ec_qcext.o slatec_routines.o
 
-ec_post.x64: ec_post.f ec_common.o ec_nan.o ec_datetime.o ec_ecpack.o ec_foot.o nswc_routines.o
-	gfortran -fbounds-check -g -O3 \
-	         -I/usr/include \
-	         -L/usr/lib -lnetcdff -lnetcdf \
+#	         -static -lhdf5_hl -lhdf5 -lz -lcurl -lm --disable-shared\
+
+ec_post.x64: ec_nan.o ec_common.o ec_datetime.o ec_ecpack.o ec_foot.o nswc_routines.o ec_post.f
+	gfortran -g -O3 \
+	         ec_post.f \
+	         -fbounds-check -o ec_post.x64 \
 	         ec_common.o ec_nan.o ec_datetime.o \
-	         ec_ecpack.o ec_foot.o nswc_routines.o \
-	         ec_post.f -o ec_post.x64
+	         ec_ecpack.o ec_foot.o nswc_routines.o
 
+#	         -static \
+         
 ec_nan.o: ec_nan.f
 	gfortran -c -fbounds-check -g -fno-range-check $<
 
