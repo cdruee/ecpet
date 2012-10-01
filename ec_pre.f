@@ -1,5 +1,5 @@
 c**********************************************************************
-c $Id: ec_pre.f,v 1.152 2012-03-27 19:12:31 druee Exp $
+c $Id: ec_pre.f,v 1.153 2012-10-01 22:05:37 clemens Exp $
 c**********************************************************************
       program ec_pre
 c
@@ -130,7 +130,7 @@ c variables
       character(len=512):: sonname,coupname,hygname,co2name
       character(len=512):: qcconf,ecconf,fcconf,scconf
       character(len=512):: prefs(8),files(8)
-      character(len=512):: ipath,opath,ppath
+      character(len=512):: ipath,dpath,ppath,opath
       character(len=1024):: line,outstr
 c
 c
@@ -175,7 +175,8 @@ c          "yyyy/mm/dd-hh:mm:ss.ss"
       datf='1970/01/01'
       avi=1800
       ipath=''
-      opath='tmp'
+      dpath='tmp'
+      opath='out'
       ppath='ec-flux-conf'
       ofini='ts_despiked'
       intname='inter-ec.dat'
@@ -209,12 +210,18 @@ c interpret data
         token=upcase(trim(conftok(iconf)))
         string=trim(confval(iconf))
 c paths
-        if (trim(token).eq.upcase('DatDir')) then
+        if (trim(token).eq.upcase('OutDir')) then
           opath=unquote(string)
           if (opath(len_trim(opath):len_trim(opath)).eq.'/') then
             opath=opath(1:len_trim(opath)-1)
           endif
           write (*,*) 'output path        :',trim(opath)
+        else if (trim(token).eq.upcase('DatDir')) then
+          dpath=unquote(string)
+          if (dpath(len_trim(dpath):len_trim(dpath)).eq.'/') then
+            dpath=dpath(1:len_trim(dpath)-1)
+          endif
+          write (*,*) 'intermd.data path:',trim(dpath)
         else if (trim(token).eq.upcase('Parmdir')) then
           ppath=unquote(string)
           if (ppath(len_trim(ppath):len_trim(ppath)).eq.'/') then
@@ -437,11 +444,11 @@ c
            if (index(line,'e').eq.2) call getarg(iarg+1,datf)
            if (index(line,'f').eq.2) isif=.true.
            if (index(line,'o').eq.2) then
-             call getarg(iarg+1,opath)
-             if (opath(len_trim(opath):len_trim(opath)).eq.'/') then
-               opath=opath(1:len_trim(opath)-1)
+             call getarg(iarg+1,dpath)
+             if (dpath(len_trim(dpath):len_trim(dpath)).eq.'/') then
+               dpath=dpath(1:len_trim(dpath)-1)
              endif
-             write (*,*) 'output path: ',trim(opath)
+             write (*,*) 'intermd. data path: ',trim(dpath)
            endif
            if (index(line,'s').eq.2) isis=.true.
          else if (isif) then
@@ -478,6 +485,7 @@ c
 c adjust paths
 c
       if (len_trim(ppath).eq.0) ppath='.'
+      if (len_trim(dpath).eq.0) dpath='.'
       if (len_trim(opath).eq.0) opath='.'
       if (len_trim(ipath).eq.0) ipath='.'
       do ifil=1,nis
@@ -867,7 +875,7 @@ c determine if a new day requires a new output file
            endif
            if (iof.eq.0) then
              nof=nof+1
-             ofname(nof)=trim(opath)//'/'//trim(oftmp)
+             ofname(nof)=trim(dpath)//'/'//trim(oftmp)
              iof=nof
              ofnew=.true.
            endif
