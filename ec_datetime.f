@@ -28,7 +28,7 @@ c     read time string
 c     calculate days
       days=(yhr-1970)*365+manf(mon)+day-1
 c     leap days
-      do i=1970,yhr-1
+      do i=1970,yhr
         if (mod(i,4).eq.0.and.(mod(i,100).ne.0.or.mod(i,400).eq.0))
      &    then  ! leap year
           if (i.lt.yhr.or.(i.eq.yhr.and.mon.gt.2)) days=days+1
@@ -87,7 +87,7 @@ c     break up
         endif
       enddo
       mon=i
-      day=tmp-manf(i)
+      day=tmp-(manf(i)+leap(i))
       time2arr(1)=yhr
       time2arr(2)=mon
       time2arr(3)=day
