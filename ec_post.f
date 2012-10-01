@@ -134,6 +134,7 @@ c
       disable=.false.
       frules=""
       irules=""
+      nsrc=0
       nex=0
       kill=2
 c
