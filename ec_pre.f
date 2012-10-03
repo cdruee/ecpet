@@ -1,5 +1,5 @@
 c**********************************************************************
-c $Id: ec_pre.f,v 1.153 2012-10-01 22:05:37 clemens Exp $
+c $Id: ec_pre.f,v 1.154 2012-10-03 00:03:57 clemens Exp $
 c**********************************************************************
       program ec_pre
 c
@@ -1099,6 +1099,9 @@ c         reset fields
           csat=0
           irga=0
         endif
+c
+c process new data line
+c
         if (iostat.eq.0.and.
      &      time.gt.invtime(1).and.time.le.invtime(2)) then
 c         break up line and use data
@@ -1152,7 +1155,7 @@ c----------------------------------------------------------------------
       implicit none
       integer v,jj,imax,inan,irm,irat
       real :: qec(mxrec),hdi(mxrec),ratio,meanratio,linrat
-      real :: ppm(mxrec)
+      real :: ppm(mxrec),rho,t_pp
       logical :: fux(7),fuy(7),fuz(7),fts(7),fh2o(7),fco2(7)
       logical :: isna(mxrec)
       logical :: ch(nval,mxrec)
@@ -1160,9 +1163,17 @@ c----------------------------------------------------------------------
       ch=.false.
 c conversions
       do n=1,nbuf
+c air pressure
+        if (notnan(ec(pres,n))) then
+          t_pp=1000.*ec(pres,n)             ! kPa -> Pa
+        else if (notnan(s_pp(intv))) then
+          t_pp=s_pp(intv)                   ! in Pa
+        else
+          t_pp=nan
+        endif
 c dry air density
-        if (notnan(ec(pres,n)).and.notnan(s_tc(intv))) then
-          rho=(1000.*ec(pres,n))/(278*(273.15+s_tc(intv))) ! p in intvPa
+        if (notnan(t_pp).and.notnan(s_tc(intv))) then
+          rho=(t_pp)/(278*(273.15+s_tc(intv))) ! p in Pa
         else
           rho=nan
         endif
@@ -1174,8 +1185,8 @@ c specific humidity
         endif
 c specific co2 concentration
         if (notnan(ec(co2,n)).and.notnan(ec(ts,n))) then
-          ppm(n)=(ec(co2,n)/44.)*8.314*(ec(ts,n)+273.15)/ec(pres,n)
-c             c02/44 in g, pres in kPa => ppm in 10^-6 aka umol/mol
+          ppm(n)=(ec(co2,n)/44.)*8.314*(ec(ts,n)+273.15)/(t_pp/1000.)
+c             c02/44 in g, pres in kPa (pa/1000)=> ppm in 10^-6 aka umol/mol
         else
           ppm(n)=nan
         endif
