@@ -1315,12 +1315,12 @@ c----------------------------------------------------------------------
             endif
           case ('s')
             if (fval(i).ge.thr) then
-              outf=max(outf,1)
+              outf=1
               print *,'... fapply soft flag ',fnam(i),'=',fval(i)
             endif
           case ('h')
             if (fval(i).ge.thr) then
-              outf=max(outf,1)
+              outf=2
               print *,'... fapply hard flag ',fnam(i),'=',fval(i)
             endif
           case default
