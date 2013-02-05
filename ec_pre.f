@@ -1,5 +1,5 @@
 c**********************************************************************
-c $Id: ec_pre.f,v 1.154 2012-10-03 00:03:57 clemens Exp $
+c $Id: ec_pre.f,v 1.155 2013-02-05 18:02:41 druee Exp $
 c**********************************************************************
       program ec_pre
 c
@@ -287,7 +287,10 @@ c extensions
             else
               i=len_trim(line)
             endif
-            ifname(nif)=trim(line)
+            ifname(nif)=line(1:i)
+            if (i.lt.len_trim(line)) then
+              line=line(i+1:)
+            endif            
           enddo
         else if (trim(token).eq.upcase('RawFastFormat')) then
           fcconf=unquote(string)
@@ -301,7 +304,10 @@ c extensions
             else
               i=len_trim(line)
             endif
-            ifname(nis)=trim(line)
+            ifname(nis)=line(1:i)
+            if (i.lt.len_trim(line)) then
+              line=line(i+1:)
+            endif            
           enddo
         else if (trim(token).eq.upcase('RawSlowFormat')) then
           scconf=unquote(string)
