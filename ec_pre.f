@@ -1,5 +1,5 @@
 c**********************************************************************
-c $Id: ec_pre.f,v 1.155 2013-02-05 18:02:41 druee Exp $
+c $Id: ec_pre.f,v 1.156 2013-02-05 21:52:19 clemens Exp $
 c**********************************************************************
       program ec_pre
 c
@@ -290,6 +290,8 @@ c extensions
             ifname(nif)=line(1:i)
             if (i.lt.len_trim(line)) then
               line=line(i+1:)
+            else
+              line=''
             endif            
           enddo
         else if (trim(token).eq.upcase('RawFastFormat')) then
@@ -307,6 +309,8 @@ c extensions
             ifname(nis)=line(1:i)
             if (i.lt.len_trim(line)) then
               line=line(i+1:)
+            else
+              line=''
             endif            
           enddo
         else if (trim(token).eq.upcase('RawSlowFormat')) then
