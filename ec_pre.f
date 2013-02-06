@@ -1,5 +1,5 @@
 c**********************************************************************
-c $Id: ec_pre.f,v 1.157 2013-02-06 19:51:05 clemens Exp $
+c $Id: ec_pre.f,v 1.158 2013-02-06 21:05:50 clemens Exp $
 c**********************************************************************
       program ec_pre
 c
@@ -126,13 +126,12 @@ c variables
       character(len=255):: fmt
       character(len=512):: ifname(mxif),isname(mxif)
       character(len=512):: ofname(mxif),oftmp,ofini,flgname,intname
-      character(len=512):: filnam
+      character(len=512):: filnam,string
       character(len=512):: sonname,coupname,hygname,co2name
       character(len=512):: qcconf,ecconf,fcconf,scconf
       character(len=512):: prefs(8),files(8)
       character(len=512):: ipath,dpath,ppath,opath
       character(len=1024):: line,outstr
-      character(len=2000000):: argline,string
 c
 c
 c say hello
@@ -279,40 +278,39 @@ c extensions
           endif
           write (*,*) 'input path         :',trim(ipath)
         else if (trim(token).eq.upcase('RawFastData')) then
-          argline=unquote(string)
+          line=unquote(string)
           nif=0
-          do while (len_trim(argline).gt.0)
+          do while (len_trim(line).gt.0)
             nif=nif+1
-            print *, nif,trim(argline)
-            if (index(argline(:len_trim(argline)),' ').gt.0) then
-              i=index(argline(:len_trim(argline)),' ')-1
+            if (index(line(:len_trim(line)),' ').gt.0) then
+              i=index(line(:len_trim(line)),' ')-1
             else
-              i=len_trim(argline)
+              i=len_trim(line)
             endif
-            ifname(nif)=argline(1:i)
-            if (i.lt.len_trim(argline)) then
-              argline=argline(i+2:)
+            ifname(nif)=line(1:i)
+            if (i.lt.len_trim(line)) then
+              line=line(i+1:)
             else
-              argline=''
+              line=''
             endif            
           enddo
         else if (trim(token).eq.upcase('RawFastFormat')) then
           fcconf=unquote(string)
         else if (trim(token).eq.upcase('RawSlowData')) then
-          argline=unquote(string)
+          line=unquote(string)
           nis=0
-          do while (len_trim(argline).gt.0)
+          do while (len_trim(line).gt.0)
             nis=nis+1
-            if (index(argline(:len_trim(argline)),' ').gt.0) then
-              i=index(argline(:len_trim(argline)),' ')-1
+            if (index(line(:len_trim(line)),' ').gt.0) then
+              i=index(line(:len_trim(line)),' ')-1
             else
-              i=len_trim(argline)
+              i=len_trim(line)
             endif
-            ifname(nis)=argline(1:i)
-            if (i.lt.len_trim(argline)) then
-              argline=argline(i+2:)
+            ifname(nis)=line(1:i)
+            if (i.lt.len_trim(line)) then
+              line=line(i+1:)
             else
-              argline=''
+              line=''
             endif            
           enddo
         else if (trim(token).eq.upcase('RawSlowFormat')) then
@@ -332,8 +330,8 @@ c extensions
         else if (trim(token).eq.upcase('DateEnd')) then
           datf=unquote(string)
         else if (trim(token).eq.upcase('AvgInterval')) then
-          argline=unquote(string)
-          read (argline(1:len_trim(argline)),*) avi
+          line=unquote(string)
+          read (line(1:len_trim(line)),*) avi
         else if (trim(token).eq.upcase('QCConf')) then
           qcconf=unquote(string)
         else if (trim(token).eq.upcase('PreOutFormat')) then
@@ -443,32 +441,32 @@ c
         isif=.false.
         isis=.false.
         do iarg=1,narg
-         call getarg(iarg,argline)
-         if (index(argline,'-').eq.1) then
+         call getarg(iarg,line)
+         if (index(line,'-').eq.1) then
            isif=.false.
            isis=.false.
-           if (index(argline,'a').eq.2) then
-             call getarg(iarg+1,argline)
-             read (argline,*) avi
+           if (index(line,'a').eq.2) then
+             call getarg(iarg+1,line)
+             read (line,*) avi
              write (*,*) 'averaging interval: ',avi,'s'
            endif
-           if (index(argline,'b').eq.2) call getarg(iarg+1,dati)
-           if (index(argline,'e').eq.2) call getarg(iarg+1,datf)
-           if (index(argline,'f').eq.2) isif=.true.
-           if (index(argline,'o').eq.2) then
+           if (index(line,'b').eq.2) call getarg(iarg+1,dati)
+           if (index(line,'e').eq.2) call getarg(iarg+1,datf)
+           if (index(line,'f').eq.2) isif=.true.
+           if (index(line,'o').eq.2) then
              call getarg(iarg+1,dpath)
              if (dpath(len_trim(dpath):len_trim(dpath)).eq.'/') then
                dpath=dpath(1:len_trim(dpath)-1)
              endif
              write (*,*) 'intermd. data path: ',trim(dpath)
            endif
-           if (index(argline,'s').eq.2) isis=.true.
+           if (index(line,'s').eq.2) isis=.true.
          else if (isif) then
            nif=nif+1
-           ifname(nif)=trim(argline)
+           ifname(nif)=trim(line)
          else if (isis) then
            nis=nis+1
-           isname(nis)=trim(argline)
+           isname(nis)=trim(line)
          endif
         enddo
       endif
@@ -1645,6 +1643,45 @@ c     15. turbulent fraction
       endif
 
       end subroutine
+! pushed to ec_common
+! c----------------------------------------------------------------------
+!       character(len=512) function file(full)
+! c
+! c pretty-print filenames without path
+! c
+!       character(len=512) full
+!       if (index(full,'/').eq.0) then
+!         file=trim(full)
+!       else
+!         file=full((index(full,'/',.true.)+1):len_trim(full))
+!       endif
+!       end function file
+! c----------------------------------------------------------------------
+!       character(len=512) function unquote(full)
+! c
+! c remove quotes enclosing a string
+! c
+!       character(len=512) full,out
+!       character(len=1) qu
+!       integer i1,i2
+!       if (index(full,"'").eq.0.and.index(full,'"').eq.0) then
+!         out=trim(full)
+!       else
+!         if (index(full,"'").gt.0) then
+!           qu="'"
+!         else
+!           qu='"'
+!         endif
+!         i1=index(full,qu)+1
+!         if (index(full(1:len_trim(full)),qu).gt.0) then
+!           i2=index(full,qu,.true.)-1
+!           out=full(i1:i2)
+!         else
+!           out=trim(full)
+!         endif
+!       endif
+!       unquote=out
+!       end function unquote
 c----------------------------------------------------------------------
       subroutine handle_err(status)
       implicit none
