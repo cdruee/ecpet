@@ -1,5 +1,5 @@
 c**********************************************************************
-c $Id: ec_pre.f,v 1.158 2013-02-06 21:05:50 clemens Exp $
+c $Id: ec_pre.f,v 1.159 2013-02-06 21:13:30 clemens Exp $
 c**********************************************************************
       program ec_pre
 c
@@ -1643,45 +1643,6 @@ c     15. turbulent fraction
       endif
 
       end subroutine
-! pushed to ec_common
-! c----------------------------------------------------------------------
-!       character(len=512) function file(full)
-! c
-! c pretty-print filenames without path
-! c
-!       character(len=512) full
-!       if (index(full,'/').eq.0) then
-!         file=trim(full)
-!       else
-!         file=full((index(full,'/',.true.)+1):len_trim(full))
-!       endif
-!       end function file
-! c----------------------------------------------------------------------
-!       character(len=512) function unquote(full)
-! c
-! c remove quotes enclosing a string
-! c
-!       character(len=512) full,out
-!       character(len=1) qu
-!       integer i1,i2
-!       if (index(full,"'").eq.0.and.index(full,'"').eq.0) then
-!         out=trim(full)
-!       else
-!         if (index(full,"'").gt.0) then
-!           qu="'"
-!         else
-!           qu='"'
-!         endif
-!         i1=index(full,qu)+1
-!         if (index(full(1:len_trim(full)),qu).gt.0) then
-!           i2=index(full,qu,.true.)-1
-!           out=full(i1:i2)
-!         else
-!           out=trim(full)
-!         endif
-!       endif
-!       unquote=out
-!       end function unquote
 c----------------------------------------------------------------------
       subroutine handle_err(status)
       implicit none
