@@ -1,5 +1,5 @@
 c----------------------------------------------------------------------
-c $Id: ec_common.f,v 1.150 2013-02-06 21:13:30 clemens Exp $
+c $Id: ec_common.f,v 1.151 2013-02-09 01:00:31 clemens Exp $
 c----------------------------------------------------------------------
       module ec_common
 c----------------------------------------------------------------------
@@ -22,6 +22,7 @@ c unit numbers
       integer,parameter :: polfid=31
       integer,parameter :: ff2fid=32
       integer,parameter :: outfid=33
+      integer,parameter :: tstfid=34
 c
 c configuration buffer
       integer,parameter         :: MConf=512
@@ -382,6 +383,34 @@ c read from command buffer
      &          '" not found in '//trim(calfile)
       endif
       end subroutine getcalconfig
+c
+c----------------------------------------------------------------------
+c
+      logical function direxist(path,halt)
+      character(len=*),intent(in) :: path
+      logical,intent(in),optional :: halt
+      integer                     :: iostat
+      logical                     :: result,really
+c
+c     default for optional parameter
+      really=.false.
+      if (present(halt)) then
+        really=halt
+      endif
+c      
+      open (tstfid,file=trim(path)//'/.dir.tmp',iostat=iostat)
+      if (iostat.ne.0) then
+        if (really) then
+          write (0,*) 'ERROR: directory missing or not writable'
+     &              //':'//trim(path)
+          stop
+        endif
+        result=.false.
+      else
+        result=.true.
+      endif
+      close (tstfid,status='delete')
+      end function direxist
 c
 c
 c----------------------------------------------------------------------
