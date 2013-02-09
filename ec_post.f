@@ -240,6 +240,10 @@ c adjust paths
 c
       if (len_trim(ppath).eq.0) ppath='.'
       if (len_trim(opath).eq.0) opath='.'
+      if (direxist(opath,.true.)) then 
+         write (*,*) 'output directory present:'
+         write (*,*) '  '//trim(opath)
+      endif
 c
 c get anemometer heigth from configuartion file
 c
@@ -538,8 +542,8 @@ c strip appended comments
                 iotmp=-1
               endif
               if (iotmp.eq.0) then
-                xp(nsrc,np+1)=xtmp
-                yp(nsrc,np+1)=ytmp
+                xp(nsrc,np(nsrc)+1)=xtmp
+                yp(nsrc,np(nsrc)+1)=ytmp
                 np(nsrc)=np(nsrc)+1
                 print *,'source polygon #',nsrc,":"
      &                 ,np(nsrc),xp(nsrc,np(nsrc)),yp(nsrc,np(nsrc))

@@ -1,5 +1,5 @@
 c**********************************************************************
-c $Id: ec_pre.f,v 1.159 2013-02-06 21:13:30 clemens Exp $
+c $Id: ec_pre.f,v 1.160 2013-02-09 01:01:44 clemens Exp $
 c**********************************************************************
       program ec_pre
 c
@@ -494,10 +494,15 @@ c
 c
 c adjust paths
 c
-      if (len_trim(ppath).eq.0) ppath='.'
       if (len_trim(dpath).eq.0) dpath='.'
       if (len_trim(opath).eq.0) opath='.'
+      if (len_trim(ppath).eq.0) ppath='.'
       if (len_trim(ipath).eq.0) ipath='.'
+      if (direxist(dpath,.true.).and.direxist(opath,.true.)) then 
+         write (*,*) 'output directories present:'
+         write (*,*) '  '//trim(dpath)
+         write (*,*) '  '//trim(opath)
+      endif
       do ifil=1,nis
         isname(ifil)=trim(ipath)//'/'//trim(isname(ifil))
       enddo
