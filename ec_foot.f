@@ -22,7 +22,6 @@ c
       logical :: adapt=.true.
 c rotate polygons
       alpha=deg2rad*(-dd)
-      print *,nsrc,maxval(np(1:nsrc))
       xr=0.
       yr=0.
       do is=1,nsrc
@@ -34,7 +33,7 @@ c rotate polygons
       enddo
 c call model to find out maximum position
       call phi_km(0.,0.,z,sigv,u,ust,Lst,phi,xmax)
-      if (verb.ge.5) write(*,*) 'xmax',xmax
+      if (verb.ge.4) write(*,*) 'xmax',xmax
 c intagrate over at most 99% of the footprint
       level=0.99
 c limit to 1000 integration intervals
@@ -58,18 +57,19 @@ c limit width to twice the lenght of the integration area
         iy=-ey
         y0=dx*real(iy)+dx/2.
         ny=ey-iy
+c verbosity removed for speed
 c        
-        if (verb.ge.5) then
+c        if (verb.ge.5) then
 c debug output always.
-          write(0,*) "row ",i,ny        
-          call flush()
-        else if (verb.ge.4) then
+c          write(0,*) "row ",i,ny        
+c          call flush()
+c        else if (verb.ge.4) then
 c debug output at 1,2,3,...,10,20,30,...
-          if (mod(i,10**int(log10(float(i)))).eq.0) then
-            write(0,*) "row ",i,ny
-            call flush()
-          endif
-        endif
+c          if (mod(i,10**int(log10(float(i)))).eq.0) then
+c            write(0,*) "row ",i,ny
+c            call flush()
+c          endif
+c        endif
 c          
         do j=1,ny
 c calculate position
@@ -77,10 +77,11 @@ c calculate position
           y=y0+dx*float(j-1)
 c call model everywhere to integrate complete footprint
           call phi_km(x,y,z,sigv,u,ust,Lst,phi,xmax)
-          if (verb.ge.5) then
-            write(*,*) i,j,x,y,"phi_km=",phi
-            call flush()
-          endif
+c verbosity removed for speed
+c          if (verb.ge.5) then
+c            write(*,*) i,j,x,y,"phi_km=",phi
+c            call flush()
+c          endif
           vd=dble(phi)*dble(dx**2)
 c loop sources
           do is=1,nsrc
@@ -88,8 +89,10 @@ c loop sources
             if (l.ge.0) then
 c integrate id inside polygon
               id(is)=id(is)+vd
+c verbosity removed for speed
 c              if (verb.ge.5) write(*,*) x,y,real(vd),' foot',real(id)
             else
+c verbosity removed for speed
 c              if (verb.ge.5) write(*,*) x,y,'O.',' mask'
             endif
           enddo
@@ -103,7 +106,8 @@ c or ...% of the footprint have been integrated
       in=real(id)
       if (verb.ge.5) then
         write(*,*) i,ic,id
-        call flush()
+c verbosity removed for speed
+c        call flush()
       endif
       end subroutine int_phi
 c
@@ -124,7 +128,6 @@ c
         phi_c=(1.-16.0*(z/Lst))**(-1./2.)
         phi_m=(1.-16.0*(z/Lst))**(-1./4.)
       endif
-!        write(*,*) 'phi_c,phi_m',phi_c,phi_m
       kk=kappa*ust*z/phi_c
       m=(ust*phi_m)/(kappa)
       if (Lst.ge.0.) then
