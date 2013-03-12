@@ -47,6 +47,7 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
      &          ,np(mxsrc)
      &          ,nsrc
      &          ,tfn,tfval(nval*(ntst+npts))
+     &          ,verb
       real  ::   dd(mxrec)
      &          ,ff(mxrec)
      &          ,H0(mxrec),H0_err(mxrec)
@@ -107,16 +108,19 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
       character(len=2048):: frules(nflx),irules
       character(len=2048):: frutmp(nflx),irutmp
 c
+      verb=1
 c
 c say hello
 c
-      write (*,*)
-      write (*,*) 'EC_POST: EC-Pack postprocessing, Version '//version
-      write (*,*) '(c) 2011 '//
+      if (verb.gt.0) then
+       write (*,*)
+       write (*,*) 'EC_POST: EC-Pack postprocessing, Version '//version
+       write (*,*) '(c) 2011 '//
      &            'Clemens Druee, Umweltmeteorologie, Uni Trier'
-      write (*,*)
+       write (*,*)
 c     look at the clock
-      print *,'started at ',Ctime(int(time8()))
+       print *,'started at ',Ctime(int(time8()))
+      endif
 c
 c default settings
 c
@@ -140,9 +144,9 @@ c
 c
 c read stdin (ec-pack main config file syntax)
 c
-      write (*,*) 'read main configuration'
+      if (verb.gt.0) write (*,*) 'read main configuration'
       call conf2buf(cfgfid) ! => nconf,conftok,confval
-      write (*,*) '... done'
+      if (verb.gt.0) write (*,*) '... done'
 c
       do iconf = 1,nconf
 c interpret data
@@ -154,54 +158,56 @@ c paths
           if (opath(len_trim(opath):len_trim(opath)).eq.'/') then
             opath=opath(1:len_trim(opath)-1)
           endif
-          write (*,*) 'output path        :',trim(opath)
+          if(verb.gt.0) write(*,*) 'output path        :',trim(opath)
         else if (trim(token).eq.upcase('FluxName')) then
           flxname=unquote(string)
-          write (*,*) 'ec-flux data file  :',trim(flxname)
+          if(verb.gt.0) write(*,*) 'ec-flux data file  :',trim(flxname)
         else if (trim(token).eq.upcase('Parmdir')) then
           ppath=unquote(string)
           if (ppath(len_trim(ppath):len_trim(ppath)).eq.'/') then
             ppath=ppath(1:len_trim(ppath)-1)
           endif
-          write (*,*) 'param. path        :',trim(ppath)
+          if(verb.gt.0) write(*,*) 'param. path        :',trim(ppath)
         else if (trim(token).eq.upcase('SonName')) then
           sonname=unquote(string)
-          write (*,*) 'sonic calibration  :',trim(sonname)
+          if(verb.gt.0) write(*,*) 'sonic calibration  :',trim(sonname)
         else if (trim(token).eq.upcase('InterName')) then
           intname=unquote(string)
-          write (*,*) 'interval file      :',trim(intname)
+          if(verb.gt.0) write(*,*) 'interval file      :',trim(intname)
 c extensions
         else if (trim(token).eq.upcase('QCConf')) then
           qcconf=unquote(string)
-          write (*,*) 'qc config file     :',trim(qcconf)
+          if(verb.gt.0) write(*,*) 'qc config file     :',trim(qcconf)
         else if (trim(token).eq.upcase('QCOutName')) then
           outname=unquote(string)
-          write (*,*) 'qc flux output file:',trim(outname)
+          if(verb.gt.0) write(*,*) 'qc flux output file:',trim(outname)
         else if (trim(token).eq.upcase('FlagsNamePre')) then
           ff1name=unquote(string)
-          write (*,*) 'preproc. flags file:',trim(ff1name)
+          if(verb.gt.0) write(*,*) 'preproc. flags file:',trim(ff1name)
         else if (trim(token).eq.upcase('FlagsNamePost')) then
           ff2name=unquote(string)
-          write (*,*) 'postpr. flags file :',trim(ff2name)
+          if(verb.gt.0) write(*,*) 'postpr. flags file :',trim(ff2name)
         else if (trim(token).eq.upcase('QCdisable')) then
           do i=1,npts
             if (index(trim(string),pts(i)).gt.0) then
               disable(i)=.true.
-              write (*,*) 'disabled post test '//pts(i)
+              if(verb.gt.0) write(*,*) 'disabled post test '//pts(i)
             endif
           enddo
         else if (trim(token).eq.upcase('SourceArea')) then
           polname=unquote(string)
-          write (*,*) 'source area polygon file  :',trim(polname)
+          if(verb.gt.0) 
+     &       write(*,*) 'source area polygon file  :',trim(polname)
         else if (trim(token).eq.upcase('ExcludeSector')) then
           line=unquote(string)
           nex=nex+1
           read(line,*) ex(1,nex),ex(2,nex)
           if (ex(1,nex).ge.ex(2,nex)) then
-            write (*,*) 'ERROR: excluded sector start >= end value'
+            if(verb.gt.0) 
+     &        write(*,*) 'ERROR: excluded sector start >= end value'
             stop
           endif
-          write (*,*) 'excluded sector #',nex
+          if(verb.gt.0) write(*,*) 'excluded sector #',nex
      &               ,'(',ex(1,nex),'--',ex(2,nex),')'
         else if (trim(token).eq.upcase('InstLatLon')) then
           line=unquote(string)
@@ -209,12 +215,12 @@ c extensions
             line(index(line,","):index(line,","))=" "
           enddo
           read (line,*) lat,lon
-          write (*,*) 'instrument position lat: ',lat,'°',
+          if(verb.gt.0) write(*,*) 'instrument position lat: ',lat,'°',
      &                ' lon: ',lon,'°'
         else if (trim(token).eq.upcase('Displacement')) then
           line=unquote(string)
           read (line,*) d_0
-          write (*,*) 'diplacement height  :',d_0,'m'
+          if(verb.gt.0) write(*,*) 'diplacement height  :',d_0,'m'
         else if (trim(token).eq.upcase('FlagRules')) then
           line=unquote(string)
           iflx=-1
@@ -228,11 +234,11 @@ c extensions
             frules(iflx)=adjustl(line(4:))
             print *,'FlagRules for ',flx(iflx),':',frules(iflx)
           else
-            write (*,*) 'ERROR: no flux in flagrule:'//line
+            if(verb.gt.0) write(*,*)'ERROR: no flux in flagrule:'//line
           endif
         else if (trim(token).eq.upcase('InterRules')) then
           irules=unquote(string)
-          print *,'InterRules:',frules(iflx)
+          if(verb.gt.0) write(*,*)'InterRules:',frules(iflx)
         endif
       enddo
 c
@@ -241,8 +247,8 @@ c
       if (len_trim(ppath).eq.0) ppath='.'
       if (len_trim(opath).eq.0) opath='.'
       if (direxist(opath,.true.)) then 
-         write (*,*) 'output directory present:'
-         write (*,*) '  '//trim(opath)
+         if(verb.gt.0) write(*,*) 'output directory present:'
+         if(verb.gt.0) write(*,*) '  '//trim(opath)
       endif
 c
 c get anemometer heigth from configuartion file
@@ -292,7 +298,8 @@ c set to nan value, if read failed
             print *,pp(ni)
           endif
         enddo
-        write (*,*) 'read ',ni,' intervals from '//trim(filnam)
+        if(verb.gt.0) 
+     &    write(*,*)'read ',ni,' intervals from '//trim(filnam)
       else
         write (0,*) 'ERROR: interval file missing or corrupt'
      &              //':'//trim(filnam)
@@ -343,7 +350,7 @@ c read flag values
      &       ((flag1(iv,it,nf),iv=1,nval),it=1,ntst)
           endif
         enddo
-        write (*,*) 'read ',nf,' flags from '//trim(filnam)
+        if(verb.gt.0) write(*,*)'read ',nf,' flags from '//trim(filnam)
       else
         write (0,*) 'ERROR: flags file missing or corrupt'
      &              //':'//trim(filnam)
@@ -364,7 +371,7 @@ c
 c old format          dMeanW           #CO2
       if (index(line,'dMeanW           #CO2').ne.0
      &    .and.iostat.eq.0) then
-        write (*,*) 'old flux data format recognized'
+        if(verb.gt.0) write(*,*) 'old flux data format recognized'
         nd=0
         read (flxfid,*)
         do while (iostat.eq.0)
@@ -471,7 +478,8 @@ c convert kg_m^-3 to mumol/mol
             molco2_err(nd)=(dMean(rhoco2)/44.E9)*8.31*Tl(nd)/pp(nd)
           endif
         enddo
-        write (*,*) 'read ',nf,' flux data from '//trim(filnam)
+        if(verb.gt.0) 
+     &    write(*,*) 'read ',nf,' flux data from '//trim(filnam)
       else
         write (0,*) 'ERROR: flux data file missing or corrupt'
      &              //':'//trim(filnam)
@@ -504,7 +512,7 @@ c
           stop
         endif
       enddo
-      write (*,*) 'file time consitency checked ok'
+      if(verb.gt.0) write(*,*) 'file time consitency checked ok'
 c
 c read source area
 c
@@ -647,18 +655,29 @@ c iii. excluded sector wind direction
         endif
 c iv. footprint model after Kormann & Meixner
         if (.not.disable(fkm)) then
-          call int_phi(nsrc,xp,yp,np,dd(k)
+          if (notnan(dd(k)).and.
+     &        notnan(ff(k)).and.ff(k).gt.0..and.
+     &        notnan(sigma(uz,k)).and.sigma(uz,k).gt.0..and.
+     &        notnan(u_st(k)).and.u_st(k).gt.0..and.
+     &        notnan(L_st(k))) then
+            call int_phi(nsrc,xp,yp,np,dd(k)
      &                ,z_m-d_0,sigma(uz,k),ff(k),u_st(k),L_st(k)
      &                ,in(:,k),xmax(k))
-          qm2(qmfkf,k)=in(1,k)
-          qm2(qmfkx,k)=xmax(k)
-          if (in(1,k).lt.minfoot) then
-            print *,'footprint (K&M) off source #1 area'
-     &             ,in(1,k)
+            qm2(qmfkf,k)=in(1,k)
+            qm2(qmfkx,k)=xmax(k)
+            if (in(1,k).lt.minfoot) then
+              print *,'footprint (K&M) off source #1 area'
+     &               ,in(1,k)
+              flag2(:,fkm,k)=2
+!             else
+!               print *,'footprint (K&M) fraction:      '
+!      &               ,in
+            endif
+          else 
+            qm2(qmfkf,k)=0.
+            qm2(qmfkx,k)=0. 
+            print *,'footprint (K&M) indefinite'
             flag2(:,fkm,k)=2
-!           else
-!             print *,'footprint (K&M) fraction:      '
-!      &             ,in
           endif
         endif
 c iv. exessive error
@@ -689,7 +708,7 @@ c iv. exessive error
             flag2(ux:uy,exe,k)=2
           endif
         endif
-        call flush()
+        !call flush()
       enddo
 c
 c Apply quality flags
@@ -720,7 +739,7 @@ c       run fapply only once verbosely
         if (fverb.gt.0) fverb=0
 c flux flag interdependences
         flagtmp=flag(:,k)
-        call flinter(nflx,flx,trim(irules),flagtmp,flag(:,k))
+        call flinter(verb,nflx,flx,trim(irules),flagtmp,flag(:,k))
 c delete bad flux values
         if (flag(flt,k).ge.kill) then
           u_st(k)=DUMMY
@@ -1231,7 +1250,7 @@ c flux-flag dependecies
                 if (iflx.gt.0) then
                   frutmp(iflx)=adjustl(line(4:))
                 else
-                  write (*,*) 'ERROR: no flux in flagrule:'//line
+                  write (0,*) 'ERROR: no flux in flagrule:'//line
                 endif
         else if (trim(token).eq.upcase('interrule')) then
                 irutmp=adjustl(unquote(istr))
@@ -1239,7 +1258,8 @@ c flag kill value
         else if (trim(token).eq.upcase('kill')) then
                 kill=nint(value)
         else
-          print *,'WARNING: unkown config value: ',token
+          if(verb.gt.0) 
+     &      write(*,*) 'WARNING: unkown config value: ',token
         endif
         iconf=iconf+1
         if (.not.file.and.iconf.gt.nconf) then
@@ -1249,22 +1269,28 @@ c flag kill value
       if (file) then
         close(qccfid)
       endif
-      print *,'done reading qc configuration values:',iconf-1
+      if(verb.gt.0) 
+     &   write(*,*)'done reading qc configuration values:',iconf-1
 c
 c skip flux-flag dependecies if user settings are found
       do iflx=1,nflx
         if (len_trim(frules(iflx)).eq.0) then
-          print *,'use flagrules from qc configuration for '//flx(iflx)
+          if(verb.gt.0) 
+     &      write(*,*)'use flagrules from qc configuration for '//
+     &      flx(iflx)
           frules(iflx)=frutmp(iflx)
         else
-          print *,'use flagrules from command line for '//flx(iflx)
+          if(verb.gt.0) 
+     &      write(*,*)'use flagrules from command line for '//
+     &      flx(iflx)
         endif
       enddo
       if (len_trim(irules).eq.0) then
-        print *,'use interrules from qc configuration'
+        if (verb.gt.0) 
+     &     write(*,*) 'use interrules from qc configuration'
         irules=irutmp
       else
-        print *,'use interrules from command line'
+        if(verb.gt.0) write(*,*) 'use interrules from command line'
       endif
       close(29)
       end subroutine
@@ -1336,8 +1362,8 @@ c----------------------------------------------------------------------
       enddo 
       end subroutine
 c----------------------------------------------------------------------
-      subroutine flinter(nf,ff,rstr,inpf,outf)
-      integer nf,inpf(nf),outf(nf)
+      subroutine flinter(verb,nf,ff,rstr,inpf,outf)
+      integer verb,nf,inpf(nf),outf(nf)
       integer a,i,j,o
       character(len=3) ff(nf)
       character(len=1) r
@@ -1354,7 +1380,7 @@ c----------------------------------------------------------------------
           if (str(1:3).eq.ff(j)) o=j
         enddo
         if (o.eq.-1) then
-          write (*,*) 'ERROR: unknown target flux in FluxInter rules'
+          write (0,*) 'ERROR: unknown target flux in FluxInter rules'
           stop
         else
 !           print *,'FluxInter target',ff(o)
@@ -1362,7 +1388,7 @@ c----------------------------------------------------------------------
         r=str(4:4)
         str=str(5:)
         if (str(1:1).eq." ") then
-          write (*,*) 'ERROR: missing condition in FluxInter rules'
+          write (0,*) 'ERROR: missing condition in FluxInter rules'
           stop
         endif
         yes=.true.
@@ -1373,7 +1399,7 @@ c----------------------------------------------------------------------
             if (str(1:3).eq.ff(j)) i=j
           enddo
           if (i.eq.-1) then
-            write (*,*) 'ERROR: unknown condition in FluxInter rules'
+            write (0,*) 'ERROR: unknown condition in FluxInter rules'
             stop
           else
 !             print *,'FluxInter condition',ff(i)
@@ -1391,12 +1417,15 @@ c----------------------------------------------------------------------
           select case (r)
           case ('d')
             outf(o)=2
-            print *,'... FluxInter mark bad ',ff(o)
+            if (verb.gt.0)
+     &         write (*,*) '... FluxInter mark bad ',ff(o)
           case ('i')
             outf(o)=min(2,outf(o)+1)
-            print *,'... FluxInter increase ',ff(o)
+            if (verb.gt.0)
+     &         write (*,*) '... FluxInter increase ',ff(o)
           case default
-            write (*,*) 'ERROR: unknown action in FluxInter rules'
+            if (verb.gt.0)
+     &         write (0,*) 'ERROR: unknown action in FluxInter rules'
             stop
           end select  
         endif
