@@ -13,26 +13,28 @@ c
       integer,intent(in)::np(:),nsrc
       real, intent(in)::z,sigv,u,ust,Lst
       real, intent(out)::in(nsrc),xmax
-      real:: x,y,xr(nsrc,maxval(np)),yr(nsrc,maxval(np))
+      real:: x,y,xr(nsrc,maxval(np(1:nsrc))),yr(nsrc,maxval(np(1:nsrc)))
       real:: alpha,x0,y0,dx,phi,level
+      integer :: verb=1
       integer :: i,j,l,m,ix,iy,is,ex,ey,nx,ny,nd
       double precision :: id(nsrc),ic,vd
       real, parameter :: pi=3.141593,deg2rad=3.141593/180.
       logical :: adapt=.true.
 c rotate polygons
       alpha=deg2rad*(-dd)
+      print *,nsrc,maxval(np(1:nsrc))
       xr=0.
       yr=0.
       do is=1,nsrc
        do i=1,np(is)
         xr(is,i)= cos(alpha)*yp(is,i)+sin(alpha)*xp(is,i)
         yr(is,i)=-sin(alpha)*yp(is,i)+cos(alpha)*xp(is,i)
-!         print *,xr(i),yr(i),' rot'
+        if (verb.ge.5) write(*,*) xr(is,i),yr(is,i),' rot'
        enddo
       enddo
 c call model to find out maximum position
       call phi_km(0.,0.,z,sigv,u,ust,Lst,phi,xmax)
-!       print *,'xmax',xmax
+      if (verb.ge.5) write(*,*) 'xmax',xmax
 c intagrate over at most 99% of the footprint
       level=0.99
 c limit to 1000 integration intervals
@@ -40,7 +42,7 @@ c limit to 1000 integration intervals
 c 1/6th of the xmax distance was the minimal step
 c that alays reached 99% for the test dataset
       dx=xmax*(1./6.)
-!       print *,'dx=',dx
+      if (verb.ge.5) write(*,*) 'dx=',dx
       ix=0
       x0=0.
       ex=nd
@@ -51,15 +53,34 @@ c reset integrals
       do i=1,nx
 c laterally integrate only within +/- 3 sigma
         ey=ceiling(3.*real(i)*sigv/u)
+c limit width to twice the lenght of the integration area        
+        ey=min(ex,ey)
         iy=-ey
         y0=dx*real(iy)+dx/2.
         ny=ey-iy
+c        
+        if (verb.ge.5) then
+c debug output always.
+          write(0,*) "row ",i,ny        
+          call flush()
+        else if (verb.ge.4) then
+c debug output at 1,2,3,...,10,20,30,...
+          if (mod(i,10**int(log10(float(i)))).eq.0) then
+            write(0,*) "row ",i,ny
+            call flush()
+          endif
+        endif
+c          
         do j=1,ny
 c calculate position
           x=x0+dx*float(i-1)
           y=y0+dx*float(j-1)
 c call model everywhere to integrate complete footprint
           call phi_km(x,y,z,sigv,u,ust,Lst,phi,xmax)
+          if (verb.ge.5) then
+            write(*,*) i,j,x,y,"phi_km=",phi
+            call flush()
+          endif
           vd=dble(phi)*dble(dx**2)
 c loop sources
           do is=1,nsrc
@@ -67,10 +88,9 @@ c loop sources
             if (l.ge.0) then
 c integrate id inside polygon
               id(is)=id(is)+vd
-!               print *,x,y,real(vd),' foot',real(id)
-!             else
-!               print *,x,y,'O.',' foot',real(id)
-!               print *,x,y,'O.',' mask'
+c              if (verb.ge.5) write(*,*) x,y,real(vd),' foot',real(id)
+            else
+c              if (verb.ge.5) write(*,*) x,y,'O.',' mask'
             endif
           enddo
 c integrate ic everywhere
@@ -81,7 +101,10 @@ c or ...% of the footprint have been integrated
         if (x.gt.maxval(xr).or.ic.ge.level) exit
       enddo
       in=real(id)
-!       print *,i,ic,id
+      if (verb.ge.5) then
+        write(*,*) i,ic,id
+        call flush()
+      endif
       end subroutine int_phi
 c
 c----------------------------------------------------------------------
@@ -101,7 +124,7 @@ c
         phi_c=(1.-16.0*(z/Lst))**(-1./2.)
         phi_m=(1.-16.0*(z/Lst))**(-1./4.)
       endif
-!        print *,'phi_c,phi_m',phi_c,phi_m
+!        write(*,*) 'phi_c,phi_m',phi_c,phi_m
       kk=kappa*ust*z/phi_c
       m=(ust*phi_m)/(kappa)
       if (Lst.ge.0.) then
