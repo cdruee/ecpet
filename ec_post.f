@@ -464,18 +464,69 @@ c dereference variables
             q(nd)=Mean(SpecHum)
             wmean(nd)=Mean(W)
 c derived variables
-            Theta(nd)=Tl(nd)*(pnull/pp(nd))**(R_L/cp)
-            rho(nd)=Phys(QPTau)/(Phys(QPUstar)**2)
-            Theta_v(nd)=Theta(nd)*(1.+0.61*q(nd))
-            a_theta=0.61*cp*Theta(nd)/L_v
-            L_st(nd)=-(u_st(nd)**3*Theta_v(nd))/
+            if (Tl(nd).ne.DUMMY.and.pp(nd).ne.DUMMY) then
+              Theta(nd)=Tl(nd)*(pnull/pp(nd))**(R_L/cp)
+            else
+              Theta(nd)=DUMMY
+            endif
+            if (Phys(QPTau).ne.DUMMY.and.
+     &          Phys(QPUstar).ne.DUMMY.and.Phys(QPUstar).ne.0.) then
+              rho(nd)=Phys(QPTau)/(Phys(QPUstar)**2)
+            else
+              rho(nd)
+            endif
+            if (Theta(nd).ne.DUMMY.and.q(nd).ne.DUMMY) then  
+              Theta_v(nd)=Theta(nd)*(1.+0.61*q(nd))
+            else
+              Theta_v(nd)=DUMMY
+            endif
+            if (Theta(nd).ne.DUMMY) then
+              a_theta=0.61*cp*Theta(nd)/L_v
+            else
+              a_theta=DUMMY
+            endif
+            if (u_st(nd).ne.DUMMY.and.
+     &          Theta_v(nd).ne.DUMMY.and.
+     &          H0(nd).ne.DUMMY.and.
+     &          a_theta.ne.DUMMY.and.
+     &          E0(nd).ne.DUMMY.and.
+     &          rho(nd).ne.DUMMY) then
+              L_st(nd)=-(u_st(nd)**3*Theta_v(nd))/
      &               (kappa*g*(H0(nd)+a_theta*E0(nd))/(rho(nd)*cp))
+            else if (u_st(nd).ne.DUMMY.and.
+c calculate Obukhov lenght for dry air if humidity measurement missing
+     &          Theta(nd).ne.DUMMY.and.
+     &          H0(nd).ne.DUMMY.and.
+     &          rho(nd).ne.DUMMY) then
+              L_st(nd)=-(u_st(nd)**3*Theta(nd))/
+     &               (kappa*g*(H0(nd)+0.07*0.))/(rho(nd)*cp))
+            else
+              L_st(nd)=DUMMY
+            endif
 c convert kg_m^-2_m^-1 to mumol_m^-2_s^-1
-            Cn(nd)=1000000./0.044*C0(nd)
-            Cn_err(nd)=(1000000./0.044)*C0_err(nd)
+            if (C0(nd).ne.DUMMY) then
+              Cn(nd)=1000000./0.044*C0(nd)
+            else
+              Cn(nd)=DUMMY
+            endif
+            if (C0_err(nd).ne.DUMMY) then
+              Cn_err(nd)=(1000000./0.044)*C0_err(nd)
+            endif
 c convert kg_m^-3 to mumol/mol
-            molco2(nd)=(Mean(rhoco2)/44.E9)*8.31*Tl(nd)/pp(nd)
-            molco2_err(nd)=(dMean(rhoco2)/44.E9)*8.31*Tl(nd)/pp(nd)
+            if (Mean(rhoco2).ne.DUMMY.and.
+     &          Tl(nd).ne.DUMMY.and.
+     &          pp(nd).ne.DUMMY) then
+              molco2(nd)=(Mean(rhoco2)/44.E9)*8.31*Tl(nd)/pp(nd)
+            else
+              molco2(nd)=DUMMY
+            endif
+            if (dMean(rhoco2).ne.DUMMY.and.
+     &          Tl(nd).ne.DUMMY.and.
+     &          pp(nd).ne.DUMMY) then
+              molco2_err(nd)=(dMean(rhoco2)/44.E9)*8.31*Tl(nd)/pp(nd)
+            else
+              molco2_err(nd)=DUMMY
+            endif
           endif
         enddo
         if(verb.gt.0) 
@@ -578,36 +629,70 @@ c i. mean vertical wind
         if (.not.disable(mnw)) then
 !           print *,(flxtime(1,j,k),j=1,3),abs(wmean(k))
           qm2(qmmnw,k)=abs(wmean(k))
-          if (abs(wmean(k)).gt.wlimit1) then
+          if (wmean(k).ne.DUMMY) then
+           if (abs(wmean(k)).gt.wlimit1) then
             print *,'mean w: limit1 exeeded at',(flxtime(1,j,k),j=1,3)
             flag2(:,mnw,k)=1
-          endif
-          if (abs(wmean(k)).gt.wlimit2) then
+           endif
+           if (abs(wmean(k)).gt.wlimit2) then
             print *,'mean w: limit2 exeeded at',(flxtime(1,j,k),j=1,3)
+            flag2(:,mnw,k)=2
+           endif
+          else
+            print *,'mean w: missing',(flxtime(1,j,k),j=1,3)
             flag2(:,mnw,k)=2
           endif
         endif
 c ii. integr. turb. characteristics after Foken & Wichura
         if (.not.disable(itc)) then
           f=2.*omega*sin(lat*deg2rad)
-          T_st=H0(k)/(rho(k)*cp*u_st(k))
-          q_st=E0(k)/(rho(k)*L_v*u_st(k))
+          if (H0(k).ne.DUMMY.and.
+     &        rho(k).ne.DUMMY.and.rho(k).ne.0..and.
+     &        u_st(k).ne.DUMMY.and.u_st(k).ne.0.) then
+            T_st=H0(k)/(rho(k)*cp*u_st(k))
+          else
+            T_st=
+          endif
+          if (E0(k).ne.DUMMY.and.
+     &        rho(k).ne.DUMMY.and.rho(k).ne.0..and.
+     &        u_st(k).ne.DUMMY.and.u_st(k).ne.0.) then
+            q_st=E0(k)/(rho(k)*L_v*u_st(k))
+          else
+            q_st=DUMMY
+          endif
           print *,'qcitc',(z_m-d_0)/L_st(k),u_st(k),T_st,q_st
           do ival=1,6
+            itcm=DUMMY
+            itcc=DUMMY
             if (ival.eq.ux) then
-c             test u
+c            test u
+             if (sigma(ux,k).ne.DUMMY.and.
+     &           u_st(k).ne.DUMMY.and.u_st(k).ne.0..and.
+     &           L_st(k).ne.DUMMY.and.L_st(k).ne.0.) then
               itcm=sigma(ux,k)/u_st(k)
               itcc=itc_u((z_m-d_0)/L_st(k),u_st(k),f)
+             endif
             elseif (ival.eq.uz) then
-c             test w
+c            test w
+             if (sigma(uz,k).ne.DUMMY.and.
+     &           u_st(k).ne.DUMMY.and.u_st(k).ne.0..and.
+     &           L_st(k).ne.DUMMY.and.L_st(k).ne.0.) then
               itcm=sigma(uz,k)/u_st(k)
               itcc=itc_w((z_m-d_0)/L_st(k),u_st(k),f)
+             endif
             elseif (ival.eq.h2o) then
 c             test q
+             if (sigma(h2o,k).ne.DUMMY.and.
+     &           q_st.ne.DUMMY.and.q_st.ne.0..and.
+     &           L_st(k).ne.DUMMY.and.L_st(k).ne.0.) then
               itcm=abs(sigma(h2o,k)/q_st)
               itcc=itc_t((z_m-d_0)/L_st(k))
+             endif
             elseif (ival.eq.ts) then
-c             test t
+c            test t
+             if (sigma(ts,k).ne.DUMMY.and.
+     &           T_st.ne.DUMMY.and.T_st.ne.0..and.
+     &           L_st(k).ne.DUMMY.and.L_st(k).ne.0.) then
               if (abs(H0(k)).lt.itchmin) then
 c               dont appply test if  if |H0| > 10 W/m^2
                 itcm=1.
@@ -616,12 +701,18 @@ c               dont appply test if  if |H0| > 10 W/m^2
                 itcm=abs(sigma(ts,k)/T_st)
                 itcc=itc_t((z_m-d_0)/L_st(k))
               endif
+             endif
             else
 c             no test for v and co2
               itcm=1.
               itcc=1.
             endif
-            ditc=abs(itcc-itcm)/abs(itcc)
+            if (itcc.ne.DUMMY.and.
+     &          itcm.ne.DUMMY.and.itcm.ne.0) then
+              ditc=abs(itcc-itcm)/abs(itcc)
+            else
+              ditc=DUMMY
+            endif
             if (ival.eq.1) then
               qm2(qmitu,k)=ditc
             elseif (ival.eq.3) then
@@ -638,6 +729,9 @@ c             no test for v and co2
             if (ditc.gt.itclim2) then
               print *,'ITC: limit exeeded ',val(ival),ditc
               flag2(ival,itc,k)=2
+            else if (ditc.eq.DUMMY) then
+              print *,'ITC: undefined ',val(ival),ditc
+              flag2(ival,itc,k)=1
             endif
           enddo
         endif
