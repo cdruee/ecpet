@@ -24,11 +24,7 @@ c----------------------------------------------------------------------
       logical function notnan(value)
       real value
       logical resnan
-      if (value.eq.nan) then
-        resnan=.false.
-      else
-        resnan=.true.
-      endif
+      resnan=.not.isnan(value)
       notnan=resnan
       end function
 c----------------------------------------------------------------------
@@ -38,7 +34,7 @@ c----------------------------------------------------------------------
       l=size(values)
       n=0
       do i=1,l
-        if (values(i).eq.nan) n=n+1
+        if (isnan(values(i))) n=n+1
       enddo
       numnan=n
       end function
@@ -49,7 +45,7 @@ c----------------------------------------------------------------------
       l=size(values)
       n=0
       do i=1,l
-        if (values(i).ne.nan) n=n+1
+        if (isnan(values(i))) n=n+1
       enddo
       numnotnan=n
       end function
@@ -61,7 +57,7 @@ c----------------------------------------------------------------------
       n=0
       summ=0.
       do i=1,l
-        if (values(i).ne.nan) then
+        if (isnan(values(i))) then
           summ=summ+values(i)
           n=n+1
         endif
@@ -82,7 +78,7 @@ c----------------------------------------------------------------------
       n=0
       x=dble(0.);x2=dble(0.)
       do i=1,l
-        if (values(i).ne.nan) then
+        if (isnan(values(i))) then
           x =x +dble(values(i))
           x2=x2+dble(values(i))**2
           n=n+1
