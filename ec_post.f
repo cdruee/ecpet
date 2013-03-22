@@ -18,6 +18,7 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
       integer, parameter :: mxrec=6*24*365
       integer, parameter :: mxp=128
       integer, parameter :: mxsrc=32
+      integer, parameter :: noutval=23
 
 
       integer :: i,j,k
@@ -89,6 +90,7 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
      &          ,itclim1,itclim2,itchmin
      &          ,lat,lon
      &          ,minfoot
+     &          ,outval(noutval)
      &          ,qm2(nq2,mxrec)
      &          ,q_st
      &          ,T_st
@@ -1052,9 +1054,7 @@ c
      &  '[kg/m^3]        [m]             '//
      &  '[percent]       '
       do k=1,nd
-        write(outfid,fmt)
-     &       (flxtime(1,i,k),i=1,3),
-     &       (flxtime(2,i,k),i=1,3),
+        outval=(/
      &       u_st(k),u_st_err(k),
      &       real(flag(flt,k)),
      &       H0(k),H0_err(k),
@@ -1069,6 +1069,14 @@ c
      &       molco2(k),molco2_err(k),
      &       rho(k),L_st(k),
      &       in(1,k)*100.
+     &    /)
+        do i=1,23
+          if (isnan(outval(i))) outval(i)=DUMMY
+        enddo
+        write(outfid,fmt)
+     &       (flxtime(1,i,k),i=1,3),
+     &       (flxtime(2,i,k),i=1,3),
+     &       outval(1:23)
       enddo
       close(outfid)
 c     statistics
