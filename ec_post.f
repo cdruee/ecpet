@@ -48,23 +48,33 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
      &          ,nsrc
      &          ,tfn,tfval(nval*(ntst+npts))
      &          ,verb
-      real  ::   dd(mxrec)
-     &          ,ff(mxrec)
-     &          ,H0(mxrec),H0_err(mxrec)
-     &          ,E0(mxrec),E0_err(mxrec)
-     &          ,C0(mxrec),C0_err(mxrec)
-     &          ,Cn(mxrec),Cn_err(mxrec)
-     &          ,u_st(mxrec),u_st_err(mxrec)
-     &          ,molco2(mxrec),molco2_err(mxrec)
-     &          ,L_st(mxrec)
-     &          ,pp(mxrec)
-     &          ,q(mxrec)
-     &          ,rho(mxrec)
-     &          ,sigma(nval,mxrec)
-     &          ,Tl(mxrec)
-     &          ,Theta(mxrec)
-     &          ,Theta_v(mxrec)
-     &          ,wmean(mxrec)
+      real  ::   dd(mxrec) = nan
+     &          ,ff(mxrec) = nan
+     &          ,tau(mxrec) = nan
+     &          ,tau_err(mxrec) = nan
+     &          ,H0(mxrec) = nan
+     &          ,H0_err(mxrec) = nan
+     &          ,E0(mxrec) = nan
+     &          ,E0_err(mxrec) = nan
+     &          ,C0(mxrec) = nan
+     &          ,C0_err(mxrec) = nan
+     &          ,Cn(mxrec) = nan
+     &          ,Cn_err(mxrec) = nan
+     &          ,u_st(mxrec) = nan
+     &          ,u_st_err(mxrec) = nan
+     &          ,cco2(mxrec) = nan
+     &          ,cco2_err(mxrec) = nan
+     &          ,molco2(mxrec) = nan
+     &          ,molco2_err(mxrec) = nan
+     &          ,L_st(mxrec) = nan
+     &          ,pp(mxrec) = nan
+     &          ,q(mxrec) = nan
+     &          ,rho(mxrec) = nan
+     &          ,sigma(nval,mxrec) = nan
+     &          ,Tl(mxrec) = nan
+     &          ,Theta(mxrec) = nan
+     &          ,Theta_v(mxrec) = nan
+     &          ,wmean(mxrec) = nan
      &          ,xmax(mxrec)
       real  ::   a_theta
      &          ,C0_errthr,Cerrmin,Cerrfac
@@ -119,7 +129,7 @@ c
      &            'Clemens Druee, Umweltmeteorologie, Uni Trier'
        write (*,*)
 c     look at the clock
-       print *,'started at ',Ctime(int(time8()))
+       write (*,*)'started at ',Ctime(int(time8()))
       endif
 c
 c default settings
@@ -225,14 +235,14 @@ c extensions
           line=unquote(string)
           iflx=-1
           do i=1,nflx
-!             print *,flx(i),index(trim(line),flx(i))
+!             write (*,*)flx(i),index(trim(line),flx(i))
             if (index(line,flx(i)).eq.1) then
             iflx=i
             endif
           enddo
           if (iflx.gt.0) then
             frules(iflx)=adjustl(line(4:))
-            print *,'FlagRules for ',flx(iflx),':',frules(iflx)
+            write (*,*)'FlagRules for ',flx(iflx),':',frules(iflx)
           else
             if(verb.gt.0) write(*,*)'ERROR: no flux in flagrule:'//line
           endif
@@ -254,7 +264,7 @@ c
 c get anemometer heigth from configuartion file
 c
       call getcalconfig(sonname,ppath,sonprefix,'QQZ',z_m)
-      print *,'anemometer height is ',z_m,'m'
+      write (*,*)'anemometer height is ',z_m,'m'
 c
 c quality check configuartion
 c
@@ -273,7 +283,7 @@ c
           read (intfid,'(a)',iostat=iostat) line
           if (iostat.eq.0) then
             ni=ni+1
-            print *,trim(line)
+            write (*,*)trim(line)
             read (line,
      &         '(2(i3.3,x,i2.2,x,i2.2,x)'//
      &         ',a10,x,a8,x,a,x,a)')
@@ -295,7 +305,7 @@ c set to nan value, if read failed
                 pp(ni)=pnull
               endif
             endif
-            print *,pp(ni)
+!             write (*,*)pp(ni)
           endif
         enddo
         if(verb.gt.0) 
@@ -316,15 +326,15 @@ c
 c throw away time column names
         line=adjustl(line)
         do i=1,6
-          print *,"ignoring cloumn '"//line(1:index(line," ")-1)//"'"
-          line=line(index(line," ")+1:len_trim(line))
+         write (*,*)"ignoring cloumn '"//line(1:index(line," ")-1)//"'"
+         line=line(index(line," ")+1:len_trim(line))
         enddo
 c read flag names
         do it=1,ntst
           do iv=1,nval
             flgname(iv,it)=line(1:index(line," ")-1)
             line=line(index(line," ")+1:len_trim(line))
-            print *,"val",iv,"tst",it,"name '"//flgname(iv,it)//"'"
+            write (*,*)"val",iv,"tst",it,"name '"//flgname(iv,it)//"'"
             if (flgname(iv,it).ne.val(iv)//'_'//tst(it)) then
               write (0,*) 'ERROR: expected ',
      &                    'flag ',val(iv)//'_'//tst(it),
@@ -444,88 +454,183 @@ c change "NAN" to NAN value
             Phys(QPDirFrom)=float(idir(1))
             dPhys(QPDirFrom)=float(idir(2))
 c dereference variables
-            dd(nd)=Phys(QPDirFrom)
-            ff(nd)=Mean(U)
-            H0(nd)=Phys(QPHSonic)
-            E0(nd)=Phys(QPSumLvE)
-            C0(nd)=Phys(QPSumFCO2)
-            H0_err(nd)=dPhys(QPHSonic)
-            E0_err(nd)=dPhys(QPSumLvE)
-            C0_err(nd)=dPhys(QPSumFCO2)
-            u_st(nd)=Phys(QPUstar)
-            u_st_err(nd)=dPhys(QPUstar)
-            sigma(ux,nd)=Std(U)
-            sigma(uy,nd)=Std(V)
-            sigma(uz,nd)=Std(W)
-            sigma(co2,nd)=Std(specCO2)
-            sigma(h2o,nd)=Std(SpecHum)
-            sigma(ts,nd)=Std(Tsonic)
-            Tl(nd)=Mean(TSonic)
-            q(nd)=Mean(SpecHum)
-            wmean(nd)=Mean(W)
+            if (Phys(QPDirFrom).ne.DUMMY) dd(nd)=Phys(QPDirFrom)
+            if (Mean(U).ne.DUMMY) ff(nd)=Mean(U)
+            if (Phys(QPTau).ne.DUMMY)tau(nd)=Phys(QPTau)
+            if (Phys(QPHSonic).ne.DUMMY)H0(nd)=Phys(QPHSonic)
+            if (Phys(QPSumLvE).ne.DUMMY)E0(nd)=Phys(QPSumLvE)
+            if (Phys(QPSumFCO2).ne.DUMMY)C0(nd)=Phys(QPSumFCO2)
+            if (dPhys(QPTau).ne.DUMMY)tau_err(nd)=dPhys(QPTau)
+            if (dPhys(QPHSonic).ne.DUMMY)H0_err(nd)=dPhys(QPHSonic)
+            if (dPhys(QPSumLvE).ne.DUMMY)E0_err(nd)=dPhys(QPSumLvE)
+            if (dPhys(QPSumFCO2).ne.DUMMY)C0_err(nd)=dPhys(QPSumFCO2)
+            if (Phys(QPUstar).ne.DUMMY)u_st(nd)=Phys(QPUstar)
+            if (dPhys(QPUstar).ne.DUMMY)u_st_err(nd)=dPhys(QPUstar)
+            if (Std(U).ne.DUMMY)sigma(ux,nd)=Std(U)
+            if (Std(V).ne.DUMMY)sigma(uy,nd)=Std(V)
+            if (Std(W).ne.DUMMY)sigma(uz,nd)=Std(W)
+            if (Std(specCO2).ne.DUMMY)sigma(co2,nd)=Std(specCO2)
+            if (Std(SpecHum).ne.DUMMY)sigma(h2o,nd)=Std(SpecHum)
+            if (Std(Tsonic).ne.DUMMY)sigma(ts,nd)=Std(Tsonic)
+            if (Mean(TSonic).ne.DUMMY)Tl(nd)=Mean(TSonic)
+            if (Mean(SpecHum).ne.DUMMY)q(nd)=Mean(SpecHum)
+            if (Mean(rhoco2).ne.DUMMY)cco2(nd)=Mean(rhoco2)
+            if (dMean(rhoco2).ne.DUMMY)cco2_err(nd)=dMean(rhoco2)
+            if (Mean(W).ne.DUMMY)wmean(nd)=Mean(W)
+c void values if there are zero input data 
+c because ECPACK spits out zero as mean value instead of DUMMY
+!              write (*,*)"H0(nd)=",H0(nd)
+c           #u = 0 / #v = 0
+            if (Mok(U).eq.0.or.Mok(V).eq.0) then
+!               write (*,*) "(Mok(U).eq.0.or.Mok(V).eq.0)"      
+              dd(nd)=nan
+              ff(nd)=nan
+              tau(nd)=nan
+              tau_err(nd)=nan
+              u_st(nd)=nan
+              u_st_err(nd)=nan
+              sigma(ux,nd)=nan
+              sigma(uy,nd)=nan
+            endif
+c           #w = 0
+            if (Mok(W).eq.0) then
+!               write (*,*)"(Mok(W).eq.0)"
+              tau(nd) = nan
+              H0(nd) = nan
+              E0(nd) = nan
+              C0(nd) = nan
+              tau_err(nd) = nan
+              H0_err(nd) = nan
+              E0_err(nd) = nan
+              C0_err(nd) = nan
+              u_st(nd) = nan
+              u_st_err(nd) = nan
+              sigma(uz,nd) = nan
+              wmean(nd) = nan
+            endif
+c           #Tson = 0
+            if (Mok(TSonic).eq.0) then
+!               write (*,*)"(Mok(TSonic).eq.0)"
+              H0(nd) = nan
+              H0_err(nd) = nan
+              sigma(ts,nd) = nan
+              Tl(nd) = nan
+            endif
+c           #RhoV = 0 / #q = 0
+            if (Mok(Humidity).eq.0.or.Mok(SpecHum).eq.0) then
+!               write (*,*)"(Mok(Humidity).eq.0.or.Mok(SpecHum).eq.0)"
+              E0(nd) = nan
+              E0_err(nd) = nan
+              sigma(h2o,nd) = nan
+              q(nd) = nan
+            endif
+c           #w = 0
+            if (Mok(rhoco2).eq.0.or.Mok(SpecCO2).eq.0) then
+!               write (*,*)"(Mok(rhoco2).eq.0.or.Mok(SpecCO2).eq.0)"
+              C0(nd) = nan
+              C0_err(nd) = nan
+              sigma(co2,nd) = nan
+              cco2(nd) = nan
+              cco2_err(nd) = nan
+            endif
+!              write (*,*)"H0(nd)=",H0(nd)
+! c           #w = 0
+!             if (Mok(1).eq.0.or.Mok(2).eq.0) then
+!               dd(nd) = nan
+!               ff(nd) = nan
+!               tau(nd) = nan
+!               H0(nd) = nan
+!               E0(nd) = nan
+!               C0(nd) = nan
+!               tau_err(nd) = nan
+!               H0_err(nd) = nan
+!               E0_err(nd) = nan
+!               C0_err(nd) = nan
+!               u_st(nd) = nan
+!               u_st_err(nd) = nan
+!               sigma(ux,nd) = nan
+!               sigma(uy,nd) = nan
+!               sigma(uz,nd) = nan
+!               sigma(co2,nd) = nan
+!               sigma(h2o,nd) = nan
+!               sigma(ts,nd) = nan
+!               Tl(nd) = nan
+!               q(nd) = nan
+!               cco2(nd) = nan
+!               cco2_err(nd) = nan
+!               wmean(nd) = nan
+!             endif
 c derived variables
-            if (Tl(nd).ne.DUMMY.and.pp(nd).ne.DUMMY) then
+            if (notnan(Tl(nd)).and.notnan(pp(nd))) then
               Theta(nd)=Tl(nd)*(pnull/pp(nd))**(R_L/cp)
             else
-              Theta(nd)=DUMMY
+              Theta(nd) = nan
             endif
-            if (Phys(QPTau).ne.DUMMY.and.
-     &          Phys(QPUstar).ne.DUMMY.and.Phys(QPUstar).ne.0.) then
-              rho(nd)=Phys(QPTau)/(Phys(QPUstar)**2)
+!              write (*,*)"Theta(nd) = ",Theta(nd)
+            if (notnan(tau(nd)).and.
+     &          u_st(nd).ne.DUMMY.and.u_st(nd).ne.0.) then
+              rho(nd)=tau(nd)/(u_st(nd)**2)
             else
-              rho(nd)
+              rho(nd) = nan
             endif
-            if (Theta(nd).ne.DUMMY.and.q(nd).ne.DUMMY) then  
+!              write (*,*)"rho(nd) = ",rho(nd)
+            if (notnan(Theta(nd)).and.notnan(q(nd))) then  
               Theta_v(nd)=Theta(nd)*(1.+0.61*q(nd))
             else
-              Theta_v(nd)=DUMMY
+              Theta_v(nd) = nan
             endif
-            if (Theta(nd).ne.DUMMY) then
+!              write (*,*)"Theta_v(nd) = ",Theta_v(nd)
+            if (notnan(Theta(nd))) then
               a_theta=0.61*cp*Theta(nd)/L_v
             else
-              a_theta=DUMMY
+              a_theta = nan
             endif
-            if (u_st(nd).ne.DUMMY.and.
-     &          Theta_v(nd).ne.DUMMY.and.
-     &          H0(nd).ne.DUMMY.and.
-     &          a_theta.ne.DUMMY.and.
-     &          E0(nd).ne.DUMMY.and.
-     &          rho(nd).ne.DUMMY) then
+!              write (*,*)"a_theta = ",a_theta
+            if (notnan(u_st(nd)).and.
+     &          notnan(Theta_v(nd)).and.
+     &          notnan(H0(nd)).and.
+     &          notnan(a_theta).and.
+     &          notnan(E0(nd)).and.
+     &          notnan(rho(nd))) then
+!              write (*,*)"L_st feucht",Theta_v(nd),notnan(Theta_v(nd))
               L_st(nd)=-(u_st(nd)**3*Theta_v(nd))/
      &               (kappa*g*(H0(nd)+a_theta*E0(nd))/(rho(nd)*cp))
-            else if (u_st(nd).ne.DUMMY.and.
+            else if (notnan(u_st(nd)).and.
 c calculate Obukhov lenght for dry air if humidity measurement missing
-     &          Theta(nd).ne.DUMMY.and.
-     &          H0(nd).ne.DUMMY.and.
-     &          rho(nd).ne.DUMMY) then
+     &          notnan(Theta(nd)).and.
+     &          notnan(H0(nd)).and.
+     &          notnan(rho(nd))) then
               L_st(nd)=-(u_st(nd)**3*Theta(nd))/
-     &               (kappa*g*(H0(nd)+0.07*0.))/(rho(nd)*cp))
+     &               ((kappa*g*(H0(nd)+0.07*0.))/(rho(nd)*cp))
+!              write (*,*)"L_st trocken"
             else
-              L_st(nd)=DUMMY
+              L_st(nd) = nan
+!              write (*,*)"L_st nix"
             endif
+!              write (*,*)"L_st(nd) = ",L_st(nd)
 c convert kg_m^-2_m^-1 to mumol_m^-2_s^-1
-            if (C0(nd).ne.DUMMY) then
+            if (notnan(C0(nd))) then
               Cn(nd)=1000000./0.044*C0(nd)
             else
-              Cn(nd)=DUMMY
+              Cn(nd) = nan
             endif
-            if (C0_err(nd).ne.DUMMY) then
+            if (notnan(C0_err(nd))) then
               Cn_err(nd)=(1000000./0.044)*C0_err(nd)
             endif
 c convert kg_m^-3 to mumol/mol
-            if (Mean(rhoco2).ne.DUMMY.and.
-     &          Tl(nd).ne.DUMMY.and.
-     &          pp(nd).ne.DUMMY) then
-              molco2(nd)=(Mean(rhoco2)/44.E9)*8.31*Tl(nd)/pp(nd)
+            if (notnan(cco2(nd)).and.
+     &          notnan(Tl(nd)).and.
+     &          notnan(pp(nd))) then
+              molco2(nd)=(cco2(nd)/44.E9)*8.31*Tl(nd)/pp(nd)
             else
-              molco2(nd)=DUMMY
+              molco2(nd) = nan
             endif
-            if (dMean(rhoco2).ne.DUMMY.and.
-     &          Tl(nd).ne.DUMMY.and.
-     &          pp(nd).ne.DUMMY) then
-              molco2_err(nd)=(dMean(rhoco2)/44.E9)*8.31*Tl(nd)/pp(nd)
+            if (notnan(cco2_err(nd)).and.
+     &          notnan(Tl(nd)).and.
+     &          notnan(pp(nd))) then
+              molco2_err(nd)=(cco2_err(nd)/44.E9)*8.31*Tl(nd)/pp(nd)
             else
-              molco2_err(nd)=DUMMY
+              molco2_err(nd) = nan
             endif
           endif
         enddo
@@ -549,7 +654,7 @@ c
           write (0,'(a,x,i3,2(x,i2))')
      &      'ERROR: flux data and flag time inconsistent at:',
      &      (flxtime(1,j,i),j=1,3)
-          print *,(flxtime(1,j,i),j=1,3),'=/=',(flgtime(1,j,i),j=1,3)
+!           write (*,*)(flxtime(1,j,i),j=1,3),'=/=',(flgtime(1,j,i),j=1,3)
           stop
         endif
         do j=1,3
@@ -559,7 +664,7 @@ c
           write (0,'(a,x,i3,2(x,i2))')
      &      'ERROR: flux data and interval time inconsistent at:',
      &      (flxtime(1,j,i),j=1,3)
-          print *,(flxtime(1,j,i),j=1,3),'=/=',(inttime(1,j,i),j=1,3)
+         write (*,*)(flxtime(1,j,i),j=1,3),'=/=',(inttime(1,j,i),j=1,3)
           stop
         endif
       enddo
@@ -604,10 +709,10 @@ c strip appended comments
                 xp(nsrc,np(nsrc)+1)=xtmp
                 yp(nsrc,np(nsrc)+1)=ytmp
                 np(nsrc)=np(nsrc)+1
-                print *,'source polygon #',nsrc,":"
+                write (*,*)'source polygon #',nsrc,":"
      &                 ,np(nsrc),xp(nsrc,np(nsrc)),yp(nsrc,np(nsrc))
               else
-                print *,'ignoring coordinate :',trim(line)
+                write (*,*)'ignoring coordinate :',trim(line)
               endif
             endif
           enddo
@@ -624,75 +729,75 @@ c Quality checks
 c
       flag2=0
       do k=1,nd
-          print *,'post-processing:',(flxtime(1,j,k),j=1,3)
+          write (*,*)'post-processing:',(flxtime(1,j,k),j=1,3)
 c i. mean vertical wind
         if (.not.disable(mnw)) then
-!           print *,(flxtime(1,j,k),j=1,3),abs(wmean(k))
+!           write (*,*)(flxtime(1,j,k),j=1,3),abs(wmean(k))
           qm2(qmmnw,k)=abs(wmean(k))
-          if (wmean(k).ne.DUMMY) then
+          if (notnan(wmean(k))) then
            if (abs(wmean(k)).gt.wlimit1) then
-            print *,'mean w: limit1 exeeded at',(flxtime(1,j,k),j=1,3)
+            write (*,*)'mean w: limit1 exeed at',(flxtime(1,j,k),j=1,3)
             flag2(:,mnw,k)=1
            endif
            if (abs(wmean(k)).gt.wlimit2) then
-            print *,'mean w: limit2 exeeded at',(flxtime(1,j,k),j=1,3)
+            write (*,*)'mean w: limit2 exeed at',(flxtime(1,j,k),j=1,3)
             flag2(:,mnw,k)=2
            endif
           else
-            print *,'mean w: missing',(flxtime(1,j,k),j=1,3)
+            write (*,*)'mean w: missing',(flxtime(1,j,k),j=1,3)
             flag2(:,mnw,k)=2
           endif
         endif
 c ii. integr. turb. characteristics after Foken & Wichura
         if (.not.disable(itc)) then
           f=2.*omega*sin(lat*deg2rad)
-          if (H0(k).ne.DUMMY.and.
-     &        rho(k).ne.DUMMY.and.rho(k).ne.0..and.
-     &        u_st(k).ne.DUMMY.and.u_st(k).ne.0.) then
+          if (notnan(H0(k)).and.
+     &        notnan(rho(k)).and.rho(k).ne.0..and.
+     &        notnan(u_st(k)).and.u_st(k).ne.0.) then
             T_st=H0(k)/(rho(k)*cp*u_st(k))
           else
-            T_st=
+            T_st = nan
           endif
-          if (E0(k).ne.DUMMY.and.
-     &        rho(k).ne.DUMMY.and.rho(k).ne.0..and.
-     &        u_st(k).ne.DUMMY.and.u_st(k).ne.0.) then
+          if (notnan(E0(k)).and.
+     &        notnan(rho(k)).and.rho(k).ne.0..and.
+     &        notnan(u_st(k)).and.u_st(k).ne.0.) then
             q_st=E0(k)/(rho(k)*L_v*u_st(k))
           else
-            q_st=DUMMY
+            q_st = nan
           endif
-          print *,'qcitc',(z_m-d_0)/L_st(k),u_st(k),T_st,q_st
+!           write (*,*)'qcitc',(z_m-d_0)/L_st(k),u_st(k),T_st,q_st
           do ival=1,6
-            itcm=DUMMY
-            itcc=DUMMY
+            itcm = nan
+            itcc = nan
             if (ival.eq.ux) then
 c            test u
-             if (sigma(ux,k).ne.DUMMY.and.
-     &           u_st(k).ne.DUMMY.and.u_st(k).ne.0..and.
-     &           L_st(k).ne.DUMMY.and.L_st(k).ne.0.) then
+             if (notnan(sigma(ux,k)).and.
+     &           notnan(u_st(k)).and.u_st(k).ne.0..and.
+     &           notnan(L_st(k)).and.L_st(k).ne.0.) then
               itcm=sigma(ux,k)/u_st(k)
               itcc=itc_u((z_m-d_0)/L_st(k),u_st(k),f)
              endif
             elseif (ival.eq.uz) then
 c            test w
-             if (sigma(uz,k).ne.DUMMY.and.
-     &           u_st(k).ne.DUMMY.and.u_st(k).ne.0..and.
-     &           L_st(k).ne.DUMMY.and.L_st(k).ne.0.) then
+             if (notnan(sigma(uz,k)).and.
+     &           notnan(u_st(k)).and.u_st(k).ne.0..and.
+     &           notnan(L_st(k)).and.L_st(k).ne.0.) then
               itcm=sigma(uz,k)/u_st(k)
               itcc=itc_w((z_m-d_0)/L_st(k),u_st(k),f)
              endif
             elseif (ival.eq.h2o) then
 c             test q
-             if (sigma(h2o,k).ne.DUMMY.and.
-     &           q_st.ne.DUMMY.and.q_st.ne.0..and.
-     &           L_st(k).ne.DUMMY.and.L_st(k).ne.0.) then
+             if (notnan(sigma(h2o,k)).and.
+     &           notnan(q_st).and.q_st.ne.0..and.
+     &           notnan(L_st(k)).and.L_st(k).ne.0.) then
               itcm=abs(sigma(h2o,k)/q_st)
               itcc=itc_t((z_m-d_0)/L_st(k))
              endif
             elseif (ival.eq.ts) then
 c            test t
-             if (sigma(ts,k).ne.DUMMY.and.
-     &           T_st.ne.DUMMY.and.T_st.ne.0..and.
-     &           L_st(k).ne.DUMMY.and.L_st(k).ne.0.) then
+             if (notnan(sigma(ts,k)).and.
+     &           notnan(T_st).and.T_st.ne.0..and.
+     &           notnan(L_st(k)).and.L_st(k).ne.0.) then
               if (abs(H0(k)).lt.itchmin) then
 c               dont appply test if  if |H0| > 10 W/m^2
                 itcm=1.
@@ -707,11 +812,11 @@ c             no test for v and co2
               itcm=1.
               itcc=1.
             endif
-            if (itcc.ne.DUMMY.and.
-     &          itcm.ne.DUMMY.and.itcm.ne.0) then
+            if (notnan((itcc)).and.
+     &          notnan(itcm).and.itcm.ne.0) then
               ditc=abs(itcc-itcm)/abs(itcc)
             else
-              ditc=DUMMY
+              ditc = nan
             endif
             if (ival.eq.1) then
               qm2(qmitu,k)=ditc
@@ -722,15 +827,15 @@ c             no test for v and co2
             elseif (ival.eq.6) then
               qm2(qmitt,k)=ditc
             endif
-            print *,val(ival),sigma(ival,k),ditc
+!             write (*,*)val(ival),sigma(ival,k),ditc
             if (ditc.gt.itclim1) then
               flag2(ival,itc,k)=1
             endif
             if (ditc.gt.itclim2) then
-              print *,'ITC: limit exeeded ',val(ival),ditc
+              write (0,*)'ITC: limit exeeded ',val(ival),ditc
               flag2(ival,itc,k)=2
             else if (ditc.eq.DUMMY) then
-              print *,'ITC: undefined ',val(ival),ditc
+              write (0,*)'ITC: undefined ',val(ival),ditc
               flag2(ival,itc,k)=1
             endif
           enddo
@@ -741,7 +846,7 @@ c iii. excluded sector wind direction
             do i=1,nex
               if (dd(k).gt.ex(1,i).and.dd(k).lt.ex(2,i)) then
                 flag2(:,exs,k)=2
-                print *,'wind direction from excluded sector:'
+                write (*,*)'wind direction from excluded sector:'
      &                 ,dd(k)
               endif
             enddo
@@ -760,17 +865,17 @@ c iv. footprint model after Kormann & Meixner
             qm2(qmfkf,k)=in(1,k)
             qm2(qmfkx,k)=xmax(k)
             if (in(1,k).lt.minfoot) then
-              print *,'footprint (K&M) off source #1 area'
+              write (*,*)'footprint (K&M) off source #1 area'
      &               ,in(1,k)
               flag2(:,fkm,k)=2
 !             else
-!               print *,'footprint (K&M) fraction:      '
+!               write (*,*)'footprint (K&M) fraction:      '
 !      &               ,in
             endif
           else 
             qm2(qmfkf,k)=0.
             qm2(qmfkx,k)=0. 
-            print *,'footprint (K&M) indefinite'
+            write (0,*)'footprint (K&M) indefinite'
             flag2(:,fkm,k)=2
           endif
         endif
@@ -782,22 +887,22 @@ c iv. exessive error
           tauerrthr=sqrt(terrmin**2+(terrfac*(rho(k)*u_st(k)**2))**2)
           tauerr=rho(k)*2.*u_st(k)*u_st_err(k)
           if (H0_err(k).gt.H0_errthr) then
-            print *,'exessive error in sensible heat flux:'
+            write (0,*)'exessive error in sensible heat flux:'
      &             ,H0_err(k)/abs(H0(k))*100.,'%'
             flag2(ts,exe,k)=2
           endif
           if (E0_err(k).gt.E0_errthr) then
-            print *,'exessive error in   latent heat flux:'
+            write (0,*)'exessive error in   latent heat flux:'
      &             ,E0_err(k)/abs(E0(k))*100.,'%'
             flag2(h2o,exe,k)=2
           endif
           if (C0_err(k).gt.C0_errthr) then
-            print *,'exessive error in           CO2 flux:'
+            write (0,*)'exessive error in           CO2 flux:'
      &             ,C0_err(k)/abs(C0(k))*100.,'%'
             flag2(co2,exe,k)=2
           endif
           if (tauerr.gt.tauerrthr) then
-            print *,'exessive error in      momentum flux:'
+            write (0,*)'exessive error in      momentum flux:'
      &             ,tauerr/(rho(k)*u_st(k)**2)*100.,'%'
             flag2(ux:uy,exe,k)=2
           endif
@@ -810,9 +915,9 @@ c
       del=0
       fverb=1
       do k=1,nd
-        print *,'applying flags:',(flxtime(1,j,k),j=1,3)
+        write (0,*)'applying flags:',(flxtime(1,j,k),j=1,3)
         do iflx=1,nflx
-          print *,'... for flux:',flx(iflx)
+          write (0,*)'... for flux:',flx(iflx)
 c test flag dependences
           tfn=0
           do iv=1,nval
@@ -836,25 +941,25 @@ c flux flag interdependences
         call flinter(verb,nflx,flx,trim(irules),flagtmp,flag(:,k))
 c delete bad flux values
         if (flag(flt,k).ge.kill) then
-          u_st(k)=DUMMY
-          u_st_err(k)=DUMMY
+          u_st(k) = nan
+          u_st_err(k) = nan
           del(flt)=del(flt)+1
         endif
         if (flag(flh,k).ge.kill) then
-          H0(k)=DUMMY
-          H0_err(k)=DUMMY
+          H0(k) = nan
+          H0_err(k) = nan
           del(flh)=del(flh)+1
         endif
         if (flag(fle,k).ge.kill) then
-          E0(k)=DUMMY
-          E0_err(k)=DUMMY
+          E0(k) = nan
+          E0_err(k) = nan
           del(fle)=del(fle)+1
         endif
         if (flag(flc,k).ge.kill) then
-          C0(k)=DUMMY
-          C0_err(k)=DUMMY
-          Cn(k)=DUMMY
-          Cn_err(k)=DUMMY
+          C0(k) = nan
+          C0_err(k) = nan
+          Cn(k) = nan
+          Cn_err(k) = nan
           del(flc)=del(flc)+1
         endif
       enddo
@@ -968,11 +1073,11 @@ c
       close(outfid)
 c     statistics
       do iflx=1,nflx
-        print *,'flux '//flx(iflx)//
+        write (*,*)'flux '//flx(iflx)//
      &          ' eliminated:',100.*real(del(iflx))/real(nd),'%'
       enddo
 c     look at the clock
-      print *,'finished at ',Ctime(int(time8()))
+      write (*,*)'finished at ',Ctime(int(time8()))
 
 
 c----------------------------------------------------------------------
@@ -1224,21 +1329,21 @@ c decide to read separate file of command buffer
       else
         file=.false.
       endif
-!       print *,'#',qccfile,'#',path,'#',prefix,'#',file
+!       write (*,*)'#',qccfile,'#',path,'#',prefix,'#',file
 c open file if needed
       if (file) then
         filename=trim(path)//'/'//trim(qccfile)
         open (qccfid,file=qccfile,status='old',iostat=iostat)
 c if found use file else use defaults
         if (iostat.eq.0) then
-          print *,'using qc configuration file ',trim(qccfile)
+          write (*,*)'using qc configuration file ',trim(qccfile)
         else
-          print *,'ERROR: failed to open qc configuration file: '
+          write (*,*)'ERROR: failed to open qc configuration file: '
      &           ,trim(qccfile)
           stop
         endif
       else
-        print *,'reading qc configuration from command buffer'
+        write (*,*)'reading qc configuration from command buffer'
       endif
 c loop declarations
       iostat=0
@@ -1262,7 +1367,7 @@ c           strip leading blanks
 c           cut remaning string at first space
             if (len_trim(iline).gt.0
      &         .and. index(iline,' ').lt.len_trim(iline)) then
-!               print *,trim(iline)
+!               write (*,*)trim(iline)
               token=iline(1:(index(iline,' ')-1))
               istr=iline((index(iline,' ')+1):len_trim(iline))
               iotmp=0
@@ -1336,7 +1441,7 @@ c flux-flag dependecies
                 line=adjustl(unquote(istr))
                 iflx=-1
                 do i=1,nflx
-!                 print *,flx(i),index(trim(line),flx(i))
+!                 write (*,*),flx(i),index(trim(line),flx(i))
                   if (index(line,flx(i)).eq.1) then
                     iflx=i
                   endif
@@ -1400,7 +1505,7 @@ c----------------------------------------------------------------------
       outf=0
       do while (len_trim(str).gt.0)
         str=adjustl(str)
-        if (verb.gt.1) print *,'#'//trim(str)//'#'
+        if (verb.gt.1) write (*,*)'#'//trim(str)//'#'
         do
           if (str(1:1).eq." ".or.len_trim(str).eq.0) exit
           i=-1
@@ -1424,28 +1529,29 @@ c----------------------------------------------------------------------
             thr=0
           endif
           if (verb.gt.0) then
-           print *,'fapply cond ',fnam(i),' action ',action,' thr ',thr
+           write (*,*)'fapply cond ',fnam(i),' action ',action
+     &               ,' thr ',thr
           endif
           select case (action)
           case ('u')
             outf=max(outf,fval(i))
             if (fval(i).gt.0) then
-              print *,'... fapply uses      ',fnam(i),'=',fval(i)
+              write (*,*)'... fapply uses      ',fnam(i),'=',fval(i)
             endif
           case ('i')
             if (fval(i).ge.thr) then
               outf=min(2,outf+1)
-              print *,'... fapply increase  ',fnam(i),'=',fval(i)
+              write (*,*)'... fapply increase  ',fnam(i),'=',fval(i)
             endif
           case ('s')
             if (fval(i).ge.thr) then
               outf=1
-              print *,'... fapply soft flag ',fnam(i),'=',fval(i)
+              write (*,*)'... fapply soft flag ',fnam(i),'=',fval(i)
             endif
           case ('h')
             if (fval(i).ge.thr) then
               outf=2
-              print *,'... fapply hard flag ',fnam(i),'=',fval(i)
+              write (*,*)'... fapply hard flag ',fnam(i),'=',fval(i)
             endif
           case default
             write (*,*) 'ERROR: unknown action in fapply'
@@ -1468,7 +1574,7 @@ c----------------------------------------------------------------------
       str=rstr
       do while (len_trim(str).gt.0)
         str=adjustl(str)
-!         print *,'#'//trim(str)//'#'
+!         write (*,*)'#'//trim(str)//'#'
         o=-1
         do j=1,nf
           if (str(1:3).eq.ff(j)) o=j
@@ -1477,7 +1583,7 @@ c----------------------------------------------------------------------
           write (0,*) 'ERROR: unknown target flux in FluxInter rules'
           stop
         else
-!           print *,'FluxInter target',ff(o)
+!           write (*,*)'FluxInter target',ff(o)
         endif
         r=str(4:4)
         str=str(5:)
@@ -1496,14 +1602,14 @@ c----------------------------------------------------------------------
             write (0,*) 'ERROR: unknown condition in FluxInter rules'
             stop
           else
-!             print *,'FluxInter condition',ff(i)
+!             write (*,*)'FluxInter condition',ff(i)
           endif
           if (inpf(i).ge.2.and.yes) then
             yes=.true.
-!             print *,'                   ... yes'
+!             write (*,*)'                   ... yes'
           else
             yes=.false.
-!             print *,'                   ... no'
+!             write (*,*)'                   ... no'
           endif
           str=str(4:)
         enddo
