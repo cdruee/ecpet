@@ -527,8 +527,8 @@ c           #RhoV = 0 / #q = 0
               q(nd) = nan
             endif
 c           #w = 0
-            if (Mok(rhoco2).eq.0.or.Mok(SpecCO2).eq.0) then
-!               write (*,*)"(Mok(rhoco2).eq.0.or.Mok(SpecCO2).eq.0)"
+            if (Mok(rhoco2).eq.0) then
+!               write (*,*)"(Mok(rhoco2).eq.0)"
               C0(nd) = nan
               C0_err(nd) = nan
               sigma(co2,nd) = nan
