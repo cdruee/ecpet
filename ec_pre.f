@@ -1,5 +1,5 @@
 c**********************************************************************
-c $Id: ec_pre.f,v 1.161 2014-01-18 10:47:16 druee Exp $
+c $Id: ec_pre.f,v 1.162 2014-01-18 15:47:57 druee Exp $
 c**********************************************************************
       program ec_pre
 c
@@ -822,6 +822,10 @@ c             convert only numeric values
         endif
         call flush(6)
       enddo
+c     close last file
+      inquire(insfid,opened=openfile)
+      if (openfile) close(insfid)
+
 c
 c     process fast data
 c
@@ -854,8 +858,8 @@ c     loop intervals
         if (ifil.ne.ofidx) then
           inquire(inffid,opened=openfile)
           if (openfile) close(inffid)
-          open(inffid,file=ifname(ifidx(ifil)),status='old'
-     &        ,iostat=iostat)
+          open(inffid,file=ifname(ifidx(ifil)),status='old')
+c     &        ,iostat=iostat)
           print *,'opened ',ifil,trim(file(ifname(ifidx(ifil))))
           ofidx=ifil
           ilin=0 ! line number
@@ -872,7 +876,7 @@ c       read time
           time=str2time(datstr)
         endif
         if (iostat.ne.0) then
-          print *,'read error',iostat
+          print *,'read error',iostat,datstr
 c         next file
           ifil=ifil+1 ! file pointer
         endif
@@ -1188,7 +1192,7 @@ c put values into arrays
           nbuf=nbuf+1
         endif
       enddo
-      close(insfid)
+      close(inffid)
       close(flgfid)
       close(intfid)
       close(flgfid)
