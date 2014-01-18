@@ -1,5 +1,5 @@
 c**********************************************************************
-c $Id: ec_pre.f,v 1.160 2013-02-09 01:01:44 clemens Exp $
+c $Id: ec_pre.f,v 1.161 2014-01-18 10:47:16 druee Exp $
 c**********************************************************************
       program ec_pre
 c
@@ -40,8 +40,8 @@ c variables
      &          ,intv
      &          ,avi
      &          ,clid
-     &          ,col_f(9)
-     &          ,col_s(3)
+     &          ,col_f(9)=-1
+     &          ,col_s(3)=-1
      &          ,csat(mxrec),irga(mxrec)
      &          ,csatmask,irgamask
      &          ,flag(nval,ntst)
@@ -110,7 +110,7 @@ c variables
      &          ,bad_interpol
      &          ,camp_ex_flags
      &          ,disable(ntst)
-     &          ,havedata(mxint)
+     &          !,havedata(mxint)
      &          ,isif
      &          ,isis
      &          ,lwrh,lwtc,lwpp
@@ -131,7 +131,7 @@ c variables
       character(len=512):: qcconf,ecconf,fcconf,scconf
       character(len=512):: prefs(8),files(8)
       character(len=512):: ipath,dpath,ppath,opath
-      character(len=1024):: line,outstr
+      character(len=1024):: line,line2,outstr
 c
 c
 c say hello
@@ -544,11 +544,12 @@ c
       write (*,*) 'scanning slow data input files'
       istime=-1
       do ifil=1,nis
+c       access file, reset pointers and read first header line
         open(insfid,file=isname(ifil),status='old',iostat=iostat)
         ilin=1
         j=1
         read (insfid,'(x,a4)',iostat=iostat) line
-        if (iostat.eq.0.and.line.eq.'TOA5') then
+        if (iostat.eq.0.and.line(1:4).eq.'TOA5') then
           write (*,*) '  found file ',trim(file(isname(ifil)))
           do while (iostat.eq.0)
             read (insfid,'(a)',iostat=iostat) line
@@ -659,23 +660,23 @@ c
         endif
       enddo
 c
-c     auto-detect processing time interval
+c     auto-detect processing time range
 c
       if (dati.eq.datf) then
         timi=iftime(ifidx(1),1)
         dati=timestr(timi)
         timf=iftime(ifidx(nif),2)
         datf=timestr(timf)
-        print *,'auto-detected processing interval:'
+        print *,'auto-detected time range to process:'
      &         ,dati,' to ',datf
       endif
 c
 c     process slow data
 c
       print *,'processing slow data'
-      havedata=.false.
+!      havedata=.false.
       ninv=(timf-timi)/(1000*avi)
-!     initialize
+c     initialize
       ifil=1 ! file pointer
       intv=1 ! interval pointer
       invtime(1)=timi+(intv-1)*avi*1000
@@ -713,24 +714,40 @@ c         next file
         endif
         if ((iostat.eq.0.and.time.gt.invtime(2)).or.ifil.gt.nis) then
 c         next interval reached or end of last file
-          if (min(ntc,nrh,npp).gt.0) then
+c         calculate means or error if column is specified but no data
+          if (nrh.gt.0) then
             rh=rh/real(nrh)
-            tc=tc/real(ntc)
-            pp=pp/real(npp)
-            havedata(intv)=.true.
-!             print *,timestr(invtime(2)),tc,rh,pp
-            s_pp(intv)=pp*100.
-            est=100.*6.112*exp(17.62*tc/(243.12 + tc))
-            e=est*rh/100.
-            s_qf(intv)=0.622*e/s_pp(intv)
-!             print *,timestr(invtime(2)),'    data'
-!      &       ,ntc,nrh,npp
-          else
-            s_pp(intv)=nan
-            s_qf(intv)=nan
-            print *,timestr(invtime(2)),' no data'
-!      &       ,m,timi,intv,timestr(time)
+          else 
+            if (col_s(srh).gt.0) then
+              print *,timestr(invtime(2)),' no data (RelHum_col)'
+            endif
+            rh=nan
           endif
+          if (ntc.gt.0) then
+            tc=tc/real(ntc)
+          else 
+            if (col_s(stc).gt.0) then
+              print *,timestr(invtime(2)),' no data (Tref_col)'
+            endif
+            tc=nan
+          endif
+          if (npp.gt.0) then
+            pp=pp/real(npp)
+          else 
+            if (col_s(srh).gt.0) then
+              print *,timestr(invtime(2)),' no data (Pref_col)'
+            endif
+            pp=nan
+          endif
+!           havedata(intv)=.true.
+!           print *,timestr(invtime(2)),tc,rh,pp
+          s_pp(intv)=pp*100.
+          est=100.*6.112*exp(17.62*tc/(243.12 + tc))
+          e=est*rh/100.
+          s_qf(intv)=0.622*e/s_pp(intv)
+!           print *,timestr(invtime(2)),'    data'
+!      &      ,ntc,nrh,npp
+c         increase counters and reset temp variables
           intv=intv+1 ! interval pointer
           invtime(1)=timi+int8((intv-1)*avi)*int8(1000)
           invtime(2)=invtime(1)+int8(avi)*int8(1000)
@@ -738,12 +755,16 @@ c         next interval reached or end of last file
           nrh=0; ntc=0; npp=0
           lwrh=.true.;lwtc=.true.;lwpp=.true.
         endif
+c
+c
+c
         if (iostat.eq.0.and.
      &      time.gt.invtime(1).and.time.le.invtime(2)) then
 c         break up line and use data
           line=trim(line)//','
           j=1
           do while (len_trim(line).gt.index(line,','))
+c           identify data field #j in line          
             j=j+1
             line=line((index(line,',')+1):len_trim(line))
             i2=index(line,',')
@@ -755,6 +776,7 @@ c         break up line and use data
             if (index(line(1:i2),'*').eq.0
      &         .and.index(line(1:i2),'INF').eq.0
      &         .and.index(line(1:i2),'NAN').eq.0) then
+c             convert only numeric values
               iotmp=0
               read (line(1:i2),*,iostat=iotmp) value
               if (iotmp.ne.0) then
@@ -850,15 +872,22 @@ c       read time
           time=str2time(datstr)
         endif
         if (iostat.ne.0) then
+          print *,'read error',iostat
 c         next file
           ifil=ifil+1 ! file pointer
         endif
         if ((iostat.eq.0.and.time.gt.invtime(2)).or.ifil.gt.nif) then
+        print *, iostat,time,invtime(2),ifil,nif
 c         next interval reached or end of last file
           if (nbuf.gt.0) then
            print *,'=====> ',timestr(invtime(2)),nbuf,' datapoints'
-c          do quality control
+c
+c          do quality control --------------------------------
+c
            call processing()
+c
+c          ---------------------------------------------------
+c
            write (*,'(9a10)') (varnamf(ii),ii=1,7)
            write (*,'(9g10.3)') (maxval(ec(ii,1:nbuf)),ii=1,7)
            write (*,'(9g10.3)') (minval(ec(ii,1:nbuf)),ii=1,7)
@@ -1099,6 +1128,7 @@ c           look at the clock
            flag=0
           else
            print *,timestr(invtime(2)),' no data'
+           print *,'                   occurred at',datstr
           endif
           call flush(6)
 c         reset fields
@@ -1189,6 +1219,8 @@ c air pressure
 c dry air density
         if (notnan(t_pp).and.notnan(s_tc(intv))) then
           rho=(t_pp)/(278*(273.15+s_tc(intv))) ! p in Pa
+        else if (notnan(t_pp).and.notnan(ec(ts,n))) then
+          rho=(t_pp)/(278*(273.15+ec(ts,n)))   ! p in Pa
         else
           rho=nan
         endif
