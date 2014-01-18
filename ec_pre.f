@@ -1,5 +1,5 @@
 c**********************************************************************
-c $Id: ec_pre.f,v 1.162 2014-01-18 15:47:57 druee Exp $
+c $Id: ec_pre.f,v 1.163 2014-01-18 15:54:49 druee Exp $
 c**********************************************************************
       program ec_pre
 c
@@ -110,7 +110,6 @@ c variables
      &          ,bad_interpol
      &          ,camp_ex_flags
      &          ,disable(ntst)
-     &          !,havedata(mxint)
      &          ,isif
      &          ,isis
      &          ,lwrh,lwtc,lwpp
@@ -674,7 +673,6 @@ c
 c     process slow data
 c
       print *,'processing slow data'
-!      havedata=.false.
       ninv=(timf-timi)/(1000*avi)
 c     initialize
       ifil=1 ! file pointer
@@ -698,7 +696,6 @@ c     initialize
         endif
         read(insfid,'(a)',iostat=iostat) line
         ilin=ilin+1 ! line number
-!         print *,ilin,line(1:50)
 c       read time
         i1=index(line,'"')+1
         i2=index(line(i1:),'"')
@@ -734,19 +731,15 @@ c         calculate means or error if column is specified but no data
           if (npp.gt.0) then
             pp=pp/real(npp)
           else 
-            if (col_s(srh).gt.0) then
+            if (col_s(spp).gt.0) then
               print *,timestr(invtime(2)),' no data (Pref_col)'
             endif
             pp=nan
           endif
-!           havedata(intv)=.true.
-!           print *,timestr(invtime(2)),tc,rh,pp
           s_pp(intv)=pp*100.
           est=100.*6.112*exp(17.62*tc/(243.12 + tc))
           e=est*rh/100.
           s_qf(intv)=0.622*e/s_pp(intv)
-!           print *,timestr(invtime(2)),'    data'
-!      &      ,ntc,nrh,npp
 c         increase counters and reset temp variables
           intv=intv+1 ! interval pointer
           invtime(1)=timi+int8((intv-1)*avi)*int8(1000)
@@ -837,8 +830,6 @@ c     initialize
       ofnew=.false. ! output file is new
       ifil=1 ! file pointer
       intv=1 ! interval pointer
-!      invtime(1)=timi+(intv-1)*avi*1000
-!      invtime(2)=invtime(1)+avi*1000
       invtime(1)=timi+int8((intv-1)*avi)*int8(1000)
       invtime(2)=invtime(1)+int8(avi)*int8(1000)
       invarr(:,1)=time2arr(invtime(1))
@@ -859,7 +850,6 @@ c     loop intervals
           inquire(inffid,opened=openfile)
           if (openfile) close(inffid)
           open(inffid,file=ifname(ifidx(ifil)),status='old')
-c     &        ,iostat=iostat)
           print *,'opened ',ifil,trim(file(ifname(ifidx(ifil))))
           ofidx=ifil
           ilin=0 ! line number
@@ -876,12 +866,10 @@ c       read time
           time=str2time(datstr)
         endif
         if (iostat.ne.0) then
-          print *,'read error',iostat,datstr
 c         next file
           ifil=ifil+1 ! file pointer
         endif
         if ((iostat.eq.0.and.time.gt.invtime(2)).or.ifil.gt.nif) then
-        print *, iostat,time,invtime(2),ifil,nif
 c         next interval reached or end of last file
           if (nbuf.gt.0) then
            print *,'=====> ',timestr(invtime(2)),nbuf,' datapoints'
@@ -910,11 +898,6 @@ c write despiked data
 c determine if a new day requires a new output file
            write (oftmp,'(a,''_'',i4,''_'',i2.2,''_''i2.2,'//
      &             '''_0000'')') trim(ofini),(invarr(j,1),j=1,3)
-!            if (ncout) then
-!              oftmp=trim(oftmp)//'.nc'
-!            else
-!              oftmp=trim(oftmp)//'.dat'
-!            endif
            iof=0
            if (nof.gt.0) then
              do j=1,nof
@@ -1029,7 +1012,6 @@ c           ! close: save new netCDF dataset
             if (status.ne.NF90_NOERR) call handle_err(status)
             nodat=nodat+nbuf
            endif
-!            print *,varid
            if (toaout) then
 c TOA5 output for despiked data
             if (ofnew) then
@@ -1085,9 +1067,6 @@ c use existing output file
             close (toafid)
            endif
 c write slow data to interval file and flags to flags file
-!            write (oftmp,'(a,''_'',i4.4,''_'',i2.2,''_''i2.2,'//
-!      &            '''_0000'')') trim(ofini),(invarr(j,1),j=1,3)
-!            oftmp=ofname(iof)
            write (intfid,
      &       '(2(i3.3,x,i2.2,x,i2.2,x)'//
      &       ',f10.8,x,f8.1,x,a,x,a)')
@@ -1137,8 +1116,6 @@ c           look at the clock
           call flush(6)
 c         reset fields
           intv=intv+1 ! interval pointer
-!          invtime(1)=timi+(intv-1)*avi*1000
-!          invtime(2)=invtime(1)+avi*1000
           invtime(1)=timi+int8((intv-1)*avi)*int8(1000)
           invtime(2)=invtime(1)+int8(avi)*int8(1000)
           invarr(:,1)=time2arr(invtime(1))
@@ -1166,7 +1143,6 @@ c         break up line and use data
               i2=i2-1
             endif
 c recognize values and NAN
-!             print *,i2,line(1:i2)
             if (i2.lt.1
      &         .or.index(line(1:i2),'*').ne.0
      &         .or.index(line(1:i2),'INF').ne.0
@@ -1284,9 +1260,9 @@ c         flag unrealitsic humidities
 c
 c remove flagged values and NANs
 c
-!       csatmask=b'1111000000000000' ! bits that must me lo
-!       irgamask=b'11110000'         ! bits that must be hi
-!       agclimit=60.
+c       csatmask=b'1111000000000000' ! bits that must me lo
+c       irgamask=b'11110000'         ! bits that must be hi
+c       agclimit=60.
 c CSAT3
       inan=0;irm=0
       isna=.false.
