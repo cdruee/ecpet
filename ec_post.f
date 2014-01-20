@@ -834,10 +834,10 @@ c             no test for v and co2
               flag2(ival,itc,k)=1
             endif
             if (ditc.gt.itclim2) then
-              write (0,*)'ITC: limit exeeded ',val(ival),ditc
+              write (*,*)'ITC: limit exeeded ',val(ival),ditc
               flag2(ival,itc,k)=2
             else if (ditc.eq.DUMMY) then
-              write (0,*)'ITC: undefined ',val(ival),ditc
+              write (*,*)'ITC: undefined ',val(ival),ditc
               flag2(ival,itc,k)=1
             endif
           enddo
@@ -877,7 +877,7 @@ c iv. footprint model after Kormann & Meixner
           else 
             qm2(qmfkf,k)=0.
             qm2(qmfkx,k)=0. 
-            write (0,*)'footprint (K&M) indefinite'
+            write (*,*)'footprint (K&M) indefinite'
             flag2(:,fkm,k)=2
           endif
         endif
@@ -889,22 +889,22 @@ c iv. exessive error
           tauerrthr=sqrt(terrmin**2+(terrfac*(rho(k)*u_st(k)**2))**2)
           tauerr=rho(k)*2.*u_st(k)*u_st_err(k)
           if (H0_err(k).gt.H0_errthr) then
-            write (0,*)'exessive error in sensible heat flux:'
+            write (*,*)'exessive error in sensible heat flux:'
      &             ,H0_err(k)/abs(H0(k))*100.,'%'
             flag2(ts,exe,k)=2
           endif
           if (E0_err(k).gt.E0_errthr) then
-            write (0,*)'exessive error in   latent heat flux:'
+            write (*,*)'exessive error in   latent heat flux:'
      &             ,E0_err(k)/abs(E0(k))*100.,'%'
             flag2(h2o,exe,k)=2
           endif
           if (C0_err(k).gt.C0_errthr) then
-            write (0,*)'exessive error in           CO2 flux:'
+            write (*,*)'exessive error in           CO2 flux:'
      &             ,C0_err(k)/abs(C0(k))*100.,'%'
             flag2(co2,exe,k)=2
           endif
           if (tauerr.gt.tauerrthr) then
-            write (0,*)'exessive error in      momentum flux:'
+            write (*,*)'exessive error in      momentum flux:'
      &             ,tauerr/(rho(k)*u_st(k)**2)*100.,'%'
             flag2(ux:uy,exe,k)=2
           endif
@@ -917,9 +917,9 @@ c
       del=0
       fverb=1
       do k=1,nd
-        write (0,*)'applying flags:',(flxtime(1,j,k),j=1,3)
+        write (*,*)'applying flags:',(flxtime(1,j,k),j=1,3)
         do iflx=1,nflx
-          write (0,*)'... for flux:',flx(iflx)
+          write (*,*)'... for flux:',flx(iflx)
 c test flag dependences
           tfn=0
           do iv=1,nval
@@ -1457,7 +1457,7 @@ c flux-flag dependecies
                 if (iflx.gt.0) then
                   frutmp(iflx)=adjustl(line(4:))
                 else
-                  write (0,*) 'ERROR: no flux in flagrule:'//line
+                  write (*,*) 'ERROR: no flux in flagrule:'//line
                 endif
         else if (trim(token).eq.upcase('interrule')) then
                 irutmp=adjustl(unquote(istr))
