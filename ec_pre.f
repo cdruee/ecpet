@@ -1,5 +1,5 @@
 c**********************************************************************
-c $Id: ec_pre.f,v 1.163 2014-01-18 15:54:49 druee Exp $
+c $Id: ec_pre.f,v 1.164 2014-01-21 17:22:42 clemens Exp $
 c**********************************************************************
       program ec_pre
 c
@@ -15,6 +15,8 @@ c      comment declarations
       use netcdf
 
       implicit none
+      
+      integer :: verb=1
 
 c general array sizes
       integer,parameter :: mxrec=720000
@@ -96,7 +98,6 @@ c variables
      &          ,pp,rh,tc
      &          ,posson(3),poshyg(3),posco2(3)
      &          ,qm(nval,nqm)
-     &          ,rho
      &          ,s_pp(mxint),s_qf(mxint),s_tc(mxint)
      &          ,spth,spin,spcr
      &          ,surv
@@ -119,7 +120,7 @@ c variables
      &          ,openfile
      &          ,ofnew
      &          ,srt(mxif)
-      character(len=22):: dati,datf,datstr
+      character(len=22):: cverb,dati,datf,datstr
       character(len=32):: inam,varnamf(9),varnams(3),token,timevar(4)
       character(len=32):: varunit(9),timeunit(4)
       character(len=255):: fmt
@@ -143,6 +144,7 @@ c
       narg=iargc()
       if (narg.eq.0) then
         write (*,*) 'usage: ec_pre '//
+     &              '[-v <verbosity level [1]>] '//
      &              '[-b <begin processing timestamp>] '//
      &              '[-e <end processing timestamp>] '//
      &              '[-a <averaging interval>] '//
@@ -153,9 +155,18 @@ c
         write (*,*) 'command line arguments override settings in '//
      &              'ec-pack main config file'
         write (*,*) 'timestamp format: yyyy/mm/dd-hh:mm:ss.ss'
+      else
+        do iarg=1,narg
+          call getarg(iarg,line)
+          if (index(line,'-v').eq.1) then
+            call getarg(iarg+1,cverb)
+            read(cverb,*,iostat=iostat) verb
+            exit
+          endif
+        enddo
       endif
 c     look at the clock
-      print *,'started at ',Ctime(int(time8()))
+      if(verb>0)print *,'started at ',Ctime(int(time8()))
 c
 c default settings
 c
@@ -447,7 +458,7 @@ c
            if (index(line,'a').eq.2) then
              call getarg(iarg+1,line)
              read (line,*) avi
-             write (*,*) 'averaging interval: ',avi,'s'
+             if(verb>0)write (*,*) 'averaging interval: ',avi,'s'
            endif
            if (index(line,'b').eq.2) call getarg(iarg+1,dati)
            if (index(line,'e').eq.2) call getarg(iarg+1,datf)
@@ -457,7 +468,7 @@ c
              if (dpath(len_trim(dpath):len_trim(dpath)).eq.'/') then
                dpath=dpath(1:len_trim(dpath)-1)
              endif
-             write (*,*) 'intermd. data path: ',trim(dpath)
+             if(verb>0)write (*,*) 'intermd. data path: ',trim(dpath)
            endif
            if (index(line,'s').eq.2) isis=.true.
          else if (isif) then
@@ -472,12 +483,12 @@ c
 c
 c convert time strings and ajust to even interval boundaries
 c
-      print *,dati
+      if(verb>2)print *,dati
       timi=str2time(dati)
       if (mod(timi,avi*1000).gt.0) then
         timi=timi-mod(timi,avi*1000)+avi*1000
       endif
-      print *,datf
+      if(verb>2)print *,datf
       timf=str2time(datf)
       timf=timf-mod(timf,avi*1000)
       if (timi.eq.timf) then
@@ -537,6 +548,13 @@ c
 c fast data column  configuartion
 c
       call fast_columns(trim(fcconf),trim(ppath),trim(fccprefix))
+c
+c check some configuration errors 
+c
+      if (col_s(spp).le.0.and.col_f(pres).le.0) then
+        write (0,*) "ERROR: no pressure column specified at all"
+        stop
+      endif
 c
 c     scan slow data input files
 c
@@ -645,7 +663,7 @@ c
         ifidx(ifil)=minloc(iftime(1:nif,1),1,srt(1:nif))
         srt(ifidx(ifil))=.false.
       enddo
-!       print *,ifidx(1:nif)
+      if (verb>4)print *,'ifidx:',ifidx(1:nif)
       do ifil=1,nif-1
         if (iftime(ifidx(ifil),2).gt.iftime(ifidx(ifil+1),1)) then
           write (0,*) 'ERROR: files ovelap:',
@@ -712,6 +730,7 @@ c         next file
         if ((iostat.eq.0.and.time.gt.invtime(2)).or.ifil.gt.nis) then
 c         next interval reached or end of last file
 c         calculate means or error if column is specified but no data
+          if(verb>4)write(*,*)"nrr",nrh,"ntc",ntc,"npp",npp
           if (nrh.gt.0) then
             rh=rh/real(nrh)
           else 
@@ -736,10 +755,13 @@ c         calculate means or error if column is specified but no data
             endif
             pp=nan
           endif
+          s_tc(intv)=tc
           s_pp(intv)=pp*100.
-          est=100.*6.112*exp(17.62*tc/(243.12 + tc))
+          est=100.*6.112*exp(17.62*s_tc(intv)/(243.12 + s_tc(intv)))
           e=est*rh/100.
           s_qf(intv)=0.622*e/s_pp(intv)
+          if(verb>4)write(*,*)intv,' s_pp=',s_pp(intv)," est=",est
+     &                       ," e=",e," s_qf=",s_qf(intv)
 c         increase counters and reset temp variables
           intv=intv+1 ! interval pointer
           invtime(1)=timi+int8((intv-1)*avi)*int8(1000)
@@ -873,6 +895,25 @@ c         next file
 c         next interval reached or end of last file
           if (nbuf.gt.0) then
            print *,'=====> ',timestr(invtime(2)),nbuf,' datapoints'
+c replace slow values by fast values if missing
+           if (isnan(s_pp(intv)).or.col_s(spp).lt.0) then
+             pp=0.
+             npp=0
+             do n=1,nbuf
+               if (notnan(ec(pres,n))) then
+                 pp=pp+ec(pres,n)
+                 npp=npp+1
+               endif
+             enddo
+             if (npp.gt.0) then
+               pp=pp/real(npp)
+               s_pp(intv)=1000.*pp  ! kPa -> Pa
+             endif
+             if(verb>4)write(*,*)'replaced slow pressure',s_pp(intv)
+             e=est*rh/100.
+             s_qf(intv)=0.622*e/s_pp(intv)
+             if(verb>4)write(*,*)'recalculated slow spec. humidity',s_qf(intv)
+           endif
 c
 c          do quality control --------------------------------
 c
@@ -893,7 +934,7 @@ c          replace nan by special value, if wanted
              print *,'nan replaced by ',outnan
            endif
 c          look at the clock
-           print *,'done processing at ',Ctime(int(time8()))
+           print *,'done processing'
 c write despiked data
 c determine if a new day requires a new output file
            write (oftmp,'(a,''_'',i4,''_'',i2.2,''_''i2.2,'//
@@ -1066,7 +1107,7 @@ c use existing output file
             enddo
             close (toafid)
            endif
-c write slow data to interval file and flags to flags file
+c write slow data to interval file
            write (intfid,
      &       '(2(i3.3,x,i2.2,x,i2.2,x)'//
      &       ',f10.8,x,f8.1,x,a,x,a)')
@@ -1093,7 +1134,7 @@ c replace nan by special value, if wanted
                enddo
              enddo
            endif
-c write the data
+c write flags to flags file
            write (fmt,'(a,i3.3,a,i3.3,a)')
      &       '(2(i3.3,x,i2.2,x,i2.2,x),'
      &       ,nval*ntst,'(x,i1),'
@@ -1106,13 +1147,13 @@ c write the data
      &       ((flag(iv,it),iv=1,nval),it=1,ntst),
      &       ((qm(iv,it),iv=1,nval),it=1,nqm)
 c           look at the clock
-           print *,'data written at   ',Ctime(int(time8()))
+           print *,'data written
            qm=0.
            flag=0
           else
            print *,timestr(invtime(2)),' no data'
-           print *,'                   occurred at',datstr
           endif
+           print *,datstr,' done. current time:',Ctime(int(time8()))
           call flush(6)
 c         reset fields
           intv=intv+1 ! interval pointer
@@ -1180,7 +1221,8 @@ c----------------------------------------------------------------------
       implicit none
       integer v,jj,imax,inan,irm,irat
       real :: qec(mxrec),hdi(mxrec),ratio,meanratio,linrat
-      real :: ppm(mxrec),rho,t_pp
+      real :: ppm(mxrec)
+      real :: rho,t_pp
       logical :: fux(7),fuy(7),fuz(7),fts(7),fh2o(7),fco2(7)
       logical :: isna(mxrec)
       logical :: ch(nval,mxrec)
@@ -1191,31 +1233,43 @@ c conversions
 c air pressure
         if (notnan(ec(pres,n))) then
           t_pp=1000.*ec(pres,n)             ! kPa -> Pa
+          if(verb>4)write(*,*)'using pressure: fast',t_pp
         else if (notnan(s_pp(intv))) then
           t_pp=s_pp(intv)                   ! in Pa
+          if(verb>4)write(*,*)'using pressure: slow',t_pp
         else
           t_pp=nan
+          if(verb>4)write(*,*)'using pressure: nan',t_pp
         endif
 c dry air density
-        if (notnan(t_pp).and.notnan(s_tc(intv))) then
-          rho=(t_pp)/(278*(273.15+s_tc(intv))) ! p in Pa
-        else if (notnan(t_pp).and.notnan(ec(ts,n))) then
-          rho=(t_pp)/(278*(273.15+ec(ts,n)))   ! p in Pa
+        if (notnan(s_pp(intv)).and.notnan(s_tc(intv))) then
+          rho=s_pp(intv)/(287*(273.15+s_tc(intv))) ! p in Pa
+          if(verb>4)write(*,*)'using temperature: slow',rho
+        else if (notnan(s_pp(intv)).and.notnan(ec(ts,n))) then
+          rho=s_pp(intv)/(287*(273.15+ec(ts,n)))  ! p in Pa
+          if(verb>4)write(*,*)'using temperature: fast',rho
         else
           rho=nan
+          if(verb>4)write(*,*)'using density: nan',rho
         endif
+
 c specific humidity
         if (notnan(ec(h2o,n)).and.notnan(rho)) then
           qec(n)=(ec(h2o,n)*0.001/rho)
+          if(verb>4)write(*,*)'using h2o: fast',qec(n)
         else
           qec(n)=nan
+          if(verb>4)write(*,*)'using h2o: nan',qec(n)
         endif
 c specific co2 concentration
         if (notnan(ec(co2,n)).and.notnan(ec(ts,n))) then
-          ppm(n)=(ec(co2,n)/44.)*8.314*(ec(ts,n)+273.15)/(t_pp/1000.)
+          ppm(n)=(ec(co2,n)/44.)*8.314
+     &          *(ec(ts,n)+273.15)/(t_pp/1000.)
 c             c02/44 in g, pres in kPa (pa/1000)=> ppm in 10^-6 aka umol/mol
+          if(verb>4)write(*,*)'using co2: fast',ppm(n)
         else
           ppm(n)=nan
+          if(verb>4)write(*,*)'using co2: nan',ppm(n)
         endif
       enddo
 c treat missing or scrambled diagnostics
