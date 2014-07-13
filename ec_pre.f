@@ -1,5 +1,5 @@
 c**********************************************************************
-c $Id: ec_pre.f,v 1.164 2014-01-21 17:22:42 clemens Exp $
+c $Id: ec_pre.f,v 1.164 2014/01/21 17:22:42 clemens Exp $
 c**********************************************************************
       program ec_pre
 c
@@ -109,13 +109,15 @@ c variables
       logical    any_set
      &          ,bad_remove
      &          ,bad_interpol
-     &          ,camp_ex_flags
+     &          ,flag_camp_ex
+     &          ,flag_camp_none
      &          ,disable(ntst)
      &          ,isif
      &          ,isis
      &          ,lwrh,lwtc,lwpp
      &          ,ncout
-     &          ,simul_irga
+     &          ,flag_irga_est
+     &          ,flag_irga_none
      &          ,toaout
      &          ,openfile
      &          ,ofnew
@@ -203,8 +205,10 @@ c          "yyyy/mm/dd-hh:mm:ss.ss"
       toaout=.false.
       disable=.false.
       despike=spk
-      camp_ex_flags=.false.
-      simul_irga=.false.
+      flag_camp_ex=.false.
+      flag_camp_none=.false.
+      flag_irga_est=.false.
+      flag_irga_none=.false.
       bad_remove=.true.
       bad_interpol=.true.
       xyaw=0.
@@ -382,11 +386,11 @@ c extensions
           enddo
         else if (trim(token).eq.upcase('Qflags')) then
           if (index(unquote(string),'noirga').gt.0) then
-            simul_irga=.true.
+            flag_irga_est=.true.
             write (*,*) 'simulate missing IRGA diag word'
           endif
           if (index(unquote(string),'Campbell').gt.0) then
-            camp_ex_flags=.true.
+            flag_camp_ex=.true.
             write (*,*) 'expect CSAT diag to be scrambled by Campbell'
           endif
         endif
@@ -551,6 +555,27 @@ c
 c
 c check some configuration errors 
 c
+      if (min(col_f(ux),col_f(uy),col_f(uz)).le.0) then 
+        write (0,*) 'ERROR: less than three columns specified for wind'
+        stop
+      endif
+      if (col_f(co2).le.0) then
+        write (0,*) 'WARNING: no column specified for CO2'
+      endif
+      if (col_f(h2o).le.0) then
+        write (0,*) 'WARNING: no column specified for water vapor'
+      endif
+      if (col_f(ts).le.0) then
+        write (0,*) 'WARNING: no column specified for T_sonic'
+      endif
+      if (col_f(diag_csat).le.0) then
+        write (0,*) 'WARNING: no column specified for CSAT3 diganostics'
+        flag_camp_none=.true.
+      endif      
+      if (col_f(diag_irga).le.0) then
+        write (0,*) 'WARNING: no column specified for irga diganostics'
+        flag_irga_none=.true.
+      endif      
       if (col_s(spp).le.0.and.col_f(pres).le.0) then
         write (0,*) "ERROR: no pressure column specified at all"
         stop
@@ -1147,7 +1172,7 @@ c write flags to flags file
      &       ((flag(iv,it),iv=1,nval),it=1,ntst),
      &       ((qm(iv,it),iv=1,nval),it=1,nqm)
 c           look at the clock
-           print *,'data written
+           print *,'data written'
            qm=0.
            flag=0
           else
@@ -1278,11 +1303,23 @@ c treat missing or scrambled diagnostics
       meanratio=0.
       do n=1,nbuf
 c       move csat quality bits left
-        if (camp_ex_flags) then
-          if (csat(n).le.4096) csat(n)=csat(n)*4096
+        if (flag_camp_none) then
+c         pretend everything is normal
+          csat(n)= 0 + mod(nbuf,64)
+        else if (flag_camp_ex) then
+          if (csat(n).le.4096) then
+            csat(n)=csat(n)*4096+mod(nbuf,64)
+          else 
+            write (0,*) 'ERROR: CSAT3 flags NOT scrambled by the'//
+     &             'example program, remove directive to unscramble' 
+            stop
+          endif
         endif
+        if (flag_irga_none) then
+c           pretend everything is normal
+            irga(n)=249
+        else if (flag_irga_est) then
 c         flag unrealitsic humidities
-        if (simul_irga) then
           if (notnan(s_qf(intv)).and.notnan(qec(n))) then
             ratio=qec(n)/s_qf(intv)
             meanratio=meanratio+ratio
@@ -1301,7 +1338,7 @@ c         flag unrealitsic humidities
           endif
         endif
       enddo
-      if (simul_irga) then
+      if (flag_irga_est) then
         if (irat.gt.0) then
           meanratio=meanratio/real(irat)
         else
