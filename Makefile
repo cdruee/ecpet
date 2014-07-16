@@ -113,7 +113,7 @@ CCDEPMODE = depmode=none
 CFLAGS = -g -O2
 CPPFLAGS = 
 CYGPATH_W = echo
-DEFS = -DPACKAGE_NAME=\"ec-frame\" -DPACKAGE_TARNAME=\"ec-frame\" -DPACKAGE_VERSION=\"release_svnversion\" -DPACKAGE_STRING=\"ec-frame\ release_svnversion\" -DPACKAGE_BUGREPORT=\"druee@uni-trier.de\" -DPACKAGE_URL=\"\" -DPACKAGE=\"ec-frame\" -DVERSION=\"release_svnversion\" -DF77_MAIN=main -DFC_MAIN=main -DF77_FUNC\(name,NAME\)=name\ \#\#\ _ -DF77_FUNC_\(name,NAME\)=name\ \#\#\ _ -DFC_FUNC\(name,NAME\)=name\ \#\#\ _ -DFC_FUNC_\(name,NAME\)=name\ \#\#\ _
+DEFS = -DPACKAGE_NAME=\"ec-frame\" -DPACKAGE_TARNAME=\"ec-frame\" -DPACKAGE_VERSION=\"0.3.1:126:127M\" -DPACKAGE_STRING=\"ec-frame\ 0.3.1:126:127M\" -DPACKAGE_BUGREPORT=\"druee@uni-trier.de\" -DPACKAGE_URL=\"\" -DPACKAGE=\"ec-frame\" -DVERSION=\"0.3.1:126:127M\" -DF77_MAIN=main -DFC_MAIN=main -DF77_FUNC\(name,NAME\)=name\ \#\#\ _ -DF77_FUNC_\(name,NAME\)=name\ \#\#\ _ -DFC_FUNC\(name,NAME\)=name\ \#\#\ _ -DFC_FUNC_\(name,NAME\)=name\ \#\#\ _
 DEPDIR = .deps
 ECHO_C = 
 ECHO_N = -n
@@ -140,10 +140,10 @@ OBJEXT = o
 PACKAGE = ec-frame
 PACKAGE_BUGREPORT = druee@uni-trier.de
 PACKAGE_NAME = ec-frame
-PACKAGE_STRING = ec-frame release_svnversion
+PACKAGE_STRING = ec-frame 0.3.1:126:127M
 PACKAGE_TARNAME = ec-frame
 PACKAGE_URL = 
-PACKAGE_VERSION = release_svnversion
+PACKAGE_VERSION = 0.3.1:126:127M
 PATH_SEPARATOR = :
 PKG_CONFIG = /usr/bin/pkg-config
 PKG_CONFIG_LIBDIR = 
@@ -152,7 +152,7 @@ RANLIB = ranlib
 SET_MAKE = 
 SHELL = /bin/bash
 STRIP = 
-VERSION = release_svnversion
+VERSION = 0.3.1:126:127M
 abs_builddir = /localdata/druee/projekte/wuestebach/software/ec-flux/ec-frame
 abs_srcdir = /localdata/druee/projekte/wuestebach/software/ec-flux/ec-frame
 abs_top_builddir = /localdata/druee/projekte/wuestebach/software/ec-flux/ec-frame
