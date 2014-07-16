@@ -2,9 +2,10 @@
 # $Id$
 #
 define([svnversion], esyscmd([sh -c "svnversion|tr -d '\n'"]))dnl
-define([release],esyscmd([sh -c "grep version= ec_common.f | sed -e s/.*=\'// -e s/\'.*//"]))dnl
+define([release],esyscmd([sh -c "grep version= ec_common.f | sed -e s/.*=\'// -e s/\'.*// |tr -d '\n'"]))dnl
+define([diststring],[$1:$2])dnl
 AC_PREFIX_DEFAULT(.)
-AC_INIT([ec-frame], [release_svnversion], [druee@uni-trier.de])
+AC_INIT([ec-frame], diststring([release],[svnversion]), [druee@uni-trier.de])
 AC_LANG([Fortran])
 AM_INIT_AUTOMAKE([-Wall -Werror foreign])
 AC_PROG_F77
