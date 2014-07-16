@@ -1,0 +1,49 @@
+#
+# $Id$
+#
+define([svnversion], esyscmd([sh -c "svnversion|tr -d '\n'"]))dnl
+define([release],esyscmd([sh -c "grep version= ec_common.f | sed -e s/.*=\'// -e s/\'.*//"]))dnl
+AC_PREFIX_DEFAULT(.)
+AC_INIT([ec-frame], [release_svnversion], [druee@uni-trier.de])
+AC_LANG([Fortran])
+AM_INIT_AUTOMAKE([-Wall -Werror foreign])
+AC_PROG_F77
+AC_PROG_FC
+AC_F77_LIBRARY_LDFLAGS
+AC_FC_LIBRARY_LDFLAGS
+AC_F77_DUMMY_MAIN
+AC_FC_DUMMY_MAIN
+AC_F77_MAIN
+AC_FC_MAIN
+AC_F77_WRAPPERS
+AC_FC_WRAPPERS
+AC_F77_FUNC
+AC_FC_FUNC
+## olny works > 2.69
+#AC_F77_PP_SRCEXT(f)
+#AC_FC_PP_SRCEXT(f90)
+FFLAGS="$FFLAGS -cpp -Wall -fbounds-check"
+FCFLAGS="$FCFLAGS -cpp -Wall -fbounds-check"
+AC_PROG_RANLIB
+FLIBS="$FLIBS -static"
+FCLIBS="$FCLIBS -static"
+PKG_CHECK_MODULES([libnetcdf], [netcdf])
+echo "=========== host= $host ==============="
+AS_CASE([$host],
+  [i686-w64-mingw32],[libnetcdf_CFLAGS="-g -O2 -I/usr/i686-w64-mingw32/include -L/usr/i686-w64-mingw32/lib"],
+  [libnetcdf_CFLAGS=$(pkg-config --variable=fflags netcdf)]
+)
+AS_CASE([$host],
+  [i686-w64-mingw32],[libnetcdf_LIBS="-lnetcdf"],
+  [libnetcdf_LIBS=$(pkg-config --variable=flibs netcdf)]
+)
+AC_SUBST([libnetcdf_CFLAGS])
+AC_SUBST([libnetcdf_LIBS])
+echo "=========== libnetcdf_CFLAGS= $libnetcdf_CFLAGS"
+echo "=========== libnetcdf_LIBS= $libnetcdf_LIBS"
+AC_CONFIG_FILES([
+ Makefile
+])
+AC_OUTPUT
+echo "FFLAGS="$FFLAGS
+echo "FCFLAGS="$FCFLAGS
