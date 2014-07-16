@@ -10,6 +10,7 @@ ec_pre_SOURCES = slatec_routines.f \
                   ec_common.f ec_datetime.f \
                   ec_qcvm.f ec_qcext.f  ec_pre.f
 ec_post_SOURCES = slatec_routines.f nswc_routines.f90 \
+                  parcnst-2.5.20.inc \
                   ec_common.f ec_datetime.f \
                   ec_ecpack.f ec_foot.f ec_post.f
 
