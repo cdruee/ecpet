@@ -1,9 +1,9 @@
 #
 # $Id$
 #
-define([svnversion], esyscmd([sh -c "svnversion|tr -d '\n'"]))dnl
+define([svnversion], esyscmd([sh -c "svn info | awk '/Changed Rev/{print \$4}'|tr -d '\n'"]))dnl
 define([release],esyscmd([sh -c "grep version= ec_common.f | sed -e s/.*=\'// -e s/\'.*// |tr -d '\n'"]))dnl
-define([diststring],[$1:$2])dnl
+define([diststring],[$1[.]$2])dnl
 AC_PREFIX_DEFAULT(.)
 AC_INIT([ec-frame], diststring([release],[svnversion]), [druee@uni-trier.de])
 AC_LANG([Fortran])
