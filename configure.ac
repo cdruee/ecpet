@@ -8,6 +8,10 @@ AC_PREFIX_DEFAULT(.)
 AC_INIT([ec-frame], diststring([release],[svnversion]), [druee@uni-trier.de])
 AC_LANG([Fortran])
 AM_INIT_AUTOMAKE([-Wall -Werror foreign])
+# fix for automake 1.14+
+#m4_pattern_allow([AM_PROG_AR])
+AM_PROG_AR
+#
 AC_PROG_F77
 AC_PROG_FC
 AC_F77_LIBRARY_LDFLAGS
