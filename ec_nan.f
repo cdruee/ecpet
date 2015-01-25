@@ -45,7 +45,7 @@ c----------------------------------------------------------------------
       l=size(values)
       n=0
       do i=1,l
-        if (isnan(values(i))) n=n+1
+        if (notnan(values(i))) n=n+1
       enddo
       numnotnan=n
       end function
@@ -57,7 +57,7 @@ c----------------------------------------------------------------------
       n=0
       summ=0.
       do i=1,l
-        if (isnan(values(i))) then
+        if (notnan(values(i))) then
           summ=summ+values(i)
           n=n+1
         endif
@@ -78,7 +78,7 @@ c----------------------------------------------------------------------
       n=0
       x=dble(0.);x2=dble(0.)
       do i=1,l
-        if (isnan(values(i))) then
+        if (notnan(values(i))) then
           x =x +dble(values(i))
           x2=x2+dble(values(i))**2
           n=n+1
