@@ -18,7 +18,7 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
       integer, parameter :: mxrec=6*24*365
       integer, parameter :: mxp=128
       integer, parameter :: mxsrc=32
-      integer, parameter :: noutval=23
+      integer, parameter :: noutval=24
 
 
       integer :: i,j,k
@@ -30,19 +30,14 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
      &          ,flgtime(2,3,mxrec)
      &          ,flxtime(2,3,mxrec)
      &          ,fverb
-     &          ,i1,i2
-     &          ,iarg
      &          ,iconf
      &          ,idir(2)
-     &          ,iflx,itst,ipts,iq2,ival
+     &          ,iflx,ipts,iq2,ival
      &          ,iostat
      &          ,iotmp
-     &          ,iprf
-     &          ,itmp
      &          ,it,iv,if
      &          ,inttime(2,3,mxrec)
      &          ,kill
-     &          ,narg
      &          ,nex
      &          ,ni,nf,nd
      &          ,np(mxsrc)
@@ -102,11 +97,8 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
      &          ,xtmp,ytmp
       logical ::disable(npts)
      &         ,terr
-     &         ,tmpflag
-     &         ,ffound
 
       character(len=10):: valtmp(2)
-      character(len=22):: dati,datf,datstr
       character(len=7):: flgname(nval,ntst),tfnam(nval*(ntst+npts))
       character(len=32):: token
       character(len=256):: fmt
@@ -116,7 +108,7 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
       character(len=512):: outname,ff2name,sonname,filnam
       character(len=512):: opath,ppath
       character(len=1024):: srcstr
-      character(len=2048):: line,outstr
+      character(len=2048):: line
       character(len=2048):: frules(nflx),irules
       character(len=2048):: frutmp(nflx),irutmp
 c
@@ -208,14 +200,14 @@ c extensions
           enddo
         else if (trim(token).eq.upcase('SourceArea')) then
           polname=unquote(string)
-          if(verb.gt.0) 
+          if(verb.gt.0)
      &       write(*,*) 'source area polygon file  :',trim(polname)
         else if (trim(token).eq.upcase('ExcludeSector')) then
           line=unquote(string)
           nex=nex+1
           read(line,*) ex(1,nex),ex(2,nex)
           if (ex(1,nex).ge.ex(2,nex)) then
-            if(verb.gt.0) 
+            if(verb.gt.0)
      &        write(*,*) 'ERROR: excluded sector start >= end value'
             stop
           endif
@@ -250,7 +242,7 @@ c extensions
           endif
         else if (trim(token).eq.upcase('InterRules')) then
           irules=unquote(string)
-          if(verb.gt.0) write(*,*)'InterRules:',frules(iflx)
+          if(verb.gt.0) write(*,*)'InterRules:',trim(irules)
         endif
       enddo
 c
@@ -258,7 +250,7 @@ c adjust paths
 c
       if (len_trim(ppath).eq.0) ppath='.'
       if (len_trim(opath).eq.0) opath='.'
-      if (direxist(opath,.true.)) then 
+      if (direxist(opath,.true.)) then
          if(verb.gt.0) write(*,*) 'output directory present:'
          if(verb.gt.0) write(*,*) '  '//trim(opath)
       endif
@@ -310,7 +302,7 @@ c set to nan value, if read failed
 !             write (*,*)pp(ni)
           endif
         enddo
-        if(verb.gt.0) 
+        if(verb.gt.0)
      &    write(*,*)'read ',ni,' intervals from '//trim(filnam)
       else
         write (0,*) 'ERROR: interval file missing or corrupt'
@@ -449,42 +441,42 @@ c change "NAN" to NAN value
      &       Phys(QPFCO2),dPhys(QPFCO2),
      &       Phys(QPFCO2Webb),dPhys(QPFCO2Webb),
      &       Phys(QPSumFCO2), dPhys(QPSumFCO2),
-     &       DiagFlag(QDDelta), DiagFlag(QDLock), 
+     &       DiagFlag(QDDelta), DiagFlag(QDLock),
      &       DiagFlag(QDHigh), DiagFlag(QDLow),
      &       (Mean(I), I=1,3),
      &       ((COV(I,J),I=1,3),J=1,3)
             Phys(QPDirFrom)=float(idir(1))
             dPhys(QPDirFrom)=float(idir(2))
 c dereference variables
-            if (Phys(QPDirFrom).ne.DUMMY) dd(nd)=Phys(QPDirFrom)
-            if (Mean(U).ne.DUMMY) ff(nd)=Mean(U)
-            if (Phys(QPTau).ne.DUMMY)tau(nd)=Phys(QPTau)
-            if (Phys(QPHSonic).ne.DUMMY)H0(nd)=Phys(QPHSonic)
-            if (Phys(QPSumLvE).ne.DUMMY)E0(nd)=Phys(QPSumLvE)
-            if (Phys(QPSumFCO2).ne.DUMMY)C0(nd)=Phys(QPSumFCO2)
-            if (dPhys(QPTau).ne.DUMMY)tau_err(nd)=dPhys(QPTau)
-            if (dPhys(QPHSonic).ne.DUMMY)H0_err(nd)=dPhys(QPHSonic)
-            if (dPhys(QPSumLvE).ne.DUMMY)E0_err(nd)=dPhys(QPSumLvE)
-            if (dPhys(QPSumFCO2).ne.DUMMY)C0_err(nd)=dPhys(QPSumFCO2)
-            if (Phys(QPUstar).ne.DUMMY)u_st(nd)=Phys(QPUstar)
-            if (dPhys(QPUstar).ne.DUMMY)u_st_err(nd)=dPhys(QPUstar)
-            if (Std(U).ne.DUMMY)sigma(ux,nd)=Std(U)
-            if (Std(V).ne.DUMMY)sigma(uy,nd)=Std(V)
-            if (Std(W).ne.DUMMY)sigma(uz,nd)=Std(W)
-            if (Std(specCO2).ne.DUMMY)sigma(co2,nd)=Std(specCO2)
-            if (Std(SpecHum).ne.DUMMY)sigma(h2o,nd)=Std(SpecHum)
-            if (Std(Tsonic).ne.DUMMY)sigma(ts,nd)=Std(Tsonic)
-            if (Mean(TSonic).ne.DUMMY)Tl(nd)=Mean(TSonic)
-            if (Mean(SpecHum).ne.DUMMY)q(nd)=Mean(SpecHum)
-            if (Mean(rhoco2).ne.DUMMY)cco2(nd)=Mean(rhoco2)
-            if (dMean(rhoco2).ne.DUMMY)cco2_err(nd)=dMean(rhoco2)
-            if (Mean(W).ne.DUMMY)wmean(nd)=Mean(W)
-c void values if there are zero input data 
+        if (Phys(QPDirFrom).ne.DUMMY) dd(nd)=real(Phys(QPDirFrom))
+        if (Mean(U).ne.DUMMY) ff(nd)=real(Mean(U))
+        if (Phys(QPTau).ne.DUMMY)tau(nd)=real(Phys(QPTau))
+        if (Phys(QPHSonic).ne.DUMMY)H0(nd)=real(Phys(QPHSonic))
+        if (Phys(QPSumLvE).ne.DUMMY)E0(nd)=real(Phys(QPSumLvE))
+        if (Phys(QPSumFCO2).ne.DUMMY)C0(nd)=real(Phys(QPSumFCO2))
+        if (dPhys(QPTau).ne.DUMMY)tau_err(nd)=real(dPhys(QPTau))
+        if (dPhys(QPHSonic).ne.DUMMY)H0_err(nd)=real(dPhys(QPHSonic))
+        if (dPhys(QPSumLvE).ne.DUMMY)E0_err(nd)=real(dPhys(QPSumLvE))
+        if (dPhys(QPSumFCO2).ne.DUMMY)C0_err(nd)=real(dPhys(QPSumFCO2))
+        if (Phys(QPUstar).ne.DUMMY)u_st(nd)=real(Phys(QPUstar))
+        if (dPhys(QPUstar).ne.DUMMY)u_st_err(nd)=real(dPhys(QPUstar))
+        if (Std(U).ne.DUMMY)sigma(ux,nd)=real(Std(U))
+        if (Std(V).ne.DUMMY)sigma(uy,nd)=real(Std(V))
+        if (Std(W).ne.DUMMY)sigma(uz,nd)=real(Std(W))
+        if (Std(specCO2).ne.DUMMY)sigma(co2,nd)=real(Std(specCO2))
+        if (Std(SpecHum).ne.DUMMY)sigma(h2o,nd)=real(Std(SpecHum))
+        if (Std(Tsonic).ne.DUMMY)sigma(ts,nd)=real(Std(Tsonic))
+        if (Mean(TSonic).ne.DUMMY)Tl(nd)=real(Mean(TSonic))
+        if (Mean(SpecHum).ne.DUMMY)q(nd)=real(Mean(SpecHum))
+        if (Mean(rhoco2).ne.DUMMY)cco2(nd)=real(Mean(rhoco2))
+        if (dMean(rhoco2).ne.DUMMY)cco2_err(nd)=real(dMean(rhoco2))
+        if (Mean(W).ne.DUMMY)wmean(nd)=real(Mean(W))
+c void values if there are zero input data
 c because ECPACK spits out zero as mean value instead of DUMMY
 !              write (*,*)"H0(nd)=",H0(nd)
 c           #u = 0 / #v = 0
             if (Mok(U).eq.0.or.Mok(V).eq.0) then
-!               write (*,*) "(Mok(U).eq.0.or.Mok(V).eq.0)"      
+!               write (*,*) "(Mok(U).eq.0.or.Mok(V).eq.0)"
               dd(nd)=nan
               ff(nd)=nan
               tau(nd)=nan
@@ -576,7 +568,7 @@ c derived variables
               rho(nd) = nan
             endif
 !              write (*,*)"rho(nd) = ",rho(nd)
-            if (notnan(Theta(nd)).and.notnan(q(nd))) then  
+            if (notnan(Theta(nd)).and.notnan(q(nd))) then
               Theta_v(nd)=Theta(nd)*(1.+0.61*q(nd))
             else
               Theta_v(nd) = nan
@@ -636,7 +628,7 @@ c convert kg_m^-3 to mumol/mol
             endif
           endif
         enddo
-        if(verb.gt.0) 
+        if(verb.gt.0)
      &    write(*,*) 'read ',nf,' flux data from '//trim(filnam)
       else
         write (0,*) 'ERROR: flux data file missing or corrupt'
@@ -874,9 +866,9 @@ c iv. footprint model after Kormann & Meixner
 !               write (*,*)'footprint (K&M) fraction:      '
 !      &               ,in
             endif
-          else 
+          else
             qm2(qmfkf,k)=0.
-            qm2(qmfkx,k)=0. 
+            qm2(qmfkx,k)=0.
             write (*,*)'footprint (K&M) indefinite'
             flag2(:,fkm,k)=2
           endif
@@ -1015,7 +1007,7 @@ c
       open(outfid,file=trim(filnam),status="replace")
          fmt='(2(I3,1X,2(I2,1X)),'//
      &       '4(3(G15.5:,1X)),'//
-     &       '12(2(G15.5:,1X)))'
+     &       '13(2(G15.5:,1X)))'
       write (outfid,'(a)')
      &  '# EC-FRAME version '//version//
      &  'generated '//timestr(time8())
@@ -1035,7 +1027,8 @@ c
      &  'Thetason        Mean(q)         '//
      &  'CO2Mixr         dCO2Mixr        '//
      &  'rho             LStar           '//
-     &  'FPTarget        '
+     &  'FPTarget        '//
+     &  'pres            '
       write (outfid,'(a)')
      &  '-   -  -  '//
      &  '-   -  -      '//
@@ -1052,7 +1045,8 @@ c
      &  '[K]             [kg/kg]         '//
      &  '[umol/mol]      [umol/mol]      '//
      &  '[kg/m^3]        [m]             '//
-     &  '[percent]       '
+     &  '[percent]       '//
+     &  '[hPa]           '
       do k=1,nd
         outval=(/
      &       u_st(k),u_st_err(k),
@@ -1068,7 +1062,8 @@ c
      &       Theta(k),q(k),
      &       molco2(k),molco2_err(k),
      &       rho(k),L_st(k),
-     &       in(1,k)*100.
+     &       in(1,k)*100.,
+     &       pp(k)/100.
      &    /)
         do i=1,23
           if (isnan(outval(i))) outval(i)=DUMMY
@@ -1076,7 +1071,7 @@ c
         write(outfid,fmt)
      &       (flxtime(1,i,k),i=1,3),
      &       (flxtime(2,i,k),i=1,3),
-     &       outval(1:23)
+     &       outval(1:noutval)
       enddo
       close(outfid)
 c     statistics
@@ -1237,12 +1232,12 @@ c       if (zeta.gt.0) then
 c         res=0.95+7.8*zeta
 c       else if (zeta.lt.0) then
 c         res=0.95*(1.-11.6*zeta)**(-1./2.)
-c       else 
+c       else
 c         res=1.
 c       endif
 c       phi_h=res
 c       end function
-c 
+c
 c       real function phi_m(zeta)
 c c Businger 1971, recacultated by Hostrom, 1988
 c       real , intent(in) :: zeta
@@ -1251,7 +1246,7 @@ c       if (zeta.gt.0) then
 c         res=1.+6.0*zeta
 c       else if (zeta.lt.0) then
 c         res=(1.-19.3*zeta)**(-1./4.)
-c       else 
+c       else
 c         res=1.
 c       endif
 c       phi_m=res
@@ -1269,11 +1264,6 @@ c
       integer :: i,iostat,ival,iflx
       real :: value
       logical:: file
-      logical :: deftst(ntst),defpts(npts)
-     &         ,t1use(nval,ntst,nflx)
-     &         ,t1inc(nval,ntst,nflx)
-     &         ,t2use(nval,npts,nflx)
-     &         ,t2inc(nval,npts,nflx)
 c
 c first set defaults
 c
@@ -1298,7 +1288,7 @@ c iv. exessive error
       Eerrmin=15.
       Eerrfac=0.3
       Cerrmin=6.5E-8
-      Cerrfac=0.3    
+      Cerrfac=0.3
       terrmin=0.05
       terrfac=0.12
 c flux-flag dependecies
@@ -1465,7 +1455,7 @@ c flag kill value
         else if (trim(token).eq.upcase('kill')) then
                 kill=nint(value)
         else
-          if(verb.gt.0) 
+          if(verb.gt.0)
      &      write(*,*) 'WARNING: unkown config value: ',token
         endif
         iconf=iconf+1
@@ -1476,24 +1466,24 @@ c flag kill value
       if (file) then
         close(qccfid)
       endif
-      if(verb.gt.0) 
+      if(verb.gt.0)
      &   write(*,*)'done reading qc configuration values:',iconf-1
 c
 c skip flux-flag dependecies if user settings are found
       do iflx=1,nflx
         if (len_trim(frules(iflx)).eq.0) then
-          if(verb.gt.0) 
+          if(verb.gt.0)
      &      write(*,*)'use flagrules from qc configuration for '//
      &      flx(iflx)
           frules(iflx)=frutmp(iflx)
         else
-          if(verb.gt.0) 
+          if(verb.gt.0)
      &      write(*,*)'use flagrules from command line for '//
      &      flx(iflx)
         endif
       enddo
       if (len_trim(irules).eq.0) then
-        if (verb.gt.0) 
+        if (verb.gt.0)
      &     write(*,*) 'use interrules from qc configuration'
         irules=irutmp
       else
@@ -1506,7 +1496,7 @@ c----------------------------------------------------------------------
       integer nf,fval(nf),verb,outf
       integer i,j,ll,thr
       character(len=7) fnam(nf)
-      character(len=1) r,action
+      character(len=1) action
       character(len=*) rstr
       character(len=2048) str
       str=rstr ! dereference
@@ -1564,15 +1554,15 @@ c----------------------------------------------------------------------
           case default
             write (*,*) 'ERROR: unknown action in fapply'
             stop
-          end select  
+          end select
           str=adjustl(str(ll:))
         enddo
-      enddo 
+      enddo
       end subroutine
 c----------------------------------------------------------------------
       subroutine flinter(verb,nf,ff,rstr,inpf,outf)
       integer verb,nf,inpf(nf),outf(nf)
-      integer a,i,j,o
+      integer i,j,o
       character(len=3) ff(nf)
       character(len=1) r
       character(len=*) rstr
@@ -1635,9 +1625,9 @@ c----------------------------------------------------------------------
             if (verb.gt.0)
      &         write (0,*) 'ERROR: unknown action in FluxInter rules'
             stop
-          end select  
+          end select
         endif
-      enddo 
+      enddo
       end subroutine
 c----------------------------------------------------------------------
       end program ec_post
