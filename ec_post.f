@@ -44,33 +44,33 @@ c        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (1
      &          ,nsrc
      &          ,tfn,tfval(nval*(ntst+npts))
      &          ,verb
-      real  ::   dd(mxrec) = nan
-     &          ,ff(mxrec) = nan
-     &          ,tau(mxrec) = nan
-     &          ,tau_err(mxrec) = nan
-     &          ,H0(mxrec) = nan
-     &          ,H0_err(mxrec) = nan
-     &          ,E0(mxrec) = nan
-     &          ,E0_err(mxrec) = nan
-     &          ,C0(mxrec) = nan
-     &          ,C0_err(mxrec) = nan
-     &          ,Cn(mxrec) = nan
-     &          ,Cn_err(mxrec) = nan
-     &          ,u_st(mxrec) = nan
-     &          ,u_st_err(mxrec) = nan
-     &          ,cco2(mxrec) = nan
-     &          ,cco2_err(mxrec) = nan
-     &          ,molco2(mxrec) = nan
-     &          ,molco2_err(mxrec) = nan
-     &          ,L_st(mxrec) = nan
-     &          ,pp(mxrec) = nan
-     &          ,q(mxrec) = nan
-     &          ,rho(mxrec) = nan
-     &          ,sigma(nval,mxrec) = nan
-     &          ,Tl(mxrec) = nan
-     &          ,Theta(mxrec) = nan
-     &          ,Theta_v(mxrec) = nan
-     &          ,wmean(mxrec) = nan
+      real  ::   dd(mxrec)
+     &          ,ff(mxrec)
+     &          ,tau(mxrec)
+     &          ,tau_err(mxrec)
+     &          ,H0(mxrec)
+     &          ,H0_err(mxrec)
+     &          ,E0(mxrec)
+     &          ,E0_err(mxrec)
+     &          ,C0(mxrec)
+     &          ,C0_err(mxrec)
+     &          ,Cn(mxrec)
+     &          ,Cn_err(mxrec)
+     &          ,u_st(mxrec)
+     &          ,u_st_err(mxrec)
+     &          ,cco2(mxrec)
+     &          ,cco2_err(mxrec)
+     &          ,molco2(mxrec)
+     &          ,molco2_err(mxrec)
+     &          ,L_st(mxrec)
+     &          ,pp(mxrec)
+     &          ,q(mxrec)
+     &          ,rho(mxrec)
+     &          ,sigma(nval,mxrec)
+     &          ,Tl(mxrec)
+     &          ,Theta(mxrec)
+     &          ,Theta_v(mxrec)
+     &          ,wmean(mxrec)
      &          ,xmax(mxrec)
       real  ::   a_theta
      &          ,C0_errthr,Cerrmin,Cerrfac
@@ -138,6 +138,8 @@ c
       sonname='-'
       outname='qced-flux.dat'
       polname='area.dat'
+      lat=nan
+      lon=nan
       d_0=0.
       disable=.false.
       frules=""
@@ -263,6 +265,16 @@ c
 c quality check configuartion
 c
       call postconfig(trim(qcconf),trim(ppath),qc_prefix)
+c
+c do some checks if confugration is consistent
+c
+      if (.not.disable(itc)) then
+        if (isnan(lat).or.abs(lat).gt.90.) then
+          write(0,*)'ERROR: itc test activated but latitude is invalid'
+          write(0,'(a,x,f7.3)')'       lat =',lat
+          stop
+        endif
+      endif
 c
 c read data
 c
@@ -448,29 +460,121 @@ c change "NAN" to NAN value
             Phys(QPDirFrom)=float(idir(1))
             dPhys(QPDirFrom)=float(idir(2))
 c dereference variables
-        if (Phys(QPDirFrom).ne.DUMMY) dd(nd)=real(Phys(QPDirFrom))
-        if (Mean(U).ne.DUMMY) ff(nd)=real(Mean(U))
-        if (Phys(QPTau).ne.DUMMY)tau(nd)=real(Phys(QPTau))
-        if (Phys(QPHSonic).ne.DUMMY)H0(nd)=real(Phys(QPHSonic))
-        if (Phys(QPSumLvE).ne.DUMMY)E0(nd)=real(Phys(QPSumLvE))
-        if (Phys(QPSumFCO2).ne.DUMMY)C0(nd)=real(Phys(QPSumFCO2))
-        if (dPhys(QPTau).ne.DUMMY)tau_err(nd)=real(dPhys(QPTau))
-        if (dPhys(QPHSonic).ne.DUMMY)H0_err(nd)=real(dPhys(QPHSonic))
-        if (dPhys(QPSumLvE).ne.DUMMY)E0_err(nd)=real(dPhys(QPSumLvE))
-        if (dPhys(QPSumFCO2).ne.DUMMY)C0_err(nd)=real(dPhys(QPSumFCO2))
-        if (Phys(QPUstar).ne.DUMMY)u_st(nd)=real(Phys(QPUstar))
-        if (dPhys(QPUstar).ne.DUMMY)u_st_err(nd)=real(dPhys(QPUstar))
-        if (Std(U).ne.DUMMY)sigma(ux,nd)=real(Std(U))
-        if (Std(V).ne.DUMMY)sigma(uy,nd)=real(Std(V))
-        if (Std(W).ne.DUMMY)sigma(uz,nd)=real(Std(W))
-        if (Std(specCO2).ne.DUMMY)sigma(co2,nd)=real(Std(specCO2))
-        if (Std(SpecHum).ne.DUMMY)sigma(h2o,nd)=real(Std(SpecHum))
-        if (Std(Tsonic).ne.DUMMY)sigma(ts,nd)=real(Std(Tsonic))
-        if (Mean(TSonic).ne.DUMMY)Tl(nd)=real(Mean(TSonic))
-        if (Mean(SpecHum).ne.DUMMY)q(nd)=real(Mean(SpecHum))
-        if (Mean(rhoco2).ne.DUMMY)cco2(nd)=real(Mean(rhoco2))
-        if (dMean(rhoco2).ne.DUMMY)cco2_err(nd)=real(dMean(rhoco2))
-        if (Mean(W).ne.DUMMY)wmean(nd)=real(Mean(W))
+        if (Phys(QPDirFrom).ne.DUMMY) then
+          dd(nd)=real(Phys(QPDirFrom))
+        else
+          dd(nd)=nan
+        endif
+        if (Mean(U).ne.DUMMY) then
+          ff(nd)=real(Mean(U))
+        else
+          ff(nd)=nan
+        endif
+        if (Phys(QPTau).ne.DUMMY) then
+          tau(nd)=real(Phys(QPTau))
+        else
+          tau(nd)=nan
+        endif
+        if (Phys(QPHSonic).ne.DUMMY) then
+          H0(nd)=real(Phys(QPHSonic))
+        else
+          H0(nd)=nan
+        endif
+        if (Phys(QPSumLvE).ne.DUMMY) then
+          E0(nd)=real(Phys(QPSumLvE))
+        else
+          E0(nd)=nan
+        endif
+        if (Phys(QPSumFCO2).ne.DUMMY) then
+          C0(nd)=real(Phys(QPSumFCO2))
+        else
+          C0(nd)=nan
+        endif
+        if (dPhys(QPTau).ne.DUMMY) then
+          tau_err(nd)=real(dPhys(QPTau))
+        else
+          tau_err(nd)=nan
+        endif
+        if (dPhys(QPHSonic).ne.DUMMY) then
+          H0_err(nd)=real(dPhys(QPHSonic))
+        else
+          H0_err(nd)=nan
+        endif
+        if (dPhys(QPSumLvE).ne.DUMMY) then
+          E0_err(nd)=real(dPhys(QPSumLvE))
+        else
+          E0_err(nd)=nan
+        endif
+        if (dPhys(QPSumFCO2).ne.DUMMY) then
+          C0_err(nd)=real(dPhys(QPSumFCO2))
+        else
+          C0_err(nd)=nan
+        endif
+        if (Phys(QPUstar).ne.DUMMY) then
+          u_st(nd)=real(Phys(QPUstar))
+        else
+          u_st(nd)=nan
+        endif
+        if (dPhys(QPUstar).ne.DUMMY) then
+          u_st_err(nd)=real(dPhys(QPUstar))
+        else
+          u_st_err(nd)=nan
+        endif
+        if (Std(U).ne.DUMMY) then
+          sigma(ux,nd)=real(Std(U))
+        else
+          sigma(ux,nd)=nan
+        endif
+        if (Std(V).ne.DUMMY) then
+          sigma(uy,nd)=real(Std(V))
+        else
+          sigma(uy,nd)=nan
+        endif
+        if (Std(W).ne.DUMMY) then
+          sigma(uz,nd)=real(Std(W))
+        else
+          sigma(uz,nd)=nan
+        endif
+        if (Std(specCO2).ne.DUMMY) then
+          sigma(co2,nd)=real(Std(specCO2))
+        else
+          sigma(co2,nd)=nan
+        endif
+        if (Std(SpecHum).ne.DUMMY) then
+          sigma(h2o,nd)=real(Std(SpecHum))
+        else
+          sigma(h2o,nd)=nan
+        endif
+        if (Std(Tsonic).ne.DUMMY) then
+          sigma(ts,nd)=real(Std(Tsonic))
+        else
+          sigma(ts,nd)=nan
+        endif
+        if (Mean(TSonic).ne.DUMMY) then
+          Tl(nd)=real(Mean(TSonic))
+        else
+          Tl(nd)=nan
+        endif
+        if (Mean(SpecHum).ne.DUMMY) then
+          q(nd)=real(Mean(SpecHum))
+        else
+          q(nd)=nan
+        endif
+        if (Mean(rhoco2).ne.DUMMY) then
+          cco2(nd)=real(Mean(rhoco2))
+        else
+          cco2(nd)=nan
+        endif
+        if (dMean(rhoco2).ne.DUMMY) then
+          cco2_err(nd)=real(dMean(rhoco2))
+        else
+          cco2_err(nd)=nan
+        endif
+        if (Mean(W).ne.DUMMY) then
+          wmean(nd)=real(Mean(W))
+        else
+          wmean(nd)=nan
+        endif
 c void values if there are zero input data
 c because ECPACK spits out zero as mean value instead of DUMMY
 !              write (*,*)"H0(nd)=",H0(nd)
@@ -562,7 +666,7 @@ c derived variables
             endif
 !              write (*,*)"Theta(nd) = ",Theta(nd)
             if (notnan(tau(nd)).and.
-     &          u_st(nd).ne.DUMMY.and.u_st(nd).ne.0.) then
+     &          notnan(u_st(nd)).and.u_st(nd).ne.0.) then
               rho(nd)=tau(nd)/(u_st(nd)**2)
             else
               rho(nd) = nan
@@ -764,43 +868,55 @@ c ii. integr. turb. characteristics after Foken & Wichura
             itcm = nan
             itcc = nan
             if (ival.eq.ux) then
-c            test u
-             if (notnan(sigma(ux,k)).and.
+c             test u
+              if (notnan(sigma(ux,k)).and.
      &           notnan(u_st(k)).and.u_st(k).ne.0..and.
      &           notnan(L_st(k)).and.L_st(k).ne.0.) then
-              itcm=sigma(ux,k)/u_st(k)
-              itcc=itc_u((z_m-d_0)/L_st(k),u_st(k),f)
-             endif
+                itcm=sigma(ux,k)/u_st(k)
+                itcc=itc_u((z_m-d_0)/L_st(k),u_st(k),f)
+              else
+                itcm=nan
+                itcc=nan
+              endif
             elseif (ival.eq.uz) then
-c            test w
-             if (notnan(sigma(uz,k)).and.
+c             test w
+              if (notnan(sigma(uz,k)).and.
      &           notnan(u_st(k)).and.u_st(k).ne.0..and.
      &           notnan(L_st(k)).and.L_st(k).ne.0.) then
-              itcm=sigma(uz,k)/u_st(k)
-              itcc=itc_w((z_m-d_0)/L_st(k),u_st(k),f)
-             endif
+                itcm=sigma(uz,k)/u_st(k)
+                itcc=itc_w((z_m-d_0)/L_st(k),u_st(k),f)
+              else
+                itcm=nan
+                itcc=nan
+              endif
             elseif (ival.eq.h2o) then
 c             test q
-             if (notnan(sigma(h2o,k)).and.
+              if (notnan(sigma(h2o,k)).and.
      &           notnan(q_st).and.q_st.ne.0..and.
      &           notnan(L_st(k)).and.L_st(k).ne.0.) then
-              itcm=abs(sigma(h2o,k)/q_st)
-              itcc=itc_t((z_m-d_0)/L_st(k))
-             endif
+                itcm=abs(sigma(h2o,k)/q_st)
+                itcc=itc_t((z_m-d_0)/L_st(k))
+              else
+                itcm=nan
+                itcc=nan
+              endif
             elseif (ival.eq.ts) then
-c            test t
-             if (notnan(sigma(ts,k)).and.
+c             test t
+              if (notnan(sigma(ts,k)).and.
      &           notnan(T_st).and.T_st.ne.0..and.
      &           notnan(L_st(k)).and.L_st(k).ne.0.) then
-              if (abs(H0(k)).lt.itchmin) then
-c               dont appply test if  if |H0| > 10 W/m^2
-                itcm=1.
-                itcc=1.
+                if (abs(H0(k)).lt.itchmin) then
+c                dont appply test if  if |H0| > 10 W/m^2
+                  itcm=1.
+                  itcc=1.
+                else
+                  itcm=abs(sigma(ts,k)/T_st)
+                  itcc=itc_t((z_m-d_0)/L_st(k))
+                endif
               else
-                itcm=abs(sigma(ts,k)/T_st)
-                itcc=itc_t((z_m-d_0)/L_st(k))
+                itcm=nan
+                itcc=nan
               endif
-             endif
             else
 c             no test for v and co2
               itcm=1.
@@ -809,8 +925,16 @@ c             no test for v and co2
             if (notnan((itcc)).and.
      &          notnan(itcm).and.itcm.ne.0) then
               ditc=abs(itcc-itcm)/abs(itcc)
+              if (ditc/=ditc) then
+                write(*,*)'?? unexplained nan:',val(ival),itcm,itcc
+              endif
             else
               ditc = nan
+              write(*,*)'!!   explained nan:',val(ival),itcm,itcc
+            endif
+            if (ival.eq.ux.or.ival.eq.uz) then
+              write(*,*)'z_m',z_m,' d_0',d_0,' L_st(k)',L_st(k)
+              write(*,*)'z/L',(z_m-d_0)/L_st(k),' u*',u_st(k),' f',f
             endif
             if (ival.eq.1) then
               qm2(qmitu,k)=ditc
@@ -828,8 +952,8 @@ c             no test for v and co2
             if (ditc.gt.itclim2) then
               write (*,*)'ITC: limit exeeded ',val(ival),ditc
               flag2(ival,itc,k)=2
-            else if (ditc.eq.DUMMY) then
-              write (*,*)'ITC: undefined ',val(ival),ditc
+            else if (isnan(ditc)) then
+              write (*,*)'ITC: undefined ',val(ival)
               flag2(ival,itc,k)=1
             endif
           enddo
