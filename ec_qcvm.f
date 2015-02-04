@@ -4,7 +4,7 @@ c**********************************************************************
 c----------------------------------------------------------------------
 c     Vickers and Mahrt quality checks
 c
-c     v01 15.02.2011 derived from turblib v11 
+c     v01 15.02.2011 derived from turblib v11
 c----------------------------------------------------------------------
       contains
 
@@ -33,7 +33,7 @@ c----------------------------------------------------------------------
       parameter (mxcons=16)
       real limit,inc,crit
       integer it,i,j,ii,nsum
-     &       ,mxn,n,l,il,ir,tl,concnt,nospike
+     &       ,mxn,n,l,il,ir,concnt,nospike
      &       ,removed,flag
      &       ,spike(mxn)
       real data(mxn),tresh,mean,stdv,trfac,frac,vl,vr
@@ -43,6 +43,7 @@ c----------------------------------------------------------------------
 !       print *,'qcspike'
       rm=.false.
       flag=0
+      removed=0
 c reset flags
       do j=1,mxn
         spike(j)=0
@@ -54,24 +55,26 @@ c start iteration
 c        print *,'starting iteration #',it
         nospike = 0
         trfac = (limit+inc*float(it))
+c cycle through data, initialize fast variance
+        summ = 0.
+        sumq = 0.
+        nsum=0
+        do j=1,l
+          if (notnan(data(j))) then
+            summ = summ + dble(data(j))
+            sumq = sumq + dble(data(j)*data(j))
+            nsum=nsum+1
+          endif
+        enddo
         do i=1,n
 c          if (mod(i,1000).eq.0) print *,'iteration #',it,' point #',i
 c define mowing window-borders
           il = i-l/2
           ir = il+l-1
-          if (il.le.1) then
+          if (il.lt.1) then
+          else if (il.eq.1) then
             il = 1
             ir = l
-            summ = 0.
-            sumq = 0.
-            nsum=0
-            do j=il,ir
-              if (notnan(data(j))) then
-                summ = summ + dble(data(j))
-                sumq = sumq + dble(data(j)*data(j))
-                nsum=nsum+1
-              endif
-            enddo
           else if (ir.gt.n) then
             il = n-l+1
             ir = n
@@ -101,7 +104,7 @@ c flag value
             if (abs(data(i)-mean).gt.tresh) then
 c              print *,'spike detected at',i
               spike(i) = 1
-            else 
+            else
               spike(i) = 0
             endif
           else
@@ -126,12 +129,12 @@ c remove short sequences of outliers as spikes
             if(spike(i).lt.cons) then
               il=i-1
               ir=i+spike(i)
-              if (il.ge.1) then 
+              if (il.ge.1) then
                 vl=data(il)
               else
                 vl=nan
               endif
-              if (ir.le.n) then 
+              if (ir.le.n) then
                 vr=data(ir)
               else
                 vr=nan
@@ -176,7 +179,7 @@ c count spikes left and removed
         flag = 1
         print *,'qcspike: numerous spikes :',nint(frac*100.),'%'
       endif
-      if (nospike.gt.0) then 
+      if (nospike.gt.0) then
         flag = 2
         print *,'qcspike: WARNING not all spikes removed'
       endif
@@ -203,11 +206,11 @@ c----------------------------------------------------------------------
       integer mxn,n,wid
       real data(mxn)
       integer flag
- 
+
       integer nbin,cons
       parameter (nbin=100,cons=50)
-      integer i,j,k,bin(nbin),lastbin(cons),ib,empty,maxem
-      real range,stdv,mean,rmin,rmax,binwid
+      integer i,j,bin(nbin),ib,empty,maxem
+      real stdv,mean,rmin,rmax,binwid
       real maxempty,fracempty
       logical ok(mxn)
 
@@ -286,13 +289,13 @@ c----------------------------------------------------------------------
 
       implicit none
       integer mxn,n
-      real data(mxn),rcons
+      real data(mxn)
       integer flag
- 
-      integer wid,nbin,cons
+
+      integer wid,nbin
       parameter (nbin=100)
-      integer i,j,k,cb(wid),ib,lb,maxcon
-      real range,stdv,mean,rmin,rmax,binwid,minbin
+      integer i,j,cb(wid),ib,lb,maxcon
+      real stdv,mean,rmin,rmax,binwid
       real con1,con2,mcon
       logical fail,ok(mxn)
 
@@ -326,6 +329,7 @@ c  calculate stddev
         endif
         binwid = (rmax-rmin)/float(nbin-1)
 c  caculate bin number and count cb up if bin number is unchanged
+        lb=0
         do j=1,wid
           ib = int((data(i+j-1)-rmin)/binwid)+1
           if (j.eq.1) then
@@ -428,7 +432,7 @@ c      print *,d2sum,d3sum,d4sum
 c flag skewness
       skew = (sngl(d3sum)/float(nv))/(sqrt(sngl(d2sum)/float(nv))**3)
       do i=1,2
-        if (abs(skew).gt.maxskew(i)) then 
+        if (abs(skew).gt.maxskew(i)) then
           flag = i
        endif
       enddo
@@ -439,7 +443,7 @@ c    kurt = (sngl(d4sum)/float(n))/((sngl(d2sum)/float(n))**2) -3.
 c vickert/mahrt use this (else 0 would be flagged!)
       kurt = (sngl(d4sum)/float(nv))/((sngl(d2sum)/float(nv))**2)
       do i=1,2
-        if (kurt.gt.maxkurt(i).or.kurt.lt.minkurt(i)) then 
+        if (kurt.gt.maxkurt(i).or.kurt.lt.minkurt(i)) then
           flag = i
         endif
       enddo
@@ -467,7 +471,7 @@ c----------------------------------------------------------------------
       real data(mxn)
       integer flag
 
-      integer i,il,ir,j,ihm,ln,rn
+      integer i,il,ir,j,ln,rn
       real mean,stdv,dmin,dmax,scale
       real lm,rm,ht,hmax
       real varl,varr,varrat,varmax
@@ -495,92 +499,92 @@ c calculate mean and stdv and range
       dmax = maxval(data(1:n),ok(1:n))
 c determine scale
       scale = min(stdv,(dmax-dmin)/4.)
+c intialize quick haar transform
+      i=l/2
+      il = 1
+      ir = l
+      rm = 0.
+      lm = 0.
+      rn=0
+      ln=0
+      do j=il,i
+        if (ok(j)) then
+          lm = lm + data(j)
+          ln = ln + 1
+        endif
+      enddo
+      do j=i+1,ir
+        if (ok(j)) then
+          rm = rm + data(j)
+          rn = rn + 1
+        endif
+      enddo
+c intialize quick variance
+      lx  = 0.
+      lx2 = 0.
+      rx  = 0.
+      rx2 = 0.
+      rn=0
+      ln=0
+      do j=il,i
+        if (ok(j)) then
+          lx = lx + dble(data(j))
+          lx2= lx2+ dble(data(j)*data(j))
+          ln= ln+ 1
+        endif
+      enddo
+      do j=i+1,ir
+        if (ok(j)) then
+          rx = rx + dble(data(j))
+          rx2= rx2+ dble(data(j)*data(j))
+          rn= rn+ 1
+        endif
+      enddo
 c loop data
-      do i=l/2,n-l/2
+      do i=1+l/2,n-l/2
         il = i-l/2+1
         ir = i+l/2
 c do quick haar transform with nan removal
-        if (i.eq.l/2) then
-          rm = 0.
-          lm = 0.
-          rn=0
-          ln=0
-          do j=il,i
-            if (ok(j)) then
-              lm = lm + data(j)
-              ln = ln + 1
-            endif
-          enddo
-          do j=i+1,ir
-            if (ok(j)) then
-              rm = rm + data(j)
-              rn = rn + 1
-            endif
-          enddo
-        else
-          if (ok(il-1)) then
-            lm = lm - data(il-1)
-            ln = ln - 1
-          endif
-          if (ok(i)) then
-            lm = lm + data(i)
-            ln = ln + 1
-            rm = rm - data(i)
-            rn = rn - 1
-          endif
-          if (ok(ir)) then
-            rm = rm + data(ir)
-            rn = rn + 1
-          endif
+        if (ok(il-1)) then
+          lm = lm - data(il-1)
+          ln = ln - 1
+        endif
+        if (ok(i)) then
+          lm = lm + data(i)
+          ln = ln + 1
+          rm = rm - data(i)
+          rn = rn - 1
+        endif
+        if (ok(ir)) then
+          rm = rm + data(ir)
+          rn = rn + 1
         endif
 c  remember maximum tranform value
         if (min(ln,rn).gt.2) then
           ht = abs(rm/real(rn)-lm/real(ln))/scale
           hmax = max(hmax,abs(ht))
         endif
-!         print *,ht
+!       print *,ht
 c do quick subwindow variances with nan removal
-        if (i.eq.l/2) then
-          lx  = 0.
-          lx2 = 0.
-          rx  = 0.
-          rx2 = 0.
-          rn=0
-          ln=0
-          do j=il,i
-            if (ok(j)) then
-              lx = lx + dble(data(j))
-              lx2= lx2+ dble(data(j)*data(j))
-              ln= ln+ 1
-            endif
-          enddo
-          do j=i+1,ir
-            if (ok(j)) then
-              rx = rx + dble(data(j))
-              rx2= rx2+ dble(data(j)*data(j))
-              rn= rn+ 1
-            endif
-          enddo
-        else
-          if (ok(il-1)) then
-            lx = lx - dble(data(il-1))
-            lx2= lx2- dble(data(il-1)*data(il-1))
-            ln = ln - 1
-          endif
-          if (ok(i)) then
-            lx = lx + dble(data(i))
-            lx2= lx2+ dble(data(i)*data(i))
-            ln = ln + 1
-            rx = rx - dble(data(i))
-            rx2= rx2- dble(data(i)*data(i))
-            rn = rn - 1
-          endif
-          if (ok(ir)) then
-            rx = rx + dble(data(ir))
-            rx2= rx2+ dble(data(ir)*data(ir))
-            rn = rn + 1
-          endif
+        if (ok(il-1)) then
+          lx = lx - dble(data(il-1))
+          lx2= lx2- dble(data(il-1)*data(il-1))
+          ln = ln - 1
         endif
+        if (ok(i)) then
+          lx = lx + dble(data(i))
+          lx2= lx2+ dble(data(i)*data(i))
+          ln = ln + 1
+          rx = rx - dble(data(i))
+          rx2= rx2- dble(data(i)*data(i))
+          rn = rn - 1
+        endif
+        if (ok(ir)) then
+          rx = rx + dble(data(ir))
+          rx2= rx2+ dble(data(ir)*data(ir))
+          rn = rn + 1
+        endif
+c evaluate left/right variance
         if (ln.gt.2) then
           varl=real(lx2/dble(ln-1)-(lx**2)/(dble(ln)*dble(ln-1)))
         else
@@ -591,9 +595,6 @@ c do quick subwindow variances with nan removal
         else
           varr=nan
         endif
-!         print *,ln,rn,lx,lx2,rx,rx2
-!      &         ,lx2/dble(ln-1)-(lx**2)/(dble(ln)*dble(ln-1))
-!      &         ,rx2/dble(rn-1)-(rx**2)/(dble(rn)*dble(rn-1))
         if (notnan(varl).and.notnan(varr)) then
           varrat=abs(varl-varr)/(stdv**2)
 !           print *,mean,varl,varr,(stdv**2),varrat
@@ -666,7 +667,7 @@ c  use only non-nan values
 c  turn wind to east/north(input wind: u along leg to u east, v north)
           ugi = ui(i)*sin(deg2rad*hdi(i)) - vi(i)*cos(deg2rad*hdi(i))
           vgi = ui(i)*cos(deg2rad*hdi(i)) + vi(i)*sin(deg2rad*hdi(i))
-c  add to mean vector	
+c  add to mean vector
           ugq = ugq + ugi
           vgq = vgq + vgi
           nq  =  nq + 1
@@ -689,7 +690,7 @@ c  average instantaneous wind
 !       if (red.lt.minred) print *,'Speed reduction:',red
 
 c  calculate alongwind relative nonstationarity
-c  linear regression 
+c  linear regression
       sumx = 0.
       sumy = 0.
       sumxy = 0.
@@ -713,7 +714,7 @@ c  linear regression
 !       if (rnu.gt.maxrn) print *,'alongwind relative nonstationarity:',rnu
 
 c  calculate crosswind relative nonstationarity
-c  linear regression 
+c  linear regression
       sumy = 0.
       sumxy = 0.
       do i= 1,n
@@ -736,10 +737,10 @@ c  vector wind relative nonstationarity
 !       if (rns.gt.maxrn) print *,'vector wind relative instationarity:',rns
 
 c  set flag when needed
-      if (    (red.lt.0.9)
-     &    .or.(rnu.gt.0.5)
-     &    .or.(rnv.gt.0.5)
-     &    .or.(rns.gt.0.5)) then
+      if (    (red.lt.minred)
+     &    .or.(rnu.gt.maxrn)
+     &    .or.(rnv.gt.maxrn)
+     &    .or.(rns.gt.maxrn)) then
         flag=1
 !         print *,'qcnonstat: too insationary: red=',red
 !      &         ,' ,rn_max=',max(rnu,rnv,rns)
@@ -774,7 +775,8 @@ c----------------------------------------------------------------------
 
 !       print *,'qclagcr'
       flag=0
-      rmax = 0
+      rmax = 0.
+      rquit= 0.
       imax = 0
       l1=(/0,-1/)
       l2=(/l,-l/)
