@@ -9,7 +9,7 @@ c----------------------------------------------------------------------
 c     calculates ms since 1970
       character(len=22),intent(in)::dat
       integer:: yhr,mon,day,hh,mm,ss,ms
-      integer:: i,days,leap(12)
+      integer:: i,days
       integer(kind=8)::out
       real:: s2
 c     read time string
@@ -48,17 +48,17 @@ c     calculates ms since 1970
       integer(kind=8),intent(in)::time
       integer(kind=8)::tmp
       integer:: yhr,mon,day,hh,mm,ss,ms
-      integer:: i,days,leap(12),nxtlp
+      integer:: i,leap(12),nxtlp
 c     break up
       tmp=time
-      ms=mod(tmp,1000)
-      tmp=tmp/1000
-      ss=mod(tmp,60)
-      tmp=tmp/60
-      mm=mod(tmp,60)
-      tmp=tmp/60
-      hh=mod(tmp,24)
-      tmp=tmp/24+1
+      ms=int(mod(tmp,1000_8))
+      tmp=tmp/1000_8
+      ss=int(mod(tmp,60_8))
+      tmp=tmp/60_8
+      mm=int(mod(tmp,60_8))
+      tmp=tmp/60_8
+      hh=int(mod(tmp,24_8))
+      tmp=tmp/24_8+1_8
       yhr=1970
       nxtlp=0
       do while (tmp>365+nxtlp)
@@ -83,11 +83,11 @@ c     break up
         i=i-1
         if (i.eq.0) then
           write(*,*) 'oups! jul=',tmp
-          stop 
+          stop
         endif
       enddo
       mon=i
-      day=tmp-(manf(i)+leap(i))
+      day=int(tmp)-(manf(i)+leap(i))
       time2arr(1)=yhr
       time2arr(2)=mon
       time2arr(3)=day
