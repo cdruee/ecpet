@@ -19,7 +19,6 @@ c
       integer :: i,j,l,m,ix,iy,is,ex,ey,nx,ny,nd
       double precision :: id(nsrc),ic,vd
       real, parameter :: pi=3.141593,deg2rad=3.141593/180.
-      logical :: adapt=.true.
 c rotate polygons
       alpha=deg2rad*(-dd)
       xr=0.
@@ -52,16 +51,16 @@ c reset integrals
       do i=1,nx
 c laterally integrate only within +/- 3 sigma
         ey=ceiling(3.*real(i)*sigv/u)
-c limit width to twice the lenght of the integration area        
+c limit width to twice the lenght of the integration area
         ey=min(ex,ey)
         iy=-ey
         y0=dx*real(iy)+dx/2.
         ny=ey-iy
 c verbosity removed for speed
-c        
+c
 c        if (verb.ge.5) then
 c debug output always.
-c          write(0,*) "row ",i,ny        
+c          write(0,*) "row ",i,ny
 c          call flush()
 c        else if (verb.ge.4) then
 c debug output at 1,2,3,...,10,20,30,...
@@ -70,7 +69,7 @@ c            write(0,*) "row ",i,ny
 c            call flush()
 c          endif
 c        endif
-c          
+c
         do j=1,ny
 c calculate position
           x=x0+dx*float(i-1)
@@ -149,8 +148,8 @@ c
         fxz=0.
         dy=0.
       endif
-      phi=fxz*dy
-      xmax=r*xi/(2.*r+1)
+      phi=real(fxz*dy)
+      xmax=real(r*xi/(2.*r+1))
       end subroutine
 c----------------------------------------------------------------------
       real function lngamma(z)
@@ -158,7 +157,7 @@ c----------------------------------------------------------------------
       real, intent (in) :: z
       integer :: i
       double precision :: bracket,fac,zz
-      double precision, parameter :: 
+      double precision, parameter ::
      &  coef(6)= (/76.18009172947146d0,
      &            -86.50532032941677d0,
      &            24.01409824083091d0,
@@ -175,7 +174,7 @@ c     "Numerical recipes in Fortran 77"
       do i=1,6
         bracket=bracket+coef(i)/(zz+dble(i))
       enddo
-      lngamma=(zz+0.5d0)*log(fac)-fac+log(sqrt2pi*bracket)
+      lngamma=real((zz+0.5d0)*log(fac)-fac+log(sqrt2pi*bracket))
       end function lngamma
 c----------------------------------------------------------------------
       end module ec_foot
