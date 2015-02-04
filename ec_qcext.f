@@ -32,9 +32,7 @@ c----------------------------------------------------------------------
       integer mxn,n,f
       real data(mxn),mxrate,rate,mxfr,frac
       integer flag
-
       logical :: ok(mxn),spike(mxn)
-      real    :: lv
       integer :: i,ii,li,nval,nspike,nremoved
 
 !       print *,'qcchrate'
@@ -49,6 +47,7 @@ c find spikes
       rate=abs(data(2)-data(1))
       spike=.false.
       nspike=0
+      nremoved=0
       do i=2,n-1
         rate=max(rate,abs(data(i+1)-data(i)))
         if (ok(i)
@@ -75,6 +74,7 @@ c remove spikes
               if (spike(ii)) then
                 if (f.ne.0) then
                   data(ii)=data(i)
+                  nremoved=nremoved+1
                 else
                   data(ii)=nan
                 endif
@@ -85,6 +85,7 @@ c remove spikes
               if (spike(ii)) then
                 if (f.ne.0) then
                   data(ii)=data(li)
+                  nremoved=nremoved+1
                 else
                   data(ii)=nan
                 endif
@@ -97,7 +98,8 @@ c remove spikes
                   data(ii)=data(li)
      &                    +(data(i)-data(li))
      &                    *real(ii-li)/real(i-li)
-                  else
+                  nremoved=nremoved+1
+                else
                   data(ii)=nan
                 endif
             endif
@@ -143,9 +145,8 @@ c----------------------------------------------------------------------
       integer :: der,f,flag
 
       real    :: values(mxn),diff(n),dat(n)
-      integer :: sv,sd
-      logical :: srt(n),ok(n),spike(n)
-      real    :: median,mad,lv
+      logical :: ok(n),spike(n)
+      real    :: median,mad
       integer :: i,ii,nval,li,nspike,nremoved,err,order(n)
 
 !       print *,'qcmadspike'
@@ -318,7 +319,7 @@ c----------------------------------------------------------------------
       integer :: il(nsub),ir(nsub),nv(nsub)
      &          ,i,j
       real    :: x(nsub),y(nsub),xy(nsub)
-     &          ,covi(nsub),com,coo,ratio
+     &          ,covi(nsub),com,coo
       logical :: ok(n)
 
 !       print *,'qcfwstat'
@@ -401,6 +402,7 @@ c linear regressions
         x=0.
         y=0.
         x2=0.
+        xy=0.
         nv(k)=0
         do i=1,n
           if (.not.isnan(dat(k,i))) then
@@ -446,7 +448,7 @@ c calculate covariances (1=detrended,2=minus-mean)
         enddo
       enddo
 c flag if too many spikes
-      diff = (cov(2)-cov(1))/cov(2)
+      diff = real((cov(2)-cov(1))/cov(2))
 !       print *,diff,cov(1),cov(2)
       flag = 0
       if (abs(diff).gt.mxdiff) then
@@ -472,7 +474,7 @@ c          param : real(4)
 c----------------------------------------------------------------------
 c     param can be used to estimate the pdf of data:
 c     pdf(x)=G(p)*G(q)/G(p+q)*(x-min)**(p-1)*(max-x)**(q-1)
-c     where 
+c     where
 c     G = the Gamma function,
 c     p = param(1), q = param(2),
 c     min = param(3), max = param(4).
@@ -511,6 +513,9 @@ c  create non-nan mask
        endwhere
        if (count(ok).le.5) then
 !         print *, 'ERROR: qchimom: too many NAN data'
+         flag=1
+         dev=nan
+         param=(/ nan, nan, nan, nan /)
          return
        endif
 c  linear regression of non-nan values to eliminate trend
@@ -555,6 +560,7 @@ c test criteria
 c if skew=0, dev indicates kurt deviation from Gaussian
 c else dev indicates deviation from borderline beta - gamma
         dev=kurt-(3.+1.5*skew)
+        param=(/ nan, nan, nan, nan /)
         if (dev>=0) then
 c pdf more leptokurtic than a beta distribution
 c (limiting case at skew=0: Gaussian)
@@ -562,8 +568,7 @@ c (limiting case at skew=0: Gaussian)
           r = nan
           rootterm = nan
           helpparam = (/ nan, nan /)
-          param=(/ nan, nan, nan, nan /)
-c even more leptokurtic than user-defined tolerance?    
+c even more leptokurtic than user-defined tolerance?
           if (dev>tol) then
             flag = 2
             print *,'qcbeta: too leptokurtic :',dev
@@ -644,51 +649,52 @@ c  create non-nan mask
       endif
 c calculate mean and stdv and range
       stdv = stdv_nan(data(1:n))
+c initialize subwindow variance
+      i=l/2
+      il = 1
+      ir = l
+      lx  = 0.
+      lx2 = 0.
+      rx  = 0.
+      rx2 = 0.
+      rn=0
+      ln=0
+      do j=il,i
+        if (ok(j)) then
+          lx = lx + dble(data(j))
+          lx2= lx2+ dble(data(j)*data(j))
+          ln= ln+ 1
+        endif
+      enddo
+      do j=i+1,ir
+        if (ok(j)) then
+          rx = rx + dble(data(j))
+          rx2= rx2+ dble(data(j)*data(j))
+          rn= rn+ 1
+        endif
+      enddo
 c loop data
-      do i=l/2,n-l/2
+      do i=1+l/2,n-l/2
         il = i-l/2+1
         ir = i+l/2
 c do quick subwindow variances with nan removal
-        if (i.eq.l/2) then
-          lx  = 0.
-          lx2 = 0.
-          rx  = 0.
-          rx2 = 0.
-          rn=0
-          ln=0
-          do j=il,i
-            if (ok(j)) then
-              lx = lx + dble(data(j))
-              lx2= lx2+ dble(data(j)*data(j))
-              ln= ln+ 1
-            endif
-          enddo
-          do j=i+1,ir
-            if (ok(j)) then
-              rx = rx + dble(data(j))
-              rx2= rx2+ dble(data(j)*data(j))
-              rn= rn+ 1
-            endif
-          enddo
-        else
-          if (ok(il-1)) then
-            lx = lx - dble(data(il-1))
-            lx2= lx2- dble(data(il-1)*data(il-1))
-            ln = ln - 1
-          endif
-          if (ok(i)) then
-            lx = lx + dble(data(i))
-            lx2= lx2+ dble(data(i)*data(i))
-            ln = ln + 1
-            rx = rx - dble(data(i))
-            rx2= rx2- dble(data(i)*data(i))
-            rn = rn - 1
-          endif
-          if (ok(ir)) then
-            rx = rx + dble(data(ir))
-            rx2= rx2+ dble(data(ir)*data(ir))
-            rn = rn + 1
-          endif
+        if (ok(il-1)) then
+          lx = lx - dble(data(il-1))
+          lx2= lx2- dble(data(il-1)*data(il-1))
+          ln = ln - 1
+        endif
+        if (ok(i)) then
+          lx = lx + dble(data(i))
+          lx2= lx2+ dble(data(i)*data(i))
+          ln = ln + 1
+          rx = rx - dble(data(i))
+          rx2= rx2- dble(data(i)*data(i))
+          rn = rn - 1
+        endif
+        if (ok(ir)) then
+          rx = rx + dble(data(ir))
+          rx2= rx2+ dble(data(ir)*data(ir))
+          rn = rn + 1
         endif
         if (ln.gt.2) then
           varl=real(lx2/dble(ln-1)-(lx**2)/(dble(ln)*dble(ln-1)))
@@ -862,14 +868,15 @@ c
 c
       real, parameter      :: limit=0.10
       integer              :: i,j,imax,nn,ip,l1(2),l2(2),l3(2)
-      integer              :: isep,shift,i1,i2
+      integer              :: isep,shift
       double precision     :: sumx,sumy,sumxy,sumx2,sumy2,cov,sigx,sigy
-      real                 :: r,rmax,rnul,lcor,rquit
+      real                 :: r,rmax,rnul,rquit
       real                 :: umean,vmean,ugeo,vgeo,phi
       real                 :: dx,dy,dxgeo,dygeo
       real                 :: sep,wsep,tsep,tshift
 c
-      print *,'dolagcor'
+c      print *,'dolagcor'
+      rquit=0
       rmax = 0
       imax = 0
       l1=(/0,-1/)
