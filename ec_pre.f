@@ -15,7 +15,7 @@ c      comment declarations
       use netcdf
 
       implicit none
-      
+
       integer :: verb=1
 
 c general array sizes
@@ -31,7 +31,6 @@ c variables
      &          ,istime(mxif,2)
      &          ,invtime(2)
      &          ,ectime(mxrec)
-     &          ,systime
       integer :: i,j,n,ii,ic,ptr,iv,it
      &          ,dimid
      &          ,despike
@@ -58,13 +57,10 @@ c variables
      &          ,invarr(7,2)
      &          ,isidx(mxif)
      &          ,iof,icol
-     &          ,iprf
      &          ,L1,L2,Lf
      &          ,mader
-     &          ,maxcons
      &          ,narg
      &          ,ncid
-     &          ,scid
      &          ,tmparr(7)
      &          ,nif,nis,nof
      &          ,ninv
@@ -81,7 +77,7 @@ c variables
      &          ,chr_u,chr_w,chr_t,chrh2o,chrco2,chrcr
      &          ,cotlimit
      &          ,dt
-     &          ,est,e,q
+     &          ,est,e
      &          ,fwlim1,fwlim2
      &          ,limrrfl,limrrfh,limrtcl,limrtch,limrppl,limrpph
      &          ,limu,limw,limtl,limth,limql,limqh,limcl,limch
@@ -123,17 +119,17 @@ c variables
      &          ,ofnew
      &          ,srt(mxif)
       character(len=22):: cverb,dati,datf,datstr
-      character(len=32):: inam,varnamf(9),varnams(3),token,timevar(4)
+      character(len=32):: varnamf(9),varnams(3),token,timevar(4)
       character(len=32):: varunit(9),timeunit(4)
       character(len=255):: fmt
       character(len=512):: ifname(mxif),isname(mxif)
       character(len=512):: ofname(mxif),oftmp,ofini,flgname,intname
-      character(len=512):: filnam,string
+      character(len=512):: string
       character(len=512):: sonname,coupname,hygname,co2name
       character(len=512):: qcconf,ecconf,fcconf,scconf
       character(len=512):: prefs(8),files(8)
       character(len=512):: ipath,dpath,ppath,opath
-      character(len=1024):: line,line2,outstr
+      character(len=1024):: line,outstr
 c
 c
 c say hello
@@ -212,6 +208,8 @@ c          "yyyy/mm/dd-hh:mm:ss.ss"
       bad_remove=.true.
       bad_interpol=.true.
       xyaw=0.
+      nif=0
+      nis=0
 c
 c read stdin (ec-pack main config file syntax)
 c
@@ -306,7 +304,7 @@ c extensions
               line=line(i+1:)
             else
               line=''
-            endif            
+            endif
           enddo
         else if (trim(token).eq.upcase('RawFastFormat')) then
           fcconf=unquote(string)
@@ -325,7 +323,7 @@ c extensions
               line=line(i+1:)
             else
               line=''
-            endif            
+            endif
           enddo
         else if (trim(token).eq.upcase('RawSlowFormat')) then
           scconf=unquote(string)
@@ -396,13 +394,13 @@ c extensions
         endif
       enddo
 c
-c ckeck consistency (old-style cfg fikles OR prefix assignenments)
+c ckeck consistency (old-style cfg files OR prefix assignenments)
 c
       prefs = (/ sonprefix,coupprefix,hygprefix
      &          ,co2prefix,parprefix,qc_prefix,sccprefix,fccprefix /)
       files = (/ sonname,coupname,hygname
      &          ,co2name,ecconf,qcconf,scconf,fcconf /)
-c      
+c
       do i=1,size(prefs)
         any_set=.false.
         do iconf=1,nconf
@@ -429,7 +427,7 @@ c
             stop
           else if (i.eq.6) then
             write(*,*) 'WARNING: no processing parameter given ',
-     &        '(prefix ',trim(prefs(i)),') assuming builtin defaults' 
+     &        '(prefix ',trim(prefs(i)),') assuming builtin defaults'
           else if (i.eq.7) then
             write(*,*) 'ERROR: no slow-data input file format given ',
      &        '(prefix ',trim(prefs(i)),')'
@@ -450,8 +448,6 @@ c
 c read command line arguments
 c
       if (narg.gt.0) then
-        nif=0
-        nis=0
         isif=.false.
         isis=.false.
         do iarg=1,narg
@@ -512,21 +508,24 @@ c
       if (len_trim(opath).eq.0) opath='.'
       if (len_trim(ppath).eq.0) ppath='.'
       if (len_trim(ipath).eq.0) ipath='.'
-      if (direxist(dpath,.true.).and.direxist(opath,.true.)) then 
+      if (direxist(dpath,.true.).and.direxist(opath,.true.)) then
          write (*,*) 'output directories present:'
          write (*,*) '  '//trim(dpath)
          write (*,*) '  '//trim(opath)
       endif
+c
+c quality check configuartion
+c
+      call preconfig(trim(qcconf),trim(ppath),qc_prefix)
+c
+c construct full input file names
+c
       do ifil=1,nis
         isname(ifil)=trim(ipath)//'/'//trim(isname(ifil))
       enddo
       do ifil=1,nif
         ifname(ifil)=trim(ipath)//'/'//trim(ifname(ifil))
       enddo
-c
-c quality check configuartion
-c
-      call preconfig(trim(qcconf),trim(ppath),qc_prefix)
 c
 c get sensor positions from calfiles
 c
@@ -553,9 +552,9 @@ c fast data column  configuartion
 c
       call fast_columns(trim(fcconf),trim(ppath),trim(fccprefix))
 c
-c check some configuration errors 
+c check some configuration errors
 c
-      if (min(col_f(ux),col_f(uy),col_f(uz)).le.0) then 
+      if (min(col_f(ux),col_f(uy),col_f(uz)).le.0) then
         write (0,*) 'ERROR: less than three columns specified for wind'
         stop
       endif
@@ -571,11 +570,11 @@ c
       if (col_f(diag_csat).le.0) then
         write (0,*) 'WARNING: no column specified for CSAT3 diganostics'
         flag_camp_none=.true.
-      endif      
+      endif
       if (col_f(diag_irga).le.0) then
         write (0,*) 'WARNING: no column specified for irga diganostics'
         flag_irga_none=.true.
-      endif      
+      endif
       if (col_s(spp).le.0.and.col_f(pres).le.0) then
         write (0,*) "ERROR: no pressure column specified at all"
         stop
@@ -716,8 +715,9 @@ c
 c     process slow data
 c
       print *,'processing slow data'
-      ninv=(timf-timi)/(1000*avi)
+      ninv=int(timf-timi)/(1000*avi)
 c     initialize
+      ilin=0 ! line pointer
       ifil=1 ! file pointer
       intv=1 ! interval pointer
       invtime(1)=timi+(intv-1)*avi*1000
@@ -738,7 +738,7 @@ c     initialize
           ilin=0 ! line number
         endif
         read(insfid,'(a)',iostat=iostat) line
-        ilin=ilin+1 ! line number
+        ilin=ilin+1 ! advance line number
 c       read time
         i1=index(line,'"')+1
         i2=index(line(i1:),'"')
@@ -758,7 +758,7 @@ c         calculate means or error if column is specified but no data
           if(verb>4)write(*,*)"nrr",nrh,"ntc",ntc,"npp",npp
           if (nrh.gt.0) then
             rh=rh/real(nrh)
-          else 
+          else
             if (col_s(srh).gt.0) then
               print *,timestr(invtime(2)),' no data (RelHum_col)'
             endif
@@ -766,7 +766,7 @@ c         calculate means or error if column is specified but no data
           endif
           if (ntc.gt.0) then
             tc=tc/real(ntc)
-          else 
+          else
             if (col_s(stc).gt.0) then
               print *,timestr(invtime(2)),' no data (Tref_col)'
             endif
@@ -774,7 +774,7 @@ c         calculate means or error if column is specified but no data
           endif
           if (npp.gt.0) then
             pp=pp/real(npp)
-          else 
+          else
             if (col_s(spp).gt.0) then
               print *,timestr(invtime(2)),' no data (Pref_col)'
             endif
@@ -804,7 +804,7 @@ c         break up line and use data
           line=trim(line)//','
           j=1
           do while (len_trim(line).gt.index(line,','))
-c           identify data field #j in line          
+c           identify data field #j in line
             j=j+1
             line=line((index(line,',')+1):len_trim(line))
             i2=index(line,',')
@@ -827,7 +827,7 @@ c             convert only numeric values
                   if (value.ge.limrrfl.and.value.le.limrrfh) then
                     rh=rh+value
                     nrh=nrh+1
-                  else 
+                  else
                     if (lwrh) then
                       print *,datstr,' ref out of range: relhum ',value
                       lwrh=.false.
@@ -838,7 +838,7 @@ c             convert only numeric values
                   if (value.ge.limrtcl.and.value.le.limrtch) then
                     tc=tc+value
                     ntc=ntc+1
-                  else 
+                  else
                     if (lwtc) then
                       print *,datstr,' ref out of range: temp. ',value
                       lwtc=.false.
@@ -849,7 +849,7 @@ c             convert only numeric values
                   if (value.ge.limrppl.and.value.le.limrpph) then
                     pp=pp+value
                     npp=npp+1
-                  else 
+                  else
                     if (lwpp) then
                       print *,datstr,' ref out of range: press ',value
                       lwpp=.false.
@@ -937,7 +937,8 @@ c replace slow values by fast values if missing
              if(verb>4)write(*,*)'replaced slow pressure',s_pp(intv)
              e=est*rh/100.
              s_qf(intv)=0.622*e/s_pp(intv)
-             if(verb>4)write(*,*)'recalculated slow spec. humidity',s_qf(intv)
+             if(verb>4)write(*,*)'recalculated slow spec. humidity'
+     &                          ,s_qf(intv)
            endif
 c
 c          do quality control --------------------------------
@@ -1036,10 +1037,10 @@ c           ! provide new variable values
               clock(j)=dble(tmparr(4))+dble(real(tmparr(5))/real(60))
      &                +dble(real(tmparr(6))/real(3600))
      &                +dble(real(tmparr(7))/real(3600000))
-              nctime(1,j)=dble(tmparr(1))
-              nctime(2,j)=dble(doy(tmparr(1),tmparr(2),tmparr(3)))
-              nctime(3,j)=dble(tmparr(4)*100+tmparr(5))
-              nctime(4,j)=dble(tmparr(6))+dble(tmparr(7))/dble(1000)
+              nctime(1,j)=real(tmparr(1))
+              nctime(2,j)=real(doy(tmparr(1),tmparr(2),tmparr(3)))
+              nctime(3,j)=real(tmparr(4)*100+tmparr(5))
+              nctime(4,j)=real(tmparr(6))+real(tmparr(7))/real(1000)
             enddo
             status=nf90_put_var(ncid, clid
      &           ,clock(1:nbuf)
@@ -1085,7 +1086,7 @@ c create new output file
               open(toafid,file=trim(ofname(iof))//'.toa5'
      &            ,status='replace')
               write (toafid,'(a)') '"TOA5",,,,,,,'
-              write (toafid,'(a)') 
+              write (toafid,'(a)')
      &                         '"TIMESTAMP","RECORD","Ux","Uy","Uz"'//
      &                         ',"co2","h2o","Ts","press"'//
      &                         ',"diag_csat","diag_irga"'
@@ -1127,7 +1128,7 @@ c use existing output file
                   ptr=ptr+1
                 endif
               enddo
-              write (toafid,'(''"'',a22,''"'',a)') 
+              write (toafid,'(''"'',a22,''"'',a)')
      &              timestr(ectime(j)),trim(outstr)
             enddo
             close (toafid)
@@ -1244,11 +1245,10 @@ c----------------------------------------------------------------------
 c----------------------------------------------------------------------
       subroutine processing ()
       implicit none
-      integer v,jj,imax,inan,irm,irat
+      integer v,jj,inan,irm,irat
       real :: qec(mxrec),hdi(mxrec),ratio,meanratio,linrat
       real :: ppm(mxrec)
       real :: rho,t_pp
-      logical :: fux(7),fuy(7),fuz(7),fts(7),fh2o(7),fco2(7)
       logical :: isna(mxrec)
       logical :: ch(nval,mxrec)
 !       print *,'processing'
@@ -1309,9 +1309,9 @@ c         pretend everything is normal
         else if (flag_camp_ex) then
           if (csat(n).le.4096) then
             csat(n)=csat(n)*4096+mod(nbuf,64)
-          else 
+          else
             write (0,*) 'ERROR: CSAT3 flags NOT scrambled by the'//
-     &             'example program, remove directive to unscramble' 
+     &             'example program, remove directive to unscramble'
             stop
           endif
         endif
@@ -1516,7 +1516,7 @@ c     letter mark tests after Vickers & Mahrt
 c     numbers mark extended tests and corrections
 c
 c     time between data points
-      dt=((ectime(nbuf)-ectime(1))/(1000.*real(nbuf)))
+      dt=real(ectime(nbuf)-ectime(1))/(1000.*real(nbuf))
 c     d. Absolute limits
       if (.not.disable(lim)) then
         call qclimit (ec(ux,:),ec(uy,:),ec(uz,:)
@@ -1529,7 +1529,7 @@ c     d. Absolute limits
 c     a. Spikes
       if (.not.disable(spk)) then
 !         wid=(L1)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
-        wid=(L1)/dt
+        wid=int(real(L1)/dt)
         do v=1,6
           tmpec=ec(v,:)
           call qcspike(tmpec,mxrec,nbuf,wid,spth,spin,spco,spcr,spfill
@@ -1546,7 +1546,7 @@ c     a. Spikes
         flag(:,spk)=0
         qm(:,qmspk)=nan
       endif
-c     9. Spikes based on changerate
+c     9. Spikes based on change rate
       if (.not.disable(spk)) then
         mrate(1)=chr_u
         mrate(2)=chr_u
@@ -1640,7 +1640,7 @@ c     13. Higher moments compared to beta distribution
 c     h. Lag correlation
       if (.not.disable(lag)) then
 !         wid=(L2)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
-        wid=(L2)/dt
+        wid=int(real(L2)/dt)
         call qclagcor (ec(h2o,:),ec(uz,:),mxrec,nbuf,wid
      &                ,qm(1,qmlag),flag(1,lag))
         flag(2:nval,lag)=flag(1,lag)
@@ -1652,7 +1652,8 @@ c     h. Lag correlation
 c     i. covariance maximization by lag correction
       if (.not.disable(cmx)) then
         qm(:,qmcmx)=nan
-        wid=(L2)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
+        wid=int(real(L2)/(real(invtime(2)-invtime(1))
+     &                       /(1000.*real(nbuf))))
         call dolagcor(ec(ux,:),ec(uy,:),ec(uz,:),posson,poshyg
      &         ,uyaw,xyaw,mxrec,nbuf,wid,dt,ec(h2o,:),qm(h2o,qmcmx))
         call dolagcor(ec(ux,:),ec(uy,:),ec(uz,:),posson,posco2
@@ -1674,7 +1675,7 @@ c     16. Fraction of surviving data
 c     f. Discontinuities
       if (.not.disable(dis)) then
 !         wid=(L1)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
-        wid=real(L1)/dt
+        wid=int(real(L1)/dt)
         do v=1,6
           call qcdisco(ec(v,:),mxrec,nbuf,wid
      &                ,qm(v,qmtrs),qm(v,qmvrn),flag(v,dis))
@@ -1726,7 +1727,7 @@ c     12. Stationarity from flux by linear trend
 c     14. Stationarity of variance
       if (.not.disable(vst)) then
 !         wid=(L1)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
-        wid=real(L1)/dt
+        wid=int(real(L1)/dt)
         do v=1,6
           call qcvarstat (ec(v,:),mxrec,nbuf,wid,vstlim
      &                ,qm(v,qmvst),flag(v,vst))
@@ -1738,7 +1739,7 @@ c     14. Stationarity of variance
 c     15. turbulent fraction
       if (.not.disable(ftu)) then
 !         wid=real(Lf)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
-        wid=real(Lf)/dt
+        wid=int(real(Lf)/dt)
         do v=1,6
           if (v.ne.3)
      &      call qcfturb (ec(uz,:),ec(v,:),mxrec,nbuf,wid
@@ -1787,7 +1788,7 @@ c instrument flags
       irgamask=b'11110000'         ! bits that must be hi
       agclimit=70.
 c 1 spikes
-      L1=300.
+      L1=300
       spth=3.5
       spin=0.2
       spco=3
@@ -1819,7 +1820,7 @@ c 7 nonstationarity
       minred=0.9
       maxrn=0.5
 c 8 lag correlation
-      L2=2.
+      L2=2
 c 9 change rate spikes
       chr_u=5.        !m/s
       chr_w=5.        !m/s
@@ -1948,7 +1949,7 @@ c instrument flags
           agclimit=value
 c 1 spikes
         else if (trim(token).eq.upcase('L1')) then
-          L1=value
+          L1=int(value)
         else if (trim(token).eq.upcase('spth')) then
           spth=value
         else if (trim(token).eq.upcase('spin')) then
@@ -2006,7 +2007,7 @@ c 7 nonstationarity
           maxrn=value
 c 8 lag correlation
         else if (trim(token).eq.upcase('L2')) then
-          L2=value
+          L2=int(value)
 c 9 change rate spikes
         else if (trim(token).eq.upcase('chr_u')) then
           chr_u=value
@@ -2033,7 +2034,7 @@ c 11 stationariry after Foken & Wichura
         else if (trim(token).eq.upcase('fwlim2')) then
           fwlim2=value
         else if (trim(token).eq.upcase('fwsub')) then
-          fwsub=value
+          fwsub=int(value)
 c 12 stationarity from flux by linear trend
         else if (trim(token).eq.upcase('cotlimit')) then
           cotlimit=value
@@ -2047,7 +2048,7 @@ c 14 Stationarity of variance
           vstlim=value
 c 16 Surving values
         else if (trim(token).eq.upcase('Lf')) then
-          Lf=value
+          Lf=int(value)
         else if (trim(token).eq.upcase('ftmin1')) then
           ftmin1=value
         else if (trim(token).eq.upcase('ftmin2')) then
@@ -2059,7 +2060,7 @@ c 16 Surving values
           msurv2=value
 c value representing nans in despiked output
         else if (trim(token).eq.upcase('spfill')) then
-          spfill=value
+          spfill=int(value)
         else if (trim(token).eq.upcase('outnan')) then
           outnan=value
         else
@@ -2114,7 +2115,7 @@ c inore other prefixes
              read(confval(iconf),*,iostat=iotmp) col_f(diag_csat)
            else if (trim(token).eq.upcase('agc_col')) then
              read(confval(iconf),*,iostat=iotmp) col_f(diag_irga)
-           else 
+           else
              write(*,*) 'WARNING: unkown token ',trim(conftok(iconf))
            endif
            if (iotmp.ne.0) then
@@ -2210,7 +2211,7 @@ c
       character (len=*) :: sccfile,path,prefix
       character (len=1024) :: iline,filename
       character (len=32) :: vn,vu
-      integer :: vc,ic,iv,il,ii,iu,ik
+      integer :: vc,ic,iv,il,ii,iu
 c reset columns
       col_s=-1
 c select source: buffer or file
@@ -2228,7 +2229,7 @@ c inore other prefixes
              read(confval(iconf),*,iostat=iotmp) col_s(srh)
            else if (trim(token).eq.upcase('Pref_col')) then
              read(confval(iconf),*,iostat=iotmp) col_s(spp)
-           else 
+           else
              write(*,*) 'WARNING: unkown token ',trim(conftok(iconf))
            endif
            if (iotmp.ne.0) then
