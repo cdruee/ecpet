@@ -4,7 +4,7 @@ c----------------------------------------------------------------------
       module ec_common
 c----------------------------------------------------------------------
 c
-      character(len=*), parameter :: version='0.3.2'
+      character(len=*), parameter :: version='0.3.3'
 c
 c unit numbers
       integer,parameter :: cfgfid=5
@@ -155,7 +155,7 @@ c
 c convert string to uppercase
 c
       character*(*) :: str
-      character*(len(str)):: out,upcase
+      character*(len(str)):: upcase
       integer :: i,a
       upcase=str
       do i=1,len(str)
@@ -217,7 +217,7 @@ c      after reading the main config process included files
          if (iostat .ne. 0) then
            write(*,*) 'ERROR: include file not found ',trim(dumstring)
            stop
-         else 
+         else
            write(*,*) cmtchar,
      &                     'INFO: reading include file ',trim(dumstring)
          endif
@@ -231,10 +231,10 @@ c      process the input
 c
 c         strip old-style pre/postprocessor prefix
           kindex=index(line,'//$')
-          if (kindex.gt.1) then 
+          if (kindex.gt.1) then
             line(kindex:len_trim(line)-3)
      &        =line(kindex+3:len_trim(line))//'   '
-          else if (kindex.eq.1) then 
+          else if (kindex.eq.1) then
             line=line(4:len_trim(line))//'   '
           endif
 c
@@ -283,7 +283,7 @@ c              remember includes and where the are stored
                  write (*,*) trim(conftok(nconf)),' == '
      &                      ,trim(confval(nconf))
                else if(trim(tokline).eq.upcase('include')) then
-                 if (iinc.ge.2) then 
+                 if (iinc.ge.2) then
                    write (*,*) 'ERROR: includes not allowed ',
      &                         'in included files:',trim(incfile(iinc))
                    stop
@@ -397,7 +397,7 @@ c     default for optional parameter
       if (present(halt)) then
         really=halt
       endif
-c      
+c
       open (tstfid,file=trim(path)//'/.dir.tmp',iostat=iostat)
       if (iostat.ne.0) then
         if (really) then
@@ -410,6 +410,7 @@ c
         result=.true.
       endif
       close (tstfid,status='delete')
+      direxist=result
       end function direxist
 c
 c
