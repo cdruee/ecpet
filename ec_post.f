@@ -926,16 +926,16 @@ c             no test for v and co2
      &          notnan(itcm).and.itcm.ne.0) then
               ditc=abs(itcc-itcm)/abs(itcc)
               if (ditc/=ditc) then
-                write(*,*)'?? unexplained nan:',val(ival),itcm,itcc
+                write(*,*)'WARNING: ITC unexplained nan in',val(ival)
               endif
             else
               ditc = nan
-              write(*,*)'!!   explained nan:',val(ival),itcm,itcc
+c              write(*,*)'!!   explained nan:',val(ival),itcm,itcc
             endif
-            if (ival.eq.ux.or.ival.eq.uz) then
-              write(*,*)'z_m',z_m,' d_0',d_0,' L_st(k)',L_st(k)
-              write(*,*)'z/L',(z_m-d_0)/L_st(k),' u*',u_st(k),' f',f
-            endif
+c            if (ival.eq.ux.or.ival.eq.uz) then
+c              write(*,*)'z_m',z_m,' d_0',d_0,' L_st(k)',L_st(k)
+c              write(*,*)'z/L',(z_m-d_0)/L_st(k),' u*',u_st(k),' f',f
+c            endif
             if (ival.eq.1) then
               qm2(qmitu,k)=ditc
             elseif (ival.eq.3) then
