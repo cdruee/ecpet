@@ -1,10 +1,10 @@
-ec-frame (0.3.4.150) trusty; urgency=low
+ec-frame (0.3.4.149) trusty; urgency=low
 
   * fixed specific humidity
 
  -- Clemens Drüe <druee@uni-trier.de>  Fri, 15 Feb 2015 13:53:00 +0100
 
-ec-frame (0.3.4.150) precise; urgency=low
+ec-frame (0.3.4.149) precise; urgency=low
 
   * fixed specific humidity
 
