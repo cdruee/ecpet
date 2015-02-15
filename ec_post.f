@@ -719,14 +719,23 @@ c convert kg_m^-3 to mumol/mol
             if (notnan(cco2(nd)).and.
      &          notnan(Tl(nd)).and.
      &          notnan(pp(nd))) then
-              molco2(nd)=(cco2(nd)/44.E9)*8.31*Tl(nd)/pp(nd)
+!             M(co2)=44g/mol
+!             n(co2)=rho(co2)/M(co2)
+!             M(air)=28.96
+!             R(air)=287.102
+!             n(air)=rho(air)/M(air) = p/(RT*M) = p/T * 1/RM(air)
+!             n(co2)/n(air)=[rho(co2)*T*R(air)*M(air)]/[M(co2)*p]
+              molco2(nd)=(cco2(nd)*287.102*28.96*Tl(nd))/(pp(nd)*44.01)
+              molco2(nd)=molco2(nd)*1000000. ! mol/mol -> umol/mol            
             else
               molco2(nd) = nan
             endif
             if (notnan(cco2_err(nd)).and.
      &          notnan(Tl(nd)).and.
      &          notnan(pp(nd))) then
-              molco2_err(nd)=(cco2_err(nd)/44.E9)*8.31*Tl(nd)/pp(nd)
+              molco2_err(nd)=(cco2_err(nd)*287.102*28.96*Tl(nd))
+     &                      /(pp(nd)*44.01)
+              molco2_err(nd)=molco2_err(nd)*1000000. ! mol/mol->umol/mol
             else
               molco2_err(nd) = nan
             endif
