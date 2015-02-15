@@ -1,0 +1,14 @@
+Source: ec-frame
+Section: unknown
+Priority: optional
+Maintainer: Clemens Drüe <druee@uni-trier.de>
+Build-Depends: debhelper (>= 8.0.0), autotools-dev, pkg-config, gfortran, libnetcdf-dev
+Standards-Version: 3.9.4
+#Vcs-Git: git://git.debian.org/collab-maint/ec-frame.git
+#Vcs-Browser: http://git.debian.org/?p=collab-maint/ec-frame.git;a=summary
+
+Package: ec-frame
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, libnetcdf6|libnetcdfc7,libnetcdf6| libnetcdff5, libgfortran3 (>= 4.6), ec-pack (>= 2.5.23.1.7)
+Description: Quality-control extension for the meteorological eddy-covariance software ec-pack
+
