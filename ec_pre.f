@@ -458,7 +458,6 @@ c
            if (index(line,'a').eq.2) then
              call getarg(iarg+1,line)
              read (line,*) avi
-             if(verb>0)write (*,*) 'averaging interval: ',avi,'s'
            endif
            if (index(line,'b').eq.2) call getarg(iarg+1,dati)
            if (index(line,'e').eq.2) call getarg(iarg+1,datf)
@@ -710,12 +709,20 @@ c
         datf=timestr(timf)
         print *,'auto-detected time range to process:'
      &         ,dati,' to ',datf
+       else
+        print *,'auto-detection of time range declined'
+        if(verb>1) write(*,*) 'time range to process:'
+     &         ,dati,' to ',datf
+
       endif
+      if(verb>0)write (*,*) 'averaging interval: ',avi,'s'
+      if(verb>4)write(*,*)"timi-timf",timi,'-',timf
+      ninv=int((timf-timi)/(1000_8*int8(avi)))
+      if(verb>0)write (*,*) 'intervals to process: ',ninv
 c
 c     process slow data
 c
       print *,'processing slow data'
-      ninv=int(timf-timi)/(1000*avi)
 c     initialize
       ilin=0 ! line pointer
       ifil=1 ! file pointer
@@ -727,6 +734,7 @@ c     initialize
       nrh=0; ntc=0; npp=0
       lwrh=.true.;lwtc=.true.;lwpp=.true.
 !     loop intervals
+      if(verb>4)write(*,*)"ifil",ifil,"nis",nis,"intv",intv,"ninv",ninv
       do while (ifil.le.nis.and.intv.le.ninv)
         if (ifil.ne.ofidx) then
           inquire(insfid,opened=openfile)
