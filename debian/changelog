@@ -1,14 +1,14 @@
-ec-frame (0.3.5.156) trusty; urgency=low
+ec-frame (0.3.5.158) trusty; urgency=low
 
   * fixed: entire data was skipped by ec_pre if period longer than about 10 days
 
- -- Clemens Drüe <druee@uni-trier.de>  Thu, 19 Feb 2015 02:19:00 +0100
+ -- Clemens Drüe <druee@uni-trier.de>  Thu, 19 Feb 2015 02:28:00 +0100
 
-ec-frame (0.3.5.156) precise; urgency=low
+ec-frame (0.3.5.158) precise; urgency=low
 
   * fixed: entire data was skipped by ec_pre if period longer than about 10 days
 
- -- Clemens Drüe <druee@uni-trier.de>  Thu, 19 Feb 2015 02:19:00 +0100
+ -- Clemens Drüe <druee@uni-trier.de>  Thu, 19 Feb 2015 02:28:00 +0100
 
 ec-frame (0.3.4.149) trusty; urgency=low
 
