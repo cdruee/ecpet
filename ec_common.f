@@ -4,7 +4,7 @@ c----------------------------------------------------------------------
       module ec_common
 c----------------------------------------------------------------------
 c
-      character(len=*), parameter :: version='0.3.4'
+      character(len=*), parameter :: version='0.3.5'
 c
 c unit numbers
       integer,parameter :: cfgfid=5
