@@ -20,17 +20,18 @@ c      comment declarations
 
 c general array sizes
       integer,parameter :: mxrec=720000
-      integer,parameter :: mxif=512
+!!      integer,parameter :: mxif=512
       integer,parameter :: mxint=20000
-      integer,parameter :: mxf=128
+!!      integer,parameter :: mxf=128
 
 c variables
       double precision :: clock(mxrec)
       integer*8 :: timi,timf,time
-     &          ,iftime(mxif,2)
-     &          ,istime(mxif,2)
      &          ,invtime(2)
      &          ,ectime(mxrec)
+      integer*8,allocatable ::
+     &           iftime(:,:)
+     &          ,istime(:,:)
       integer :: i,j,n,ii,ic,ptr,iv,it
      &          ,dimid
      &          ,despike
@@ -38,6 +39,7 @@ c variables
      &          ,iarg
      &          ,ilin
      &          ,ifil
+     &          ,isil
      &          ,intv
      &          ,avi
      &          ,clid
@@ -53,9 +55,7 @@ c variables
      &          ,ntc,nrh,npp
      &          ,iconf
      &          ,nbuf
-     &          ,ifidx(mxif)
      &          ,invarr(7,2)
-     &          ,isidx(mxif)
      &          ,iof,icol
      &          ,L1,L2,Lf
      &          ,mader
@@ -71,6 +71,9 @@ c variables
      &          ,status
      &          ,varid(12)
      &          ,widampres,widdropout,wid
+      integer, allocatable ::
+     &           ifidx(:)
+     &          ,isidx(:)
       real ::    ec(nval,mxrec)
      &          ,agc,agclimit
      &          ,bettol,betdet
@@ -117,13 +120,16 @@ c variables
      &          ,toaout
      &          ,openfile
      &          ,ofnew
-     &          ,srt(mxif)
+      logical, allocatable ::
+     &           srt(:)
       character(len=22):: cverb,dati,datf,datstr
       character(len=32):: varnamf(9),varnams(3),token,timevar(4)
       character(len=32):: varunit(9),timeunit(4)
       character(len=255):: fmt
-      character(len=512):: ifname(mxif),isname(mxif)
-      character(len=512):: ofname(mxif),oftmp,ofini,flgname,intname
+      character(len=512),allocatable:: ifname(:)
+      character(len=512),allocatable:: isname(:)
+      character(len=512),allocatable:: ofname(:),ofcopy(:)
+      character(len=512):: oftmp,ofini,flgname,intname
       character(len=512):: string
       character(len=512):: sonname,coupname,hygname,co2name
       character(len=512):: qcconf,ecconf,fcconf,scconf
@@ -450,6 +456,8 @@ c
       if (narg.gt.0) then
         isif=.false.
         isis=.false.
+c
+c read arguments
         do iarg=1,narg
          call getarg(iarg,line)
          if (index(line,'-').eq.1) then
@@ -472,12 +480,40 @@ c
            if (index(line,'s').eq.2) isis=.true.
          else if (isif) then
            nif=nif+1
-           ifname(nif)=trim(line)
+!!           ifname(nif)=trim(line)
          else if (isis) then
            nis=nis+1
-           isname(nis)=trim(line)
+!!           isname(nis)=trim(line)
          endif
         enddo
+c
+c allocate arrays and read filenames
+        allocate(ifname(1:nif))
+        allocate(isname(1:nis))
+        ifil=0
+        isil=0
+        do iarg=1,narg
+         call getarg(iarg,line)
+         if (index(line,'-').eq.1) then
+           isif=.false.
+           isis=.false.
+           if (index(line,'f').eq.2) isif=.true.
+           if (index(line,'s').eq.2) isis=.true.
+         else if (isif) then
+           ifil=ifil+1
+           ifname(ifil)=trim(line)
+         else if (isis) then
+           isil=isil+1
+           isname(isil)=trim(line)
+         endif
+        enddo
+        if (ifil.ne.nif.or.isil.ne.nis) then
+          write (*,*) 'ERROR: could not read all filenames'
+     &                ,ifil,'<>',nif,' or ' ,isil,'<>',nis
+        stop
+        endif
+        write (*,*) 'fast-data file in command line:',nif
+        write (*,*) 'slow-data file in command line:',nis
       endif
 c
 c convert time strings and ajust to even interval boundaries
@@ -517,14 +553,19 @@ c quality check configuartion
 c
       call preconfig(trim(qcconf),trim(ppath),qc_prefix)
 c
-c construct full input file names
+c allocate variables and construct full input file names
 c
-      do ifil=1,nis
-        isname(ifil)=trim(ipath)//'/'//trim(isname(ifil))
-      enddo
+      allocate(ifidx(1:nif))
+      allocate(iftime(nif,2))
       do ifil=1,nif
         ifname(ifil)=trim(ipath)//'/'//trim(ifname(ifil))
       enddo
+      allocate(isidx(1:nis))
+      allocate(istime(nis,2))
+      do ifil=1,nis
+        isname(ifil)=trim(ipath)//'/'//trim(isname(ifil))
+      enddo
+      allocate(srt(1:max(nis,nif)))
 c
 c get sensor positions from calfiles
 c
@@ -981,6 +1022,14 @@ c determine if a new day requires a new output file
            endif
            if (iof.eq.0) then
              nof=nof+1
+             if (nof.gt.sizeof(ofname)) then
+               allocate(ofcopy(nof))
+               ofcopy(1:sizeof(ofname))=ofname
+               deallocate(ofname)
+               allocate(ofname(nof))
+               ofname=ofcopy
+               deallocate(ofcopy)
+             endif
              ofname(nof)=trim(dpath)//'/'//trim(oftmp)
              iof=nof
              ofnew=.true.
