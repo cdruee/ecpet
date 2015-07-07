@@ -19,19 +19,20 @@ c      comment declarations
       integer :: verb=1
 
 c general array sizes
-      integer,parameter :: mxrec=720000
+!!      integer,parameter :: mxrec=720000
+      integer :: mxrec=720000
 !!      integer,parameter :: mxif=512
-      integer,parameter :: mxint=20000
+!!      integer,parameter :: mxint=20000
 !!      integer,parameter :: mxf=128
 
 c variables
-      double precision :: clock(mxrec)
+      double precision, allocatable :: clock(:)
       integer*8 :: timi,timf,time
      &          ,invtime(2)
-     &          ,ectime(mxrec)
       integer*8,allocatable ::
      &           iftime(:,:)
      &          ,istime(:,:)
+     &          ,ectime(:)
       integer :: i,j,n,ii,ic,ptr,iv,it
      &          ,dimid
      &          ,despike
@@ -45,13 +46,11 @@ c variables
      &          ,clid
      &          ,col_f(9)=-1
      &          ,col_s(3)=-1
-     &          ,csat(mxrec),irga(mxrec)
      &          ,csatmask,irgamask
      &          ,flag(nval,ntst)
      &          ,i1,i2
      &          ,iostat
      &          ,iotmp
-     &          ,irec(mxrec)
      &          ,ntc,nrh,npp
      &          ,iconf
      &          ,nbuf
@@ -74,13 +73,15 @@ c variables
       integer, allocatable ::
      &           ifidx(:)
      &          ,isidx(:)
-      real ::    ec(nval,mxrec)
-     &          ,agc,agclimit
+     &          ,csat(:),irga(:)
+     &          ,irec(:)
+      real ::    agc,agclimit
      &          ,bettol,betdet
      &          ,chr_u,chr_w,chr_t,chrh2o,chrco2,chrcr
      &          ,cotlimit
      &          ,dt
      &          ,est,e
+     &          ,freq
      &          ,fwlim1,fwlim2
      &          ,limrrfl,limrrfh,limrtcl,limrtch,limrppl,limrpph
      &          ,limu,limw,limtl,limth,limql,limqh,limcl,limch
@@ -91,20 +92,22 @@ c variables
      &          ,maxskew(2),maxkurt(2),minkurt(2)
      &          ,msurv1,msurv2
      &          ,mxem
-     &          ,nctime(4,mxrec)
      &          ,outnan
      &          ,partmp(4)
      &          ,pp,rh,tc
      &          ,posson(3),poshyg(3),posco2(3)
      &          ,qm(nval,nqm)
-     &          ,s_pp(mxint),s_qf(mxint),s_tc(mxint)
      &          ,spth,spin,spcr
      &          ,surv
-     &          ,tmpec(mxrec)
      &          ,uyaw,xyaw
      &          ,value
      &          ,vstlim
      &          ,ftmin1,ftmin2
+      real, allocatable ::
+     &           ec(:,:)
+     &          ,s_pp(:),s_qf(:),s_tc(:)
+     &          ,nctime(:,:)
+     &          ,tmpec(:)
       logical    any_set
      &          ,bad_remove
      &          ,bad_interpol
@@ -135,7 +138,7 @@ c variables
       character(len=512):: qcconf,ecconf,fcconf,scconf
       character(len=512):: prefs(8),files(8)
       character(len=512):: ipath,dpath,ppath,opath
-      character(len=1024):: line,outstr
+      character(len=1024):: line,tail,outstr
 c
 c
 c say hello
@@ -288,6 +291,10 @@ c variable names
           timevar(3)=trim(unquote(string))
         else if (trim(token).eq.upcase('sec_var')) then
           timevar(4)=trim(unquote(string))
+c data frequency
+        else if (trim(token).eq.upcase('Par.FREQ')) then
+          line=trim(unquote(string))
+          read(line,*) freq
 c extensions
         else if (trim(token).eq.upcase('RawDir')) then
           ipath=unquote(string)
@@ -297,38 +304,83 @@ c extensions
           write (*,*) 'input path         :',trim(ipath)
         else if (trim(token).eq.upcase('RawFastData')) then
           line=unquote(string)
-          nif=0
-          do while (len_trim(line).gt.0)
-            nif=nif+1
-            if (index(line(:len_trim(line)),' ').gt.0) then
-              i=index(line(:len_trim(line)),' ')-1
-            else
-              i=len_trim(line)
-            endif
-            ifname(nif)=line(1:i)
-            if (i.lt.len_trim(line)) then
-              line=line(i+1:)
-            else
-              line=''
-            endif
+c         two passes 0=count names; 1= read names
+          do ii=0,1
+            if (ii.eq.1) allocate(ifname(nif))
+            tail=line
+            nif=0
+            i=0
+            do while (i.lt.len_trim(tail))
+              if (index(trim(tail),' ').eq.1) then
+                i=i+1
+              else
+                nif=nif+1
+                j=index(trim(tail),' ')
+                if (j.gt.0) then
+                  i=j-1
+                else
+                  i=len_trim(tail)
+                endif
+                if(ii.eq.1) ifname(nif)=tail(1:i)
+                if (i.lt.len_trim(tail)) then
+                  tail=tail(i+1:)
+                else
+                  tail=''
+                endif
+              endif
+            enddo
           enddo
         else if (trim(token).eq.upcase('RawFastFormat')) then
           fcconf=unquote(string)
         else if (trim(token).eq.upcase('RawSlowData')) then
           line=unquote(string)
-          nis=0
-          do while (len_trim(line).gt.0)
-            nis=nis+1
-            if (index(line(:len_trim(line)),' ').gt.0) then
-              i=index(line(:len_trim(line)),' ')-1
+c         two passes 0=count names; 1= read names
+          do ii=0,1
+            if (ii.eq.1) allocate(isname(nis))
+            tail=line
+            nis=0
+            i=0
+            do while (i.lt.len_trim(tail))
+              if (index(trim(tail),' ').eq.1) then
+                i=i+1
+              else
+                nis=nis+1
+                j=index(trim(tail),' ')
+                if (j.gt.0) then
+                  i=j-1
+                else
+                  i=len_trim(tail)
+                endif
+                if(ii.eq.1) isname(nis)=tail(1:i)
+                if (i.lt.len_trim(tail)) then
+                  tail=tail(i+1:)
+                else
+                  tail=''
+                endif
+              endif
+            enddo
+          enddo
+c         read file names
+          allocate(isname(nis))
+          tail=line
+          i=0
+          do while (i.lt.len_trim(tail))
+            if (index(trim(tail),' ').eq.1) then
+              i=i+1
             else
-              i=len_trim(line)
-            endif
-            ifname(nis)=line(1:i)
-            if (i.lt.len_trim(line)) then
-              line=line(i+1:)
-            else
-              line=''
+              nis=nis+1
+              j=index(trim(tail),' ')
+              if (j.gt.0) then
+                i=j-1
+              else
+                i=len_trim(tail)
+              endif
+              isname(nis)=tail(1:i)
+              if (i.lt.len_trim(tail)) then
+                tail=tail(i+1:)
+              else
+                tail=''
+              endif
             endif
           enddo
         else if (trim(token).eq.upcase('RawSlowFormat')) then
@@ -487,7 +539,7 @@ c read arguments
          endif
         enddo
 c
-c allocate arrays and read filenames
+c allocate file-related arrays and read filenames
         allocate(ifname(1:nif))
         allocate(isname(1:nis))
         ifil=0
@@ -515,6 +567,20 @@ c allocate arrays and read filenames
         write (*,*) 'fast-data file in command line:',nif
         write (*,*) 'slow-data file in command line:',nis
       endif
+c
+c allocate fast-data arrays
+c
+      mxrec=int(real(avi)*freq)
+      allocate(clock(mxrec))
+      allocate(csat(mxrec))
+      allocate(irga(mxrec))
+      allocate(irec(mxrec))
+      allocate(ectime(mxrec))
+      allocate(ec(nval,mxrec))
+      allocate(nctime(4,mxrec))
+      allocate(tmpec(mxrec))
+      write (*,*) 'data per averaging interval ',mxrec
+
 c
 c convert time strings and ajust to even interval boundaries
 c
@@ -761,6 +827,16 @@ c
       ninv=int((timf-timi)/(1000_8*int8(avi)))
       if(verb>0)write (*,*) 'intervals to process: ',ninv
 c
+c     allocate slow-data arrays
+c
+      allocate (s_pp(1:ninv))
+      allocate (s_qf(1:ninv))
+      allocate (s_tc(1:ninv))
+c
+c     allocate estimated-size array for output-file names
+c
+      allocate (ofname(1+(ninv*avi)/86400))
+c
 c     process slow data
 c
       print *,'processing slow data'
@@ -992,7 +1068,7 @@ c replace slow values by fast values if missing
 c
 c          do quality control --------------------------------
 c
-           call processing()
+           call processing(mxrec)
 c
 c          ---------------------------------------------------
 c
@@ -1254,6 +1330,11 @@ c process new data line
 c
         if (iostat.eq.0.and.
      &      time.gt.invtime(1).and.time.le.invtime(2)) then
+c         check allocated memory
+          if (nbuf+1.ge.sizeof(ectime)) then
+            write(*,*) 'ERROR: more data than expected ! ',datstr
+            stop
+          endif
 c         break up line and use data
           line=trim(line)//','
           j=1
@@ -1300,8 +1381,9 @@ c put values into arrays
 c----------------------------------------------------------------------
       contains
 c----------------------------------------------------------------------
-      subroutine processing ()
+      subroutine processing (mxrec)
       implicit none
+      integer, intent(in) :: mxrec
       integer v,jj,inan,irm,irat
       real :: qec(mxrec),hdi(mxrec),ratio,meanratio,linrat
       real :: ppm(mxrec)
