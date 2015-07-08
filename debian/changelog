@@ -1,6 +1,6 @@
-ec-frame (0.3.5.158) trusty; urgency=low
+ec-frame (0.3.6.162) trusty; urgency=low
 
-  * fixed: entire data was skipped by ec_pre if period longer than about 10 days
+  * changed: number of input files and output intervals in ec_pre is now unlimited
 
  -- Clemens Drüe <druee@uni-trier.de>  Thu, 19 Feb 2015 02:28:00 +0100
 
