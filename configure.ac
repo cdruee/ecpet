@@ -24,11 +24,16 @@ AC_F77_WRAPPERS
 AC_FC_WRAPPERS
 AC_F77_FUNC
 AC_FC_FUNC
-## olny works > 2.69
+## olny works autoconf > 2.69
 #AC_F77_PP_SRCEXT(f)
 #AC_FC_PP_SRCEXT(f90)
-FFLAGS="$FFLAGS -cpp -Wall -fbounds-check"
+##
+#
+#FCFLAGS="$FCFLAGS -cpp -Wall -Wno-error=maybe-uninitialized -fbounds-check -fcheck=all"
+#FCFLAGS="$FCFLAGS -cpp -Wall -fbounds-check -fcheck=all"
 FCFLAGS="$FCFLAGS -cpp -Wall -fbounds-check"
+FFLAGS="$FFLAGS -cpp -Wall -fbounds-check"
+#
 AC_PROG_RANLIB
 FLIBS="$FLIBS -static"
 FCLIBS="$FCLIBS -static"
