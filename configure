@@ -5878,11 +5878,16 @@ ac_compile='$FC -c $FCFLAGS $ac_fcflags_srcext conftest.$ac_ext >&5'
 ac_link='$FC -o conftest$ac_exeext $FCFLAGS $LDFLAGS $ac_fcflags_srcext conftest.$ac_ext $LIBS >&5'
 ac_compiler_gnu=$ac_cv_fc_compiler_gnu
 
-## olny works > 2.69
+## olny works autoconf > 2.69
 #AC_F77_PP_SRCEXT(f)
 #AC_FC_PP_SRCEXT(f90)
-FFLAGS="$FFLAGS -cpp -Wall -fbounds-check"
+##
+#
+#FCFLAGS="$FCFLAGS -cpp -Wall -Wno-error=maybe-uninitialized -fbounds-check -fcheck=all"
+#FCFLAGS="$FCFLAGS -cpp -Wall -fbounds-check -fcheck=all"
 FCFLAGS="$FCFLAGS -cpp -Wall -fbounds-check"
+FFLAGS="$FFLAGS -cpp -Wall -fbounds-check"
+#
 if test -n "$ac_tool_prefix"; then
   # Extract the first word of "${ac_tool_prefix}ranlib", so it can be a program name with args.
 set dummy ${ac_tool_prefix}ranlib; ac_word=$2
