@@ -45,6 +45,7 @@ INTEGER  :: i,j,n,ii,ic,ptr,iv,it ,dimid  &
     ,spfill ,spco  &
     ,STATUS ,varid(12)  &
     ,widampres,widdropout,wid
+INTEGER :: cfgfid
 INTEGER, allocatable :: ifidx(:)  &
     ,isidx(:) ,csat(:),irga(:)  &
     ,irec(:)
@@ -85,7 +86,7 @@ CHARACTER (LEN=512),allocatable:: ofname(:),ofcopy(:)
 CHARACTER (LEN=512):: oftmp,ofini,flgname,intname
 CHARACTER (LEN=512):: string
 CHARACTER (LEN=512):: sonname,coupname,hygname,co2name
-CHARACTER (LEN=512):: qcconf,ecconf,fcconf,scconf
+CHARACTER (LEN=512):: qcconf,ecconf,fcconf,scconf,mainconf
 CHARACTER (LEN=512):: prefs(8),files(8)
 CHARACTER (LEN=512):: ipath,dpath,ppath,opath
 CHARACTER (LEN=1024):: line,tail,outstr
@@ -103,24 +104,35 @@ IF (narg == 0) THEN
   CALL usage()
 ELSE
   ! read command line options
-  DO iarg=1,narg
+  iarg=1
+  mainconf=''
+  DO WHILE (i .LE. narg)
     CALL getarg(iarg,line)
     ! is agrument a switch?
     IF (line(1:1) == '-') THEN
       ! set verbosity
       IF (INDEX(line,'v') .GT. 0) THEN
-        CALL getarg(iarg+1,cverb)
+        iarg=iarg+1
+        CALL getarg(iarg,cverb)
         READ(cverb,*,IOSTAT=IOSTAT) verb
       END IF
       ! get help
       IF (INDEX(line,'h') .GT. 0) THEN
         CALL usage
       END IF
+    ELSE
+      IF (mainconf == '') THEN
+        CALL getarg(iarg,mainconf)
+      ELSE
+        WRITE(*,*) 'ERROR: multiple configuration files given'
+        STOP
+      ENDIF
     END IF
+    iarg=iarg+1
   END DO
 END IF
 !     look at the clock
-IF(verb>0) PRINT *,'started at ',ctime(INT(time8()))
+IF(verb>0) WRITE (*,*) 'started at ',ctime(INT(time8()))
 
 ! default settings
 
@@ -165,10 +177,21 @@ xyaw=0.
 nif=0
 nis=0
 
-! read stdin (ec-pack main config file syntax)
-
+! read ec-pack main config file
 WRITE (*,*) 'read main configuration'
+IF (mainconf == '-') THEN
+  ! File name "-" means read stdin
+  cfgfid=5
+ELSE
+  ! open File
+  CALL get_lun(cfgfid)
+  OPEN (cfgfid,file=trim(mainconf),status='old')
+ENDIF
 CALL conf2buf(cfgfid) ! => nconf,conftok,confval
+IF (cfgfid.NE.5) THEN
+  ! close File
+  CLOSE (cfgfid)
+ENDIF
 WRITE (*,*) '... done'
 
 DO iconf = 1,nconf
@@ -526,12 +549,12 @@ WRITE (*,*) 'data per averaging interval ',mxrec
 
 ! convert time strings and ajust to even interval boundaries
 
-IF(verb>2)PRINT *,dati
+IF(verb>2)WRITE (*,*) dati
 timi=str2time(dati)
 IF (MOD(timi,avi*1000) > 0) THEN
   timi=timi-MOD(timi,avi*1000)+avi*1000
 END IF
-IF(verb>2)PRINT *,datf
+IF(verb>2)WRITE (*,*) datf
 timf=str2time(datf)
 timf=timf-MOD(timf,avi*1000)
 IF (timi == timf) THEN
@@ -712,7 +735,7 @@ DO ifil=1,nis
   isidx(ifil)=minloc(istime(1:nis,1),1,srt(1:nis))
   srt(isidx(ifil))=.false.
 END DO
-!       print *,isidx(1:nis)
+!       WRITE (*,*) isidx(1:nis)
 DO ifil=1,nis-1
   IF (istime(isidx(ifil),2) > istime(isidx(ifil+1),1)) THEN
     WRITE (0,*) 'ERROR: files ovelap:',  &
@@ -732,7 +755,7 @@ DO ifil=1,nif
   ifidx(ifil)=minloc(iftime(1:nif,1),1,srt(1:nif))
   srt(ifidx(ifil))=.false.
 END DO
-IF (verb>4)PRINT *,'ifidx:',ifidx(1:nif)
+IF (verb>4)WRITE (*,*) 'ifidx:',ifidx(1:nif)
 DO ifil=1,nif-1
   IF (iftime(ifidx(ifil),2) > iftime(ifidx(ifil+1),1)) THEN
     WRITE (0,*) 'ERROR: files ovelap:',  &
@@ -751,9 +774,9 @@ IF (dati == datf) THEN
   dati=timestr(timi)
   timf=iftime(ifidx(nif),2)
   datf=timestr(timf)
-  PRINT *,'auto-detected time range to process:' ,dati,' to ',datf
+  WRITE (*,*) 'auto-detected time range to process:' ,dati,' to ',datf
 ELSE
-  PRINT *,'auto-detection of time range declined'
+  WRITE (*,*) 'auto-detection of time range declined'
   IF(verb>1) WRITE(*,*) 'time range to process:' ,dati,' to ',datf
 
 END IF
@@ -774,7 +797,7 @@ allocate (ofname(1+(ninv*avi)/86400))
 
 !     process slow data
 
-PRINT *,'processing slow data'
+WRITE (*,*) 'processing slow data'
 !     initialize
 ilin=0 ! line pointer
 ifil=1 ! file pointer
@@ -792,7 +815,7 @@ DO WHILE (ifil <= nis.AND.intv <= ninv)
     INQUIRE(insfid,OPENED=openfile)
     IF (openfile) CLOSE(insfid)
     OPEN(insfid,FILE=isname(isidx(ifil)),STATUS='old' ,IOSTAT=IOSTAT)
-    PRINT *,'opened ',ifil,trim(FILE(isname(isidx(ifil))))
+    WRITE (*,*) 'opened ',ifil,trim(FILE(isname(isidx(ifil))))
     ofidx=ifil
     ilin=0 ! line number
   END IF
@@ -819,7 +842,7 @@ DO WHILE (ifil <= nis.AND.intv <= ninv)
       rh=rh/REAL(nrh)
     ELSE
       IF (col_s(srh) > 0) THEN
-        PRINT *,timestr(invtime(2)),' no data (RelHum_col)'
+        WRITE (*,*) timestr(invtime(2)),' no data (RelHum_col)'
       END IF
       rh=nan
     END IF
@@ -827,7 +850,7 @@ DO WHILE (ifil <= nis.AND.intv <= ninv)
       tc=tc/REAL(ntc)
     ELSE
       IF (col_s(stc) > 0) THEN
-        PRINT *,timestr(invtime(2)),' no data (Tref_col)'
+        WRITE (*,*) timestr(invtime(2)),' no data (Tref_col)'
       END IF
       tc=nan
     END IF
@@ -835,7 +858,7 @@ DO WHILE (ifil <= nis.AND.intv <= ninv)
       pp=pp/REAL(npp)
     ELSE
       IF (col_s(spp) > 0) THEN
-        PRINT *,timestr(invtime(2)),' no data (Pref_col)'
+        WRITE (*,*) timestr(invtime(2)),' no data (Pref_col)'
       END IF
       pp=nan
     END IF
@@ -877,7 +900,7 @@ DO WHILE (ifil <= nis.AND.intv <= ninv)
         iotmp=0
         READ (line(1:i2),*,IOSTAT=iotmp) value
         IF (iotmp /= 0) THEN
-          PRINT *,datstr,': omitted unknown non-numric value' ,line(1:i2)
+          WRITE (*,*) datstr,': omitted unknown non-numric value' ,line(1:i2)
         ELSE
           IF (j == col_s(srh)) THEN
             IF (value >= limrrfl.AND.value <= limrrfh) THEN
@@ -885,7 +908,7 @@ DO WHILE (ifil <= nis.AND.intv <= ninv)
               nrh=nrh+1
             ELSE
               IF (lwrh) THEN
-                PRINT *,datstr,' ref out of range: relhum ',value
+                WRITE (*,*) datstr,' ref out of range: relhum ',value
                 lwrh=.false.
               END IF
             END IF
@@ -896,7 +919,7 @@ DO WHILE (ifil <= nis.AND.intv <= ninv)
               ntc=ntc+1
             ELSE
               IF (lwtc) THEN
-                PRINT *,datstr,' ref out of range: temp. ',value
+                WRITE (*,*) datstr,' ref out of range: temp. ',value
                 lwtc=.false.
               END IF
             END IF
@@ -907,7 +930,7 @@ DO WHILE (ifil <= nis.AND.intv <= ninv)
               npp=npp+1
             ELSE
               IF (lwpp) THEN
-                PRINT *,datstr,' ref out of range: press ',value
+                WRITE (*,*) datstr,' ref out of range: press ',value
                 lwpp=.false.
               END IF
             END IF
@@ -925,7 +948,7 @@ IF (openfile) CLOSE(insfid)
 
 !     process fast data
 
-PRINT *,'processing fast data'
+WRITE (*,*) 'processing fast data'
 !     initialize
 qm=0.
 flag=0
@@ -952,7 +975,7 @@ DO WHILE (ifil <= nif.AND.intv <= ninv)
     INQUIRE(inffid,OPENED=openfile)
     IF (openfile) CLOSE(inffid)
     OPEN(inffid,FILE=ifname(ifidx(ifil)),STATUS='old')
-    PRINT *,'opened ',ifil,trim(FILE(ifname(ifidx(ifil))))
+    WRITE (*,*) 'opened ',ifil,trim(FILE(ifname(ifidx(ifil))))
     ofidx=ifil
     ilin=0 ! line number
   END IF
@@ -974,7 +997,7 @@ DO WHILE (ifil <= nif.AND.intv <= ninv)
   IF ((IOSTAT == 0.AND.time > invtime(2)).OR.ifil > nif) THEN
 !         next interval reached or end of last file
     IF (nbuf > 0) THEN
-      PRINT *,'=====> ',timestr(invtime(2)),nbuf,' datapoints'
+      WRITE (*,*) '=====> ',timestr(invtime(2)),nbuf,' datapoints'
 ! replace slow values by fast values if missing
       IF (isnan(s_pp(intv)).OR.col_s(spp) < 0) THEN
         pp=0.
@@ -1011,10 +1034,10 @@ DO WHILE (ifil <= nif.AND.intv <= ninv)
             IF (isnan(ec(icol,j))) ec(icol,j)=outnan
           END DO
         END DO
-        PRINT *,'nan replaced by ',outnan
+        WRITE (*,*) 'nan replaced by ',outnan
       END IF
 !          look at the clock
-      PRINT *,'done processing'
+      WRITE (*,*) 'done processing'
 ! write despiked data
 ! determine if a new day requires a new output file
       WRITE (oftmp,'(a,''_'',I4,''_'',I2.2,''_''I2.2,'//  &
@@ -1203,13 +1226,13 @@ DO WHILE (ifil <= nif.AND.intv <= ninv)
           invarr(4,2),invarr(5,2), ((flag(iv,it),iv=1,nval),it=1,ntst),  &
           ((qm(iv,it),iv=1,nval),it=1,nqm)
 !           look at the clock
-      PRINT *,'data written'
+      WRITE (*,*) 'data written'
       qm=0.
       flag=0
     ELSE
-      PRINT *,timestr(invtime(2)),' no data'
+      WRITE (*,*) timestr(invtime(2)),' no data'
     END IF
-    PRINT *,datstr,' done. current time:',ctime(INT(time8()))
+    WRITE (*,*) datstr,' done. current time:',ctime(INT(time8()))
     CALL flush(6)
 !         reset fields
     intv=intv+1 ! interval pointer
@@ -1252,7 +1275,7 @@ DO WHILE (ifil <= nif.AND.intv <= ninv)
         iotmp=0
         READ (line(1:i2),*,IOSTAT=iotmp) value
         IF (iotmp /= 0) THEN
-          PRINT *,'unknown non-number (set to nan): ',line(1:i2)
+          WRITE (*,*) 'unknown non-number (set to nan): ',line(1:i2)
           value=nan
         END IF
       END IF
@@ -1272,7 +1295,7 @@ CLOSE(inffid)
 CLOSE(flgfid)
 CLOSE(intfid)
 CLOSE(flgfid)
-PRINT *,'finished finally at ',ctime(INT(time8()))
+WRITE (*,*) 'finished finally at ',ctime(INT(time8()))
 !----------------------------------------------------------------------
 contains
 !----------------------------------------------------------------------
@@ -1286,7 +1309,7 @@ REAL  :: ppm(mxrec)
 REAL  :: rho,t_pp
 LOGICAL  :: isna(mxrec)
 LOGICAL  :: ch(nval,mxrec)
-!       print *,'processing'
+!       WRITE (*,*) 'processing'
 ch=.false.
 ! conversions
 DO n=1,nbuf
@@ -1363,7 +1386,7 @@ DO n=1,nbuf
     END IF
     IF (isnan(ec(h2o,n)).OR.isnan(ec(co2,n)) .OR.(notnan(ratio)  &
           .AND.(ratio < 0.75.OR.ratio > 1.5))) THEN
-!            print *,rho,s_qf(k),q,pres(n),s_pp(k)
+!            WRITE (*,*) rho,s_qf(k),q,pres(n),s_pp(k)
       irga(n)=0
       ii=ii+1
     ELSE
@@ -1378,7 +1401,7 @@ IF (flag_irga_est) THEN
     meanratio=0.
   END IF
   IF (ii > 0) THEN
-    PRINT *,'mean q ratio ',meanratio,'   ',ii,' irga flagged'
+    WRITE (*,*) 'mean q ratio ',meanratio,'   ',ii,' irga flagged'
   END IF
 END IF
 
@@ -1466,7 +1489,7 @@ DO j=1,nbuf
 END DO
 qm(ux:uz,qmnan)=REAL(ii)/REAL(nbuf)
 qm(ts,qmnan)   =REAL(ii)/REAL(nbuf)
-IF (inan > 0) PRINT *,'NAN values CSAT :',inan,' removed:',irm
+IF (inan > 0) WRITE (*,*) 'NAN values CSAT :',inan,' removed:',irm
 !     LICOR
 inan=0;irm=0
 isna=.false.
@@ -1486,7 +1509,7 @@ DO j=1,nbuf
       ec(co2,j)=nan
       ch(co2,j)=.true.
     END IF
-!           print *,ii,j
+!           WRITE (*,*) ii,j
 !       if gap ends
   ELSE IF (ii > 0) THEN
 !         if gap is not too long: interpolate
@@ -1539,7 +1562,7 @@ DO j=1,nbuf
 END DO
 qm(h2o,qmnan)=REAL(ii)/REAL(nbuf)
 qm(co2,qmnan)=REAL(ii)/REAL(nbuf)
-IF (inan > 0) PRINT *,'NAN values LiCor:',inan,' removed:',irm
+IF (inan > 0) WRITE (*,*) 'NAN values LiCor:',inan,' removed:',irm
 
 !     Quality checks:
 !     letter mark tests after Vickers & Mahrt
@@ -1556,7 +1579,6 @@ ELSE
 END IF
 !     a. Spikes
 IF (.NOT.disable(spk)) THEN
-!         wid=(L1)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
   wid=INT(REAL(l1)/dt)
   DO v=1,6
     tmpec=ec(v,:)
@@ -1568,7 +1590,6 @@ IF (.NOT.disable(spk)) THEN
       END DO
       ec(v,:)=tmpec
     END IF
-!           if (flag(v,spk).eq.2) print *,'  ',val(v)
   END DO
 ELSE
   flag(:,spk)=0
@@ -1609,14 +1630,12 @@ IF (.NOT.disable(mad)) THEN
   END DO
 ELSE
   flag(:,mad)=0
-!         qm(:,qmspk)=nan
 END IF
 !     b. Amplitude Resolution
 IF (.NOT.disable(res)) THEN
   wid=widampres
   DO v=1,6
     CALL qcampres(ec(v,:),mxrec,nbuf,wid,mxem ,qm(v,qmebi),flag(v,res))
-!           if (flag(v,res).eq.2) print *,'  ',val(v)
   END DO
 ELSE
   flag(:,res)=0
@@ -1628,7 +1647,6 @@ IF (.NOT.disable(drp)) THEN
   DO v=1,6
     CALL qcdropout(ec(v,:),mxrec,nbuf,wid,maxcon1,maxcon2  &
         ,qm(v,qmcon),flag(v,drp))
-!           if (flag(v,drp).eq.2) print *,'  ',val(v)
   END DO
 ELSE
   flag(:,drp)=0
@@ -1639,7 +1657,6 @@ IF (.NOT.disable(mom)) THEN
   DO v=1,6
     CALL qchimom(ec(v,:),mxrec,nbuf,maxskew,minkurt,maxkurt  &
         ,qm(v,qmskw),qm(v,qmkrt),flag(v,mom))
-!           if (flag(v,mom).eq.2) print *,'  ',val(v)
   END DO
 ELSE
   flag(:,mom)=0
@@ -1666,7 +1683,6 @@ ELSE
 END IF
 !     h. Lag correlation
 IF (.NOT.disable(lag)) THEN
-!         wid=(L2)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
   wid=INT(REAL(l2)/dt)
   CALL qclagcor (ec(h2o,:),ec(uz,:),mxrec,nbuf,wid ,qm(1,qmlag),flag(1,lag))
   flag(2:nval,lag)=flag(1,lag)
@@ -1699,11 +1715,9 @@ ELSE
 END IF
 !     f. Discontinuities
 IF (.NOT.disable(dis)) THEN
-!         wid=(L1)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
   wid=INT(REAL(l1)/dt)
   DO v=1,6
     CALL qcdisco(ec(v,:),mxrec,nbuf,wid ,qm(v,qmtrs),qm(v,qmvrn),flag(v,dis))
-!           if (flag(v,dis).eq.2) print *,'  ',val(v)
   END DO
 ELSE
   flag(:,dis)=0
@@ -1747,7 +1761,6 @@ ELSE
 END IF
 !     14. Stationarity of variance
 IF (.NOT.disable(vst)) THEN
-!         wid=(L1)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
   wid=INT(REAL(l1)/dt)
   DO v=1,6
     CALL qcvarstat (ec(v,:),mxrec,nbuf,wid,vstlim ,qm(v,qmvst),flag(v,vst))
@@ -1758,7 +1771,6 @@ ELSE
 END IF
 !     15. turbulent fraction
 IF (.NOT.disable(ftu)) THEN
-!         wid=real(Lf)/((invtime(2)-invtime(1))/(1000.*real(nbuf)))
   wid=INT(REAL(lf)/dt)
   DO v=1,6
     IF (v /= 3) CALL qcfturb (ec(uz,:),ec(v,:),mxrec,nbuf,wid  &
@@ -1775,7 +1787,7 @@ SUBROUTINE handle_err(STATUS)
 IMPLICIT NONE
 INTEGER, intent ( in) :: STATUS
 IF(STATUS /= nf90_noerr) THEN
-  PRINT *, trim(nf90_strerror(STATUS))
+  WRITE (*,*)  trim(nf90_strerror(STATUS))
   STOP 'Stopped'
 END IF
 END SUBROUTINE handle_err
@@ -1788,7 +1800,7 @@ IMPLICIT NONE
 CHARACTER (LEN=*) :: qccfile,path,prefix
 CHARACTER (LEN=1024) :: iline,filename
 CHARACTER (LEN=32) :: token
-INTEGER   :: iotmp,iconf
+INTEGER   :: iotmp,iconf,qccfid
 LOGICAL   :: FILE
 
 
@@ -1874,25 +1886,26 @@ outnan=-9999.
 
 ! then read configuartion file if present
 
-! decide to read separate file of command buffer
+! decide to read separate file or command buffer
 IF (trim(qccfile) /= '-') THEN
   FILE=.true.
 ELSE
   FILE=.false.
 END IF
-!       print *,'#',qccfile,'#',path,'#',prefix,'#',file
+!       WRITE (*,*) '#',qccfile,'#',path,'#',prefix,'#',file
 ! open file if needed
 IF (FILE) THEN
   filename=trim(path)//'/'//trim(qccfile)
+  CALL get_lun(qccfid)
   OPEN (qccfid,FILE=trim(filename),STATUS='old',IOSTAT=IOSTAT)
   IF (IOSTAT == 0) THEN
-    PRINT *,'reading qc configuration from ',trim(qccfile)
+    WRITE (*,*) 'reading qc configuration from ',trim(qccfile)
   ELSE
-    PRINT *,'ERROR: failed to open qc configuration file: ' ,trim(qccfile)
+    WRITE (*,*) 'ERROR: failed to open qc configuration file: ' ,trim(qccfile)
     STOP
   END IF
 ELSE
-  PRINT *,'reading qc configuration from command buffer'
+  WRITE (*,*) 'reading qc configuration from command buffer'
 END IF
 ! loop declarations
 IOSTAT=0
@@ -1915,7 +1928,7 @@ DO WHILE (IOSTAT == 0)
       END DO
 !           cut remaning string at first space
       IF (len_trim(iline) > 0 .AND. INDEX(iline,' ') < len_trim(iline)) THEN
-!             print *,trim(iline)
+!             WRITE (*,*) trim(iline)
         token=iline(1:(INDEX(iline,' ')-1))
         iotmp=0
         READ(iline((INDEX(iline,' ')+1):len_trim(iline)),*  &
@@ -2080,7 +2093,7 @@ DO WHILE (IOSTAT == 0)
   ELSE IF (trim(token) == upcase('outnan')) THEN
     outnan=value
   ELSE
-    PRINT *,'WARNING: unkown config value: ',token
+    WRITE (*,*) 'WARNING: unkown config value: ',token
   END IF
   iconf=iconf+1
   IF (.NOT.FILE.AND.iconf > nconf) THEN
@@ -2090,7 +2103,7 @@ END DO
 IF (FILE) THEN
   CLOSE(qccfid)
 END IF
-PRINT *,'done reading qc configuration values:',iconf-1
+WRITE (*,*) 'done reading qc configuration values:',iconf-1
 END SUBROUTINE
 !----------------------------------------------------------------------
 SUBROUTINE fast_columns (fccfile,path,prefix)
@@ -2106,7 +2119,7 @@ INTEGER  :: vc,ic,iv,il,ii,iu
 col_f=-1
 ! select source: buffer or file
 IF (fccfile == '-') THEN
-  PRINT *,'reading fast data format from command buffer'
+  WRITE (*,*) 'reading fast data format from command buffer'
   DO iconf=1,nconf
     token=upcase(trim(conftok(iconf)))
 ! inore other prefixes
@@ -2147,7 +2160,7 @@ ELSE
   OPEN (fccfid,FILE=filename,STATUS='old',IOSTAT=IOSTAT)
 ! if found use file else use defaults
   IF (IOSTAT == 0) THEN
-    PRINT *,'using fast data format file ',trim(fccfile)
+    WRITE (*,*) 'using fast data format file ',trim(fccfile)
     DO WHILE (IOSTAT == 0)
       READ (fccfid,'(a)',IOSTAT=IOSTAT) iline
 ! ignore empty lines
@@ -2167,14 +2180,14 @@ ELSE
             =iline(INDEX(trim(iline),' =')+1:len_trim(iline))//' '
       END DO
       iline=trim(iline)//' EOL'
-!           print *,trim(iline)
+!           WRITE (*,*) trim(iline)
 ! read data from linea
       ic=INDEX(iline,'col_num=')
       iv=INDEX(iline,'var_name=')
       iu=INDEX(iline,'units=')
       IF (MIN(ic,iv,iu) == 0) cycle
       il=len_trim(iline)
-!           print *,iline(ic+8:ic-1+index(iline(ic:il),' ')),'->'
+!           WRITE (*,*) iline(ic+8:ic-1+index(iline(ic:il),' ')),'->'
 !      &           ,iline(iv+9:iv-1+index(iline(iv:il),' '))
       READ (iline(ic+8:ic-1+INDEX(iline(ic:il),' ')),*)     vc
       READ (iline(iv+9:iv-1+INDEX(iline(iv:il),' ')),'(a)') vn
@@ -2192,30 +2205,19 @@ ELSE
       DO ii=1,9
         IF (trim(vn) == trim(varnamf(ii))) THEN
           col_f(ii)=vc-3  ! for compatibilty with csi2ncdf !!
-!               print *,col_f(ii),' -> ',trim(varnamf(ii))
         END IF
       END DO
     END DO
   ELSE
-!         col_f(ux)=3
-!         col_f(uy)=4
-!         col_f(uz)=5
-!         col_f(co2)=6
-!         col_f(h2o)=7
-!         col_f(ts)=8
-!         col_f(pres)=9
-!         col_f(diag_csat)=10
-!         col_f(diag_irga)=-1
-!         print *,'using fast data column defaults'
-    PRINT *,'ERROR: opening fast data column file',trim(filename)
+    WRITE (*,*) 'ERROR: opening fast data column file',trim(filename)
     STOP
   END IF
 END IF
-PRINT *,'fast column order:'
+WRITE (*,*) 'fast column order:'
 DO ii=1,9
-  PRINT *,col_f(ii),' -> ',trim(varnamf(ii))
+  WRITE (*,*) col_f(ii),' -> ',trim(varnamf(ii))
 END DO
-!       print *,col_f
+!       WRITE (*,*) col_f
 CLOSE(fccfid)
 END SUBROUTINE
 !----------------------------------------------------------------------
@@ -2232,7 +2234,7 @@ INTEGER  :: vc,ic,iv,il,ii,iu
 col_s=-1
 ! select source: buffer or file
 IF (sccfile == '-') THEN
-  PRINT *,'reading slow data format from command buffer'
+  WRITE (*,*) 'reading slow data format from command buffer'
   DO iconf=1,nconf
     token=upcase(trim(conftok(iconf)))
 ! inore other prefixes
@@ -2261,7 +2263,7 @@ ELSE
   OPEN (sccfid,FILE=trim(filename),STATUS='old',IOSTAT=IOSTAT)
 ! if found use file else use defaults
   IF (IOSTAT == 0) THEN
-    PRINT *,'using slow data conf file ',trim(sccfile)
+    WRITE (*,*) 'using slow data conf file ',trim(sccfile)
     DO WHILE (IOSTAT == 0)
       READ (sccfid,'(a)',IOSTAT=IOSTAT) iline
 ! remove double spaces
@@ -2279,15 +2281,13 @@ ELSE
             =iline(INDEX(trim(iline),' =')+1:len_trim(iline))//' '
       END DO
       iline=trim(iline)//' EOL'
-!           print *,trim(iline)
+!           WRITE (*,*) trim(iline)
 ! read data from linea
       ic=INDEX(iline,'col_num=')
       iv=INDEX(iline,'var_name=')
       iu=INDEX(iline,'units=')
       IF (MIN(ic,iv,iu) == 0) cycle
       il=len_trim(iline)
-!           print *,iline(ic+8:ic-1+index(iline(ic:il),' ')),'->'
-!      &           ,iline(iv+9:iv-1+index(iline(iv:il),' '))
       READ (iline(ic+8:ic-1+INDEX(iline(ic:il),' ')),*)     vc
       READ (iline(iv+9:iv-1+INDEX(iline(iv:il),' ')),'(a)') vn
       READ (iline(iu+6:iu-1+INDEX(iline(iu:il),' ')),'(a)') vu
@@ -2304,24 +2304,20 @@ ELSE
       DO ii=1,3
         IF (trim(vn) == trim(varnams(ii))) THEN
           col_s(ii)=vc-3  ! for compatibilty with csi2ncdf !!
-          PRINT *,col_s(ii),' -> ',trim(varnams(ii))
+          WRITE (*,*) col_s(ii),' -> ',trim(varnams(ii))
         END IF
       END DO
     END DO
   ELSE
-!         col_s(stc)=3
-!         col_s(srh)=4
-!         col_s(spp)=6
-!         print *,'using slow data column defaults'
-    PRINT *,'ERROR: opening slow data column file',trim(filename)
+    WRITE (*,*) 'ERROR: opening slow data column file',trim(filename)
     STOP
   END IF
 END IF
-PRINT *,'slow column order:'
+WRITE (*,*) 'slow column order:'
 DO ii=1,3
-  PRINT *,col_s(ii),' -> ',trim(varnams(ii))
+  WRITE (*,*) col_s(ii),' -> ',trim(varnams(ii))
 END DO
-!       print *,col_s
+!       WRITE (*,*) col_s
 CLOSE(sccfid)
 END SUBROUTINE
 !----------------------------------------------------------------------

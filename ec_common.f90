@@ -11,7 +11,7 @@ module ec_common
 CHARACTER (LEN=*), PARAMETER :: version='0.3.6'
 
 ! unit numbers
-INTEGER, PARAMETER :: cfgfid=5
+!INTEGER, PARAMETER :: cfgfid=5
 INTEGER, PARAMETER :: insfid=20
 INTEGER, PARAMETER :: inffid=21
 INTEGER, PARAMETER :: intfid=22
@@ -21,7 +21,7 @@ INTEGER, PARAMETER :: incfid=25
 INTEGER, PARAMETER :: calfid=26
 INTEGER, PARAMETER :: sccfid=27
 INTEGER, PARAMETER :: fccfid=28
-INTEGER, PARAMETER :: qccfid=29
+!INTEGER, PARAMETER :: qccfid=29
 INTEGER, PARAMETER :: toafid=30
 INTEGER, PARAMETER :: polfid=31
 INTEGER, PARAMETER :: ff2fid=32
@@ -101,8 +101,29 @@ REAL, PARAMETER :: cp = 1004.  &
 contains
 !----------------------------------------------------------------------
 
-CHARACTER(LEN=512) FUNCTION FILE(full)
+SUBROUTINE get_lun(lun)
+!----------------------------------------------------------------------
+!  returns a free FORTRAN unit number.
+  IMPLICIT NONE
 
+  INTEGER :: i,io,lun
+  LOGICAL :: isopen
+
+  lun = 0
+  DO i = 10, 99
+    INQUIRE(UNIT=i, OPENED=isopen, IOSTAT=io)
+    IF (io == 0) THEN
+      IF (.NOT. isopen) THEN
+        lun=i
+        EXIT
+      END IF
+    END IF
+  END DO
+END SUBROUTINE get_lun
+!----------------------------------------------------------------------
+
+CHARACTER(LEN=512) FUNCTION FILE(full)
+!----------------------------------------------------------------------
 ! pretty-print filenames without path
 
 CHARACTER (LEN=512) full
