@@ -58,7 +58,7 @@ DO i = 2, n0
   v = y(i) - y0
   IF (u == 0.0 .AND. v == 0.0) GO TO 20
   thetai = ATAN2(v, u)
-  
+
   angle = ABS(thetai - theta)
   IF (ABS(angle - pi) < tol) GO TO 20
   IF (angle > pi) angle = angle - pi2
@@ -75,7 +75,7 @@ sum = sum + angle
 
 !     SUM = 2*PI*M WHERE M IS THE WINDING NUMBER
 
-m = ABS(sum)/pi2 + 0.2
+m = INT(ABS(sum)/pi2 + 0.2)
 IF (m == 0) RETURN
 l = 1
 IF (sum < 0.0) m = -m

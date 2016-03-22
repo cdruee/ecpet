@@ -1,15 +1,17 @@
-      module ec_ecpack
-      implicit none
-      include 'parcnst-2.5.20.inc'
+module ec_ecpack
 
-      INTEGER M, Mok(NNMax), DiagFlag(NMaxDiag)
-      REAL*8  Mean(NNMax), dMean(NNMax),
-     &        Cov(NNMax,NNMax), dCov(NNMax,NNMax),
-     &        Std(NNMax),dStd(NNMax),
-     &        Struct(NNMax,NNMax), dStruct(NNMax,NNMax),
-     &        Phys(NMaxPHys), dPhys(NMaxPhys), R, dR
+! Code converted using TO_F90 by Alan Miller
+! Date: 2016-03-22  Time: 17:18:08
 
-      contains
+USE parcnst
+IMPLICIT NONE
 
-      end module ec_ecpack
+INTEGER :: m, mok(nnmax), diagflag(nmaxdiag)
+REAL*8  mean(nnmax), dmean(nnmax), cov(nnmax,nnmax), dcov(nnmax,nnmax),  &
+    std(nnmax),dstd(nnmax), struct(nnmax,nnmax), dstruct(nnmax,nnmax),  &
+    phys(nmaxphys), dphys(nmaxphys), r, dr
+
+contains
+
+END module ec_ecpack
 
