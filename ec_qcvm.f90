@@ -870,53 +870,69 @@ SUBROUTINE qclimit (u,v,w,t,q,ppm,mxn,n  &
 !          out of range FLAG  : logical
 !----------------------------------------------------------------------
 
-IMPLICIT NONE
-INTEGER :: mxn,n,i
-REAL :: uh,u(mxn),v(mxn),w(mxn),t(mxn),q(mxn),ppm(mxn)
-REAL :: limu,limw,limtl,limth,limql,limqh,limcl,limch
-INTEGER :: flags(6)
-LOGICAL :: fail
+  IMPLICIT NONE
+  INTEGER, INTENT(IN) :: mxn,n
+  REAL, INTENT(IN)    :: u(mxn),v(mxn),w(mxn),t(mxn),q(mxn),ppm(mxn)
+  REAL, INTENT(IN)     :: limu,limw,limtl,limth,limql,limqh,limcl,limch
+  INTEGER, INTENT(OUT) :: flags(6)
+  INTEGER               :: i
+  REAL                 :: uh
+  LOGICAL :: fail
 
-!       print *,'qclimit'
-DO i=1,n
-  IF(notnan(u(i)).AND.notnan(v(i))) THEN
-    uh = SQRT(u(i)*u(i)+v(i)*v(i))
-    IF (uh > limu.AND..NOT.fail) THEN
-      fail = .true.
-      flags(1)=2
-      flags(2)=2
-      PRINT *,'qclimit: uh > ',limu,' m/s :',uh
+  !       print *,'qclimit'
+  flags=0
+  fail=.FALSE.
+  DO i=1,n
+    IF(notnan(u(i)).AND.notnan(v(i))) THEN
+      uh = SQRT(u(i)*u(i)+v(i)*v(i))
+      IF (uh > limu.AND..NOT.fail) THEN
+        fail = .true.
+        flags(1)=2
+        flags(2)=2
+        PRINT *,'qclimit: uh > ',limu,' m/s :',uh
+      END IF
     END IF
-  END IF
-  IF(notnan(w(i))) THEN
-    IF (ABS(w(i)) > limw.AND..NOT.fail) THEN
-      fail = .true.
-      flags(3)=2
-      PRINT *,'qclimit: |w| > ',limw,' m/s :',w(i)
+  END DO
+  fail=.FALSE.
+  DO i=1,n
+    IF(notnan(w(i))) THEN
+      IF (ABS(w(i)) > limw.AND..NOT.fail) THEN
+        fail = .true.
+        flags(3)=2
+        PRINT *,'qclimit: |w| > ',limw,' m/s :',w(i)
+      END IF
     END IF
-  END IF
-  IF(notnan(t(i))) THEN
-    IF ((t(i) > limth).OR.(t(i) < limtl).AND..NOT.fail) THEN
-      fail = .true.
-      flags(4)=2
-      PRINT *,'qclimit: ',limtl,' .. t .. ',limth,' C:',t(i)
+  END DO
+  fail=.FALSE.
+  DO i=1,n
+    IF(notnan(t(i))) THEN
+      IF (((t(i) > limth).OR.(t(i) < limtl)).AND..NOT.fail) THEN
+        fail = .true.
+        flags(4)=2
+        PRINT *,'qclimit: ',limtl,' .. t .. ',limth,' C:',t(i)
+      END IF
     END IF
-  END IF
-  IF(notnan(q(i))) THEN
-    IF ((q(i) > limqh).OR.(q(i) < limql).AND..NOT.fail) THEN
-      fail = .true.
-      flags(5)=2
-      PRINT *,'qclimit: ',limql,' .. q .. ',limqh,' g/kg:',q(i)
+  END DO
+  fail=.FALSE.
+  DO i=1,n
+    IF(notnan(q(i))) THEN
+      IF (((q(i) > limqh).OR.(q(i) < limql)).AND..NOT.fail) THEN
+        fail = .true.
+        flags(5)=2
+        PRINT *,'qclimit: ',limql,' .. q .. ',limqh,' g/kg:',q(i)
+      END IF
     END IF
-  END IF
-  IF(notnan(ppm(i))) THEN
-    IF ((ppm(i) > limch).OR.(ppm(i) < limcl).AND..NOT.fail)THEN
-      fail = .true.
-      flags(6)=2
-      PRINT *,'qclimit: ',limcl,' .. ppm(co2) .. ',limch ,' umol/mol:',ppm(i)
+  END DO
+  fail=.FALSE.
+  DO i=1,n
+    IF(notnan(ppm(i))) THEN
+      IF (((ppm(i) > limch).OR.(ppm(i) < limcl)).AND..NOT.fail)THEN
+        fail = .true.
+        flags(6)=2
+        PRINT *,'qclimit: ',limcl,' .. ppm(co2) .. ',limch ,' umol/mol:',ppm(i)
+      END IF
     END IF
-  END IF
-END DO
+  END DO
 
 END SUBROUTINE
 
