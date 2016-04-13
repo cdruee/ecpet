@@ -45,7 +45,7 @@ INTEGER  :: i,j,n,ii,ic,ptr,iv,it ,dimid  &
     ,spfill ,spco  &
     ,STATUS ,varid(12)  &
     ,widampres,widdropout,wid
-INTEGER :: cfgfid
+INTEGER :: cfgfid,inffid
 INTEGER, allocatable :: ifidx(:)  &
     ,isidx(:) ,csat(:),irga(:)  &
     ,irec(:)
@@ -739,7 +739,10 @@ END IF
 
 WRITE (*,*) 'scanning fast data input files'
 iftime=-1
+!$OMP PARALLEL PRIVATE(inffid,iostat,ilin,j,line,i1,i2,datstr,time)
+!$OMP DO
 DO ifil=1,nif
+  CALL get_lun(inffid)
   OPEN(inffid,FILE=ifname(ifil),STATUS='old',IOSTAT=IOSTAT)
   ilin=1
   j=1
@@ -770,8 +773,9 @@ DO ifil=1,nif
     WRITE (*,*) '  error opening ',trim(ifname(ifil))
   END IF
   CLOSE(inffid)
-  CALL flush(6)
 END DO
+!$OMP END PARALLEL
+CALL flush(6)
 
 !     sort slow data input files
 

@@ -13,7 +13,7 @@ CHARACTER (LEN=*), PARAMETER :: version='0.3.6'
 ! unit numbers
 !INTEGER, PARAMETER :: cfgfid=5
 INTEGER, PARAMETER :: insfid=20
-INTEGER, PARAMETER :: inffid=21
+!INTEGER, PARAMETER :: inffid=21
 INTEGER, PARAMETER :: intfid=22
 INTEGER, PARAMETER :: flgfid=23
 INTEGER, PARAMETER :: flxfid=24

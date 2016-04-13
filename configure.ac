@@ -25,13 +25,12 @@ AC_FC_WRAPPERS
 AC_FC_FUNC
 AC_FC_CHECK_BOUNDS
 AC_FC_MODULE_FLAG
-FCFLAGS="$FCFLAGS -Wall -fbounds-check $FC_MODINC/usr/include"
-FLIBS="$FLIBS -static"
+AC_OPENMP
+FCFLAGS="$FCFLAGS $OPENMP_FCFLAGS -Wall -fbounds-check $FC_MODINC/usr/include"
+FCLIBS="$FCLIBS -static"
 #
 echo "=========== test prerequisites ==============="
 AC_PROG_RANLIB
-FLIBS="$FLIBS -static"
-FCLIBS="$FCLIBS -static"
 PKG_CHECK_MODULES([libnetcdf], [netcdf])
 libnetcdf_LIBS="$libnetcdf_LIBS -lnetcdff"
 
