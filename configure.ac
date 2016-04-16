@@ -26,7 +26,8 @@ AC_FC_FUNC
 AC_FC_CHECK_BOUNDS
 AC_FC_MODULE_FLAG
 AC_OPENMP
-FCFLAGS="$FCFLAGS $OPENMP_FCFLAGS -Wall -fbounds-check $FC_MODINC/usr/include"
+FCFLAGS="$FCFLAGS $OPENMP_FCFLAGS"
+FCFLAGS="$FCFLAGS -Wall -fbounds-check $FC_MODINC/usr/include"
 FCLIBS="$FCLIBS -static"
 #
 echo "=========== test prerequisites ==============="

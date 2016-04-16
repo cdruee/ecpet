@@ -5123,7 +5123,8 @@ $as_echo "$ac_cv_prog_fc_openmp" >&6; }
   fi
 
 
-FCFLAGS="$FCFLAGS $OPENMP_FCFLAGS -Wall -fbounds-check $FC_MODINC/usr/include"
+FCFLAGS="$FCFLAGS $OPENMP_FCFLAGS"
+FCFLAGS="$FCFLAGS -Wall -fbounds-check $FC_MODINC/usr/include"
 FCLIBS="$FCLIBS -static"
 #
 echo "=========== test prerequisites ==============="
