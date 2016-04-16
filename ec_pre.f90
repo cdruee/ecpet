@@ -13,10 +13,13 @@ use ec_datetime
 use ec_qcvm
 use ec_qcext
 use netcdf
+use omp_lib
 
 IMPLICIT NONE
 
-INTEGER  :: verb=1
+INTEGER             :: verb=1
+
+INTEGER, PARAMETER :: nthreads=0
 
 ! general array sizes (with default)
 INTEGER  :: mxrec=720000
@@ -25,8 +28,8 @@ INTEGER  :: mxrec=720000
 DOUBLE PRECISION, allocatable :: clock(:)
 INTEGER*8 :: timi,timf,time ,invtime(2)
 INTEGER*8,allocatable :: iftime(:,:)  &
-    ,istime(:,:) ,ectime(:)
-INTEGER  :: i,j,n,ii,ic,ptr,iv,it ,dimid  &
+    ,istime(:,:) ,ectime(:), ofidx(:)
+INTEGER  :: i,j,n,ii,ptr,iv,it ,dimid  &
     ,despike ,fwsub  &
     ,iarg ,ilin  &
     ,ifil ,isil  &
@@ -41,11 +44,12 @@ INTEGER  :: i,j,n,ii,ic,ptr,iv,it ,dimid  &
     ,mader ,narg  &
     ,ncid ,tmparr(7)  &
     ,nif,nis,nof ,ninv  &
-    ,ofidx ,nodat  &
+    ,nodat  &
     ,spfill ,spco  &
     ,STATUS ,varid(12)  &
     ,widampres,widdropout,wid
-INTEGER :: cfgfid,inffid
+INTEGER :: v,jj,inan,irm,irat
+INTEGER :: cfgfid,flgfid,inffid,intfid,toafid
 INTEGER, allocatable :: ifidx(:)  &
     ,isidx(:) ,csat(:),irga(:)  &
     ,irec(:)
@@ -63,19 +67,22 @@ REAL  ::    agc,agclimit ,bettol,betdet  &
     ,qm(nval,nqm) ,spth,spin,spcr  &
     ,surv ,uyaw,xyaw  &
     ,value ,vstlim  &
-    ,ftmin1,ftmin2
+    ,ftmin1,ftmin2 &
+    ,ratio,meanratio,linrat
+REAL  :: rho,t_pp
 REAL, allocatable :: ec(:,:)  &
     ,s_pp(:),s_qf(:),s_tc(:) ,nctime(:,:)  &
     ,tmpec(:)
+REAL, allocatable :: qec(:),hdi(:),ppm(:)
 LOGICAL :: any_set ,bad_remove  &
     ,bad_interpol ,flag_camp_ex  &
     ,flag_camp_none ,disable(ntst)  &
     ,isif ,isis  &
     ,lwrh,lwtc,lwpp ,ncout  &
     ,flag_irga_est ,flag_irga_none  &
-    ,toaout ,openfile  &
-    ,ofnew
+    ,toaout ,openfile
 LOGICAL, allocatable :: srt(:)
+LOGICAL, allocatable :: isna(:),ch(:,:)
 CHARACTER (LEN=22):: cverb,dati,datf,datstr
 CHARACTER (LEN=32):: varnamf(9),varnams(3),token,timevar(4)
 CHARACTER (LEN=32):: varunit(9),timeunit(4)
@@ -84,7 +91,7 @@ CHARACTER (LEN=512),allocatable:: ifname(:)
 CHARACTER (LEN=512),allocatable:: isname(:)
 CHARACTER (LEN=512),allocatable:: ofname(:),ofcopy(:)
 CHARACTER (LEN=512):: oftmp,ofini,flgname,intname
-CHARACTER (LEN=512):: string
+CHARACTER (LEN=512):: string,cfield
 CHARACTER (LEN=512):: sonname,coupname,hygname,co2name
 CHARACTER (LEN=512):: qcconf,ecconf,fcconf,scconf,mainconf
 CHARACTER (LEN=512):: prefs(8),files(8)
@@ -582,6 +589,13 @@ allocate(ectime(mxrec))
 allocate(ec(nval,mxrec))
 allocate(nctime(4,mxrec))
 allocate(tmpec(mxrec))
+
+allocate(qec(mxrec))
+allocate(hdi(mxrec))
+allocate(ppm(mxrec))
+allocate(isna(mxrec))
+allocate(ch(nval,mxrec))
+
 WRITE (*,*) 'data per averaging interval ',mxrec
 
 
@@ -744,35 +758,39 @@ iftime=-1
 DO ifil=1,nif
   CALL get_lun(inffid)
   OPEN(inffid,FILE=ifname(ifil),STATUS='old',IOSTAT=IOSTAT)
-  ilin=1
-  j=1
-  READ (inffid,'(x,a4)',IOSTAT=IOSTAT) line
-  IF (IOSTAT == 0.AND.line == 'TOA5') THEN
-    WRITE (*,*) '  found file ',trim(FILE(ifname(ifil)))
-    DO WHILE (IOSTAT == 0)
-      READ (inffid,'(a)',IOSTAT=IOSTAT) line
-      IF (IOSTAT == 0) THEN
-        ilin=ilin+1
-        i1=INDEX(line,'"')+1
-        i2=INDEX(line(i1:),'"')
-        IF (ilin > 4.AND.i2-i1 >= 4) THEN
-          datstr=line(i1:i2)
-          time=str2time(datstr)
-          IF (j == 1) THEN
-            iftime(ifil,1)=time
-            j=2
-          ELSE
-            iftime(ifil,2)=time
+  IF (iostat .EQ. 0) THEN
+    ilin=1
+    j=1
+    READ (inffid,'(x,a4)',IOSTAT=IOSTAT) line
+    IF (IOSTAT == 0.AND.line == 'TOA5') THEN
+      WRITE (*,*) '  found file ',trim(FILE(ifname(ifil)))
+      DO WHILE (IOSTAT == 0)
+        READ (inffid,'(a)',IOSTAT=IOSTAT) line
+        IF (IOSTAT == 0) THEN
+          ilin=ilin+1
+          i1=INDEX(line,'"')+1
+          i2=INDEX(line(i1:),'"')
+          IF (ilin > 4.AND.i2-i1 >= 4) THEN
+            datstr=line(i1:i2)
+            time=str2time(datstr)
+            IF (j == 1) THEN
+              iftime(ifil,1)=time
+              j=2
+            ELSE
+              iftime(ifil,2)=time
+            END IF
           END IF
         END IF
-      END IF
-    END DO
-    WRITE (*,*) '  ranges from ',timestr(iftime(ifil,1)),  &
-        ' to ',timestr(iftime(ifil,2))
+      END DO
+      WRITE (*,*) '  ranges from ',timestr(iftime(ifil,1)),  &
+          ' to ',timestr(iftime(ifil,2))
+    ELSE
+      WRITE (*,*) '  error reading ',trim(ifname(ifil))
+    END IF
+    CLOSE(inffid)
   ELSE
     WRITE (*,*) '  error opening ',trim(ifname(ifil))
   END IF
-  CLOSE(inffid)
 END DO
 !$OMP END PARALLEL
 CALL flush(6)
@@ -844,11 +862,107 @@ s_pp=nan
 s_qf=nan
 s_tc=nan
 
-!     allocate estimated-size array for output-file names
+!
+!     output files
+!
+IF(verb>2)WRITE (*,*) 'prepare output files'
 
+!     allocate estimated-size array for output-file names
+allocate (ofidx(1:ninv))
 allocate (ofname(1+(ninv*avi)/86400))
 
+
+! loop intervals
+nof=0
+DO intv = 1,ninv
+  ! determine if interval requires a new output file:
+  ! construct create name
+  WRITE (oftmp,'(a,''_'',I4,''_'',I2.2,''_''I2.2,'//  &
+      '''_0000'')') trim(ofini),(invarr(j,1),j=1,3)
+  ! search name in list of output files
+  iof=0
+  IF (nof > 0) THEN
+    DO j=1,nof
+      IF (INDEX(ofname(j),trim(oftmp)) > 0) iof=j
+    END DO
+  END IF
+  IF (iof .EQ. 0) THEN
+    ! new name -> append
+    nof=nof+1
+    iof=nof
+    ! extend array if needed
+    IF (nof > sizeof(ofname)) THEN
+      allocate(ofcopy(nof))
+      ofcopy(1:sizeof(ofname))=ofname
+      deallocate(ofname)
+      allocate(ofname(nof))
+      ofname=ofcopy
+      deallocate(ofcopy)
+    END IF
+    ! create new output file
+    ofname(nof)=trim(dpath)//'/'//trim(oftmp)
+    ! NetCDF output for despiked data
+    IF (ncout) THEN
+      nodat=1
+!             ! create netCDF dataset: enter define mode
+      STATUS=nf90_create(trim(ofname(iof))//'.nc' ,nf90_clobber,ncid)
+      IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
+!             ! define dimensions: from name and length
+      STATUS=nf90_def_dim(ncid,'clock', nf90_unlimited, dimid)
+      IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
+!             ! define variables: from name, type, dims
+!             ! assign attribute values
+      DO icol=1,4
+        STATUS=nf90_def_var(ncid,timevar(icol),nf90_float  &
+            ,dimid,varid(icol))
+        IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
+        STATUS=nf90_put_att(ncid, varid(icol) ,'units',timeunit(icol))
+        IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
+      END DO
+      DO icol=1,6
+        STATUS=nf90_def_var(ncid,varnamf(icol),nf90_float  &
+            ,dimid,varid(icol+4))
+        IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
+        STATUS=nf90_put_att(ncid, varid(icol+4) ,'units',varunit(icol))
+        IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
+      END DO
+      IF (col_f(diag_csat) > 0) THEN
+        STATUS=nf90_def_var(ncid,varnamf(diag_csat),nf90_float  &
+            ,dimid,varid(11))
+        IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
+      END IF
+      IF (col_f(diag_irga) > 0) THEN
+        STATUS=nf90_def_var(ncid,varnamf(diag_irga),nf90_float  &
+            ,dimid,varid(12))
+        IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
+      END IF
+      STATUS=nf90_def_var(ncid,'clock',nf90_double ,dimid,clid)
+      IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
+!             ! end definitions: leave define mode
+      STATUS=nf90_enddef(ncid)
+      IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
+    END IF ! (ncout)
+    IF (toaout) THEN
+      ! TOA5 output for despiked data
+      CALL get_lun(toafid)
+      OPEN(toafid,FILE=trim(ofname(iof))//'.toa5' ,STATUS='replace')
+      WRITE (toafid,'(a)') '"TOA5",,,,,,,'
+      WRITE (toafid,'(a)') '"TIMESTAMP","RECORD","Ux","Uy","Uz"'//  &
+          ',"co2","h2o","Ts","press"'// ',"diag_csat","diag_irga"'
+      WRITE (toafid,'(a)') '"TS","RN","m/s","m/s","m/s"'//  &
+          ',"mg/m^3","g/m^3","C","kPa"'// ',"unitless","unitless"'
+      WRITE (toafid,'(a)') ' "","","Smp","Smp","Smp"'//  &
+          ',"Smp","Smp","Smp","Smp"'// ',"Smp","Smp"'
+      CLOSE (toafid)
+    END IF ! (toaout)
+    iof=nof
+  END IF ! (iof == 0) ! new file
+  ofidx(intv)=iof
+END DO ! intv = 1,ninv
+
+!
 !     process slow data
+!
 
 IF (nis.GT.0) THEN
   WRITE (*,*) 'processing slow data'
@@ -858,19 +972,19 @@ IF (nis.GT.0) THEN
   intv=1 ! interval pointer
   invtime(1)=timi+(intv-1)*avi*1000
   invtime(2)=invtime(1)+avi*1000
-  ofidx=0 ! current open file
+  iof=0 ! current open file
   rh=0.; tc=0.; pp=0.
   nrh=0; ntc=0; npp=0
   lwrh=.true.;lwtc=.true.;lwpp=.true.
   !     loop intervals
   IF(verb>4)WRITE(*,*)"ifil",ifil,"nis",nis,"intv",intv,"ninv",ninv
   DO WHILE (ifil <= nis.AND.intv <= ninv)
-    IF (ifil /= ofidx) THEN
+    IF (ifil /= iof) THEN
       INQUIRE(insfid,OPENED=openfile)
       IF (openfile) CLOSE(insfid)
       OPEN(insfid,FILE=isname(isidx(ifil)),STATUS='old' ,IOSTAT=IOSTAT)
       WRITE (*,*) 'opened ',ifil,trim(FILE(isname(isidx(ifil))))
-      ofidx=ifil
+      iof=ifil
       ilin=0 ! line number
     END IF
     READ(insfid,'(a)',IOSTAT=IOSTAT) line
@@ -939,8 +1053,6 @@ IF (nis.GT.0) THEN
       nrh=0; ntc=0; npp=0
       lwrh=.true.;lwtc=.true.;lwpp=.true.
     END IF
-
-
 
     IF (IOSTAT == 0.AND. time > invtime(1).AND.time <= invtime(2)) THEN
   !         break up line and use data
@@ -1013,353 +1125,775 @@ ENDIF ! nis.gt.0
 
 WRITE (*,*) 'processing fast data'
 !     initialize
-qm=0.
-flag=0
-nof=0 ! output files opened
-ofnew=.false. ! output file is new
-ifil=1 ! file pointer
-intv=1 ! interval pointer
-invtime(1)=timi+int8((intv-1)*avi)*int8(1000)
-invtime(2)=invtime(1)+int8(avi)*int8(1000)
-invarr(:,1)=time2arr(invtime(1))
-invarr(:,2)=time2arr(invtime(2))
-ofidx=0 ! current open file
-nbuf=0 ! buffer counter
-ofname=''
+CALL get_lun(intfid)
 OPEN(intfid,FILE=trim(ppath)//'/'//trim(intname),STATUS='replace')
 WRITE (intfid,'(999(x,a))') 'doy1 h1 m1 doy2 h2 m2', 'q p_pa ncfile imedfile'
+CALL get_lun(flgfid)
 OPEN(flgfid,FILE=trim(opath)//'/'//trim(flgname),STATUS='replace')
 WRITE (flgfid,'(999(x,a))') 'doy1 h1 m1 doy2 h2 m2',  &
     ((val(iv)//'_'//tst(it),iv=1,nval),it=1,ntst),  &
     ((val(iv)//'_'//qmn(it),iv=1,nval),it=1,nqm)
-!     loop intervals
-DO WHILE (ifil <= nif.AND.intv <= ninv)
-  IF (ifil /= ofidx) THEN
-    INQUIRE(inffid,OPENED=openfile)
-    IF (openfile) CLOSE(inffid)
-    OPEN(inffid,FILE=ifname(ifidx(ifil)),STATUS='old')
-    WRITE (*,*) 'opened ',ifil,trim(FILE(ifname(ifidx(ifil))))
-    ofidx=ifil
-    ilin=0 ! line number
-  END IF
-  READ(inffid,'(a)',IOSTAT=IOSTAT) line
-  ilin=ilin+1 ! line number
-!       read time
-  i1=INDEX(line,'"')+1
-  i2=INDEX(line(i1:),'"')
-  IF (ilin <= 4.OR.i2-i1 < 4) THEN
-    time=-999999999
-  ELSE
-    datstr=line(i1:i2)
-    time=str2time(datstr)
-  END IF
-  IF (IOSTAT /= 0) THEN
-!         next file
-    ifil=ifil+1 ! file pointer
-  END IF
-  IF ((IOSTAT == 0.AND.time > invtime(2)).OR.ifil > nif) THEN
-!         next interval reached or end of last file
-    IF (nbuf > 0) THEN
-      WRITE (*,*) '=====> ',timestr(invtime(2)),nbuf,' datapoints'
-! replace slow values by fast values if missing
-      IF (isnan(s_pp(intv)).OR.col_s(spp) < 0) THEN
-        pp=0.
-        npp=0
-        DO n=1,nbuf
-          IF (notnan(ec(pres,n))) THEN
-            pp=pp+ec(pres,n)
-            npp=npp+1
-          END IF
-        END DO
-        IF (npp > 0) THEN
-          pp=pp/REAL(npp)
-          s_pp(intv)=1000.*pp  ! kPa -> Pa
-        END IF
-        IF(verb>4)WRITE(*,*)'replaced slow pressure',s_pp(intv)
-!        IF (notnan(s_pp(intv)).AND.notnan(s_tc(intv))) THEN
-!          est=100.*6.112*EXP(17.62*s_tc(intv)/(243.12 + s_tc(intv)))
-!          e=est*rh/100.
-!          s_qf(intv)=0.622*e/s_pp(intv)
-!        ELSE
-!          s_qf(intv)=nan
-!        END IF
-!        IF(verb>4)WRITE(*,*)'recalculated slow spec. humidity' ,s_qf(intv)
-      ENDIF
+!
+! loop intervals
+!
+IF (nthreads .GT. 0) CALL OMP_SET_NUM_THREADS(nthreads)
+!$OMP PARALLEL PRIVATE(agc,cfield,ch,clock,csat),&
+!$OMP& PRIVATE(datstr,dt,ec,ectime,flag,hdi),&
+!$OMP& PRIVATE(i1,i2,icol,ifil,ii,inan,inffid),&
+!$OMP& PRIVATE(intv,invarr,invtime,iostat),&
+!$OMP& PRIVATE(irat,irec,irga,irm,isna,it,iv,j,jj),&
+!$OMP& PRIVATE(line,linrat,meanratio,mrate,n,nbuf,nctime,npp,time),&
+!$OMP& PRIVATE(outstr,partmp,pp,ppm,ptr,qec,qm,ratio,rho,status,surv),&
+!$OMP& PRIVATE(t_pp,tmparr,tmpec,toafid,v,value,wid)
 
-!          do quality control --------------------------------
+WRITE(*,*) 'Threads running:',OMP_GET_NUM_THREADS()
 
-      CALL processing(mxrec)
+!$OMP DO ORDERED
 
-!          ---------------------------------------------------
+DO intv = 1, ninv
 
-      WRITE (*,'(9a10)') (varnamf(ii),ii=1,7)
-      WRITE (*,'(9g10.3)') (maxval(ec(ii,1:nbuf)),ii=1,7)
-      WRITE (*,'(9g10.3)') (minval(ec(ii,1:nbuf)),ii=1,7)
-!          replace nan by special value, if wanted
-      IF (.NOT.isnan(outnan)) THEN
-        DO icol=1,6
-          DO j=1,nbuf
-            IF (isnan(ec(icol,j))) ec(icol,j)=outnan
-          END DO
-        END DO
-        WRITE (*,*) 'nan replaced by ',outnan
-      END IF
-!          look at the clock
-      WRITE (*,*) 'done processing'
-! write despiked data
-! determine if a new day requires a new output file
-      WRITE (oftmp,'(a,''_'',I4,''_'',I2.2,''_''I2.2,'//  &
-          '''_0000'')') trim(ofini),(invarr(j,1),j=1,3)
-      iof=0
-      IF (nof > 0) THEN
-        DO j=1,nof
-          IF (INDEX(ofname(j),trim(oftmp)) > 0) iof=j
-        END DO
-      END IF
-      IF (iof == 0) THEN
-        nof=nof+1
-        IF (nof > sizeof(ofname)) THEN
-          allocate(ofcopy(nof))
-          ofcopy(1:sizeof(ofname))=ofname
-          deallocate(ofname)
-          allocate(ofname(nof))
-          ofname=ofcopy
-          deallocate(ofcopy)
-        END IF
-        ofname(nof)=trim(dpath)//'/'//trim(oftmp)
-        iof=nof
-        ofnew=.true.
-      END IF
-! NetCDF output for despiked data
-      IF (ncout) THEN
-! create new output file
-        IF (ofnew) THEN
-          nodat=1
-!             ! create netCDF dataset: enter define mode
-          STATUS=nf90_create(trim(ofname(iof))//'.nc' ,nf90_clobber,ncid)
-          IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
-!             ! define dimensions: from name and length
-          STATUS=nf90_def_dim(ncid,'clock', nf90_unlimited, dimid)
-          IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
-!             ! define variables: from name, type, dims
-!             ! assign attribute values
-          DO icol=1,4
-            STATUS=nf90_def_var(ncid,timevar(icol),nf90_float  &
-                ,dimid,varid(icol))
-            IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
-            STATUS=nf90_put_att(ncid, varid(icol) ,'units',timeunit(icol))
-            IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
-          END DO
-          DO icol=1,6
-            STATUS=nf90_def_var(ncid,varnamf(icol),nf90_float  &
-                ,dimid,varid(icol+4))
-            IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
-            STATUS=nf90_put_att(ncid, varid(icol+4) ,'units',varunit(icol))
-            IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
-          END DO
-          IF (col_f(diag_csat) > 0) THEN
-            STATUS=nf90_def_var(ncid,varnamf(diag_csat),nf90_float  &
-                ,dimid,varid(11))
-            IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
-          END IF
-          IF (col_f(diag_irga) > 0) THEN
-            STATUS=nf90_def_var(ncid,varnamf(diag_irga),nf90_float  &
-                ,dimid,varid(12))
-            IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
-          END IF
-          STATUS=nf90_def_var(ncid,'clock',nf90_double ,dimid,clid)
-          IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
-!             ! end definitions: leave define mode
-          STATUS=nf90_enddef(ncid)
-          IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
-          ofnew=.false.
-        ELSE
-! use existing output file
-!             ! open existing netCDF dataset
-          STATUS=nf90_open(trim(ofname(iof))//'.nc' ,nf90_write, ncid)
-          IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
-        END IF
-!           ! provide new variable values
-        DO j=1,nbuf
-          tmparr=time2arr(ectime(j))
-          clock(j)=DBLE(tmparr(4))+DBLE(REAL(tmparr(5))/REAL(60))  &
-              +DBLE(REAL(tmparr(6))/REAL(3600))  &
-              +DBLE(REAL(tmparr(7))/REAL(3600000))
-          nctime(1,j)=REAL(tmparr(1))
-          nctime(2,j)=REAL(doy(tmparr(1),tmparr(2),tmparr(3)))
-          nctime(3,j)=REAL(tmparr(4)*100+tmparr(5))
-          nctime(4,j)=REAL(tmparr(6))+REAL(tmparr(7))/REAL(1000)
-        END DO
-        STATUS=nf90_put_var(ncid, clid ,clock(1:nbuf)  &
-            ,start=spread(nodat,1,1) ,count=spread(nbuf,1,1))
-        DO icol=1,4
-          STATUS=nf90_put_var(ncid, varid(icol) ,nctime(icol,1:nbuf)  &
-              ,start=spread(nodat,1,1) ,count=spread(nbuf,1,1))
-          IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
-        END DO
-        DO icol=1,6
-          STATUS=nf90_put_var(ncid, varid(icol+4) ,ec(icol,1:nbuf)  &
-              ,start=spread(nodat,1,1) ,count=spread(nbuf,1,1))
-          IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
-        END DO
-        IF (col_f(diag_csat) > 0) THEN
-          STATUS=nf90_put_var(ncid, varid(11) ,FLOAT(csat(1:nbuf))  &
-              ,start=spread(nodat,1,1) ,count=spread(nbuf,1,1))
-          IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
-        END IF
-        IF (col_f(diag_irga) > 0) THEN
-          STATUS=nf90_put_var(ncid, varid(12) ,FLOAT(irga(1:nbuf))  &
-              ,start=spread(nodat,1,1) ,count=spread(nbuf,1,1))
-          IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
-        END IF
-!           ! close: save new netCDF dataset
-        STATUS=nf90_close(ncid)
-        IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
-        nodat=nodat+nbuf
-      END IF
-      IF (toaout) THEN
-! TOA5 output for despiked data
-        IF (ofnew) THEN
-! create new output file
-          OPEN(toafid,FILE=trim(ofname(iof))//'.toa5' ,STATUS='replace')
-          WRITE (toafid,'(a)') '"TOA5",,,,,,,'
-          WRITE (toafid,'(a)') '"TIMESTAMP","RECORD","Ux","Uy","Uz"'//  &
-              ',"co2","h2o","Ts","press"'// ',"diag_csat","diag_irga"'
-          WRITE (toafid,'(a)') '"TS","RN","m/s","m/s","m/s"'//  &
-              ',"mg/m^3","g/m^3","C","kPa"'// ',"unitless","unitless"'
-          WRITE (toafid,'(a)') ' "","","Smp","Smp","Smp"'//  &
-              ',"Smp","Smp","Smp","Smp"'// ',"Smp","Smp"'
-          ofnew=.false.
-! use existing output file
-        ELSE
-          OPEN(toafid,FILE=trim(ofname(iof))//'.toa5',STATUS='old'  &
-              ,POSITION='append')
-        END IF
-        DO j=1,nbuf
-          outstr=','
-          ptr=len_trim(outstr)+1
-          WRITE (outstr(ptr:LEN(outstr)),*) irec(j)
-          DO icol=1,7
-            ptr=len_trim(outstr)+1
-            IF (isnan(ec(icol,j))) THEN
-              WRITE(outstr(ptr:LEN(outstr)),'(a)') ',"NAN"'
-            ELSE
-              WRITE(outstr(ptr:LEN(outstr)),'(a1,f16.6)') ',',ec(icol,j)
+!$OMP ORDERED
+
+  invtime(1)=timi+int8((intv-1)*avi)*int8(1000)
+  invtime(2)=invtime(1)+int8(avi)*int8(1000)
+  invarr(:,1)=time2arr(invtime(1))
+  invarr(:,2)=time2arr(invtime(2))
+  nbuf=0 ! buffer counter
+  ec=nan; ectime=0; csat=0; irga=0
+  irec=0; flag=0; qm=nan
+loop_ifil: DO ifil = 1, nif
+    ! does it overlap interval #intv?
+    IF (.NOT.(invtime(1) .LE. iftime(ifidx(ifil),2) .AND. &
+              iftime(ifidx(ifil),1) .LE. invtime(2))) THEN
+      ! no -> next file
+      CYCLE loop_ifil
+    ENDIF
+
+!$OMP CRITICAL
+
+    ! yes -> open it
+    CALL get_lun(inffid)
+
+!!print *,'ifname',(trim(ifname(j)),j=1,nif)
+!!print *,'ifidx',(ifidx(j),j=1,nif)
+!!print *,inffid,trim(ifname(ifidx(ifil)))
+!!INQUIRE(inffid,OPENED=openfile)
+!!print *,'open=',openfile
+
+
+    OPEN(inffid,FILE=ifname(ifidx(ifil)),STATUS='old', &
+          ACTION='read',IOSTAT=iostat)
+
+!!print *,'iostat=',openfile
+!!INQUIRE(inffid,OPENED=openfile)
+!!print *,'open=',openfile
+
+    IF (IOSTAT == 0) THEN ! open file error
+      WRITE (*,*) 'opened ',ifil,trim(FILE(ifname(ifidx(ifil))))
+      iostat=0
+      DO WHILE (iostat == 0)
+        READ(inffid,'(a)',IOSTAT=IOSTAT) line
+        IF (IOSTAT == 0) THEN ! read error
+
+          ! process new data line
+
+          ! read time
+          datstr=unquote(field(1,line))
+          time=str2time(datstr)
+
+          ! time in desired interval? (and skip header lines)
+          IF ( time .GE. invtime(1) .AND. time .LE. invtime(2)) THEN
+            ! check allocated memory
+            IF (nbuf+1 > sizeof(ectime)) THEN
+              WRITE(*,*) 'ERROR: more data than expected ! ',datstr
+              STOP
             END IF
-          END DO
-          ptr=len_trim(outstr)+1
-          WRITE (outstr(ptr:LEN(outstr)),*) ',',csat(j)
-          ptr=len_trim(outstr)+1
-          WRITE (outstr(ptr:LEN(outstr)),*) ',',irga(j)
-          ptr=1
-          DO WHILE (ptr < len_trim(outstr))
-            IF (outstr(ptr:ptr) == ' ') THEN
-              outstr(ptr:(len_trim(outstr)))  &
-                  =outstr((ptr+1):len_trim(outstr))//' '
-            ELSE
-              ptr=ptr+1
-            END IF
-          END DO
-          WRITE (toafid,'(''"'',A22,''"'',A)') timestr(ectime(j)),trim(outstr)
-        END DO
-        CLOSE (toafid)
-      END IF
-! write slow data to interval file
-      WRITE (intfid, '(2(i3.3,x,i2.2,x,i2.2,x)'//  &
-          ',f10.8,x,f8.1,x,a,x,a)') doy(invarr(1,1),invarr(2,1),invarr(3,1)),  &
-          invarr(4,1),invarr(5,1), doy(invarr(1,2),invarr(2,2),invarr(3,2)),  &
-          invarr(4,2),invarr(5,2), s_qf(intv),s_pp(intv),  &
-          trim(oftmp)//'.nc',trim(oftmp)//'.imed'
-! convert all +Inf,-Inf into nan
-      DO it=1,nqm
-        DO iv=1,nval
-          IF (qm(iv,it) == plus_inf .OR.qm(iv,it) == minus_inf) THEN
-            qm(iv,it)=nan
-          END IF
-        END DO
+            ! break up line and use data
+            DO j=2,getnf(line)
+              !   recognize values and NAN
+              cfield=unquote(field(j,line))
+              IF (INDEX(cfield,'*') /= 0  &
+                  .OR.INDEX(cfield,'INF') /= 0  &
+                  .OR.INDEX(cfield,'NAN') /= 0) THEN
+                value=nan
+              ELSE
+                iotmp=0
+                READ (cfield,*,IOSTAT=iotmp) value
+                IF (iotmp /= 0) THEN
+                  WRITE (*,*) 'unknown non-number (set to nan): ',trim(cfield)
+                  value=nan
+                END IF
+              END IF
+              !   put values into arrays
+              IF (j == 2) irec(nbuf+1)=nint(value)
+              DO icol=1,7
+                IF (j == col_f(icol)) ec(icol,nbuf+1)=value
+              END DO
+              IF (j == col_f(diag_csat)) csat(nbuf+1)=nint(value)
+              IF (j == col_f(diag_irga)) irga(nbuf+1)=nint(value)
+            END DO
+            ectime(nbuf+1)=time
+            nbuf=nbuf+1
+!!          ELSE
+!!            WRITE (*,*) 'irgnore line: ',line(1:20),' ...'
+          END IF ! time ine desired interval
+        END IF ! read error
       END DO
-! replace nan by special value, if wanted
-      IF (.NOT.isnan(outnan)) THEN
-        DO icol=1,6
-          DO j=1,nbuf
-            IF (isnan(ec(icol,j))) ec(icol,j)=outnan
-          END DO
-        END DO
-      END IF
-! write flags to flags file
-      WRITE (FMT,'(a,i3.3,a,i3.3,a)') '(2(i3.3,x,i2.2,x,i2.2,x),'  &
-          ,nval*ntst,'(x,i1),' ,nval*nqm,'(x,g11.4))'
-      WRITE (flgfid,trim(FMT)) doy(invarr(1,1),invarr(2,1),invarr(3,1)),  &
-          invarr(4,1),invarr(5,1), doy(invarr(1,2),invarr(2,2),invarr(3,2)),  &
-          invarr(4,2),invarr(5,2), ((flag(iv,it),iv=1,nval),it=1,ntst),  &
-          ((qm(iv,it),iv=1,nval),it=1,nqm)
-!           look at the clock
-      WRITE (*,*) 'data written'
-      qm=0.
-      flag=0
+      CLOSE(inffid)
     ELSE
-      WRITE (*,*) timestr(invtime(2)),' no data'
-    END IF
-    WRITE (*,*) datstr,' done. current time:',ctime(INT(time8()))
-    CALL flush(6)
-!         reset fields
-    intv=intv+1 ! interval pointer
-    invtime(1)=timi+int8((intv-1)*avi)*int8(1000)
-    invtime(2)=invtime(1)+int8(avi)*int8(1000)
-    invarr(:,1)=time2arr(invtime(1))
-    invarr(:,2)=time2arr(invtime(2))
-    nbuf=0  ! data counter
-    ec=nan
-    csat=0
-    irga=0
-  END IF
+      WRITE (*,*) 'error opening ',ifil,trim(FILE(ifname(ifidx(ifil))))
+    END IF  ! open file error
 
-! process new data line
+!$OMP END CRITICAL
 
-  IF (IOSTAT == 0.AND. time > invtime(1).AND.time <= invtime(2)) THEN
-!         check allocated memory
-    IF (nbuf+1 >= sizeof(ectime)) THEN
-      WRITE(*,*) 'ERROR: more data than expected ! ',datstr
-      STOP
-    END IF
-!         break up line and use data
-    line=trim(line)//','
-    j=1
-    DO WHILE (len_trim(line) > INDEX(line,','))
-      j=j+1
-      line=line((INDEX(line,',')+1):len_trim(line))
-      i2=INDEX(line,',')
-      IF (i2 == 0) THEN
-        i2=len_trim(line)
-      ELSE
-        i2=i2-1
+  END DO loop_ifil
+  IF (nbuf > 0) THEN
+    WRITE (*,*) '=====> ',timestr(invtime(2)),nbuf,' datapoints'
+    ! replace slow values by fast values if missing
+    IF (isnan(s_pp(intv)).OR.col_s(spp) < 0) THEN
+      pp=0.
+      npp=0
+      DO n=1,nbuf
+        IF (notnan(ec(pres,n))) THEN
+          pp=pp+ec(pres,n)
+          npp=npp+1
+        END IF
+      END DO
+      IF (npp > 0) THEN
+        pp=pp/REAL(npp)
+        s_pp(intv)=1000.*pp  ! kPa -> Pa
       END IF
-! recognize values and NAN
-      IF (i2 < 1 .OR.INDEX(line(1:i2),'*') /= 0  &
-            .OR.INDEX(line(1:i2),'INF') /= 0  &
-            .OR.INDEX(line(1:i2),'NAN') /= 0) THEN
-        value=nan
+      IF(verb>4)WRITE(*,*)'replaced slow pressure',s_pp(intv)
+    ENDIF
+!
+!     do quality control --------------------------------
+!
+
+    WRITE (*,*) 'processing'
+    WRITE (*,*) 'nbuf=',nbuf
+
+    ch=.false.
+    ! conversions
+    DO n=1,nbuf
+    ! air pressure
+      IF (notnan(ec(pres,n))) THEN
+        t_pp=1000.*ec(pres,n)             ! kPa -> Pa
+        IF(verb>4)WRITE(*,*)'using pressure: fast',t_pp
+      ELSE IF (notnan(s_pp(intv))) THEN
+        t_pp=s_pp(intv)                   ! in Pa
+        IF(verb>4)WRITE(*,*)'using pressure: slow',t_pp
       ELSE
-        iotmp=0
-        READ (line(1:i2),*,IOSTAT=iotmp) value
-        IF (iotmp /= 0) THEN
-          WRITE (*,*) 'unknown non-number (set to nan): ',line(1:i2)
-          value=nan
+        t_pp=nan
+        IF(verb>4)WRITE(*,*)'using pressure: nan',t_pp
+      END IF
+    ! dry air density
+      IF (notnan(s_pp(intv)).AND.notnan(s_tc(intv))) THEN
+        rho=s_pp(intv)/(287*(273.15+s_tc(intv))) ! p in Pa
+        IF(verb>4)WRITE(*,*)'using temperature: slow',rho
+      ELSE IF (notnan(s_pp(intv)).AND.notnan(ec(ts,n))) THEN
+        rho=s_pp(intv)/(287*(273.15+ec(ts,n)))  ! p in Pa
+        IF(verb>4)WRITE(*,*)'using temperature: fast',rho
+      ELSE
+        rho=nan
+        IF(verb>4)WRITE(*,*)'using density: nan',rho
+      END IF
+
+    ! specific humidity
+      IF (notnan(ec(h2o,n)).AND.notnan(rho)) THEN
+        qec(n)=(ec(h2o,n)*0.001/rho)
+        IF(verb>4)WRITE(*,*)'using h2o: fast',qec(n)
+      ELSE
+        qec(n)=nan
+        IF(verb>4)WRITE(*,*)'using h2o: nan',qec(n)
+      END IF
+    ! specific co2 concentration
+      IF (notnan(ec(co2,n)).AND.notnan(ec(ts,n))) THEN
+        ppm(n)=(ec(co2,n)/44.)*8.314 *(ec(ts,n)+273.15)/(t_pp/1000.)
+    !             c02/44 in g, pres in kPa (pa/1000)=> ppm in 10^-6 aka umol/mol
+        IF(verb>4)WRITE(*,*)'using co2: fast',ppm(n)
+      ELSE
+        ppm(n)=nan
+        IF(verb>4)WRITE(*,*)'using co2: nan',ppm(n)
+      END IF
+    END DO
+    ! treat missing or scrambled diagnostics
+    ii=0
+    irat=0
+    meanratio=0.
+    DO n=1,nbuf
+    !       move csat quality bits left
+      IF (flag_camp_none) THEN
+    !         pretend everything is normal
+        csat(n)= 0 + MOD(nbuf,64)
+      ELSE IF (flag_camp_ex) THEN
+        IF (csat(n) <= 4096) THEN
+          csat(n)=csat(n)*4096+MOD(nbuf,64)
+        ELSE
+          WRITE (0,*) 'ERROR: CSAT3 flags NOT scrambled by the'//  &
+              'example program, remove directive to unscramble'
+          STOP
         END IF
       END IF
-! put values into arrays
-      IF (j == 2) irec(nbuf+1)=nint(value)
-      DO ic=1,7
-        IF (j == col_f(ic)) ec(ic,nbuf+1)=value
-      END DO
-      IF (j == col_f(diag_csat)) csat(nbuf+1)=nint(value)
-      IF (j == col_f(diag_irga)) irga(nbuf+1)=nint(value)
+      IF (flag_irga_none) THEN
+    !           pretend everything is normal
+        irga(n)=249
+      ELSE IF (flag_irga_est) THEN
+    !         flag unrealitsic humidities
+        IF (notnan(s_qf(intv)).AND.notnan(qec(n))) THEN
+          ratio=qec(n)/s_qf(intv)
+          meanratio=meanratio+ratio
+          irat=irat+1
+        ELSE
+          ratio=nan
+        END IF
+        IF (isnan(ec(h2o,n)).OR.isnan(ec(co2,n)) .OR.(notnan(ratio)  &
+              .AND.(ratio < 0.75.OR.ratio > 1.5))) THEN
+    !            WRITE (*,*) rho,s_qf(k),q,pres(n),s_pp(k)
+          irga(n)=0
+          ii=ii+1
+        ELSE
+          irga(n)=240
+        END IF
+      END IF
     END DO
-    ectime(nbuf+1)=time
-    nbuf=nbuf+1
-  END IF
-END DO
-CLOSE(inffid)
+    IF (flag_irga_est) THEN
+      IF (irat > 0) THEN
+        meanratio=meanratio/REAL(irat)
+      ELSE
+        meanratio=0.
+      END IF
+      IF (ii > 0) THEN
+        WRITE (*,*) 'mean q ratio ',meanratio,'   ',ii,' irga flagged'
+      END IF
+    END IF
+
+    ! remove flagged values and NANs
+
+    !       csatmask=b'1111000000000000' ! bits that must me lo
+    !       irgamask=b'11110000'         ! bits that must be hi
+    !       agclimit=60.
+    ! CSAT3
+    inan=0;irm=0
+    isna=.false.
+    ii=0
+    DO j=1,nbuf
+    !       if one component or ts is nan or csat is flagged
+      IF (isnan(ec(ux,j)).OR.isnan(ec(uy,j)).OR.isnan(ec(ux,j))  &
+            .OR.isnan(ec(ts,j)).OR.IAND(csat(j),csatmask) > 0)THEN
+    !         count gap lengt
+        ii=ii+1
+        inan=inan+1
+        isna(j)=.true.
+        IF (bad_remove) THEN
+          ec(ux,j)=nan
+          ch(ux,j)=.true.
+          ec(uy,j)=nan
+          ch(uy,j)=.true.
+          ec(ux,j)=nan
+          ch(ux,j)=.true.
+          ec(ts,j)=nan
+          ch(ts,j)=.true.
+        END IF
+    !       if gap ends
+      ELSE IF (ii > 0) THEN
+    !         if gap is not too long: interpolate
+        IF (ii <= spco.AND.bad_interpol) THEN
+    !           interpolate gaps iside data
+          IF (ii < j-1) THEN
+            DO jj=j-ii-1,j-1
+              linrat=REAL(jj-(j-ii-1))/REAL(ii+1)
+              ec(ux,jj)=ec(ux,j-ii-1)+(ec(ux,j)-ec(ux,j-ii-1))*linrat
+              ch(ux,jj)=.true.
+              ec(uy,jj)=ec(uy,j-ii-1)+(ec(uy,j)-ec(uy,j-ii-1))*linrat
+              ch(uy,jj)=.true.
+              ec(uz,jj)=ec(uz,j-ii-1)+(ec(uz,j)-ec(uz,j-ii-1))*linrat
+              ch(ux,jj)=.true.
+              ec(ts,jj)=ec(ts,j-ii-1)+(ec(ts,j)-ec(ts,j-ii-1))*linrat
+              ch(ts,jj)=.true.
+            END DO
+    !           interpolate gap at the beginning
+          ELSE
+            DO jj=1,j-1
+              ec(ux,jj)=ec(ux,j)
+              ch(ux,jj)=.true.
+              ec(uy,jj)=ec(uy,j)
+              ch(uy,jj)=.true.
+              ec(uz,jj)=ec(uz,j)
+              ch(uz,jj)=.true.
+              ec(ts,jj)=ec(uz,j)
+              ch(ts,jj)=.true.
+            END DO
+          END IF
+          irm=irm+ii
+        ELSE
+        END IF
+        ii=0
+      END IF
+    END DO
+    !     interpolate gap at the end
+    IF (ii > 0.AND.ii <= spco.AND.ii < nbuf.AND.bad_interpol) THEN
+      DO jj=nbuf-ii+1,nbuf
+        ec(ux,jj)=ec(ux,nbuf-ii)
+        ch(ux,jj)=.true.
+        ec(uy,jj)=ec(uy,nbuf-ii)
+        ch(uy,jj)=.true.
+        ec(uz,jj)=ec(uz,nbuf-ii)
+        ch(uz,jj)=.true.
+        ec(ts,jj)=ec(uz,nbuf-ii)
+        ch(ts,jj)=.true.
+      END DO
+      irm=irm+ii
+    END IF
+    !     count nan values
+    ii=0
+    DO j=1,nbuf
+      IF (isna(j)) ii=ii+1
+    END DO
+    qm(ux:uz,qmnan)=REAL(ii)/REAL(nbuf)
+    qm(ts,qmnan)   =REAL(ii)/REAL(nbuf)
+    IF (inan > 0) WRITE (*,*) 'NAN values CSAT :',inan,' removed:',irm
+    !     LICOR
+    inan=0;irm=0
+    isna=.false.
+    ii=0
+    DO j=1,nbuf
+    !       if one gas is nan or agc is elevated or licor is flagged
+      agc=REAL(IAND(irga(j),15))*6.25
+      IF (isnan(ec(h2o,j)).OR.isnan(ec(co2,j))  &
+            .OR.IAND(irga(j),irgamask) /= irgamask .OR.agc > agclimit)THEN
+    !         count gap lengt
+        ii=ii+1
+        inan=inan+1
+        isna(j)=.true.
+        IF (bad_remove) THEN
+          ec(h2o,j)=nan
+          ch(h2o,j)=.true.
+          ec(co2,j)=nan
+          ch(co2,j)=.true.
+        END IF
+    !           WRITE (*,*) ii,j
+    !       if gap ends
+      ELSE IF (ii > 0) THEN
+    !         if gap is not too long: interpolate
+        IF (ii <= spco.AND.bad_interpol) THEN
+    !           interpolate gaps iside data
+          IF (ii < j-1) THEN
+            DO jj=j-ii-1,j-1
+              linrat=REAL(jj-(j-ii-1))/REAL(ii+1)
+              ec(h2o,jj)=ec(h2o,j-ii-1) +(ec(h2o,j)-ec(ux,j-ii-1))*linrat
+              ch(h2o,jj)=.true.
+              ec(co2,jj)=ec(co2,j-ii-1) +(ec(co2,j)-ec(uy,j-ii-1))*linrat
+              ch(co2,jj)=.true.
+            END DO
+    !           interpolate gap at the beginning
+          ELSE
+            DO jj=1,j-1
+              ec(h2o,jj)=ec(h2o,j)
+              ch(h2o,jj)=.true.
+              ec(co2,jj)=ec(co2,j)
+              ch(co2,jj)=.true.
+            END DO
+          END IF
+          irm=irm+ii
+        ELSE
+        END IF
+        ii=0
+      END IF
+    END DO
+    !     interpolate gap at the end
+    IF (ii > 0.AND.ii <= spco.AND.bad_interpol) THEN
+      IF (ii < nbuf) THEN
+        DO jj=nbuf-ii+1,nbuf
+          ec(h2o,jj)=ec(h2o,nbuf-ii)
+          ch(h2o,jj)=.true.
+          ec(co2,jj)=ec(co2,nbuf-ii)
+          ch(co2,jj)=.true.
+        END DO
+        irm=irm+ii
+      ELSE
+        ec(h2o,1:nbuf)=nan
+        ch(h2o,1:nbuf)=.true.
+        ec(co2,1:nbuf)=nan
+        ch(co2,1:nbuf)=.true.
+      END IF
+    END IF
+    !     count nan values
+    ii=0
+    DO j=1,nbuf
+      IF (isna(j)) ii=ii+1
+    END DO
+    qm(h2o,qmnan)=REAL(ii)/REAL(nbuf)
+    qm(co2,qmnan)=REAL(ii)/REAL(nbuf)
+    IF (inan > 0) WRITE (*,*) 'NAN values LiCor:',inan,' removed:',irm
+
+    !     Quality checks:
+    !     letter mark tests after Vickers & Mahrt
+    !     numbers mark extended tests and corrections
+
+    !     time between data points
+    dt=REAL(ectime(nbuf)-ectime(1))/(1000.*REAL(nbuf))
+    !     d. Absolute limits
+    IF (.NOT.disable(lim)) THEN
+      CALL qclimit (ec(ux,:),ec(uy,:),ec(uz,:) ,ec(ts,:),qec,ppm,mxrec,nbuf  &
+          ,limu,limw,limtl,limth,limql,limqh,limcl,limch ,flag(1:6,lim))
+    ELSE
+      flag(:,lim)=0
+    END IF
+    !     a. Spikes
+    IF (.NOT.disable(spk)) THEN
+      wid=INT(REAL(l1)/dt)
+      DO v=1,6
+        tmpec=ec(v,:)
+        CALL qcspike(tmpec,mxrec,nbuf,wid,spth,spin,spco,spcr,spfill  &
+            ,qm(v,qmspk),flag(v,spk))
+        IF (despike == spk) THEN
+          DO i=1,nbuf
+            IF (ec(v,i) /= tmpec(i)) ch(v,i)=.true.
+          END DO
+          ec(v,:)=tmpec
+        END IF
+      END DO
+    ELSE
+      flag(:,spk)=0
+      qm(:,qmspk)=nan
+    END IF
+    !     9. Spikes based on change rate
+    IF (.NOT.disable(spk)) THEN
+      mrate(1)=chr_u
+      mrate(2)=chr_u
+      mrate(3)=chr_w
+      mrate(4)=chr_t
+      mrate(5)=chrh2o
+      mrate(6)=chrco2
+      DO v=1,6
+        tmpec=ec(v,:)
+        CALL qcratespike (tmpec,mxrec,nbuf,mrate(v),chrcr,spfill  &
+            ,qm(v,qmrat),qm(v,qmcsp),flag(v,chr))
+        IF (despike == chr) THEN
+          DO i=1,nbuf
+            IF (ec(v,i) /= tmpec(i)) ch(v,i)=.true.
+          END DO
+          ec(v,:)=tmpec
+        END IF
+      END DO
+    END IF
+    !     10. Spikes based on median absolute deviation
+    IF (.NOT.disable(mad)) THEN
+      DO v=1,6
+        tmpec=ec(v,:)
+        CALL qcmadspike (tmpec,mxrec,nbuf,mader,madth,madcr,spfill  &
+            ,qm(v,qmmsp),flag(v,mad))
+        IF (despike == mad) THEN
+          DO i=1,nbuf
+            IF (ec(v,i) /= tmpec(i)) ch(v,i)=.true.
+          END DO
+          ec(v,:)=tmpec
+        END IF
+      END DO
+    ELSE
+      flag(:,mad)=0
+    END IF
+    !     b. Amplitude Resolution
+    IF (.NOT.disable(res)) THEN
+      wid=widampres
+      DO v=1,6
+        CALL qcampres(ec(v,:),mxrec,nbuf,wid,mxem ,qm(v,qmebi),flag(v,res))
+      END DO
+    ELSE
+      flag(:,res)=0
+      qm(:,qmebi)=nan
+    END IF
+    !     c. Dropouts
+    IF (.NOT.disable(drp)) THEN
+      wid=widdropout
+      DO v=1,6
+        CALL qcdropout(ec(v,:),mxrec,nbuf,wid,maxcon1,maxcon2  &
+            ,qm(v,qmcon),flag(v,drp))
+      END DO
+    ELSE
+      flag(:,drp)=0
+      qm(:,qmcon)=nan
+    END IF
+    !     e. Higher Moments
+    IF (.NOT.disable(mom)) THEN
+      DO v=1,6
+        CALL qchimom(ec(v,:),mxrec,nbuf,maxskew,minkurt,maxkurt  &
+            ,qm(v,qmskw),qm(v,qmkrt),flag(v,mom))
+      END DO
+    ELSE
+      flag(:,mom)=0
+      qm(:,qmskw)=nan
+      qm(:,qmkrt)=nan
+    END IF
+    !     13. Higher moments compared to beta distribution
+    IF (.NOT.disable(bet)) THEN
+      DO v=1,6
+        CALL qcbeta(ec(v,:),mxrec,nbuf,bettol,(betdet /= 0)  &
+            ,qm(v,qmbdv),partmp,flag(v,bet))
+        qm(v,qmbpp)=partmp(1)
+        qm(v,qmbpq)=partmp(2)
+        qm(v,qmbpi)=partmp(3)
+        qm(v,qmbpx)=partmp(4)
+      END DO
+    ELSE
+      flag(:,bet)=0
+      qm(:,qmbdv)=nan
+      qm(:,qmbpp)=nan
+      qm(:,qmbpq)=nan
+      qm(:,qmbpi)=nan
+      qm(:,qmbpx)=nan
+    END IF
+    !     h. Lag correlation
+    IF (.NOT.disable(lag)) THEN
+      wid=INT(REAL(l2)/dt)
+      CALL qclagcor (ec(h2o,:),ec(uz,:),mxrec,nbuf,wid ,qm(1,qmlag),flag(1,lag))
+      flag(2:nval,lag)=flag(1,lag)
+      qm(2:6,qmlag)=qm(1,qmlag)
+    ELSE
+      flag(:,lag)=0
+      qm(:,qmlag)=nan
+    END IF
+    !     i. covariance maximization by lag correction
+    IF (.NOT.disable(cmx)) THEN
+      qm(:,qmcmx)=nan
+      wid=INT(REAL(l2)/(REAL(invtime(2)-invtime(1)) /(1000.*REAL(nbuf))))
+      CALL dolagcor(ec(ux,:),ec(uy,:),ec(uz,:),posson,poshyg  &
+          ,uyaw,xyaw,mxrec,nbuf,wid,dt,ec(h2o,:),qm(h2o,qmcmx))
+      CALL dolagcor(ec(ux,:),ec(uy,:),ec(uz,:),posson,posco2  &
+          ,uyaw,xyaw,mxrec,nbuf,wid,dt,ec(co2,:),qm(co2,qmcmx))
+    END IF
+    !     16. Fraction of surviving data
+    IF (.NOT.disable(srv)) THEN
+      DO v=1,6
+        surv=REAL(nbuf-count(ch(v,1:nbuf)))/REAL(nbuf)
+        flag(v,srv)=0
+        IF (surv < msurv1) flag(v,srv)=1
+        IF (surv < msurv2) flag(v,srv)=2
+        qm(v,qmsrv)=surv
+      END DO
+    ELSE
+      flag(:,vst)=0
+      qm(:,qmvst)=nan
+    END IF
+    !     f. Discontinuities
+    IF (.NOT.disable(dis)) THEN
+      wid=INT(REAL(l1)/dt)
+      DO v=1,6
+        CALL qcdisco(ec(v,:),mxrec,nbuf,wid ,qm(v,qmtrs),qm(v,qmvrn),flag(v,dis))
+      END DO
+    ELSE
+      flag(:,dis)=0
+      qm(:,qmtrs)=nan
+      qm(:,qmvrn)=nan
+    END IF
+    !     g. Nonsationarity
+    IF (.NOT.disable(nst)) THEN
+      hdi=90.
+      CALL qcnonstat (ec(ux,:),ec(uy,:),hdi,mxrec,nbuf,minred,maxrn  &
+          ,qm(1,qmred),qm(1,qmrnu),qm(1,qmrnv),qm(1,qmrns) ,flag(1,nst))
+      flag(2:6,nst)=flag(1,nst)
+      DO v=qmred,qmrns
+        qm(2:6,v)=qm(1,v)
+      END DO
+    ELSE
+      flag(:,nst)=0
+      DO v=qmred,qmrns
+        qm(:,v)=nan
+      END DO
+    END IF
+    !     11. Stationarity following Foken & Wichura
+    IF (.NOT.disable(fws)) THEN
+      DO v=1,6
+        IF (v /= 3) CALL qcfwstat (ec(uz,:),ec(v,:),mxrec,nbuf,fwsub  &
+            ,fwlim1,fwlim2 ,qm(v,qmfwd),flag(v,fws))
+      END DO
+    ELSE
+      flag(:,fws)=0
+      qm(:,qmfwd)=nan
+    END IF
+    !     12. Stationarity from flux by linear trend
+    IF (.NOT.disable(cot)) THEN
+      DO v=4,6
+        CALL qccotrend (ec(uz,:),ec(v,:),mxrec,nbuf,cotlimit  &
+            ,qm(v,qmtrd),flag(v,cot))
+      END DO
+    ELSE
+      flag(:,cot)=0
+      qm(:,qmtrd)=nan
+    END IF
+    !     14. Stationarity of variance
+    IF (.NOT.disable(vst)) THEN
+      wid=INT(REAL(l1)/dt)
+      DO v=1,6
+        CALL qcvarstat (ec(v,:),mxrec,nbuf,wid,vstlim ,qm(v,qmvst),flag(v,vst))
+      END DO
+    ELSE
+      flag(:,vst)=0
+      qm(:,qmvst)=nan
+    END IF
+    !     15. turbulent fraction
+    IF (.NOT.disable(ftu)) THEN
+      wid=INT(REAL(lf)/dt)
+      DO v=1,6
+        IF (v /= 3) CALL qcfturb (ec(uz,:),ec(v,:),mxrec,nbuf,wid  &
+            ,ftmin1,ftmin2 ,qm(v,qmftu),flag(v,ftu))
+      END DO
+    ELSE
+      flag(:,ftu)=0
+      qm(:,qmftu)=nan
+    END IF
+
+!     ---------------------------------------------------
+
+    WRITE (*,'(9a10)') (varnamf(ii),ii=1,7)
+    WRITE (*,'(9g10.3)') (maxval(ec(ii,1:nbuf)),ii=1,7)
+    WRITE (*,'(9g10.3)') (minval(ec(ii,1:nbuf)),ii=1,7)
+!     replace nan by special value, if wanted
+    IF (.NOT.isnan(outnan)) THEN
+      DO icol=1,6
+        DO j=1,nbuf
+          IF (isnan(ec(icol,j))) ec(icol,j)=outnan
+        END DO
+      END DO
+      WRITE (*,*) 'nan replaced by ',outnan
+    END IF
+    WRITE (*,*) 'done processing'
+!      write despiked data
+    IF (ncout) THEN !   NetCDF output for despiked data
+
+!$OMP CRITICAL
+
+!     ! open existing netCDF dataset
+      STATUS=nf90_open(trim(ofname(ofidx(intv)))//'.nc' ,nf90_write, ncid)
+      IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
+!     ! provide new variable values
+      DO j=1,nbuf
+        tmparr=time2arr(ectime(j))
+        clock(j)=DBLE(tmparr(4))+DBLE(REAL(tmparr(5))/REAL(60))  &
+            +DBLE(REAL(tmparr(6))/REAL(3600))  &
+            +DBLE(REAL(tmparr(7))/REAL(3600000))
+        nctime(1,j)=REAL(tmparr(1))
+        nctime(2,j)=REAL(doy(tmparr(1),tmparr(2),tmparr(3)))
+        nctime(3,j)=REAL(tmparr(4)*100+tmparr(5))
+        nctime(4,j)=REAL(tmparr(6))+REAL(tmparr(7))/REAL(1000)
+      END DO
+      STATUS=nf90_put_var(ncid, clid ,clock(1:nbuf)  &
+          ,start=spread(nodat,1,1) ,count=spread(nbuf,1,1))
+      DO icol=1,4
+        STATUS=nf90_put_var(ncid, varid(icol) ,nctime(icol,1:nbuf)  &
+            ,start=spread(nodat,1,1) ,count=spread(nbuf,1,1))
+        IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
+      END DO
+      DO icol=1,6
+        STATUS=nf90_put_var(ncid, varid(icol+4) ,ec(icol,1:nbuf)  &
+            ,start=spread(nodat,1,1) ,count=spread(nbuf,1,1))
+        IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
+      END DO
+      IF (col_f(diag_csat) > 0) THEN
+        STATUS=nf90_put_var(ncid, varid(11) ,FLOAT(csat(1:nbuf))  &
+            ,start=spread(nodat,1,1) ,count=spread(nbuf,1,1))
+        IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
+      END IF
+      IF (col_f(diag_irga) > 0) THEN
+        STATUS=nf90_put_var(ncid, varid(12) ,FLOAT(irga(1:nbuf))  &
+            ,start=spread(nodat,1,1) ,count=spread(nbuf,1,1))
+        IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
+      END IF
+        !   ! close: save new netCDF dataset
+      STATUS=nf90_close(ncid)
+      IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
+
+!$OMP END CRITICAL
+
+      nodat=nodat+nbuf
+    END IF
+    IF (toaout) THEN
+
+!$OMP CRITICAL
+
+!     ! TOA5 output for despiked data
+      CALL get_lun(toafid)
+      OPEN(toafid,FILE=trim(ofname(ofidx(intv)))//'.toa5', &
+           STATUS='old', POSITION='append')
+      DO j=1,nbuf
+        outstr=','
+        ptr=len_trim(outstr)+1
+        WRITE (outstr(ptr:LEN(outstr)),*) irec(j)
+        DO icol=1,7
+          ptr=len_trim(outstr)+1
+          IF (isnan(ec(icol,j))) THEN
+            WRITE(outstr(ptr:LEN(outstr)),'(a)') ',"NAN"'
+          ELSE
+            WRITE(outstr(ptr:LEN(outstr)),'(a1,f16.6)') ',',ec(icol,j)
+          END IF
+        END DO
+        ptr=len_trim(outstr)+1
+        WRITE (outstr(ptr:LEN(outstr)),*) ',',csat(j)
+        ptr=len_trim(outstr)+1
+        WRITE (outstr(ptr:LEN(outstr)),*) ',',irga(j)
+        ptr=1
+        DO WHILE (ptr < len_trim(outstr))
+          IF (outstr(ptr:ptr) == ' ') THEN
+            outstr(ptr:(len_trim(outstr)))  &
+                =outstr((ptr+1):len_trim(outstr))//' '
+          ELSE
+            ptr=ptr+1
+          END IF
+        END DO
+        WRITE (toafid,'(''"'',A22,''"'',A)') timestr(ectime(j)),trim(outstr)
+      END DO ! j=1,nbuf
+      CLOSE (toafid)
+
+!$OMP END CRITICAL
+
+    END IF
+
+!$OMP CRITICAL
+
+! write slow data to interval file
+    WRITE (intfid, '(2(i3.3,x,i2.2,x,i2.2,x)'//  &
+        ',f10.8,x,f8.1,x,a,x,a)') doy(invarr(1,1),invarr(2,1),invarr(3,1)),  &
+        invarr(4,1),invarr(5,1), doy(invarr(1,2),invarr(2,2),invarr(3,2)),  &
+        invarr(4,2),invarr(5,2), s_qf(intv),s_pp(intv),  &
+        trim(oftmp)//'.nc',trim(oftmp)//'.imed'
+! convert all +Inf,-Inf into nan
+    DO it=1,nqm
+      DO iv=1,nval
+        IF (qm(iv,it) == plus_inf .OR.qm(iv,it) == minus_inf) THEN
+          qm(iv,it)=nan
+        END IF
+      END DO
+    END DO
+! replace nan by special value, if wanted
+    IF (.NOT.isnan(outnan)) THEN
+      DO icol=1,6
+        DO j=1,nbuf
+          IF (isnan(ec(icol,j))) ec(icol,j)=outnan
+        END DO
+      END DO
+    END IF
+! write flags to flags file
+    WRITE (FMT,'(a,i3.3,a,i3.3,a)') '(2(i3.3,x,i2.2,x,i2.2,x),'  &
+        ,nval*ntst,'(x,i1),' ,nval*nqm,'(x,g11.4))'
+    WRITE (flgfid,trim(FMT)) doy(invarr(1,1),invarr(2,1),invarr(3,1)),  &
+        invarr(4,1),invarr(5,1), doy(invarr(1,2),invarr(2,2),invarr(3,2)),  &
+        invarr(4,2),invarr(5,2), ((flag(iv,it),iv=1,nval),it=1,ntst),  &
+        ((qm(iv,it),iv=1,nval),it=1,nqm)
+        !   look at the clock
+    WRITE (*,*) 'data written'
+
+!$OMP END CRITICAL
+
+    WRITE (*,*) timestr(invtime(2)),' done, processed data:',nbuf
+  ELSE    ! nbuf >0
+    WRITE (*,*) timestr(invtime(2)),' no data'
+  END IF  ! nbuf >0
+  CALL flush(6)
+
+!$OMP END ORDERED
+
+END DO ! intv = 1,ninv
+!$OMP END PARALLEL
 CLOSE(flgfid)
 CLOSE(intfid)
 CLOSE(flgfid)
@@ -1368,488 +1902,6 @@ WRITE (*,*) 'finished finally at ',ctime(INT(time8()))
 contains
 !----------------------------------------------------------------------
 
-SUBROUTINE processing (mxrec)
-  IMPLICIT NONE
-  INTEGER, intent(in) :: mxrec
-  INTEGER :: v,jj,inan,irm,irat
-  REAL  :: qec(mxrec),hdi(mxrec),ratio,meanratio,linrat
-  REAL  :: ppm(mxrec)
-  REAL  :: rho,t_pp
-  LOGICAL  :: isna(mxrec)
-  LOGICAL  :: ch(nval,mxrec)
-  !       WRITE (*,*) 'processing'
-  ch=.false.
-  ! conversions
-  DO n=1,nbuf
-  ! air pressure
-    IF (notnan(ec(pres,n))) THEN
-      t_pp=1000.*ec(pres,n)             ! kPa -> Pa
-      IF(verb>4)WRITE(*,*)'using pressure: fast',t_pp
-    ELSE IF (notnan(s_pp(intv))) THEN
-      t_pp=s_pp(intv)                   ! in Pa
-      IF(verb>4)WRITE(*,*)'using pressure: slow',t_pp
-    ELSE
-      t_pp=nan
-      IF(verb>4)WRITE(*,*)'using pressure: nan',t_pp
-    END IF
-  ! dry air density
-    IF (notnan(s_pp(intv)).AND.notnan(s_tc(intv))) THEN
-      rho=s_pp(intv)/(287*(273.15+s_tc(intv))) ! p in Pa
-      IF(verb>4)WRITE(*,*)'using temperature: slow',rho
-    ELSE IF (notnan(s_pp(intv)).AND.notnan(ec(ts,n))) THEN
-      rho=s_pp(intv)/(287*(273.15+ec(ts,n)))  ! p in Pa
-      IF(verb>4)WRITE(*,*)'using temperature: fast',rho
-    ELSE
-      rho=nan
-      IF(verb>4)WRITE(*,*)'using density: nan',rho
-    END IF
-
-  ! specific humidity
-    IF (notnan(ec(h2o,n)).AND.notnan(rho)) THEN
-      qec(n)=(ec(h2o,n)*0.001/rho)
-      IF(verb>4)WRITE(*,*)'using h2o: fast',qec(n)
-    ELSE
-      qec(n)=nan
-      IF(verb>4)WRITE(*,*)'using h2o: nan',qec(n)
-    END IF
-  ! specific co2 concentration
-    IF (notnan(ec(co2,n)).AND.notnan(ec(ts,n))) THEN
-      ppm(n)=(ec(co2,n)/44.)*8.314 *(ec(ts,n)+273.15)/(t_pp/1000.)
-  !             c02/44 in g, pres in kPa (pa/1000)=> ppm in 10^-6 aka umol/mol
-      IF(verb>4)WRITE(*,*)'using co2: fast',ppm(n)
-    ELSE
-      ppm(n)=nan
-      IF(verb>4)WRITE(*,*)'using co2: nan',ppm(n)
-    END IF
-  END DO
-  ! treat missing or scrambled diagnostics
-  ii=0
-  irat=0
-  meanratio=0.
-  DO n=1,nbuf
-  !       move csat quality bits left
-    IF (flag_camp_none) THEN
-  !         pretend everything is normal
-      csat(n)= 0 + MOD(nbuf,64)
-    ELSE IF (flag_camp_ex) THEN
-      IF (csat(n) <= 4096) THEN
-        csat(n)=csat(n)*4096+MOD(nbuf,64)
-      ELSE
-        WRITE (0,*) 'ERROR: CSAT3 flags NOT scrambled by the'//  &
-            'example program, remove directive to unscramble'
-        STOP
-      END IF
-    END IF
-    IF (flag_irga_none) THEN
-  !           pretend everything is normal
-      irga(n)=249
-    ELSE IF (flag_irga_est) THEN
-  !         flag unrealitsic humidities
-      IF (notnan(s_qf(intv)).AND.notnan(qec(n))) THEN
-        ratio=qec(n)/s_qf(intv)
-        meanratio=meanratio+ratio
-        irat=irat+1
-      ELSE
-        ratio=nan
-      END IF
-      IF (isnan(ec(h2o,n)).OR.isnan(ec(co2,n)) .OR.(notnan(ratio)  &
-            .AND.(ratio < 0.75.OR.ratio > 1.5))) THEN
-  !            WRITE (*,*) rho,s_qf(k),q,pres(n),s_pp(k)
-        irga(n)=0
-        ii=ii+1
-      ELSE
-        irga(n)=240
-      END IF
-    END IF
-  END DO
-  IF (flag_irga_est) THEN
-    IF (irat > 0) THEN
-      meanratio=meanratio/REAL(irat)
-    ELSE
-      meanratio=0.
-    END IF
-    IF (ii > 0) THEN
-      WRITE (*,*) 'mean q ratio ',meanratio,'   ',ii,' irga flagged'
-    END IF
-  END IF
-
-  ! remove flagged values and NANs
-
-  !       csatmask=b'1111000000000000' ! bits that must me lo
-  !       irgamask=b'11110000'         ! bits that must be hi
-  !       agclimit=60.
-  ! CSAT3
-  inan=0;irm=0
-  isna=.false.
-  ii=0
-  DO j=1,nbuf
-  !       if one component or ts is nan or csat is flagged
-    IF (isnan(ec(ux,j)).OR.isnan(ec(uy,j)).OR.isnan(ec(ux,j))  &
-          .OR.isnan(ec(ts,j)).OR.IAND(csat(j),csatmask) > 0)THEN
-  !         count gap lengt
-      ii=ii+1
-      inan=inan+1
-      isna(j)=.true.
-      IF (bad_remove) THEN
-        ec(ux,j)=nan
-        ch(ux,j)=.true.
-        ec(uy,j)=nan
-        ch(uy,j)=.true.
-        ec(ux,j)=nan
-        ch(ux,j)=.true.
-        ec(ts,j)=nan
-        ch(ts,j)=.true.
-      END IF
-  !       if gap ends
-    ELSE IF (ii > 0) THEN
-  !         if gap is not too long: interpolate
-      IF (ii <= spco.AND.bad_interpol) THEN
-  !           interpolate gaps iside data
-        IF (ii < j-1) THEN
-          DO jj=j-ii-1,j-1
-            linrat=REAL(jj-(j-ii-1))/REAL(ii+1)
-            ec(ux,jj)=ec(ux,j-ii-1)+(ec(ux,j)-ec(ux,j-ii-1))*linrat
-            ch(ux,jj)=.true.
-            ec(uy,jj)=ec(uy,j-ii-1)+(ec(uy,j)-ec(uy,j-ii-1))*linrat
-            ch(uy,jj)=.true.
-            ec(uz,jj)=ec(uz,j-ii-1)+(ec(uz,j)-ec(uz,j-ii-1))*linrat
-            ch(ux,jj)=.true.
-            ec(ts,jj)=ec(ts,j-ii-1)+(ec(ts,j)-ec(ts,j-ii-1))*linrat
-            ch(ts,jj)=.true.
-          END DO
-  !           interpolate gap at the beginning
-        ELSE
-          DO jj=1,j-1
-            ec(ux,jj)=ec(ux,j)
-            ch(ux,jj)=.true.
-            ec(uy,jj)=ec(uy,j)
-            ch(uy,jj)=.true.
-            ec(uz,jj)=ec(uz,j)
-            ch(uz,jj)=.true.
-            ec(ts,jj)=ec(uz,j)
-            ch(ts,jj)=.true.
-          END DO
-        END IF
-        irm=irm+ii
-      ELSE
-      END IF
-      ii=0
-    END IF
-  END DO
-  !     interpolate gap at the end
-  IF (ii > 0.AND.ii <= spco.AND.ii < nbuf.AND.bad_interpol) THEN
-    DO jj=nbuf-ii+1,nbuf
-      ec(ux,jj)=ec(ux,nbuf-ii)
-      ch(ux,jj)=.true.
-      ec(uy,jj)=ec(uy,nbuf-ii)
-      ch(uy,jj)=.true.
-      ec(uz,jj)=ec(uz,nbuf-ii)
-      ch(uz,jj)=.true.
-      ec(ts,jj)=ec(uz,nbuf-ii)
-      ch(ts,jj)=.true.
-    END DO
-    irm=irm+ii
-  END IF
-  !     count nan values
-  ii=0
-  DO j=1,nbuf
-    IF (isna(j)) ii=ii+1
-  END DO
-  qm(ux:uz,qmnan)=REAL(ii)/REAL(nbuf)
-  qm(ts,qmnan)   =REAL(ii)/REAL(nbuf)
-  IF (inan > 0) WRITE (*,*) 'NAN values CSAT :',inan,' removed:',irm
-  !     LICOR
-  inan=0;irm=0
-  isna=.false.
-  ii=0
-  DO j=1,nbuf
-  !       if one gas is nan or agc is elevated or licor is flagged
-    agc=REAL(IAND(irga(j),15))*6.25
-    IF (isnan(ec(h2o,j)).OR.isnan(ec(co2,j))  &
-          .OR.IAND(irga(j),irgamask) /= irgamask .OR.agc > agclimit)THEN
-  !         count gap lengt
-      ii=ii+1
-      inan=inan+1
-      isna(j)=.true.
-      IF (bad_remove) THEN
-        ec(h2o,j)=nan
-        ch(h2o,j)=.true.
-        ec(co2,j)=nan
-        ch(co2,j)=.true.
-      END IF
-  !           WRITE (*,*) ii,j
-  !       if gap ends
-    ELSE IF (ii > 0) THEN
-  !         if gap is not too long: interpolate
-      IF (ii <= spco.AND.bad_interpol) THEN
-  !           interpolate gaps iside data
-        IF (ii < j-1) THEN
-          DO jj=j-ii-1,j-1
-            linrat=REAL(jj-(j-ii-1))/REAL(ii+1)
-            ec(h2o,jj)=ec(h2o,j-ii-1) +(ec(h2o,j)-ec(ux,j-ii-1))*linrat
-            ch(h2o,jj)=.true.
-            ec(co2,jj)=ec(co2,j-ii-1) +(ec(co2,j)-ec(uy,j-ii-1))*linrat
-            ch(co2,jj)=.true.
-          END DO
-  !           interpolate gap at the beginning
-        ELSE
-          DO jj=1,j-1
-            ec(h2o,jj)=ec(h2o,j)
-            ch(h2o,jj)=.true.
-            ec(co2,jj)=ec(co2,j)
-            ch(co2,jj)=.true.
-          END DO
-        END IF
-        irm=irm+ii
-      ELSE
-      END IF
-      ii=0
-    END IF
-  END DO
-  !     interpolate gap at the end
-  IF (ii > 0.AND.ii <= spco.AND.bad_interpol) THEN
-    IF (ii < nbuf) THEN
-      DO jj=nbuf-ii+1,nbuf
-        ec(h2o,jj)=ec(h2o,nbuf-ii)
-        ch(h2o,jj)=.true.
-        ec(co2,jj)=ec(co2,nbuf-ii)
-        ch(co2,jj)=.true.
-      END DO
-      irm=irm+ii
-    ELSE
-      ec(h2o,1:nbuf)=nan
-      ch(h2o,1:nbuf)=.true.
-      ec(co2,1:nbuf)=nan
-      ch(co2,1:nbuf)=.true.
-    END IF
-  END IF
-  !     count nan values
-  ii=0
-  DO j=1,nbuf
-    IF (isna(j)) ii=ii+1
-  END DO
-  qm(h2o,qmnan)=REAL(ii)/REAL(nbuf)
-  qm(co2,qmnan)=REAL(ii)/REAL(nbuf)
-  IF (inan > 0) WRITE (*,*) 'NAN values LiCor:',inan,' removed:',irm
-
-  !     Quality checks:
-  !     letter mark tests after Vickers & Mahrt
-  !     numbers mark extended tests and corrections
-
-  !     time between data points
-  dt=REAL(ectime(nbuf)-ectime(1))/(1000.*REAL(nbuf))
-  !     d. Absolute limits
-  IF (.NOT.disable(lim)) THEN
-    CALL qclimit (ec(ux,:),ec(uy,:),ec(uz,:) ,ec(ts,:),qec,ppm,mxrec,nbuf  &
-        ,limu,limw,limtl,limth,limql,limqh,limcl,limch ,flag(1:6,lim))
-  ELSE
-    flag(:,lim)=0
-  END IF
-  !     a. Spikes
-  IF (.NOT.disable(spk)) THEN
-    wid=INT(REAL(l1)/dt)
-    DO v=1,6
-      tmpec=ec(v,:)
-      CALL qcspike(tmpec,mxrec,nbuf,wid,spth,spin,spco,spcr,spfill  &
-          ,qm(v,qmspk),flag(v,spk))
-      IF (despike == spk) THEN
-        DO i=1,nbuf
-          IF (ec(v,i) /= tmpec(i)) ch(v,i)=.true.
-        END DO
-        ec(v,:)=tmpec
-      END IF
-    END DO
-  ELSE
-    flag(:,spk)=0
-    qm(:,qmspk)=nan
-  END IF
-  !     9. Spikes based on change rate
-  IF (.NOT.disable(spk)) THEN
-    mrate(1)=chr_u
-    mrate(2)=chr_u
-    mrate(3)=chr_w
-    mrate(4)=chr_t
-    mrate(5)=chrh2o
-    mrate(6)=chrco2
-    DO v=1,6
-      tmpec=ec(v,:)
-      CALL qcratespike (tmpec,mxrec,nbuf,mrate(v),chrcr,spfill  &
-          ,qm(v,qmrat),qm(v,qmcsp),flag(v,chr))
-      IF (despike == chr) THEN
-        DO i=1,nbuf
-          IF (ec(v,i) /= tmpec(i)) ch(v,i)=.true.
-        END DO
-        ec(v,:)=tmpec
-      END IF
-    END DO
-  END IF
-  !     10. Spikes based on median absolute deviation
-  IF (.NOT.disable(mad)) THEN
-    DO v=1,6
-      tmpec=ec(v,:)
-      CALL qcmadspike (tmpec,mxrec,nbuf,mader,madth,madcr,spfill  &
-          ,qm(v,qmmsp),flag(v,mad))
-      IF (despike == mad) THEN
-        DO i=1,nbuf
-          IF (ec(v,i) /= tmpec(i)) ch(v,i)=.true.
-        END DO
-        ec(v,:)=tmpec
-      END IF
-    END DO
-  ELSE
-    flag(:,mad)=0
-  END IF
-  !     b. Amplitude Resolution
-  IF (.NOT.disable(res)) THEN
-    wid=widampres
-    DO v=1,6
-      CALL qcampres(ec(v,:),mxrec,nbuf,wid,mxem ,qm(v,qmebi),flag(v,res))
-    END DO
-  ELSE
-    flag(:,res)=0
-    qm(:,qmebi)=nan
-  END IF
-  !     c. Dropouts
-  IF (.NOT.disable(drp)) THEN
-    wid=widdropout
-    DO v=1,6
-      CALL qcdropout(ec(v,:),mxrec,nbuf,wid,maxcon1,maxcon2  &
-          ,qm(v,qmcon),flag(v,drp))
-    END DO
-  ELSE
-    flag(:,drp)=0
-    qm(:,qmcon)=nan
-  END IF
-  !     e. Higher Moments
-  IF (.NOT.disable(mom)) THEN
-    DO v=1,6
-      CALL qchimom(ec(v,:),mxrec,nbuf,maxskew,minkurt,maxkurt  &
-          ,qm(v,qmskw),qm(v,qmkrt),flag(v,mom))
-    END DO
-  ELSE
-    flag(:,mom)=0
-    qm(:,qmskw)=nan
-    qm(:,qmkrt)=nan
-  END IF
-  !     13. Higher moments compared to beta distribution
-  IF (.NOT.disable(bet)) THEN
-    DO v=1,6
-      CALL qcbeta(ec(v,:),mxrec,nbuf,bettol,(betdet /= 0)  &
-          ,qm(v,qmbdv),partmp,flag(v,bet))
-      qm(v,qmbpp)=partmp(1)
-      qm(v,qmbpq)=partmp(2)
-      qm(v,qmbpi)=partmp(3)
-      qm(v,qmbpx)=partmp(4)
-    END DO
-  ELSE
-    flag(:,bet)=0
-    qm(:,qmbdv)=nan
-    qm(:,qmbpp)=nan
-    qm(:,qmbpq)=nan
-    qm(:,qmbpi)=nan
-    qm(:,qmbpx)=nan
-  END IF
-  !     h. Lag correlation
-  IF (.NOT.disable(lag)) THEN
-    wid=INT(REAL(l2)/dt)
-    CALL qclagcor (ec(h2o,:),ec(uz,:),mxrec,nbuf,wid ,qm(1,qmlag),flag(1,lag))
-    flag(2:nval,lag)=flag(1,lag)
-    qm(2:6,qmlag)=qm(1,qmlag)
-  ELSE
-    flag(:,lag)=0
-    qm(:,qmlag)=nan
-  END IF
-  !     i. covariance maximization by lag correction
-  IF (.NOT.disable(cmx)) THEN
-    qm(:,qmcmx)=nan
-    wid=INT(REAL(l2)/(REAL(invtime(2)-invtime(1)) /(1000.*REAL(nbuf))))
-    CALL dolagcor(ec(ux,:),ec(uy,:),ec(uz,:),posson,poshyg  &
-        ,uyaw,xyaw,mxrec,nbuf,wid,dt,ec(h2o,:),qm(h2o,qmcmx))
-    CALL dolagcor(ec(ux,:),ec(uy,:),ec(uz,:),posson,posco2  &
-        ,uyaw,xyaw,mxrec,nbuf,wid,dt,ec(co2,:),qm(co2,qmcmx))
-  END IF
-  !     16. Fraction of surviving data
-  IF (.NOT.disable(srv)) THEN
-    DO v=1,6
-      surv=REAL(nbuf-count(ch(v,1:nbuf)))/REAL(nbuf)
-      flag(v,srv)=0
-      IF (surv < msurv1) flag(v,srv)=1
-      IF (surv < msurv2) flag(v,srv)=2
-      qm(v,qmsrv)=surv
-    END DO
-  ELSE
-    flag(:,vst)=0
-    qm(:,qmvst)=nan
-  END IF
-  !     f. Discontinuities
-  IF (.NOT.disable(dis)) THEN
-    wid=INT(REAL(l1)/dt)
-    DO v=1,6
-      CALL qcdisco(ec(v,:),mxrec,nbuf,wid ,qm(v,qmtrs),qm(v,qmvrn),flag(v,dis))
-    END DO
-  ELSE
-    flag(:,dis)=0
-    qm(:,qmtrs)=nan
-    qm(:,qmvrn)=nan
-  END IF
-  !     g. Nonsationarity
-  IF (.NOT.disable(nst)) THEN
-    hdi=90.
-    CALL qcnonstat (ec(ux,:),ec(uy,:),hdi,mxrec,nbuf,minred,maxrn  &
-        ,qm(1,qmred),qm(1,qmrnu),qm(1,qmrnv),qm(1,qmrns) ,flag(1,nst))
-    flag(2:6,nst)=flag(1,nst)
-    DO v=qmred,qmrns
-      qm(2:6,v)=qm(1,v)
-    END DO
-  ELSE
-    flag(:,nst)=0
-    DO v=qmred,qmrns
-      qm(:,v)=nan
-    END DO
-  END IF
-  !     11. Stationarity following Foken & Wichura
-  IF (.NOT.disable(fws)) THEN
-    DO v=1,6
-      IF (v /= 3) CALL qcfwstat (ec(uz,:),ec(v,:),mxrec,nbuf,fwsub  &
-          ,fwlim1,fwlim2 ,qm(v,qmfwd),flag(v,fws))
-    END DO
-  ELSE
-    flag(:,fws)=0
-    qm(:,qmfwd)=nan
-  END IF
-  !     12. Stationarity from flux by linear trend
-  IF (.NOT.disable(cot)) THEN
-    DO v=4,6
-      CALL qccotrend (ec(uz,:),ec(v,:),mxrec,nbuf,cotlimit  &
-          ,qm(v,qmtrd),flag(v,cot))
-    END DO
-  ELSE
-    flag(:,cot)=0
-    qm(:,qmtrd)=nan
-  END IF
-  !     14. Stationarity of variance
-  IF (.NOT.disable(vst)) THEN
-    wid=INT(REAL(l1)/dt)
-    DO v=1,6
-      CALL qcvarstat (ec(v,:),mxrec,nbuf,wid,vstlim ,qm(v,qmvst),flag(v,vst))
-    END DO
-  ELSE
-    flag(:,vst)=0
-    qm(:,qmvst)=nan
-  END IF
-  !     15. turbulent fraction
-  IF (.NOT.disable(ftu)) THEN
-    wid=INT(REAL(lf)/dt)
-    DO v=1,6
-      IF (v /= 3) CALL qcfturb (ec(uz,:),ec(v,:),mxrec,nbuf,wid  &
-          ,ftmin1,ftmin2 ,qm(v,qmftu),flag(v,ftu))
-    END DO
-  ELSE
-    flag(:,ftu)=0
-    qm(:,qmftu)=nan
-  END IF
-
-END SUBROUTINE
 !----------------------------------------------------------------------
 SUBROUTINE handle_err(STATUS)
   IMPLICIT NONE

@@ -14,15 +14,15 @@ CHARACTER (LEN=*), PARAMETER :: version='0.3.6'
 !INTEGER, PARAMETER :: cfgfid=5
 INTEGER, PARAMETER :: insfid=20
 !INTEGER, PARAMETER :: inffid=21
-INTEGER, PARAMETER :: intfid=22
-INTEGER, PARAMETER :: flgfid=23
+!INTEGER, PARAMETER :: intfid=22
+!INTEGER, PARAMETER :: flgfid=23
 INTEGER, PARAMETER :: flxfid=24
 INTEGER, PARAMETER :: incfid=25
 INTEGER, PARAMETER :: calfid=26
 INTEGER, PARAMETER :: sccfid=27
 INTEGER, PARAMETER :: fccfid=28
 !INTEGER, PARAMETER :: qccfid=29
-INTEGER, PARAMETER :: toafid=30
+!INTEGER, PARAMETER :: toafid=30
 INTEGER, PARAMETER :: polfid=31
 INTEGER, PARAMETER :: ff2fid=32
 INTEGER, PARAMETER :: outfid=33
@@ -96,6 +96,12 @@ REAL, PARAMETER :: cp = 1004.  &
     ,r_l = 287. ,omega=7.2921E-5   &   ! earth rotation frequence
     ,pi=3.141592654 ,deg2rad=pi/180.
 
+!----------------------------------------------------------------------
+!  Constants
+
+!  EOT (end-of-text)
+CHARACTER (LEN=1), PARAMETER :: eot=char(3)
+
 
 !----------------------------------------------------------------------
 contains
@@ -121,6 +127,90 @@ SUBROUTINE get_lun(lun)
   END DO
 END SUBROUTINE get_lun
 !----------------------------------------------------------------------
+
+!----------------------------------------------------------------------
+INTEGER FUNCTION getnf(line,fs)
+!----------------------------------------------------------------------
+!  get the number of fields in line, using fs as field separator
+!----------------------------------------------------------------------
+IMPLICIT NONE
+CHARACTER (LEN=*),           INTENT(IN) :: line
+CHARACTER (LEN=1), OPTIONAL, INTENT(IN) :: fs
+CHARACTER(:),ALLOCATABLE      :: tmpstr
+CHARACTER (LEN=1)             :: sep
+INTEGER                       :: ll,k,l,nf
+
+IF(present(fs))THEN
+  sep=fs
+ELSE
+  sep=','
+END IF
+
+nf=0
+ll=len_trim(line)
+IF (ll /= 0) THEN
+  tmpstr=trim(line)
+  l=0
+  DO WHILE (INDEX(tmpstr(l+1:),sep) > 0)
+    nf=nf+1
+    k=INDEX(tmpstr(l+1:),sep)
+    l=l+k
+!    print *,nf,k,tmpstr(l+1:)
+  END DO
+  nf=nf+1
+END IF
+getnf=nf
+END FUNCTION getnf
+
+!----------------------------------------------------------------------
+FUNCTION field(fnr,line,fs,tst) result(str)
+!----------------------------------------------------------------------
+!  get field number fnr from line, using fs as field separators
+!  (tst=.true.): quitely ignore reading past line end in test mode
+!----------------------------------------------------------------------
+IMPLICIT NONE
+CHARACTER (:),allocatable             :: str
+CHARACTER (LEN=*),INTENT(IN)          :: line
+INTEGER, INTENT(IN)                   :: fnr
+CHARACTER (LEN=1),INTENT(IN),OPTIONAL :: fs
+LOGICAL,INTENT(IN),OPTIONAL           :: tst
+CHARACTER (LEN=1) :: sep
+INTEGER  :: l,il,ir,pos1,pos2,n
+LOGICAL  :: test
+
+pos1 = 1
+n = 0
+str=eot
+IF(present(fs))THEN
+  sep=fs
+ELSE
+  sep=','
+END IF
+IF(present(tst))THEN
+  test=tst
+ELSE
+  test=.false.
+END IF
+l=len_trim(line)
+DO WHILE (pos1 <= l)
+  pos2 = INDEX(line(pos1:),sep)
+  n = n+1
+  IF (pos2 == 0) THEN
+    il=pos1
+    ir=l
+  ELSE
+    il=pos1
+    ir=pos1+pos2-2
+  END IF
+  IF (n == fnr) str=line(il:ir)
+  pos1 = ir+2
+END DO
+IF (fnr.gt.n .and. .not. test) THEN
+  WRITE (0,*) '[field] WARNING: line has not enough fields'
+ENDIF
+END FUNCTION field
+!----------------------------------------------------------------------
+
 
 CHARACTER(LEN=512) FUNCTION FILE(full)
 !----------------------------------------------------------------------

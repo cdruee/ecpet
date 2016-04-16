@@ -15,36 +15,55 @@ IMPLICIT NONE
 !     calculates ms since 1970
 CHARACTER (LEN=22),intent(in)::dat
 INTEGER :: yhr,mon,day,hh,mm,ss,ms
-INTEGER :: i,days
+INTEGER :: i,io,s,days
 
 INTEGER(kind=8)::out
 REAL :: s2
 !     read time string
-READ (dat(1:4)  ,'(i4)') yhr
-READ (dat(6:7)  ,'(i2)') mon
-READ (dat(9:10) ,'(i2)') day
-READ (dat(12:13),'(i2)') hh
-READ (dat(15:16),'(i2)') mm
-READ (dat(18:19) ,'(i2)') ss
+io=0
+READ (dat(1:4)  ,'(i4)',IOSTAT=s) yhr
+io=IAND(io,s)
+READ (dat(6:7)  ,'(i2)',IOSTAT=s) mon
+io=IAND(io,s)
+READ (dat(9:10) ,'(i2)',IOSTAT=s) day
+io=IAND(io,s)
+READ (dat(12:13),'(i2)',IOSTAT=s) hh
+io=IAND(io,s)
+READ (dat(15:16),'(i2)',IOSTAT=s) mm
+io=IAND(io,s)
+READ (dat(18:19) ,'(i2)',IOSTAT=s) ss
+io=IAND(io,s)
 IF (dat(20:20) == '.') THEN
-  READ (dat(20:22) ,*) s2
+  READ (dat(20:22) ,*,IOSTAT=s) s2
+io=IAND(io,s)
 ELSE
   s2=0.
 END IF
-ms=nint(1000.*s2)
-!     calculate days
-days=(yhr-1970)*365+manf(mon)+day-1
-!     leap days
-DO i=1970,yhr
-  IF (MOD(i,4) == 0.AND.(MOD(i,100) /= 0.OR.MOD(i,400) == 0))  &
-      THEN  ! leap year
-  IF (i < yhr.OR.(i == yhr.AND.mon > 2)) days=days+1
+IF (io.EQ.0 .AND. &
+    mon .GE. 1 .AND. mon .LE. 12 .AND. &
+    day .GE. 1 .AND. day .LE. 31 .AND. &
+    hh .GE. 0 .AND. hh .LE. 23 .AND. &
+    mm .GE. 0 .AND. mm .LE. 60 .AND. &
+    ss .GE. 0 .AND. ss .LE. 60 .AND. &
+    s2 .GE. 0. .AND. s2 .LT. 1. .AND. &
+    yhr .GE. 1970 ) THEN
+  ms=nint(1000.*s2)
+  !     calculate days
+  days=(yhr-1970)*365+manf(mon)+day-1
+  !     leap days
+  DO i=1970,yhr
+    IF (MOD(i,4) == 0.AND.(MOD(i,100) /= 0.OR.MOD(i,400) == 0))  &
+        THEN  ! leap year
+    IF (i < yhr.OR.(i == yhr.AND.mon > 2)) days=days+1
+  END IF
+  END DO
+  !     calculate time
+  out=days*24*3600+3600*hh+60*mm ! s
+  out=out*1000                   ! s -> ms
+  out=out+1000*ss+ms             ! add ms
+ELSE
+  out=-1
 END IF
-END DO
-!     calculate time
-out=days*24*3600+3600*hh+60*mm ! s
-out=out*1000                   ! s -> ms
-out=out+1000*ss+ms             ! add ms
 str2time=out
 
 END FUNCTION

@@ -37,6 +37,7 @@ INTEGER i,j,k ,del(nflx)  &
     ,ni,nf,nd ,np(mxsrc)  &
     ,nsrc ,tfn,tfval(nval*(ntst+npts))  &
     ,verb
+INTEGER  cfgfid,flgfid,intfid,qccfid
 REAL   dd(mxrec) ,ff(mxrec)  &
     ,tau(mxrec) ,tau_err(mxrec)  &
     ,h0(mxrec) ,h0_err(mxrec)  &
@@ -93,6 +94,11 @@ IF (verb > 0) THEN
 END IF
 
 ! default settings
+
+CALL get_lun(cfgfid)
+CALL get_lun(flgfid)
+CALL get_lun(intfid)
+CALL get_lun(qccfid)
 
 opath='tmp'
 ppath='ec-flux-conf'
