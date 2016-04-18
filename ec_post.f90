@@ -35,8 +35,7 @@ INTEGER i,j,k ,del(nflx)  &
     ,it,iv,IF ,inttime(2,3,mxrec)  &
     ,kill ,nex  &
     ,ni,nf,nd ,np(mxsrc)  &
-    ,nsrc ,tfn,tfval(nval*(ntst+npts))  &
-    ,verb
+    ,nsrc ,tfn,tfval(nval*(ntst+npts))
 INTEGER  cfgfid,flgfid,intfid,qccfid
 REAL   dd(mxrec) ,ff(mxrec)  &
     ,tau(mxrec) ,tau_err(mxrec)  &

@@ -17,7 +17,6 @@ use omp_lib
 
 IMPLICIT NONE
 
-INTEGER             :: verb=1
 
 INTEGER, PARAMETER :: nthreads=0
 
@@ -105,6 +104,7 @@ WRITE (*,*)
 WRITE (*,*) 'EC_PRE: EC-Pack preprocessing, Version '//version
 WRITE (*,*) '(c) 2010-2016 Clemens Druee, Umweltmeteorologie, Uni Trier'
 WRITE (*,*)
+verb=1
 narg=iargc()
 nif=0
 nis=0
