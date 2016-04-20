@@ -90,7 +90,7 @@ CHARACTER (LEN=512),allocatable:: ifname(:)
 CHARACTER (LEN=512),allocatable:: isname(:)
 CHARACTER (LEN=512),allocatable:: ofname(:),ofcopy(:)
 CHARACTER (LEN=512):: oftmp,ofini,flgname,intname
-CHARACTER (LEN=512):: string,cfield
+CHARACTER (LEN=512):: string,cfield,tmpstr
 CHARACTER (LEN=512):: sonname,coupname,hygname,co2name
 CHARACTER (LEN=512):: qcconf,ecconf,fcconf,scconf,mainconf
 CHARACTER (LEN=512):: prefs(8),files(8)
@@ -100,11 +100,10 @@ CHARACTER (LEN=1024):: line,tail,outstr
 
 ! say hello
 
-WRITE (*,*)
-WRITE (*,*) 'EC_PRE: EC-Pack preprocessing, Version '//version
-WRITE (*,*) '(c) 2010-2016 Clemens Druee, Umweltmeteorologie, Uni Trier'
-WRITE (*,*)
-verb=1
+CALL log_info('')
+CALL log_info('EC_PRE: EC-Pack preprocessing, Version '//version)
+CALL log_info('(c) 2010-2016 Clemens Druee, Umweltmeteorologie, Uni Trier')
+CALL log_info('')
 narg=iargc()
 nif=0
 nis=0
@@ -123,7 +122,7 @@ ELSE
   iarg=1
   DO WHILE (iarg .LE. narg)
     CALL getarg(iarg,line)
-    print *,narg,iarg,trim(line)
+    CALL log_debug(str(narg)//' '//str(iarg)//' '//trim(line))
     ! is agrument a switch?
     IF (line(1:1) == '-') THEN
       isif=.false.
@@ -156,7 +155,7 @@ ELSE
         IF (dpath(len_trim(dpath):len_trim(dpath)) == '/') THEN
           dpath=dpath(1:len_trim(dpath)-1)
         END IF
-        IF(verb>0)WRITE (*,*) 'intermd. data path: ',trim(dpath)
+        CALL log_debug('intermd. data path: '//trim(dpath))
       ELSE IF (INDEX(line,'s')  .GT. 0) THEN
         isis=.true.
       ENDIF
@@ -170,7 +169,7 @@ ELSE
       IF (mainconf == '') THEN
         CALL getarg(iarg,mainconf)
       ELSE
-        WRITE(*,*) 'ERROR: multiple configuration files given'
+        CALL log_error('multiple configuration files given')
         STOP
       ENDIF
     END IF
@@ -202,15 +201,15 @@ ELSE
     iarg=iarg+1
   END DO
   IF (ifil /= nif.OR.isil /= nis) THEN
-    WRITE (*,*) 'ERROR: could not read all filenames'  &
-        ,ifil,'<>',nif,' or ' ,isil,'<>',nis
+    CALL log_error('ERROR: could not read all filenames'// &
+        str(ifil)//'<>'//str(nif)//' or '//str(isil)//'<>'//str(nis))
     STOP
   END IF
-  WRITE (*,*) 'fast-data file in command line:',nif
-  WRITE (*,*) 'slow-data file in command line:',nis
+  CALL log_debug('fast-data file in command line:'//str(nif))
+  CALL log_debug('slow-data file in command line:'//str(nis))
 END IF
 !     look at the clock
-IF(verb>0) WRITE (*,*) 'started at ',ctime(INT(time8()))
+CALL log_verbose('started at '//ctime(INT(time8())))
 
 ! default settings
 
@@ -251,14 +250,14 @@ xyaw=0.
 
 ! read ec-pack main config file
 IF (mainconf == '') THEN
-  WRITE(*,*) 'ERROR: no configuration file given'
+  CALL log_error('ERROR: no configuration file given')
   STOP
 ELSE IF (mainconf == '-') THEN
-  WRITE (*,*) 'read main configuration from stdin'
+  CALL log_verbose('read main configuration from stdin')
   ! File name "-" means read stdin
   cfgfid=5
 ELSE
-  WRITE (*,*) 'read main configuration file'
+  CALL log_verbose('read main configuration file')
   ! open File
   CALL get_lun(cfgfid)
   OPEN (cfgfid,file=trim(mainconf),status='old')
@@ -268,7 +267,7 @@ IF (cfgfid.NE.5) THEN
   ! close File
   CLOSE (cfgfid)
 ENDIF
-WRITE (*,*) '... done'
+CALL log_verbose('... done')
 
 DO iconf = 1,nconf
 ! interpret data
@@ -280,7 +279,7 @@ DO iconf = 1,nconf
     IF (opath(len_trim(opath):len_trim(opath)) == '/') THEN
       opath=opath(1:len_trim(opath)-1)
     END IF
-    WRITE (*,*) 'output path        :',trim(opath)
+    CALL log_info('output path        :'//trim(opath))
   ELSE IF (trim(token) == upcase('DatDir')) THEN
     IF (dpath=='') THEN
       dpath=unquote(string)
@@ -288,37 +287,37 @@ DO iconf = 1,nconf
         dpath=dpath(1:len_trim(dpath)-1)
       END IF
     ELSE
-      IF(verb>0) WRITE (*,*) 'DataDir from command line '// &
-                              'overrides config file'
-      WRITE (*,*) 'intermd.data path:',trim(dpath)
+      CALL log_verbose('DataDir from command line '// &
+                              'overrides config file' )
+      CALL log_verbose('intermd.data path:'//trim(dpath))
     ENDIF
   ELSE IF (trim(token) == upcase('Parmdir')) THEN
     ppath=unquote(string)
     IF (ppath(len_trim(ppath):len_trim(ppath)) == '/') THEN
       ppath=ppath(1:len_trim(ppath)-1)
     END IF
-    WRITE (*,*) 'param. path        :',trim(ppath)
+    CALL log_verbose('param. path        :'//trim(ppath))
   ELSE IF (trim(token) == upcase('ParmName')) THEN
     ecconf=unquote(string)
-    WRITE (*,*) 'ECPACK param  file :',trim(ecconf)
+    CALL log_verbose('ECPACK param  file :'//trim(ecconf))
   ELSE IF (trim(token) == upcase('InterName')) THEN
     intname=unquote(string)
-    WRITE (*,*) 'interval file      :',trim(intname)
+    CALL log_verbose('interval file      :'//trim(intname))
   ELSE IF (trim(token) == upcase('FlagsNamePre')) THEN
     flgname=unquote(string)
-    WRITE (*,*) 'preproc. flags file:',trim(flgname)
+    CALL log_verbose('preproc. flags file:'//trim(flgname))
   ELSE IF (trim(token) == upcase('SonName')) THEN
     sonname=unquote(string)
-    WRITE (*,*) 'sonic      calibration  :',trim(sonname)
+    CALL log_verbose('sonic      calibration  :'//trim(sonname))
   ELSE IF (trim(token) == upcase('CoupName')) THEN
     coupname=unquote(string)
-    WRITE (*,*) 'thcouple.  calibration  :',trim(coupname)
+    CALL log_verbose('thcouple.  calibration  :'//trim(coupname))
   ELSE IF (trim(token) == upcase('HygName')) THEN
     hygname=unquote(string)
-    WRITE (*,*) 'hygrometer calibration  :',trim(hygname)
+    CALL log_verbose('hygrometer calibration  :'//trim(hygname))
   ELSE IF (trim(token) == upcase('CO2Name')) THEN
     co2name=unquote(string)
-    WRITE (*,*) 'co2 probe  calibration  :',trim(co2name)
+    CALL log_verbose('co2 probe  calibration  :'//trim(co2name))
 ! variable names
   ELSE IF (trim(token) == upcase('U_var')) THEN
     varnamf(ux)=trim(unquote(string))
@@ -350,7 +349,7 @@ DO iconf = 1,nconf
     IF (ipath(len_trim(ipath):len_trim(ipath)) == '/') THEN
       ipath=ipath(1:len_trim(ipath)-1)
     END IF
-    WRITE (*,*) 'input path         :',trim(ipath)
+    CALL log_info('input path         :'//trim(ipath))
   ELSE IF (trim(token) == upcase('RawFastData')) THEN
     IF (nif.EQ.0) THEN
       line=unquote(string)
@@ -381,8 +380,8 @@ DO iconf = 1,nconf
         END DO
       END DO
     ELSE
-      IF(verb>0) WRITE (*,*) 'RawFastData from command line '// &
-                              'overrides config file'
+      CALL log_verbose('RawFastData from command line '// &
+                              'overrides config file')
     ENDIF
   ELSE IF (trim(token) == upcase('RawFastFormat')) THEN
     fcconf=unquote(string)
@@ -439,8 +438,8 @@ DO iconf = 1,nconf
         END IF
       END DO
     ELSE
-      IF(verb>0) WRITE (*,*) 'RawSlowData from command line '// &
-                              'overrides config file'
+      CALL log_verbose('RawSlowData from command line '// &
+                              'overrides config file')
     ENDIF
   ELSE IF (trim(token) == upcase('RawSlowFormat')) THEN
     scconf=unquote(string)
@@ -458,24 +457,24 @@ DO iconf = 1,nconf
     IF (dati=='1970/01/01') THEN
       dati=unquote(string)
     ELSE
-      IF(verb>0) WRITE (*,*) 'DateBegin from command line '// &
-                              'override config file'
+      CALL log_verbose('DateBegin from command line '// &
+                              'override config file')
     ENDIF
 
   ELSE IF (trim(token) == upcase('DateEnd')) THEN
     IF (datf=='1970/01/01') THEN
       datf=unquote(string)
     ELSE
-      IF(verb>0) WRITE (*,*) 'DateEnd from command line '// &
-                              'override config file'
+      CALL log_verbose('DateEnd from command line '// &
+                              'override config file')
     ENDIF
   ELSE IF (trim(token) == upcase('AvgInterval')) THEN
     IF (avi.eq.0) THEN
       line=unquote(string)
       READ (line(1:len_trim(line)),*) avi
     ELSE
-      IF(verb>0) WRITE (*,*) 'AvgInterval from command line '// &
-                              'overrides config file'
+      CALL log_verbose('AvgInterval from command line '// &
+                              'overrides config file')
     ENDIF
   ELSE IF (trim(token) == upcase('QCConf')) THEN
     qcconf=unquote(string)
@@ -484,14 +483,14 @@ DO iconf = 1,nconf
     toaout=.false.
     IF (INDEX(unquote(string),'NetCDF') > 0) THEN
       ncout=.true.
-      WRITE (*,*) 'selected despiked output format: NetCDF'
+      CALL log_verbose('selected despiked output format: NetCDF')
     END IF
     IF (INDEX(unquote(string),'TOA5') > 0) THEN
       toaout=.true.
-      WRITE (*,*) 'selected despiked output format: TOA5'
+      CALL log_verbose('selected despiked output format: TOA5')
     END IF
     IF (.NOT.ncout.AND..NOT.toaout) THEN
-      WRITE (*,*) 'selected despiked output format: (none)'
+      CALL log_verbose('selected despiked output format: (none)')
     END IF
   ELSE IF (trim(token) == upcase('Despiking')) THEN
     IF (INDEX(unquote(string),'spk') > 0) THEN
@@ -504,25 +503,25 @@ DO iconf = 1,nconf
       despike=0
     END IF
     IF (despike /= 0) THEN
-      WRITE (*,*) 'selected test for despiking :'//tst(despike)
+      CALL log_verbose('selected test for despiking :'//tst(despike))
     ELSE
-      WRITE (*,*) 'selected test for despiking : (no despiking)'
+      CALL log_verbose('selected test for despiking : (no despiking)')
     END IF
   ELSE IF (trim(token) == upcase('QCdisable')) THEN
     DO i=1,ntst
       IF (INDEX(trim(string),tst(i)) > 0) THEN
         disable(i)=.true.
-        WRITE (*,*) 'disabled qc test '//tst(i)
+        CALL log_verbose('disabled qc test '//tst(i))
       END IF
     END DO
   ELSE IF (trim(token) == upcase('Qflags')) THEN
     IF (INDEX(unquote(string),'noirga') > 0) THEN
       flag_irga_est=.true.
-      WRITE (*,*) 'simulate missing IRGA diag word'
+      CALL log_info('simulate missing IRGA diag word')
     END IF
     IF (INDEX(unquote(string),'Campbell') > 0) THEN
       flag_camp_ex=.true.
-      WRITE (*,*) 'expect CSAT diag to be scrambled by Campbell'
+      CALL log_info('expect CSAT diag to be scrambled by Campbell')
     END IF
   END IF
 END DO
@@ -542,34 +541,29 @@ DO i=1,size(prefs)
     END IF
     IF (token(1:len_trim(prefs(i))) == upcase(prefs(i))  &
           .AND.files(i) /= '-') THEN
-      WRITE(*,*) 'ERROR: found both: old-style config file'  &
-          ,trim(files(i)),' and assignments with prefix ' ,trim(prefs(i))
+      CALL log_error('ERROR: found both: old-style config file'//  &
+          trim(files(i))//' and assignments with prefix '//trim(prefs(i)))
       STOP
     END IF
   END DO
   IF (.NOT.any_set.AND.files(i) == '-') THEN
     IF (i == 1.OR.i == 2.OR.i == 3.OR.i == 4) THEN
-      WRITE(*,*) 'ERROR: no calibration information given ',  &
-          '(prefix ',trim(prefs(i)),')'
-      STOP
+      CALL log_critical('no calibration information given '//  &
+          '(prefix '//trim(prefs(i))//')')
     ELSE IF (i == 5) THEN
-      WRITE(*,*) 'ERROR: no ECPACK parameter given ',  &
-          '(prefix ',trim(prefs(i)),')'
-      STOP
+      CALL log_critical('no ECPACK parameter given '//  &
+          '(prefix '//trim(prefs(i))//')')
     ELSE IF (i == 6) THEN
-      WRITE(*,*) 'WARNING: no processing parameter given ',  &
-          '(prefix ',trim(prefs(i)),') assuming builtin defaults'
+      CALL log_warning('no processing parameter given '//  &
+          '(prefix '//trim(prefs(i))//') assuming builtin defaults')
     ELSE IF (i == 7) THEN
-      WRITE(*,*) 'ERROR: no slow-data input file format given ',  &
-          '(prefix ',trim(prefs(i)),')'
-      STOP
+      CALL log_critical('no slow-data input file format given '// &
+          '(prefix '//trim(prefs(i))//')')
     ELSE IF (i == 7) THEN
-      WRITE(*,*) 'ERROR: no fast-data input file format given ',  &
-          '(prefix ',trim(prefs(i)),')'
-      STOP
+      CALL log_critical('no fast-data input file format given '// &
+          '(prefix '//trim(prefs(i))//')')
     ELSE
-      WRITE(*,*) 'ERROR: no information given ', 'for prefix ',trim(prefs(i))
-      STOP
+      CALL log_critical('no information given '// 'for prefix '//trim(prefs(i)))
     END IF
   END IF
 END DO
@@ -596,27 +590,27 @@ allocate(ppm(mxrec))
 allocate(isna(mxrec))
 allocate(ch(nval,mxrec))
 
-WRITE (*,*) 'data per averaging interval ',mxrec
+CALL log_info('data per averaging interval '//str(mxrec))
 
 
 ! convert time strings and ajust to even interval boundaries
 
-IF(verb>2)WRITE (*,*) dati
+CALL log_debug(dati)
 timi=str2time(dati)
 IF (MOD(timi,avi*1000) > 0) THEN
   timi=timi-MOD(timi,avi*1000)+avi*1000
 END IF
-IF(verb>2)WRITE (*,*) datf
+CALL log_debug(datf)
 timf=str2time(datf)
 timf=timf-MOD(timf,avi*1000)
 IF (timi == timf) THEN
-  WRITE (*,*) 'processing data from (auto-detect interval)'
+  CALL log_info('processing data from (auto-detect interval)')
 ELSE IF (timi > timf) THEN
-  WRITE (*,*) 'ERROR: begining time (',timestr(timi),  &
-      ') is after ending time (',timestr(timf),')'
+  CALL log_error('ERROR: begining time ('//timestr(timi)//  &
+      ') is after ending time ('//timestr(timf)//')')
   STOP
 ELSE
-  WRITE (*,*) 'processing data from ',timestr(timi), ' to ',timestr(timf)
+  CALL log_info('processing data from '//timestr(timi)//' to '//timestr(timf))
 END IF
 
 ! adjust paths
@@ -626,9 +620,9 @@ IF (len_trim(opath) == 0) opath='.'
 IF (len_trim(ppath) == 0) ppath='.'
 IF (len_trim(ipath) == 0) ipath='.'
 IF (direxist(dpath,.true.).AND.direxist(opath,.true.)) THEN
-  WRITE (*,*) 'output directories present:'
-  WRITE (*,*) '  '//trim(dpath)
-  WRITE (*,*) '  '//trim(opath)
+  CALL log_verbose('output directories present:')
+  CALL log_verbose('  '//trim(dpath))
+  CALL log_verbose('  '//trim(opath))
 END IF
 
 ! quality check configuartion
@@ -710,7 +704,7 @@ END IF
 
 !     scan slow data input files
 
-WRITE (*,*) 'scanning slow data input files'
+CALL log_info('scanning slow data input files')
 istime=-1
 IF (nis.GT.0) THEN
   DO ifil=1,nis
@@ -720,7 +714,7 @@ IF (nis.GT.0) THEN
     j=1
     READ (insfid,'(x,a4)',IOSTAT=IOSTAT) line
     IF (IOSTAT == 0.AND.line(1:4) == 'TOA5') THEN
-      WRITE (*,*) '  found file ',trim(FILE(isname(ifil)))
+      CALL log_verbose('  found file '//trim(FILE(isname(ifil))))
       DO WHILE (IOSTAT == 0)
         READ (insfid,'(a)',IOSTAT=IOSTAT) line
         IF (IOSTAT == 0) THEN
@@ -739,10 +733,10 @@ IF (nis.GT.0) THEN
           END IF
         END IF
       END DO
-      WRITE (*,*) '  ranges from ',timestr(istime(ifil,1)),  &
-          ' to ',timestr(istime(ifil,2))
+      CALL log_verbose('  ranges from '//timestr(istime(ifil,1))//  &
+          ' to '//timestr(istime(ifil,2)))
     ELSE
-      WRITE (*,*) '  error opening ',trim(isname(ifil))
+      CALL log_warning('error opening '//trim(isname(ifil)))
     END IF
     CLOSE(insfid)
     CALL flush(6)
@@ -751,7 +745,7 @@ END IF
 
 !     scan fast data input files
 
-WRITE (*,*) 'scanning fast data input files'
+CALL log_info('scanning fast data input files')
 iftime=-1
 !$OMP PARALLEL PRIVATE(inffid,iostat,ilin,j,line,i1,i2,datstr,time)
 !$OMP DO
@@ -763,7 +757,7 @@ DO ifil=1,nif
     j=1
     READ (inffid,'(x,a4)',IOSTAT=IOSTAT) line
     IF (IOSTAT == 0.AND.line == 'TOA5') THEN
-      WRITE (*,*) '  found file ',trim(FILE(ifname(ifil)))
+      CALL log_verbose('  found file '//trim(FILE(ifname(ifil))))
       DO WHILE (IOSTAT == 0)
         READ (inffid,'(a)',IOSTAT=IOSTAT) line
         IF (IOSTAT == 0) THEN
@@ -782,14 +776,14 @@ DO ifil=1,nif
           END IF
         END IF
       END DO
-      WRITE (*,*) '  ranges from ',timestr(iftime(ifil,1)),  &
-          ' to ',timestr(iftime(ifil,2))
+      CALL log_verbose('  ranges from '//timestr(iftime(ifil,1))//  &
+          ' to '//timestr(iftime(ifil,2)))
     ELSE
-      WRITE (*,*) '  error reading ',trim(ifname(ifil))
+      CALL log_error('reading file'//trim(ifname(ifil)))
     END IF
     CLOSE(inffid)
   ELSE
-    WRITE (*,*) '  error opening ',trim(ifname(ifil))
+    CALL log_error('opening file '//trim(ifname(ifil)))
   END IF
 END DO
 !$OMP END PARALLEL
@@ -797,33 +791,36 @@ CALL flush(6)
 
 !     sort slow data input files
 
-WRITE (*,*) 'sorting slow data input files'
+CALL log_info('sorting slow data input files')
 srt=.true.
 DO ifil=1,nis
   isidx(ifil)=minloc(istime(1:nis,1),1,srt(1:nis))
   srt(isidx(ifil))=.false.
 END DO
-!       WRITE (*,*) isidx(1:nis)
+!       CALL log_info(isidx(1:nis))
 DO ifil=1,nis-1
   IF (istime(isidx(ifil),2) > istime(isidx(ifil+1),1)) THEN
-    WRITE (0,*) 'ERROR: files ovelap:',  &
-        trim(FILE(isname(isidx(ifil)))),' and ', trim(FILE(isname(isidx(ifil+1))))
+    CALL log_error ('files ovelap: '//  &
+        trim(FILE(isname(isidx(ifil))))//' and '// &
+        trim(FILE(isname(isidx(ifil+1)))) )
   END IF
   IF (istime(isidx(ifil+1),1)-istime(isidx(ifil),2) > 600000)THEN
-    WRITE (0,*) 'warning: more than 10min gap between:',  &
-        trim(FILE(isname(isidx(ifil)))),' and ', trim(FILE(isname(isidx(ifil+1))))
+    CALL log_warning ('more than 10min gap between:'// &
+        trim(FILE(isname(isidx(ifil))))//' and '// &
+        trim(FILE(isname(isidx(ifil+1)))) )
   END IF
 END DO
 
 !     sort fast data input files
 
-WRITE (*,*) 'sorting fast data input files'
+CALL log_info('sorting fast data input files')
 srt=.true.
 DO ifil=1,nif
   ifidx(ifil)=minloc(iftime(1:nif,1),1,srt(1:nif))
   srt(ifidx(ifil))=.false.
 END DO
-IF (verb>4)WRITE (*,*) 'ifidx:',ifidx(1:nif)
+WRITE (tmpstr,*) ifidx(1:nif)
+CALL log_insane('ifidx: '//trim(tmpstr))
 DO ifil=1,nif-1
   IF (iftime(ifidx(ifil),2) > iftime(ifidx(ifil+1),1)) THEN
     WRITE (0,*) 'ERROR: files ovelap:',  &
@@ -842,16 +839,16 @@ IF (dati == datf) THEN
   dati=timestr(timi)
   timf=iftime(ifidx(nif),2)
   datf=timestr(timf)
-  WRITE (*,*) 'auto-detected time range to process:' ,dati,' to ',datf
+  CALL log_info('auto-detected time range:'//dati//' to '//datf)
 ELSE
-  WRITE (*,*) 'auto-detection of time range declined'
-  IF(verb>1) WRITE(*,*) 'time range to process:' ,dati,' to ',datf
+  CALL log_info('auto-detection of time range declined')
+  CALL log_info('time range to process:'//dati//' to '//datf)
 
 END IF
-IF(verb>0)WRITE (*,*) 'averaging interval: ',avi,'s'
-IF(verb>4)WRITE(*,*)"timi-timf",timi,'-',timf
+CALL log_info('averaging interval: '//str(avi)//'s')
+CALL log_insane('timi-timf: '//str(timi)//'-'//str(timf))
 ninv=INT((timf-timi)/(1000_8*int8(avi)))
-IF(verb>0)WRITE (*,*) 'intervals to process: ',ninv
+CALL log_info('intervals to process: '//str(ninv))
 
 !     allocate slow-data arrays
 
@@ -865,7 +862,7 @@ s_tc=nan
 !
 !     output files
 !
-IF(verb>2)WRITE (*,*) 'prepare output files'
+CALL log_debug('prepare output files')
 
 !     allocate estimated-size array for output-file names
 allocate (ofidx(1:ninv))
@@ -965,7 +962,7 @@ END DO ! intv = 1,ninv
 !
 
 IF (nis.GT.0) THEN
-  WRITE (*,*) 'processing slow data'
+  CALL log_info('processing slow data')
   !     initialize
   ilin=0 ! line pointer
   ifil=1 ! file pointer
@@ -977,13 +974,13 @@ IF (nis.GT.0) THEN
   nrh=0; ntc=0; npp=0
   lwrh=.true.;lwtc=.true.;lwpp=.true.
   !     loop intervals
-  IF(verb>4)WRITE(*,*)"ifil",ifil,"nis",nis,"intv",intv,"ninv",ninv
+  CALL log_insane('ifil'//str(ifil)//'nis'//str(nis)//'intv'//str(intv)//'ninv'//str(ninv))
   DO WHILE (ifil <= nis.AND.intv <= ninv)
     IF (ifil /= iof) THEN
       INQUIRE(insfid,OPENED=openfile)
       IF (openfile) CLOSE(insfid)
       OPEN(insfid,FILE=isname(isidx(ifil)),STATUS='old' ,IOSTAT=IOSTAT)
-      WRITE (*,*) 'opened ',ifil,trim(FILE(isname(isidx(ifil))))
+      CALL log_verbose('opened '//str(ifil)//': '//trim(FILE(isname(isidx(ifil)))))
       iof=ifil
       ilin=0 ! line number
     END IF
@@ -1005,12 +1002,12 @@ IF (nis.GT.0) THEN
     IF ((IOSTAT == 0.AND.time > invtime(2)).OR.ifil > nis) THEN
   !         next interval reached or end of last file
   !         calculate means or error if column is specified but no data
-      IF(verb>4)WRITE(*,*)"nrr",nrh,"ntc",ntc,"npp",npp
+      CALL log_insane('nrr'//str(nrh)//'ntc'//str(ntc)//'npp'//str(npp))
       IF (nrh > 0) THEN
         rh=rh/REAL(nrh)
       ELSE
         IF (col_s(srh) > 0) THEN
-          WRITE (*,*) timestr(invtime(2)),' no data (RelHum_col)'
+          CALL log_verbose(timestr(invtime(2))//' no data (RelHum_col)')
         END IF
         rh=nan
       END IF
@@ -1018,7 +1015,7 @@ IF (nis.GT.0) THEN
         tc=tc/REAL(ntc)
       ELSE
         IF (col_s(stc) > 0) THEN
-          WRITE (*,*) timestr(invtime(2)),' no data (Tref_col)'
+          CALL log_verbose(timestr(invtime(2))//' no data (Tref_col)')
         END IF
         tc=nan
       END IF
@@ -1027,7 +1024,7 @@ IF (nis.GT.0) THEN
         pp=pp/REAL(npp)
       ELSE
         IF (col_s(spp) > 0) THEN
-          WRITE (*,*) timestr(invtime(2)),' no data (Pref_col)'
+          CALL log_verbose(timestr(invtime(2))//' no data (Pref_col)')
         END IF
         pp=nan
       END IF
@@ -1043,8 +1040,8 @@ IF (nis.GT.0) THEN
       ELSE
         s_qf(intv)=nan
       ENDIF
-      IF(verb>4)WRITE(*,*)intv,' s_pp=',s_pp(intv)," est=",est  &
-          ," e=",e," s_qf=",s_qf(intv)
+      CALL log_insane(str(intv)//' s_pp='//str(s_pp(intv))//' est='//str(est) &
+          //' e='//str(e)//' s_qf='//str(s_qf(intv)))
   !         increase counters and reset temp variables
       intv=intv+1 ! interval pointer
       invtime(1)=timi+int8((intv-1)*avi)*int8(1000)
@@ -1074,7 +1071,7 @@ IF (nis.GT.0) THEN
           iotmp=0
           READ (line(1:i2),*,IOSTAT=iotmp) value
           IF (iotmp /= 0) THEN
-            WRITE (*,*) datstr,': omitted unknown non-numric value' ,line(1:i2)
+            CALL log_verbose(datstr//': omitted non-numeric value '//line(1:i2))
           ELSE
             IF (j == col_s(srh)) THEN
               IF (value >= limrrfl.AND.value <= limrrfh) THEN
@@ -1082,7 +1079,7 @@ IF (nis.GT.0) THEN
                 nrh=nrh+1
               ELSE
                 IF (lwrh) THEN
-                  WRITE (*,*) datstr,' ref out of range: relhum ',value
+                  CALL log_info(datstr//' ref out of range: relhum '//str(value))
                   lwrh=.false.
                 END IF
               END IF
@@ -1093,7 +1090,7 @@ IF (nis.GT.0) THEN
                 ntc=ntc+1
               ELSE
                 IF (lwtc) THEN
-                  WRITE (*,*) datstr,' ref out of range: temp. ',value
+                  CALL log_info(datstr//' ref out of range: temp. '//str(value))
                   lwtc=.false.
                 END IF
               END IF
@@ -1104,7 +1101,7 @@ IF (nis.GT.0) THEN
                 npp=npp+1
               ELSE
                 IF (lwpp) THEN
-                  WRITE (*,*) datstr,' ref out of range: press ',value
+                  CALL log_info(datstr//' ref out of range: press '//str(value))
                   lwpp=.false.
                 END IF
               END IF
@@ -1123,7 +1120,7 @@ ENDIF ! nis.gt.0
 
 !     process fast data
 
-WRITE (*,*) 'processing fast data'
+CALL log_info('processing fast data')
 !     initialize
 CALL get_lun(intfid)
 OPEN(intfid,FILE=trim(ppath)//'/'//trim(intname),STATUS='replace')
@@ -1146,7 +1143,7 @@ IF (nthreads .GT. 0) CALL OMP_SET_NUM_THREADS(nthreads)
 !$OMP& PRIVATE(outstr,partmp,pp,ppm,ptr,qec,qm,ratio,rho,status,surv),&
 !$OMP& PRIVATE(t_pp,tmparr,tmpec,toafid,v,value,wid)
 
-WRITE(*,*) 'Threads running:',OMP_GET_NUM_THREADS()
+CALL log_verbose('Threads running:'//str(OMP_GET_NUM_THREADS()))
 
 !$OMP DO ORDERED
 
@@ -1173,23 +1170,10 @@ loop_ifil: DO ifil = 1, nif
 
     ! yes -> open it
     CALL get_lun(inffid)
-
-!!print *,'ifname',(trim(ifname(j)),j=1,nif)
-!!print *,'ifidx',(ifidx(j),j=1,nif)
-!!print *,inffid,trim(ifname(ifidx(ifil)))
-!!INQUIRE(inffid,OPENED=openfile)
-!!print *,'open=',openfile
-
-
     OPEN(inffid,FILE=ifname(ifidx(ifil)),STATUS='old', &
           ACTION='read',IOSTAT=iostat)
-
-!!print *,'iostat=',openfile
-!!INQUIRE(inffid,OPENED=openfile)
-!!print *,'open=',openfile
-
     IF (IOSTAT == 0) THEN ! open file error
-      WRITE (*,*) 'opened ',ifil,trim(FILE(ifname(ifidx(ifil))))
+      CALL log_verbose('opened '//str(ifil)//': '//trim(FILE(ifname(ifidx(ifil)))))
       iostat=0
       DO WHILE (iostat == 0)
         READ(inffid,'(a)',IOSTAT=IOSTAT) line
@@ -1205,7 +1189,7 @@ loop_ifil: DO ifil = 1, nif
           IF ( time .GE. invtime(1) .AND. time .LE. invtime(2)) THEN
             ! check allocated memory
             IF (nbuf+1 > sizeof(ectime)) THEN
-              WRITE(*,*) 'ERROR: more data than expected ! ',datstr
+              CALL log_error('ERROR: more data than expected ! '//datstr)
               STOP
             END IF
             ! break up line and use data
@@ -1220,7 +1204,7 @@ loop_ifil: DO ifil = 1, nif
                 iotmp=0
                 READ (cfield,*,IOSTAT=iotmp) value
                 IF (iotmp /= 0) THEN
-                  WRITE (*,*) 'unknown non-number (set to nan): ',trim(cfield)
+                  CALL log_verbose('unknown non-number (set to nan): '//trim(cfield))
                   value=nan
                 END IF
               END IF
@@ -1235,20 +1219,20 @@ loop_ifil: DO ifil = 1, nif
             ectime(nbuf+1)=time
             nbuf=nbuf+1
 !!          ELSE
-!!            WRITE (*,*) 'irgnore line: ',line(1:20),' ...'
+!!            CALL log_info('irgnore line: '//line(1:20)//' ...')
           END IF ! time ine desired interval
         END IF ! read error
       END DO
       CLOSE(inffid)
     ELSE
-      WRITE (*,*) 'error opening ',ifil,trim(FILE(ifname(ifidx(ifil))))
+      CALL log_error('opening '//str(ifil)//': '//trim(FILE(ifname(ifidx(ifil)))))
     END IF  ! open file error
 
 !$OMP END CRITICAL
 
   END DO loop_ifil
   IF (nbuf > 0) THEN
-    WRITE (*,*) '=====> ',timestr(invtime(2)),nbuf,' datapoints'
+    CALL log_debug('=====> '//timestr(invtime(2))//' '//str(nbuf)//' datapoints')
     ! replace slow values by fast values if missing
     IF (isnan(s_pp(intv)).OR.col_s(spp) < 0) THEN
       pp=0.
@@ -1263,14 +1247,14 @@ loop_ifil: DO ifil = 1, nif
         pp=pp/REAL(npp)
         s_pp(intv)=1000.*pp  ! kPa -> Pa
       END IF
-      IF(verb>4)WRITE(*,*)'replaced slow pressure',s_pp(intv)
+      CALL log_insane('replaced slow pressure'//str(s_pp(intv)))
     ENDIF
 !
 !     do quality control --------------------------------
 !
 
-    WRITE (*,*) 'processing'
-    WRITE (*,*) 'nbuf=',nbuf
+    CALL log_verbose('processing')
+    CALL log_verbose('nbuf='//str(nbuf))
 
     ch=.false.
     ! conversions
@@ -1278,42 +1262,42 @@ loop_ifil: DO ifil = 1, nif
     ! air pressure
       IF (notnan(ec(pres,n))) THEN
         t_pp=1000.*ec(pres,n)             ! kPa -> Pa
-        IF(verb>4)WRITE(*,*)'using pressure: fast',t_pp
+        CALL log_insane('using pressure: fast'//str(t_pp))
       ELSE IF (notnan(s_pp(intv))) THEN
         t_pp=s_pp(intv)                   ! in Pa
-        IF(verb>4)WRITE(*,*)'using pressure: slow',t_pp
+        CALL log_insane('using pressure: slow'//str(t_pp))
       ELSE
         t_pp=nan
-        IF(verb>4)WRITE(*,*)'using pressure: nan',t_pp
+        CALL log_insane('using pressure: nan'//str(t_pp))
       END IF
     ! dry air density
       IF (notnan(s_pp(intv)).AND.notnan(s_tc(intv))) THEN
         rho=s_pp(intv)/(287*(273.15+s_tc(intv))) ! p in Pa
-        IF(verb>4)WRITE(*,*)'using temperature: slow',rho
+        CALL log_insane('using temperature: slow'//str(rho))
       ELSE IF (notnan(s_pp(intv)).AND.notnan(ec(ts,n))) THEN
         rho=s_pp(intv)/(287*(273.15+ec(ts,n)))  ! p in Pa
-        IF(verb>4)WRITE(*,*)'using temperature: fast',rho
+        CALL log_insane('using temperature: fast'//str(rho))
       ELSE
         rho=nan
-        IF(verb>4)WRITE(*,*)'using density: nan',rho
+        CALL log_insane('using density: nan'//str(rho))
       END IF
 
     ! specific humidity
       IF (notnan(ec(h2o,n)).AND.notnan(rho)) THEN
         qec(n)=(ec(h2o,n)*0.001/rho)
-        IF(verb>4)WRITE(*,*)'using h2o: fast',qec(n)
+        CALL log_insane('using h2o: fast'//str(qec(n)))
       ELSE
         qec(n)=nan
-        IF(verb>4)WRITE(*,*)'using h2o: nan',qec(n)
+        CALL log_insane('using h2o: nan'//str(qec(n)))
       END IF
     ! specific co2 concentration
       IF (notnan(ec(co2,n)).AND.notnan(ec(ts,n))) THEN
         ppm(n)=(ec(co2,n)/44.)*8.314 *(ec(ts,n)+273.15)/(t_pp/1000.)
     !             c02/44 in g, pres in kPa (pa/1000)=> ppm in 10^-6 aka umol/mol
-        IF(verb>4)WRITE(*,*)'using co2: fast',ppm(n)
+        CALL log_insane('using co2: fast'//str(ppm(n)))
       ELSE
         ppm(n)=nan
-        IF(verb>4)WRITE(*,*)'using co2: nan',ppm(n)
+        CALL log_insane('using co2: nan'//str(ppm(n)))
       END IF
     END DO
     ! treat missing or scrambled diagnostics
@@ -1329,8 +1313,8 @@ loop_ifil: DO ifil = 1, nif
         IF (csat(n) <= 4096) THEN
           csat(n)=csat(n)*4096+MOD(nbuf,64)
         ELSE
-          WRITE (0,*) 'ERROR: CSAT3 flags NOT scrambled by the'//  &
-              'example program, remove directive to unscramble'
+          CALL log_error('CSAT3 flags NOT scrambled by the'//  &
+              'example program, remove directive to unscramble')
           STOP
         END IF
       END IF
@@ -1348,7 +1332,7 @@ loop_ifil: DO ifil = 1, nif
         END IF
         IF (isnan(ec(h2o,n)).OR.isnan(ec(co2,n)) .OR.(notnan(ratio)  &
               .AND.(ratio < 0.75.OR.ratio > 1.5))) THEN
-    !            WRITE (*,*) rho,s_qf(k),q,pres(n),s_pp(k)
+    !            CALL log_info(rho,s_qf(k),q,pres(n),s_pp(k))
           irga(n)=0
           ii=ii+1
         ELSE
@@ -1363,7 +1347,8 @@ loop_ifil: DO ifil = 1, nif
         meanratio=0.
       END IF
       IF (ii > 0) THEN
-        WRITE (*,*) 'mean q ratio ',meanratio,'   ',ii,' irga flagged'
+        CALL log_verbose('mean q ratio '//str(meanratio)// &
+                      '   '//str(ii)//' irga flagged')
       END IF
     END IF
 
@@ -1451,7 +1436,9 @@ loop_ifil: DO ifil = 1, nif
     END DO
     qm(ux:uz,qmnan)=REAL(ii)/REAL(nbuf)
     qm(ts,qmnan)   =REAL(ii)/REAL(nbuf)
-    IF (inan > 0) WRITE (*,*) 'NAN values CSAT :',inan,' removed:',irm
+    IF (inan > 0) THEN
+      CALL log_verbose('NAN values CSAT :'//str(inan)//' removed:'//str(irm))
+    ENDIF
     !     LICOR
     inan=0;irm=0
     isna=.false.
@@ -1471,7 +1458,7 @@ loop_ifil: DO ifil = 1, nif
           ec(co2,j)=nan
           ch(co2,j)=.true.
         END IF
-    !           WRITE (*,*) ii,j
+    !           CALL log_info(ii,j)
     !       if gap ends
       ELSE IF (ii > 0) THEN
     !         if gap is not too long: interpolate
@@ -1524,7 +1511,9 @@ loop_ifil: DO ifil = 1, nif
     END DO
     qm(h2o,qmnan)=REAL(ii)/REAL(nbuf)
     qm(co2,qmnan)=REAL(ii)/REAL(nbuf)
-    IF (inan > 0) WRITE (*,*) 'NAN values LiCor:',inan,' removed:',irm
+    IF (inan > 0) THEN
+      CALL log_verbose('NAN values LiCor:'//str(inan)//' removed:'//str(irm))
+    END IF
 
     !     Quality checks:
     !     letter mark tests after Vickers & Mahrt
@@ -1755,9 +1744,9 @@ loop_ifil: DO ifil = 1, nif
           IF (isnan(ec(icol,j))) ec(icol,j)=outnan
         END DO
       END DO
-      WRITE (*,*) 'nan replaced by ',outnan
+      CALL log_verbose('nan replaced by '//str(outnan))
     END IF
-    WRITE (*,*) 'done processing'
+    CALL log_info('done processing')
 !      write despiked data
     IF (ncout) THEN !   NetCDF output for despiked data
 
@@ -1880,13 +1869,13 @@ loop_ifil: DO ifil = 1, nif
         invarr(4,2),invarr(5,2), ((flag(iv,it),iv=1,nval),it=1,ntst),  &
         ((qm(iv,it),iv=1,nval),it=1,nqm)
         !   look at the clock
-    WRITE (*,*) 'data written'
+    CALL log_verbose('data written')
 
 !$OMP END CRITICAL
 
-    WRITE (*,*) timestr(invtime(2)),' done, processed data:',nbuf
+    CALL log_verbose(timestr(invtime(2))//' done, processed data:'//str(nbuf))
   ELSE    ! nbuf >0
-    WRITE (*,*) timestr(invtime(2)),' no data'
+    CALL log_verbose(timestr(invtime(2))//' no data')
   END IF  ! nbuf >0
   CALL flush(6)
 
@@ -1897,7 +1886,7 @@ END DO ! intv = 1,ninv
 CLOSE(flgfid)
 CLOSE(intfid)
 CLOSE(flgfid)
-WRITE (*,*) 'finished finally at ',ctime(INT(time8()))
+CALL log_verbose('finished finally at '//ctime(INT(time8())))
 !----------------------------------------------------------------------
 contains
 !----------------------------------------------------------------------
@@ -1907,7 +1896,7 @@ SUBROUTINE handle_err(STATUS)
   IMPLICIT NONE
   INTEGER, intent ( in) :: STATUS
   IF(STATUS /= nf90_noerr) THEN
-    WRITE (*,*)  trim(nf90_strerror(STATUS))
+    CALL log_error(trim(nf90_strerror(STATUS)))
     STOP 'Stopped'
   END IF
 END SUBROUTINE handle_err
@@ -2012,20 +2001,20 @@ SUBROUTINE preconfig(qccfile,path,prefix)
   ELSE
     FILE=.false.
   END IF
-  !       WRITE (*,*) '#',qccfile,'#',path,'#',prefix,'#',file
+  !       CALL log_info('#',qccfile,'#',path,'#',prefix,'#',file)
   ! open file if needed
   IF (FILE) THEN
     filename=trim(path)//'/'//trim(qccfile)
     CALL get_lun(qccfid)
     OPEN (qccfid,FILE=trim(filename),STATUS='old',IOSTAT=IOSTAT)
     IF (IOSTAT == 0) THEN
-      WRITE (*,*) 'reading qc configuration from ',trim(qccfile)
+      CALL log_verbose('reading qc configuration from '//trim(qccfile))
     ELSE
-      WRITE (*,*) 'ERROR: failed to open qc configuration file: ' ,trim(qccfile)
+      CALL log_error('failed to open qc configuration file: '//trim(qccfile))
       STOP
     END IF
   ELSE
-    WRITE (*,*) 'reading qc configuration from command buffer'
+    CALL log_verbose('reading qc configuration from command buffer')
   END IF
   ! loop declarations
   IOSTAT=0
@@ -2048,7 +2037,7 @@ SUBROUTINE preconfig(qccfile,path,prefix)
         END DO
   !           cut remaning string at first space
         IF (len_trim(iline) > 0 .AND. INDEX(iline,' ') < len_trim(iline)) THEN
-  !             WRITE (*,*) trim(iline)
+  !             CALL log_info(trim(iline))
           token=iline(1:(INDEX(iline,' ')-1))
           iotmp=0
           READ(iline((INDEX(iline,' ')+1):len_trim(iline)),*  &
@@ -2213,7 +2202,7 @@ SUBROUTINE preconfig(qccfile,path,prefix)
     ELSE IF (trim(token) == upcase('outnan')) THEN
       outnan=value
     ELSE
-      WRITE (*,*) 'WARNING: unkown config value: ',token
+      CALL log_warning('unkown config value: '//trim(token))
     END IF
     iconf=iconf+1
     IF (.NOT.FILE.AND.iconf > nconf) THEN
@@ -2223,7 +2212,7 @@ SUBROUTINE preconfig(qccfile,path,prefix)
   IF (FILE) THEN
     CLOSE(qccfid)
   END IF
-  WRITE (*,*) 'done reading qc configuration values:',iconf-1
+  CALL log_verbose('done reading qc configuration values:'//str(iconf-1))
 END SUBROUTINE
 !----------------------------------------------------------------------
 SUBROUTINE fast_columns (fccfile,path,prefix)
@@ -2239,7 +2228,7 @@ SUBROUTINE fast_columns (fccfile,path,prefix)
   col_f=-1
   ! select source: buffer or file
   IF (fccfile == '-') THEN
-    WRITE (*,*) 'reading fast data format from command buffer'
+    CALL log_verbose('reading fast data format from command buffer')
     DO iconf=1,nconf
       token=upcase(trim(conftok(iconf)))
   ! inore other prefixes
@@ -2265,11 +2254,11 @@ SUBROUTINE fast_columns (fccfile,path,prefix)
         ELSE IF (trim(token) == upcase('agc_col')) THEN
           READ(confval(iconf),*,IOSTAT=iotmp) col_f(diag_irga)
         ELSE
-          WRITE(*,*) 'WARNING: unkown token ',trim(conftok(iconf))
+          CALL log_warning('unkown token '//trim(conftok(iconf)))
         END IF
         IF (iotmp /= 0) THEN
-          WRITE(*,*) 'ERROR in numeric value assigned to ',  &
-              trim(token),': ',trim(confval(iconf))
+          CALL log_error('non-numeric value assigned to '//  &
+              trim(token)//': '//trim(confval(iconf)))
           STOP
         END IF
       END IF
@@ -2280,7 +2269,7 @@ SUBROUTINE fast_columns (fccfile,path,prefix)
     OPEN (fccfid,FILE=filename,STATUS='old',IOSTAT=IOSTAT)
   ! if found use file else use defaults
     IF (IOSTAT == 0) THEN
-      WRITE (*,*) 'using fast data format file ',trim(fccfile)
+      CALL log_verbose('using fast data format file '//trim(fccfile))
       DO WHILE (IOSTAT == 0)
         READ (fccfid,'(a)',IOSTAT=IOSTAT) iline
   ! ignore empty lines
@@ -2300,14 +2289,14 @@ SUBROUTINE fast_columns (fccfile,path,prefix)
               =iline(INDEX(trim(iline),' =')+1:len_trim(iline))//' '
         END DO
         iline=trim(iline)//' EOL'
-  !           WRITE (*,*) trim(iline)
+  !           CALL log_info(trim(iline))
   ! read data from linea
         ic=INDEX(iline,'col_num=')
         iv=INDEX(iline,'var_name=')
         iu=INDEX(iline,'units=')
         IF (MIN(ic,iv,iu) == 0) cycle
         il=len_trim(iline)
-  !           WRITE (*,*) iline(ic+8:ic-1+index(iline(ic:il),' ')),'->'
+  !           CALL log_info(iline(ic+8:ic-1+index(iline(ic:il),' ')),'->')
   !      &           ,iline(iv+9:iv-1+index(iline(iv:il),' '))
         READ (iline(ic+8:ic-1+INDEX(iline(ic:il),' ')),*)     vc
         READ (iline(iv+9:iv-1+INDEX(iline(iv:il),' ')),'(a)') vn
@@ -2329,15 +2318,15 @@ SUBROUTINE fast_columns (fccfile,path,prefix)
         END DO
       END DO
     ELSE
-      WRITE (*,*) 'ERROR: opening fast data column file',trim(filename)
+      CALL log_error('ERROR: opening fast data column file'//trim(filename))
       STOP
     END IF
   END IF
-  WRITE (*,*) 'fast column order:'
+  CALL log_debug('fast column order:')
   DO ii=1,9
-    WRITE (*,*) col_f(ii),' -> ',trim(varnamf(ii))
+    CALL log_debug(str(col_f(ii))//' -> '//trim(varnamf(ii)))
   END DO
-  !       WRITE (*,*) col_f
+  !       CALL log_debug(col_f)
   CLOSE(fccfid)
 END SUBROUTINE
 !----------------------------------------------------------------------
@@ -2354,7 +2343,7 @@ SUBROUTINE slow_columns (sccfile,path,prefix)
   col_s=-1
   ! select source: buffer or file
   IF (sccfile == '-') THEN
-    WRITE (*,*) 'reading slow data format from command buffer'
+    CALL log_verbose('reading slow data format from command buffer')
     DO iconf=1,nconf
       token=upcase(trim(conftok(iconf)))
   ! inore other prefixes
@@ -2368,11 +2357,11 @@ SUBROUTINE slow_columns (sccfile,path,prefix)
         ELSE IF (trim(token) == upcase('Pref_col')) THEN
           READ(confval(iconf),*,IOSTAT=iotmp) col_s(spp)
         ELSE
-          WRITE(*,*) 'WARNING: unkown token ',trim(conftok(iconf))
+          CALL log_warning('unkown token '//trim(conftok(iconf)))
         END IF
         IF (iotmp /= 0) THEN
-          WRITE(*,*) 'ERROR in numeric value assigned to ',  &
-              trim(token),': ',trim(confval(iconf))
+          CALL log_error('in numeric value assigned to '//  &
+              trim(token)//': '//trim(confval(iconf)))
           STOP
         END IF
       END IF
@@ -2383,7 +2372,7 @@ SUBROUTINE slow_columns (sccfile,path,prefix)
     OPEN (sccfid,FILE=trim(filename),STATUS='old',IOSTAT=IOSTAT)
   ! if found use file else use defaults
     IF (IOSTAT == 0) THEN
-      WRITE (*,*) 'using slow data conf file ',trim(sccfile)
+      CALL log_verbose('using slow data conf file '//trim(sccfile))
       DO WHILE (IOSTAT == 0)
         READ (sccfid,'(a)',IOSTAT=IOSTAT) iline
   ! remove double spaces
@@ -2401,7 +2390,7 @@ SUBROUTINE slow_columns (sccfile,path,prefix)
               =iline(INDEX(trim(iline),' =')+1:len_trim(iline))//' '
         END DO
         iline=trim(iline)//' EOL'
-  !           WRITE (*,*) trim(iline)
+  !           CALL log_debug(trim(iline))
   ! read data from linea
         ic=INDEX(iline,'col_num=')
         iv=INDEX(iline,'var_name=')
@@ -2424,25 +2413,25 @@ SUBROUTINE slow_columns (sccfile,path,prefix)
         DO ii=1,3
           IF (trim(vn) == trim(varnams(ii))) THEN
             col_s(ii)=vc-3  ! for compatibilty with csi2ncdf !!
-            WRITE (*,*) col_s(ii),' -> ',trim(varnams(ii))
+            CALL log_debug(str(col_s(ii))//' -> '//trim(varnams(ii)))
           END IF
         END DO
       END DO
     ELSE
-      WRITE (*,*) 'ERROR: opening slow data column file',trim(filename)
+      CALL log_error('ERROR: opening slow data column file'//trim(filename))
       STOP
     END IF
   END IF
-  WRITE (*,*) 'slow column order:'
+  CALL log_debug('slow column order:')
   DO ii=1,3
-    WRITE (*,*) col_s(ii),' -> ',trim(varnams(ii))
+    CALL log_debug(str(col_s(ii))//' -> '//trim(varnams(ii)))
   END DO
-  !       WRITE (*,*) col_s
+  !       CALL log_debug(col_s)
   CLOSE(sccfid)
 END SUBROUTINE
 !----------------------------------------------------------------------
 SUBROUTINE usage ()
-  WRITE (*,*) 'usage: ec_pre '// &
+  WRITE (0,*) 'usage: ec_pre '// &
       '[-v <verbosity level [1]>] '//  &
       '[-b <begin processing timestamp>] '//  &
       '[-e <end processing timestamp>] '// &
@@ -2451,9 +2440,9 @@ SUBROUTINE usage ()
       '[-s <slow data input files> ]'//  &
       '[-f <fast data input files> ]'// &
       ' <ec-pack main config file>'
-  WRITE (*,*) 'command line arguments override settings in '//  &
+  WRITE (0,*) 'command line arguments override settings in '//  &
       'ec-pack main config file'
-  WRITE (*,*) 'timestamp format: yyyy/mm/dd-hh:mm:ss.ss'
+  WRITE (0,*) 'timestamp format: yyyy/mm/dd-hh:mm:ss.ss'
   STOP
 END SUBROUTINE
 !----------------------------------------------------------------------

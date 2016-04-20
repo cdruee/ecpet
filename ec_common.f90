@@ -3,12 +3,11 @@
 ! Code converted using TO_F90 by Alan Miller
 ! Date: 2016-03-22  Time: 17:17:51
 
-! $Id: ec_common.f,v 1.152 2013/03/22 14:13:53 clemens Exp $
 !----------------------------------------------------------------------
 module ec_common
 !----------------------------------------------------------------------
 
-  CHARACTER (LEN=*), PARAMETER :: version='0.3.6'
+  CHARACTER (LEN=*), PARAMETER :: version='0.3.7'
 
   ! unit numbers
   !INTEGER, PARAMETER :: cfgfid=5
@@ -89,8 +88,9 @@ module ec_common
       q2n(nq2)=(/'qmmnw','qmitu','qmitw','qmitq','qmitt' ,'qmfkf','qmfkx'/)
 
   ! logging levels
-  INTEGER             :: verb=3
-  INTEGER, PARAMETER:: critical=1,error=2,warning=3,info=4,debug=5,insane=6
+  INTEGER             :: verb=4
+  INTEGER, PARAMETER:: critical=1,error=2,warning=3,info=4,&
+                       verbose=5,debug=6,insane=7
 
 
   !----------------------------------------------------------------------
@@ -107,9 +107,54 @@ module ec_common
   CHARACTER (LEN=1), PARAMETER :: eot=char(3)
 
 
+  INTERFACE str
+  !----------------------------------------------------------------------
+  !  converts expr into a string
+  !----------------------------------------------------------------------
+    MODULE PROCEDURE str_int,str_i8,str_real,str_logical
+  END INTERFACE
+
 !----------------------------------------------------------------------
   CONTAINS
 !----------------------------------------------------------------------
+
+  !----------------------------------------------------------------------
+  !   actual routines called via interface "str"
+  !----------------------------------------------------------------------
+  CHARACTER FUNCTION str_int(expr)
+    IMPLICIT NONE
+    INTEGER, INTENT(IN) :: expr
+    CHARACTER(LEN=32) :: string
+    WRITE (string,*) expr
+    str_int=trim(string)
+  END FUNCTION str_int
+  CHARACTER FUNCTION str_i8(expr)
+    IMPLICIT NONE
+    INTEGER*8, INTENT(IN) :: expr
+    CHARACTER(LEN=32) :: string
+    WRITE (string,*) expr
+    str_i8=trim(string)
+  END FUNCTION str_i8
+  CHARACTER FUNCTION str_real(expr)
+    IMPLICIT NONE
+    REAL, INTENT(IN) :: expr
+    CHARACTER(LEN=32) :: string
+    WRITE (string,*) expr
+    str_real=trim(string)
+  END FUNCTION str_real
+  CHARACTER FUNCTION str_logical(expr)
+    IMPLICIT NONE
+    LOGICAL, INTENT(IN) :: expr
+    CHARACTER(LEN=1) :: string
+    IF (expr) THEN
+      string='T'
+    ELSE
+      string='F'
+    END IF
+    str_logical=string
+  END FUNCTION str_logical
+  !----------------------------------------------------------------------
+
 
   SUBROUTINE get_lun(lun)
   !----------------------------------------------------------------------
@@ -211,7 +256,7 @@ module ec_common
     pos1 = ir+2
   END DO
   IF (fnr.gt.n .and. .not. test) THEN
-    WRITE (0,*) '[field] WARNING: line has not enough fields'
+    CALL log_warning('[field] line has not enough fields')
   ENDIF
   END FUNCTION field
   !----------------------------------------------------------------------
@@ -310,7 +355,8 @@ module ec_common
   incunit(1)=confunit
   incfile(1)='-'
 
-  WRITE(*,*) cmtchar,'------8<-----------------------------'
+  CALL log_verbose('current configuration:')
+  IF (verb >= verbose) WRITE(*,*) cmtchar,'------8<-----------------------------'
 
   !     read the data
   DO WHILE (iinc > 0)
@@ -323,10 +369,11 @@ module ec_common
       END IF
       OPEN(incunit(iinc),FILE=dumstring, STATUS='old', IOSTAT=IOSTAT)
       IF (IOSTAT /= 0) THEN
-        WRITE(*,*) 'ERROR: include file not found ',trim(dumstring)
-        STOP
+        CALL log_critical('include file not found: '//trim(dumstring))
       ELSE
-        WRITE(*,*) cmtchar, 'INFO: reading include file ',trim(dumstring)
+        IF (verb >= verbose) THEN
+          WRITE(*,*) cmtchar, ' including file ',trim(dumstring)
+        ENDIF
       END IF
     END IF
 
@@ -366,8 +413,8 @@ module ec_common
           kindex = INDEX(line, '=')
   !             print *,'>=<',kindex
           IF (kindex == 0) THEN
-            WRITE(*,*) cmtchar, 'warning: no equality sign found in ', line
-            WRITE(*,*) cmtchar, 'assuming an empty line'
+            CALL log_warning('no equality sign found in: '//trim(line))
+            CALL log_warning('assuming an empty line')
           ELSE
   !              split into token and value
   !             print *,'>',line(:kindex-1),'||',line(kindex+1:),'<'
@@ -384,12 +431,13 @@ module ec_common
             tokline=upcase(tokline)
             IF (trim(tokline) == upcase('parmdir')) THEN
               parmdir = trim(valline)
-              WRITE (*,*) trim(conftok(nconf)),' == ' ,trim(confval(nconf))
+              IF (verb >= verbose) THEN
+                WRITE (*,*) trim(conftok(nconf)),' == ' ,trim(confval(nconf))
+              ENDIF
             ELSE IF(trim(tokline) == upcase('include')) THEN
               IF (iinc >= 2) THEN
-                WRITE (*,*) 'ERROR: includes not allowed ',  &
-                    'in included files:',trim(incfile(iinc))
-                STOP
+                CALL log_critical ('ERROR: includes are not allowed '//  &
+                    'in included files: '//trim(incfile(iinc)) )
               ELSE
                 iinc=iinc+1
                 incfile(iinc) = trim(valline)
@@ -398,19 +446,25 @@ module ec_common
                 EXIT
               END IF
             ELSE
-              WRITE (*,*) trim(conftok(nconf)),' = ' ,trim(confval(nconf))
+              IF (verb >= verbose) THEN
+                WRITE (*,*) trim(conftok(nconf)),' = ' ,trim(confval(nconf))
+              END IF
             END IF
           END IF
         END IF
       ELSE
         CLOSE(incunit(iinc))
-        WRITE (*,*) cmtchar, 'info: end of include :',trim(incfile(iinc))
+        IF (verb >= verbose) THEN
+          WRITE (*,*) cmtchar, ' end of include ',trim(incfile(iinc))
+        END IF
         iinc=iinc-1
       END IF
     END DO
   END DO
 
-  WRITE(*,*) cmtchar,'------8<-----------------------------'
+  IF (verb >= verbose) THEN
+    WRITE(*,*) cmtchar,'------8<-----------------------------'
+  END IF
 
   END SUBROUTINE conf2buf
 
@@ -435,7 +489,7 @@ module ec_common
     OPEN (calfid,FILE=trim(filename),STATUS='old',IOSTAT=IOSTAT)
   ! if found use file else use defaults
     IF (IOSTAT == 0) THEN
-      PRINT *,'using calibration file ',trim(calfile)
+      CALL log_debug('using calibration file '//trim(calfile))
       DO WHILE (IOSTAT == 0)
         READ (calfid,'(a)',IOSTAT=IOSTAT) iline
   ! ignore comment lines and EOF
@@ -470,15 +524,16 @@ module ec_common
         IF (iotmp == 0) THEN
           calval=value
         ELSE
-          WRITE (*,*) 'ERROR: failed to convert '//  &
-              'calibration value "'//trim(token)// '" :"'//trim(string)//'"'
+          CALL log_error('failed to convert '//  &
+              'calibration value "'//trim(token)// &
+              '" :"'//trim(string)//'"')
         END IF
       END IF
     END DO
   END IF
   IF (isnan(calval)) THEN
-    PRINT *,'WARNING: Calibration value "'//trim(calpar)//  &
-        '" not found in '//trim(calfile)
+    CALL log_warning('calibration value "'//trim(calpar)//  &
+        '" not found in '//trim(calfile) )
   END IF
   END SUBROUTINE getcalconfig
 
@@ -499,8 +554,7 @@ module ec_common
   OPEN (tstfid,FILE=trim(path)//'/.dir.tmp',IOSTAT=IOSTAT)
   IF (IOSTAT /= 0) THEN
     IF (really) THEN
-      WRITE (0,*) 'ERROR: directory missing or not writable' //':'//trim(path)
-      STOP
+      CALL log_critical('directory missing or not writable' //':'//trim(path))
     END IF
     result=.false.
   ELSE
@@ -540,6 +594,8 @@ module ec_common
       WRITE (0,*) 'Warning: '//text
     ELSE IF (retval.EQ.info.AND.verb.GE.info) THEN
       WRITE (0,*) 'Info: '//text
+    ELSE IF (retval.EQ.verbose.AND.verb.GE.verbose) THEN
+      WRITE (0,*) 'Info: '//text
     ELSE IF (retval.EQ.debug.AND.verb.GE.debug) THEN
       WRITE (0,*) 'debug: '//text
     ELSE IF (retval.EQ.insane.AND.verb.GE.insane) THEN
@@ -567,6 +623,11 @@ module ec_common
     IMPLICIT NONE
     CHARACTER(LEN=*),INTENT(IN):: text
     CALL logging(text,info)
+  END SUBROUTINE
+  SUBROUTINE log_verbose(text)
+    IMPLICIT NONE
+    CHARACTER(LEN=*),INTENT(IN):: text
+    CALL logging(text,verbose)
   END SUBROUTINE
   SUBROUTINE log_debug(text)
     IMPLICIT NONE
