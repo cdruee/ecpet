@@ -7,7 +7,7 @@
 module ec_common
 !----------------------------------------------------------------------
 
-  CHARACTER (LEN=*), PARAMETER :: version='0.3.7'
+  CHARACTER (LEN=*), PARAMETER :: version='0.3.7-alpha'
 
   ! unit numbers
   !INTEGER, PARAMETER :: cfgfid=5
@@ -42,7 +42,7 @@ module ec_common
   ! slow values definitions
   INTEGER, PARAMETER :: spp=1,srh=2,stc=3
   ! turbulence values definitions
-  INTEGER, PARAMETER :: nval=7
+  INTEGER, PARAMETER :: nval=7,nec=9
   INTEGER, PARAMETER :: ux=1,uy=2,uz=3,co2=4,h2o=5,ts=6,pres=7,  &
       diag_csat=8,diag_irga=9
   CHARACTER (LEN=3),PARAMETER::  &
@@ -111,7 +111,7 @@ module ec_common
   !----------------------------------------------------------------------
   !  converts expr into a string
   !----------------------------------------------------------------------
-    MODULE PROCEDURE str_int,str_i8,str_real,str_logical
+    MODULE PROCEDURE istr,i8str,rstr,lstr
   END INTERFACE
 
 !----------------------------------------------------------------------
@@ -121,38 +121,47 @@ module ec_common
   !----------------------------------------------------------------------
   !   actual routines called via interface "str"
   !----------------------------------------------------------------------
-  CHARACTER FUNCTION str_int(expr)
+  FUNCTION istr(expr) RESULT(text)
     IMPLICIT NONE
+    CHARACTER (:),ALLOCATABLE :: text
     INTEGER, INTENT(IN) :: expr
-    CHARACTER(LEN=32) :: string
-    WRITE (string,*) expr
-    str_int=trim(string)
-  END FUNCTION str_int
-  CHARACTER FUNCTION str_i8(expr)
+    CHARACTER(LEN=32) :: chars
+    WRITE (chars,*) expr
+    chars=adjustl(chars)
+    ALLOCATE(CHARACTER(len_trim(chars))::text)
+    text=trim(chars)
+  END FUNCTION istr
+  FUNCTION i8str(expr) RESULT(text)
     IMPLICIT NONE
+    CHARACTER (:),ALLOCATABLE :: text
     INTEGER*8, INTENT(IN) :: expr
-    CHARACTER(LEN=32) :: string
-    WRITE (string,*) expr
-    str_i8=trim(string)
-  END FUNCTION str_i8
-  CHARACTER FUNCTION str_real(expr)
+    CHARACTER(LEN=32) :: chars
+    WRITE (chars,*) expr
+    chars=adjustl(chars)
+    ALLOCATE(CHARACTER(len_trim(chars))::text)
+    text=trim(chars)
+  END FUNCTION i8str
+  FUNCTION rstr(expr)  RESULT(text)
     IMPLICIT NONE
+    CHARACTER (:),ALLOCATABLE :: text
     REAL, INTENT(IN) :: expr
-    CHARACTER(LEN=32) :: string
-    WRITE (string,*) expr
-    str_real=trim(string)
-  END FUNCTION str_real
-  CHARACTER FUNCTION str_logical(expr)
+    CHARACTER(LEN=32) :: chars
+    WRITE (chars,*) expr
+    chars=adjustl(chars)
+    ALLOCATE(CHARACTER(len_trim(chars))::text)
+    text=trim(chars)
+  END FUNCTION rstr
+  FUNCTION lstr(expr)
     IMPLICIT NONE
     LOGICAL, INTENT(IN) :: expr
-    CHARACTER(LEN=1) :: string
+    CHARACTER(LEN=1) :: chars,lstr
     IF (expr) THEN
-      string='T'
+      chars='T'
     ELSE
-      string='F'
+      chars='F'
     END IF
-    str_logical=string
-  END FUNCTION str_logical
+    lstr=chars
+  END FUNCTION lstr
   !----------------------------------------------------------------------
 
 
@@ -607,37 +616,37 @@ module ec_common
   SUBROUTINE log_critical(text)
     IMPLICIT NONE
     CHARACTER(LEN=*),INTENT(IN):: text
-    CALL logging(text,critical)
+    CALL logging(trim(adjustl(text)),critical)
   END SUBROUTINE
   SUBROUTINE log_error(text)
     IMPLICIT NONE
     CHARACTER(LEN=*),INTENT(IN):: text
-    CALL logging(text,error)
+    CALL logging(trim(adjustl(text)),error)
   END SUBROUTINE
   SUBROUTINE log_warning(text)
     IMPLICIT NONE
     CHARACTER(LEN=*),INTENT(IN):: text
-    CALL logging(text,warning)
+    CALL logging(trim(adjustl(text)),warning)
   END SUBROUTINE
   SUBROUTINE log_info(text)
     IMPLICIT NONE
     CHARACTER(LEN=*),INTENT(IN):: text
-    CALL logging(text,info)
+    CALL logging(trim(adjustl(text)),info)
   END SUBROUTINE
   SUBROUTINE log_verbose(text)
     IMPLICIT NONE
     CHARACTER(LEN=*),INTENT(IN):: text
-    CALL logging(text,verbose)
+    CALL logging(trim(adjustl(text)),verbose)
   END SUBROUTINE
   SUBROUTINE log_debug(text)
     IMPLICIT NONE
     CHARACTER(LEN=*),INTENT(IN):: text
-    CALL logging(text,debug)
+    CALL logging(trim(adjustl(text)),debug)
   END SUBROUTINE
   SUBROUTINE log_insane(text)
     IMPLICIT NONE
     CHARACTER(LEN=*),INTENT(IN):: text
-    CALL logging(text,insane)
+    CALL logging(trim(adjustl(text)),insane)
   END SUBROUTINE
   !----------------------------------------------------------------------
 END module ec_common

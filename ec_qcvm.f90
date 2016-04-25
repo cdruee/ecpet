@@ -4,6 +4,7 @@
 ! Date: 2016-03-22  Time: 17:19:04
 
 module ec_qcvm
+use ec_common
 use ec_nan
 !----------------------------------------------------------------------
 !     Vickers and Mahrt quality checks
@@ -14,18 +15,18 @@ contains
 
 !----------------------------------------------------------------------
 
-SUBROUTINE qcspike (DATA,mxn,n,l,limit,inc,cons,crit,f,frac,flag)
+SUBROUTINE qcspike (values,mxn,n,l,limit,inc,cons,crit,f,frac,flag)
 
 !----------------------------------------------------------------------
-!     removes spikes from data series
-!     in/out: DATA series               : real (mxn)
+!     removes spikes from values series
+!     in/out: values series               : real (mxn)
 !     in: mxn array dim.                : int
-!         Number of data                : int
+!         Number of values                : int
 !         calc stdev over mov L-windows : int
 !         LIMIT for spikes (in stdevs)  : real
 !         INCrement LIMIT per iteration : real
 !         do not remove CONSecutive
-!            data classified as spikes  : int
+!            values classified as spikes  : int
 !         CRIT: flage more than .. spks :real
 !         Fill (><0) or nan (=0)spikes  : int
 !     out:FRACtion of spikes removed    : real
@@ -33,16 +34,19 @@ SUBROUTINE qcspike (DATA,mxn,n,l,limit,inc,cons,crit,f,frac,flag)
 !----------------------------------------------------------------------
 
 IMPLICIT NONE
-INTEGER :: cons,mxcons,f
-PARAMETER (mxcons=16)
-REAL :: limit,inc,crit
-INTEGER :: it,i,j,ii,nsum ,mxn,n,l,il,ir,concnt,nospike  &
-    ,removed,flag ,spike(mxn)
-REAL :: DATA(mxn),tresh,mean,stdv,trfac,frac,vl,vr
+INTEGER, PARAMETER :: mxcons=16
+INTEGER, INTENT(IN) :: mxn,n,l,cons,f
+INTEGER, INTENT(OUT):: flag
+REAL, INTENT(INOUT) :: values(mxn)
+REAL, INTENT(IN)    :: limit,inc,crit
+REAL, INTENT(OUT)   :: frac
+INTEGER :: it,i,j,ii,nsum ,il,ir,concnt,nospike  &
+    ,removed, spike(mxn)
+REAL :: tresh,mean,stdv,trfac,vl,vr
 DOUBLE PRECISION :: summ,sumq
 LOGICAL :: rm(mxn)
 
-!       print *,'qcspike'
+CALL log_insane('qcspike')
 rm=.false.
 flag=0
 removed=0
@@ -57,19 +61,19 @@ DO WHILE (it <= 10.AND.nospike > 0) ! max. 10 Iterations
 !        print *,'starting iteration #',it
   nospike = 0
   trfac = (limit+inc*FLOAT(it))
-! cycle through data, initialize fast variance
+! cycle through values, initialize fast variance
   summ = 0.
   sumq = 0.
   nsum=0
   DO j=1,l
-    IF (notnan(DATA(j))) THEN
-      summ = summ + DBLE(DATA(j))
-      sumq = sumq + DBLE(DATA(j)*DATA(j))
+    IF (notnan(values(j))) THEN
+      summ = summ + DBLE(values(j))
+      sumq = sumq + DBLE(values(j)*values(j))
       nsum=nsum+1
     END IF
   END DO
   DO i=1,n
-!          if (mod(i,1000).eq.0) print *,'iteration #',it,' point #',i
+!          if (mod(i,1000).eq.0) print *,'iteration #'//rstr(it)//' point #',i
 ! define mowing window-borders
     il = i-l/2
     ir = il+l-1
@@ -81,14 +85,14 @@ DO WHILE (it <= 10.AND.nospike > 0) ! max. 10 Iterations
       il = n-l+1
       ir = n
     ELSE
-      IF (notnan(DATA(il))) THEN
-        summ = summ -DBLE(DATA(il-1))
-        sumq = sumq -DBLE(DATA(il-1)*DATA(il-1))
+      IF (notnan(values(il))) THEN
+        summ = summ -DBLE(values(il-1))
+        sumq = sumq -DBLE(values(il-1)*values(il-1))
         nsum=nsum-1
       END IF
-      IF (notnan(DATA(il))) THEN
-        summ = summ +DBLE(DATA(ir))
-        sumq = sumq +DBLE(DATA(ir)*DATA(ir))
+      IF (notnan(values(il))) THEN
+        summ = summ +DBLE(values(ir))
+        sumq = sumq +DBLE(values(ir)*values(ir))
         nsum=nsum+1
       END IF
     END IF
@@ -102,8 +106,8 @@ DO WHILE (it <= 10.AND.nospike > 0) ! max. 10 Iterations
     END IF
 ! flag value
     tresh = trfac*stdv  ! increase thresh. with iteration
-    IF (notnan(mean).AND.notnan(DATA(i))) THEN
-      IF (ABS(DATA(i)-mean) > tresh) THEN
+    IF (notnan(mean).AND.notnan(values(i))) THEN
+      IF (ABS(values(i)-mean) > tresh) THEN
 !              print *,'spike detected at',i
         spike(i) = 1
       ELSE
@@ -123,7 +127,7 @@ DO WHILE (it <= 10.AND.nospike > 0) ! max. 10 Iterations
       concnt=0
     END IF
   END DO
-! loop data to look for oultiers
+! loop values to look for oultiers
   i=1
   DO WHILE (i <= n)
     IF (spike(i) > 0) THEN
@@ -132,27 +136,27 @@ DO WHILE (it <= 10.AND.nospike > 0) ! max. 10 Iterations
         il=i-1
         ir=i+spike(i)
         IF (il >= 1) THEN
-          vl=DATA(il)
+          vl=values(il)
         ELSE
           vl=nan
         END IF
         IF (ir <= n) THEN
-          vr=DATA(ir)
+          vr=values(ir)
         ELSE
           vr=nan
         END IF
         IF (notnan(vl).AND.notnan(vr)) THEN
           DO ii=il+1,ir-1
             IF (f /= 0) THEN ! interpolate spike
-              DATA(ii)=vl+(vr-vl)*REAL(ii-il)/REAL(ir-il)
+              values(ii)=vl+(vr-vl)*REAL(ii-il)/REAL(ir-il)
             ELSE            ! set nan spike
-              DATA(ii)=nan
+              values(ii)=nan
             END IF
           END DO
           rm(ii)=.true.
         ELSE
           DO ii=il+1,ir-1
-            DATA(ii)=nan
+            values(ii)=nan
             rm(ii)=.true.
           END DO
         END IF
@@ -160,7 +164,7 @@ DO WHILE (it <= 10.AND.nospike > 0) ! max. 10 Iterations
 ! mark longer sequences of outliers as no-spike
         spike(i:(i+spike(i)-1))=0
       END IF
-! advance data position
+! advance values position
       i=i+spike(i)
     ELSE
       i=i+1
@@ -176,14 +180,14 @@ DO WHILE (it <= 10.AND.nospike > 0) ! max. 10 Iterations
   it=it+1
 END DO
 frac=REAL(removed)/REAL(n)
-!       print *,'iteration #',it,' spikes removed:',removed
+CALL log_debug('iteration #'//istr(it)//' spikes removed:'//istr(removed))
 IF (removed > INT(FLOAT(n)*crit)) THEN
   flag = 1
-  PRINT *,'qcspike: numerous spikes :',nint(frac*100.),'%'
+  CALL log_debug('[qcspike] numerous spikes :'//istr(nint(frac*100.))//'%')
 END IF
 IF (nospike > 0) THEN
   flag = 2
-  PRINT *,'qcspike: WARNING not all spikes removed'
+  CALL log_warning('[qcspike] not all spikes removed')
 END IF
 END SUBROUTINE
 
@@ -216,7 +220,7 @@ REAL :: stdv,mean,rmin,rmax,binwid
 REAL :: maxempty,fracempty
 LOGICAL :: ok(mxn)
 
-!       print *,'qcampres'
+CALL log_insane('qcampres')
 flag=0
 maxem = 0
 !  create non-nan mask
@@ -226,7 +230,7 @@ elsewhere
 ok=.false.
 endwhere
 IF (n < wid) THEN
-  PRINT *,'qcampres: WARNING: not enough data'
+  CALL log_warning('[qcampres] not enough data')
   fracempty=1.
   flag=2
   RETURN
@@ -263,12 +267,12 @@ DO i=1,n-wid,wid/2
 !         if (empty.gt.maxempty*nbin) print *,empty,rmin,rmax,mean,stdv
   END IF
 END DO
-!       if (rflag.eq..false.) print *,'max empty bins:',maxem,'/',nbin
+!       if (rflag.eq..false.) print *,'max empty bins:'//rstr(maxem)//'/',nbin
 ! flag window as too low resolution if too many bins empty
 fracempty=REAL(maxem)/REAL(nbin)
-!       print *,'fracempty',fracempty
+CALL log_insane('fracempty'//rstr(fracempty))
 IF (fracempty > maxempty) THEN
-  PRINT *,'qcampres: max empty bins: ',nint(100.*fracempty),'%'
+  CALL log_debug('[qcampres] max empty bins: '//istr(nint(100.*fracempty))//'%')
   flag = 2
 END IF
 END SUBROUTINE
@@ -302,7 +306,7 @@ REAL :: con1,con2,mcon
 LOGICAL :: fail,ok(mxn)
 
 
-!       print *,'qcresol'
+CALL log_insane('qcresol')
 flag=0
 maxcon=0
 fail=.false.
@@ -313,7 +317,7 @@ elsewhere
 ok=.false.
 endwhere
 IF (n < wid) THEN
-  PRINT *,'qcdroput: WARNING: not enough data'
+  CALL log_warning('[qcdroput] not enough data')
   flag=2
   RETURN
 END IF
@@ -353,7 +357,7 @@ DO i=1,n-wid,wid/2
   maxcon=MAX(maxcon,maxval(cb(:)))
   mcon=REAL(maxcon)/REAL(wid)
 END DO
-IF (fail) PRINT *,'qcdropout: ',maxcon,' consecutive values'
+IF (fail) CALL log_debug('[qcdropout] '//istr(maxcon)//' consecutive values')
 END SUBROUTINE
 
 
@@ -394,7 +398,7 @@ elsewhere
 ok=.false.
 endwhere
 IF (count(ok) <= 5) THEN
-  PRINT *, 'qchimom: WARNING: too many NAN data'
+  CALL log_warning( '[qchimom] too many NAN data')
   RETURN
 END IF
 !  linear regression of non-nan values to eliminate trend
@@ -449,7 +453,8 @@ DO i=1,2
   END IF
 END DO
 
-IF (flag > 1) PRINT *,'qchimom: skew=',skew,', kurt=',kurt
+IF (flag > 1) CALL log_debug('[qchimom] skew='//rstr(skew)//&
+                             ', kurt='//rstr(kurt))
 RETURN
 END SUBROUTINE
 
@@ -479,7 +484,7 @@ REAL :: varl,varr,varrat,varmax
 DOUBLE PRECISION :: lx,lx2,rx,rx2
 LOGICAL :: ok(mxn)
 
-!       print *,'qcdisco'
+CALL log_insane('qcdisco')
 flag=0
 hmax = 0.
 varmax=0.
@@ -490,7 +495,7 @@ elsewhere
 ok=.false.
 endwhere
 IF (count(ok) <= 5) THEN
-  PRINT *, 'qcdisco: WARNING: too many NAN data'
+  CALL log_warning( '[qcdisco] too many NAN data')
   RETURN
 END IF
 ! calculate mean and stdv and range
@@ -605,7 +610,7 @@ END DO
 !  set flags if needed
 IF (hmax > 3.) THEN
   flag = 2
-  PRINT *,'qmdisco: Haar max. disontinuity ',hmax,' > 3.'
+  CALL log_debug('[qmdisco] Haar max. disontinuity '//rstr(hmax)//' > 3.')
 ELSE IF (hmax > 2.) THEN
   flag = 1
 ELSE
@@ -614,7 +619,7 @@ ELSE
 END IF
 IF (varmax > 3.) THEN
   flag = 2
-  PRINT *,'qmdisco: coherent variance change ',varmax,' > 3.'
+  CALL log_debug('[qmdisco] coherent variance change '//rstr(varmax)//' > 3.')
 ELSE IF (varmax > 2.) THEN
   flag = 1
 ELSE
@@ -654,7 +659,7 @@ DOUBLE PRECISION :: sumx,sumy,sumxy,sumx2
 REAL :: uq,red,rns,rnu,rnv,xq,yq,a,du,dv
 REAL :: ugi,vgi,ugq,vgq,deg2rad,rho
 
-!       print *,'qcnonstat'
+CALL log_insane('qcnonstat')
 flag=0
 deg2rad = 3.14157/180.
 !  calculate mean wind vector
@@ -740,7 +745,7 @@ rns = SQRT(du*du +dv*dv)/uq
 IF (    (red < minred) .OR.(rnu > maxrn)  &
       .OR.(rnv > maxrn) .OR.(rns > maxrn)) THEN
   flag=1
-!         print *,'qcnonstat: too insationary: red=',red
+!         print *,'[qcnonstat] too insationary: red=',red
 !      &         ,' ,rn_max=',max(rnu,rnv,rns)
 END IF
 
@@ -771,7 +776,7 @@ INTEGER :: i,j,imax,nn,ip,l1(2),l2(2),l3(2)
 DOUBLE PRECISION :: sumx,sumy,sumxy,sumx2,sumy2,cov,sigx,sigy
 REAL :: r,rmax,rnul,lcor,rquit
 
-!       print *,'qclagcr'
+CALL log_insane('qclagcr')
 flag=0
 rmax = 0.
 rquit= 0.
@@ -829,23 +834,25 @@ pass: DO ip=1,2
 ! quit ip if lag correlation drops off
     IF (i /= 0.AND.notnan(r)) THEN
       IF (ABS(r) < rquit) THEN
-!             print *,'ip ',ip,' quit at',abs(i),' of ',l
+!             print *,'ip '//rstr(ip)//' quit at'//rstr(abs(i))//' of ',l
         cycle pass
       END IF
     END IF
   END DO
 END DO pass
-!       print *,'max response ratio: ',(rmax-rnul)/rnul,rmax,rnul
+CALL log_insane('max response ratio: '//rstr((rmax-rnul)/rnul))
 ! compute index and flag
 IF (notnan(rnul).AND.notnan(rmax)) THEN
   lcor = (rmax-rnul)/rnul
   IF (lcor > 0.10) THEN
     flag = 2
-    PRINT *,'qclagcor: response ratio too large:',lcor
-    PRINT *,'  best correlation at ',imax,'records shift :',rmax
+    CALL log_debug('[qclagcor] response ratio too large:'//rstr(lcor))
+    CALL log_debug('[qclagcor] best correlation at '//istr(imax)// &
+                   'records shift :'//rstr(rmax))
   ELSE
-!           print *,'Lag response ratio ok:',lcor
-!           print *,'  Best correlation at ',imax,'records shift :',rmax
+    CALL log_insane('[qclagcor] response ratio OK')
+    CALL log_insane('[qclagcor] best correlation at '//istr(imax)// &
+                   'records shift :'//rstr(rmax))
   END IF
 END IF
 
@@ -879,7 +886,7 @@ SUBROUTINE qclimit (u,v,w,t,q,ppm,mxn,n  &
   REAL                 :: uh
   LOGICAL :: fail
 
-  !       print *,'qclimit'
+  CALL log_insane('qclimit')
   flags=0
   fail=.FALSE.
   DO i=1,n
@@ -889,7 +896,7 @@ SUBROUTINE qclimit (u,v,w,t,q,ppm,mxn,n  &
         fail = .true.
         flags(1)=2
         flags(2)=2
-        PRINT *,'qclimit: uh > ',limu,' m/s :',uh
+        CALL log_debug('[qclimit] uh > '//rstr(limu)//' m/s :'//rstr(uh))
       END IF
     END IF
   END DO
@@ -899,7 +906,7 @@ SUBROUTINE qclimit (u,v,w,t,q,ppm,mxn,n  &
       IF (ABS(w(i)) > limw.AND..NOT.fail) THEN
         fail = .true.
         flags(3)=2
-        PRINT *,'qclimit: |w| > ',limw,' m/s :',w(i)
+        CALL log_debug('[qclimit] |w| > '//rstr(limw)//' m/s :'//rstr(w(i)))
       END IF
     END IF
   END DO
@@ -909,7 +916,7 @@ SUBROUTINE qclimit (u,v,w,t,q,ppm,mxn,n  &
       IF (((t(i) > limth).OR.(t(i) < limtl)).AND..NOT.fail) THEN
         fail = .true.
         flags(4)=2
-        PRINT *,'qclimit: ',limtl,' .. t .. ',limth,' C:',t(i)
+        CALL log_debug('[qclimit] '//rstr(limtl)//' .. t .. '//rstr(limth)//' C:'//rstr(t(i)))
       END IF
     END IF
   END DO
@@ -919,7 +926,7 @@ SUBROUTINE qclimit (u,v,w,t,q,ppm,mxn,n  &
       IF (((q(i) > limqh).OR.(q(i) < limql)).AND..NOT.fail) THEN
         fail = .true.
         flags(5)=2
-        PRINT *,'qclimit: ',limql,' .. q .. ',limqh,' g/kg:',q(i)
+        CALL log_debug('[qclimit] '//rstr(limql)//' .. q .. '//rstr(limqh)//' g/kg:'//rstr(q(i)))
       END IF
     END IF
   END DO
@@ -929,7 +936,7 @@ SUBROUTINE qclimit (u,v,w,t,q,ppm,mxn,n  &
       IF (((ppm(i) > limch).OR.(ppm(i) < limcl)).AND..NOT.fail)THEN
         fail = .true.
         flags(6)=2
-        PRINT *,'qclimit: ',limcl,' .. ppm(co2) .. ',limch ,' umol/mol:',ppm(i)
+        CALL log_debug('[qclimit] '//rstr(limcl)//' .. ppm(co2) .. '//rstr(limch )//' umol/mol:'//rstr(ppm(i)))
       END IF
     END IF
   END DO

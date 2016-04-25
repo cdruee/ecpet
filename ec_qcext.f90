@@ -5,7 +5,7 @@
 
 module ec_qcext
 use ec_nan
-use ec_common, only: deg2rad
+use ec_common !, only: deg2rad,str,log_critical,log_warning
 use slatec_routines
 !----------------------------------------------------------------------
 !     Extended quality checks
@@ -39,7 +39,7 @@ INTEGER :: flag
 LOGICAL :: ok(mxn),spike(mxn)
 INTEGER :: i,ii,li,nval,nspike,nremoved
 
-!       print *,'qcchrate'
+CALL log_insane('qcratespike')
 ! find the not-nan values
 where (isnan(DATA))
 ok=.false.
@@ -63,14 +63,15 @@ DO i=2,n-1
   nspike=nspike+1
 END IF
 END DO
-!       print *,'max rate found:',rate,'(limit:',mxrate,')'
+CALL log_insane('[qcratespike] max rate found:'//rstr(rate)// &
+                '(limit:'//rstr(mxrate)//')')
 ! remove spikes
 li=0
 DO i=1,n
   IF ((ok(i).AND..NOT.spike(i)).OR.i == n) THEN
     IF (li == 0.AND.i == n) THEN
       DATA(1:n)=nan
-!             print *,'qcratespike: WARNING no data '
+CALL log_insane('[qcratespike] WARNING no data ')
       RETURN
     ELSE IF (li == 0.AND.i > 1) THEN
       DO ii=1,i
@@ -112,15 +113,16 @@ DO i=1,n
 END DO
 ! flag if too many spikes
 frac=REAL(nspike)/REAL(nval)
-!       print *,frac
 flag=0
 IF (frac > mxfr) THEN
   flag = 1
-  PRINT *,'qcratespike: numerous spikes :',nint(frac*100.),'%'
+  CALL log_debug('[qcratespike] numerous spikes :'//istr(nint(frac*100.))//'%')
+ELSE
+  CALL log_insane('[qcratespike] spikes :'//istr(nint(frac*100.))//'%')
 END IF
 IF (nspike > nremoved) THEN
   flag = 2
-  PRINT *,'qcratespike: WARNING not all spikes removed'
+  CALL log_warning('[qcratespike]  not all spikes removed')
 END IF
 END SUBROUTINE
 
@@ -151,7 +153,7 @@ LOGICAL :: ok(n),spike(n)
 REAL    :: median,mad
 INTEGER :: i,ii,nval,li,nspike,nremoved,ERR,order(n)
 
-!       print *,'qcmadspike'
+CALL log_insane('qcmadspike')
 ! using slatec quicksort
 
 ! derive (drivative nan if data nan)
@@ -190,8 +192,8 @@ ELSE IF (der == 2) THEN
     values(n)=nan
   END IF
 ELSE
-  PRINT *,'qcmadspike: WARNING desired derivative '  &
-      ,der,'not implemented: skipping test'
+  CALL log_warning('[qcmadspike]  desired derivative '//  &
+      istr(der)//'not implemented: skipping test')
   RETURN
 END IF
 ! find the not-nan values
@@ -206,7 +208,7 @@ DO i=1,n
   END IF
 END DO
 IF (nval <= 2) THEN
-!         print *,'qcmadspike: WARNING no values good'
+CALL log_insane('[qcmadspike] WARNING no values good')
   flag=0
   frac=0.
   RETURN
@@ -220,7 +222,8 @@ diff=ABS(dat-median)
 CALL spsort(diff(1:nval),nval,order(1:nval),2,ERR)
 mad=(diff((nval+1)/2)+diff(nval/2))/2.
 !end variants
-!       print *,'median,mad,threshold',median,mad,limit*mad
+CALL log_insane('[qcmadspike] median,mad,threshold = '//rstr(median)// &
+                ', '//rstr(mad)//', '//rstr(limit*mad))
 ! find spikes
 spike=.false.
 nspike=0
@@ -279,16 +282,17 @@ END DO
 ! flag if too many spikes
 frac=REAL(nspike)/REAL(nval)
 flag=0
-!       print *,frac,nspike,nremoved
 IF (frac > mxfr) THEN
   flag = 1
-  PRINT *,'qcmadspike: numerous spikes :',nint(frac*100.),'%'
+  CALL log_debug('[qcmadspike] numerous spikes :'//istr(nint(frac*100.))//'%')
+ELSE
+  CALL log_insane('[qcmadspike] spikes :'//istr(nint(frac*100.))//'%')
 END IF
 IF (nspike > nremoved) THEN
   flag = 2
-  PRINT *,'qcmadspike: WARNING not all spikes removed' ,nspike-nremoved
+  CALL log_warning('[qcmadspike]  not all spikes removed'//istr(nspike-nremoved))
   DO i=1,n
-    IF (ok(i).AND.spike(i)) PRINT *,' >',i
+    IF (ok(i).AND.spike(i)) CALL log_debug(' >'//istr(i))
   END DO
 END IF
 END SUBROUTINE
@@ -318,7 +322,7 @@ INTEGER :: il(nsub),ir(nsub),nv(nsub) ,i,j
 REAL    :: x(nsub),y(nsub),xy(nsub) ,covi(nsub),com,coo
 LOGICAL :: ok(n)
 
-!       print *,'qcfwstat'
+CALL log_insane('qcfwstat')
 ! determine the subrecords
 DO i=1,nsub
   ir(i)=i*(n/nsub)
@@ -356,11 +360,11 @@ diff=ABS((com-coo)/coo)
 ! flag if too large differnces
 IF (diff > mdif1) THEN
   flag = 1
-!         print *,'qcfwstat: difference elevated  :',100.*diff,'%'
+CALL log_insane('[qcfwstat] difference elevated  :'//rstr(100.*diff)//'%')
 END IF
 IF (diff > mdif2) THEN
   flag = 2
-  PRINT *,'qcfwstat: difference too large :',100.*diff,'%'
+  CALL log_debug('[qcfwstat] difference too large :'//rstr(100.*diff)//'%')
 END IF
 END SUBROUTINE
 
@@ -390,7 +394,7 @@ REAL    :: dat(2,n),off(2,2),fac(2,2)
 DOUBLE PRECISION :: x,y,x2,xy
 DOUBLE PRECISION :: cov(2)
 
-!       print *,'qccotrend'
+CALL log_insane('qccotrend')
 dat(1,1:n)=dat1(1:n)
 dat(2,1:n)=dat2(1:n)
 ! linear regressions
@@ -410,7 +414,7 @@ DO k=1,2
     END IF
   END DO
   IF (nv(k) <= 2)THEN
-    PRINT *,'qccotrend: WARNING not enough data !'
+    CALL log_warning('[qccotrend]  not enough data !')
     diff=0.
     flag=0
     RETURN
@@ -424,8 +428,6 @@ DO k=1,2
   fac(k,2)=0.
   off(k,2)=REAL(y)
 END DO
-!       print *,off
-!       print *,fac
 ! calculate covariances (1=detrended,2=minus-mean)
 DO l=1,2
   x=0.
@@ -449,7 +451,7 @@ diff = REAL((cov(2)-cov(1))/cov(2))
 flag = 0
 IF (ABS(diff) > mxdiff) THEN
   flag = 2
-  PRINT *,'qccotrend: difference too large :',100.*diff,'%'
+  CALL log_debug('[qccotrend] difference too large :'//rstr(100.*diff)//'%')
 END IF
 END SUBROUTINE
 
@@ -499,7 +501,7 @@ REAL  :: xq,yq,a,diff,skew,kurt
 REAL  :: r, rootterm, helpparam(2), range
 LOGICAL  :: ok(mxn)
 
-!        print *,'qcbeta'
+CALL log_insane('qcbeta')
 flag=0
 !  create non-nan mask
 where (.NOT.isnan(DATA))
@@ -508,7 +510,7 @@ elsewhere
 ok=.false.
 endwhere
 IF (count(ok) <= 5) THEN
-!         print *, 'ERROR: qchimom: too many NAN data'
+CALL log_error( '[qcbeta] too many NAN data')
   flag=1
   dev=nan
   param=(/ nan, nan, nan, nan /)
@@ -567,7 +569,7 @@ IF (dev>=0) THEN
 ! even more leptokurtic than user-defined tolerance?
   IF (dev>tol) THEN
     flag = 2
-    PRINT *,'qcbeta: too leptokurtic :',dev
+    CALL log_debug('[qcbeta] too leptokurtic :'//rstr(dev))
   END IF
 ELSE
 ! calculate parameters of beta distribution, if possible
@@ -591,7 +593,8 @@ ELSE
 ! bimodal (U-shaped) beta distribution
 ! probably indicates jump in timeseries of data
     flag = 2
-    PRINT *,'qcbeta: bimodal distribution :',param(1),param(2)
+    CALL log_debug('[qcbeta] bimodal distribution :'// &
+                   rstr(param(1))//' '//rstr(param(2)))
   ELSE IF ((param(1) < 1.).OR.(param(2) < 1.)) THEN
 ! J-shaped beta distribution:
 ! strongly non-gaussian but still may be ok
@@ -630,7 +633,7 @@ REAL :: varl,varr,varrat,varmax
 DOUBLE PRECISION :: lx,lx2,rx,rx2
 LOGICAL :: ok(mxn)
 
-!       print *,'qcvarstat'
+CALL log_insane('qcvarstat')
 flag=0
 varmax=0.
 !  create non-nan mask
@@ -640,7 +643,7 @@ elsewhere
 ok=.false.
 endwhere
 IF (count(ok) <= 5) THEN
-  PRINT *, 'qcvarstat: WARNING: too many NAN data'
+  CALL log_warning( '[qcvarstat]  too many NAN data')
   RETURN
 END IF
 ! calculate mean and stdv and range
@@ -714,10 +717,10 @@ END DO
 !  set flags if needed
 IF (varmax > varlim) THEN
   flag = 2
-  PRINT *,'qmvarstat: variance change ',varmax,' > ',varlim
+  CALL log_debug('[qmvarstat] variance change '//rstr(varmax)//' > '//rstr(varlim))
 ELSE
   flag=0
-!        print *,'max. variance change:',varmax
+  CALL log_insane('[qcvarstat] max. variance change:'//rstr(varmax))
 END IF
 
 END SUBROUTINE
@@ -749,17 +752,17 @@ REAL  :: x(n),y(n),xy(n) ,covi(n),cova(n)  &
     ,covsum,cumsum,ft,flrat
 LOGICAL  :: ok(n),free(n)
 
-!       print *,'qcfturb'
+CALL log_insane('qcfturb')
 ! fraction of total flux used as threshold
 flrat=0.90
 ! determine the subrecords
 IF (l <= 0) THEN
-  PRINT *, 'qcfturb: WARNING: subwindow too short'
+  CALL log_warning( '[qcfturb]  subwindow too short')
   RETURN
 END IF
 nsub=n/l
 IF (nsub <= 2) THEN
-  PRINT *, 'qcfturb: WARNING: not enough data'
+  CALL log_warning( '[qcfturb]  not enough data')
   RETURN
 END IF
 DO i=1,nsub
@@ -799,7 +802,7 @@ DO i=1,nsub
 END DO
 covsum=sum(covi,free)
 IF (covsum == 0) THEN
-  PRINT *, 'qcfturb: WARNING: not enough covariances'
+  CALL log_warning( '[qcfturb] not enough covariances')
   RETURN
 END IF
 ! sum subrecord covariances, statring with the largest amounts
@@ -824,7 +827,7 @@ IF (fturb < ftmin1) THEN
 END IF
 IF (fturb < ftmin2) THEN
   flag = 2
-  PRINT *,'qcfturb: turbulence too intermittent :',100.*fturb,'%'
+  CALL log_debug('[qcfturb] turbulence too intermittent :'//rstr(100.*fturb)//'%')
 END IF
 END SUBROUTINE
 
@@ -869,10 +872,11 @@ REAL  :: umean,vmean,ugeo,vgeo,phi
 REAL  :: dx,dy,dxgeo,dygeo
 REAL  :: sep,wsep,tsep,tshift
 
-!      print *,'dolagcor'
+CALL log_insane('dolagcor')
 rquit=0
 rmax = 0
 imax = 0
+rnul=nan
 l1=(/0,-1/)
 l2=(/l,-l/)
 l3=(/1,-1/)
@@ -917,7 +921,7 @@ pass: DO ip=1,2
       IF (notnan(r)) THEN
         rnul = ABS(r)
         rquit=rnul*(1.-limit)
-!             print *,'quit below',rquit
+        CALL log_insane('[dolagcor] quit below'//rstr(rquit))
       ELSE
         rnul=nan
 ! quit subroutine if zero-lag correlation is nan
@@ -926,14 +930,16 @@ pass: DO ip=1,2
     ELSE
 ! quit ip if lag correlation drops off
       IF (notnan(r).AND.ABS(r) < rquit) THEN
-!             print *,'ip ',ip,' quit at',abs(i),' of ',l
+      CALL log_insane('[dolagcor] ip '//istr(ip)//' quit at'// &
+                      istr(abs(i))//' of '//istr(l) )
         cycle pass
       END IF
     END IF
   END DO
 END DO pass
-PRINT *,'  max response ratio: ',(rmax-rnul)/rnul,rmax,rnul
-PRINT *,'  corresponding shift: ',imax*dt,' s or ',imax,' rec'
+CALL log_debug('[dolagcor] max response ratio: '//rstr((rmax-rnul)/rnul))
+CALL log_debug('[dolagcor] corresponding shift: '//rstr(imax*dt)// &
+               ' s or '//istr(imax)//' rec')
 ! compute expected lag due to wind
 !     mean wind
 umean=mean_nan(uwnd(1:n))
@@ -956,14 +962,14 @@ dygeo=dygeo/sep
 wsep=-ugeo*dxgeo-vgeo*dygeo
 tsep=sep/wsep
 isep=nint(tsep/dt)
-PRINT *,'  mean wind: ' ,SQRT(ugeo**2+vgeo**2),' m/s from '  &
-    ,nint(MOD(180.+ATAN2(ugeo,vgeo)/deg2rad,360.)),' deg'
-PRINT *,'  mean wind along separation: ',wsep,' m/s'
-PRINT *,'  corresponding shift: ',tsep,' s or ',isep,' rec'
+CALL log_debug('[dolagcor] mean wind: '//rstr(SQRT(ugeo**2+vgeo**2))// &
+    ' m/s from '//istr(nint(MOD(180.+ATAN2(ugeo,vgeo)/deg2rad,360.)))//' deg')
+CALL log_debug('[dolagcor] mean wind along separation: '//rstr(wsep)//' m/s')
+CALL log_debug('[dolagcor] corresponding shift: '//rstr(tsep)//' s or '//istr(isep)//' rec')
 ! apply correction
 !       shift=isep+imax
 shift=imax-isep
-PRINT *,'  shift applied      : ',shift*dt,' s or ',shift,' rec'
+CALL log_debug('[dolagcor] shift applied      : '//rstr(shift*dt)//' s or '//istr(shift)//' rec')
 IF (shift > 0) THEN
   DATA(1+shift:n)=DATA(1:n-shift)
 ELSE IF (shift < 0) THEN
