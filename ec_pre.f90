@@ -18,6 +18,10 @@ use omp_lib
 IMPLICIT NONE
 
 
+!INTEGER, PARAMETER :: nthreads=1
+!real    1m34.946s
+!user    1m39.798s
+!sys     0m0.583s
 INTEGER, PARAMETER :: nthreads=0
 
 ! general array sizes (with default)
@@ -31,7 +35,7 @@ INTEGER*8,allocatable :: iftime(:,:)  &
 INTEGER  :: i,j,n,ii,ptr,iv,it ,dimid  &
     ,despike ,fwsub  &
     ,iarg ,ilin  &
-    ,ifil ,isil  &
+    ,ifil  &
     ,intv ,avi  &
     ,clid ,col_f(9),col_s(3) &
     ,csatmask,irgamask  &
@@ -86,16 +90,16 @@ CHARACTER (LEN=22):: cverb,dati,datf,datstr
 CHARACTER (LEN=32):: varnamf(9),varnams(3),token,timevar(4)
 CHARACTER (LEN=32):: varunit(9),timeunit(4)
 CHARACTER (LEN=255):: FMT
-CHARACTER (LEN=512),allocatable:: ifname(:)
-CHARACTER (LEN=512),allocatable:: isname(:)
+CHARACTER (LEN=512),allocatable:: ifname(:),isname(:)
+CHARACTER (LEN=512),allocatable:: tmparg(:)
 CHARACTER (LEN=512),allocatable:: ofname(:),ofcopy(:)
 CHARACTER (LEN=512):: oftmp,ofini,flgname,intname
-CHARACTER (LEN=512):: string,cfield,tmpstr
+CHARACTER (LEN=512):: string,cfield
 CHARACTER (LEN=512):: sonname,coupname,hygname,co2name
 CHARACTER (LEN=512):: qcconf,ecconf,fcconf,scconf,mainconf
 CHARACTER (LEN=512):: prefs(8),files(8)
 CHARACTER (LEN=512):: ipath,dpath,ppath,opath
-CHARACTER (LEN=1024):: line,tail,outstr
+CHARACTER (LEN=1024):: line,tail,outstr,tmpstr
 
 
 ! say hello
@@ -118,6 +122,7 @@ ELSE
   isif=.false.
   isis=.false.
   mainconf=''
+  allocate(tmparg(narg))
   ! read command line options
   iarg=1
   DO WHILE (iarg .LE. narg)
@@ -136,38 +141,63 @@ ELSE
         iarg=iarg+1
         CALL getarg(iarg,cverb)
         READ(cverb,*,IOSTAT=IOSTAT) verb
+        CALL log_debug('set logging level to '//istr(verb))
       END IF
       IF (INDEX(line,'a') .GT. 0) THEN
         iarg=iarg+1
         CALL getarg(iarg,line)
         READ (line,*) avi
+        CALL log_debug('set averaging interval to '//istr(avi)//'s')
       ELSE IF (INDEX(line,'b') .GT. 0) THEN
         iarg=iarg+1
         CALL getarg(iarg,dati)
+        CALL log_debug('set start time to '//trim(dati))
       ELSE IF (INDEX(line,'e') .GT. 0) THEN
         iarg=iarg+1
         CALL getarg(iarg,datf)
+        CALL log_debug('set end time to '//trim(datf))
       ELSE IF (INDEX(line,'f') .GT. 0) THEN
         isif=.true.
+        CALL log_debug('start reading fast data file names')
       ELSE IF (INDEX(line,'o') .GT. 0) THEN
         iarg=iarg+1
         CALL getarg(iarg,dpath)
         IF (dpath(len_trim(dpath):len_trim(dpath)) == '/') THEN
           dpath=dpath(1:len_trim(dpath)-1)
         END IF
-        CALL log_debug('intermd. data path: '//trim(dpath))
+        CALL log_debug('set interemdiate data path to '//trim(dpath))
       ELSE IF (INDEX(line,'s')  .GT. 0) THEN
         isis=.true.
+        CALL log_debug('start reading slow data file names')
       ENDIF
     ELSE IF (isif) THEN
+      IF (nif.GT.0) THEN
+        tmparg(1:nif)=ifname(1:nif)
+        deallocate(ifname)
+      ENDIF
+      allocate(ifname(nif+1))
+      IF (nif.GT.0) THEN
+        ifname(1:nif)=tmparg(1:nif)
+      ENDIF
+      ifname(nif+1)=trim(line)
       nif=nif+1
-!!           ifname(nif)=trim(line)
+      CALL log_debug('add fast data file name '//trim(ifname(nif)))
     ELSE IF (isis) THEN
+      IF (nis.GT.0) THEN
+        tmparg(1:nis)=isname(1:nis)
+        deallocate(isname)
+      ENDIF
+      allocate(isname(nis+1))
+      IF (nis.GT.0) THEN
+        isname(1:nis)=tmparg(1:nis)
+      ENDIF
+      isname(nis+1)=trim(line)
       nis=nis+1
-!!           isname(nis)=trim(line)
+      CALL log_debug('add slow data file name '//trim(isname(nis)))
     ELSE
       IF (mainconf == '') THEN
         CALL getarg(iarg,mainconf)
+        CALL log_debug('read main configuration from'//trim(mainconf))
       ELSE
         CALL log_error('multiple configuration files given')
         STOP
@@ -175,38 +205,6 @@ ELSE
     END IF
     iarg=iarg+1
   END DO
-
-! allocate file-related arrays and read filenames
-  if (nif.GT.0) allocate(ifname(1:nif))
-  if (nis.GT.0) allocate(isname(1:nis))
-  ifil=0
-  isil=0
-  isif=.false.
-  isis=.false.
-  iarg=1
-  DO WHILE (iarg .LE. narg)
-    CALL getarg(iarg,line)
-    IF (INDEX(line,'-') == 1) THEN
-      isif=.false.
-      isis=.false.
-      IF (INDEX(line,'f') .GT. 0) isif=.true.
-      IF (INDEX(line,'s') .GT. 0) isis=.true.
-    ELSE IF (isif) THEN
-      ifil=ifil+1
-      ifname(ifil)=trim(line)
-    ELSE IF (isis) THEN
-      isil=isil+1
-      isname(isil)=trim(line)
-    END IF
-    iarg=iarg+1
-  END DO
-  IF (ifil /= nif.OR.isil /= nis) THEN
-    CALL log_error('ERROR: could not read all filenames'// &
-        istr(ifil)//'<>'//istr(nif)//' or '//istr(isil)//'<>'//istr(nis))
-    STOP
-  END IF
-  CALL log_debug('fast-data file in command line:'//istr(nif))
-  CALL log_debug('slow-data file in command line:'//istr(nis))
 END IF
 !     look at the clock
 CALL log_verbose('started at '//ctime(INT(time8())))
@@ -1150,7 +1148,7 @@ IF (nthreads .GT. 0) CALL OMP_SET_NUM_THREADS(nthreads)
 !$OMP& PRIVATE(t_pp,tmparr,tmpec,toafid,v,value,wid)
 
 
-!CALL log_verbose('Threads running:'//istr(OMP_GET_NUM_THREADS()))
+CALL log_verbose('Threads running:'//istr(OMP_GET_NUM_THREADS()))
 
 
 !$OMP DO ORDERED
