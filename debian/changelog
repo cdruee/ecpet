@@ -1,3 +1,9 @@
+ec-frame (0.3.7) trusty,xenial; urgency=low
+
+  * parallelized ec_pre for multi-processor systems
+
+ -- Clemens Drüe <druee@uni-trier.de>  Thu, 29 Mar 2016 18:33:00 +0100
+
 ec-frame (0.3.6.162) trusty; urgency=low
 
   * changed: number of input files and output intervals in ec_pre is now unlimited
