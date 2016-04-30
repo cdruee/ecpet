@@ -1,11 +1,10 @@
 Source: ec-frame
-Section: unknown
+Section: Science
 Priority: optional
-Maintainer: Clemens Drüe <druee@uni-trier.de>
+Maintainer: Clemens Druee <druee@uni-trier.de>
 Build-Depends: debhelper (>= 8.0.0), autotools-dev, pkg-config, gfortran, libnetcdf-dev
 Standards-Version: 3.9.4
-#Vcs-Git: git://git.debian.org/collab-maint/ec-frame.git
-#Vcs-Browser: http://git.debian.org/?p=collab-maint/ec-frame.git;a=summary
+Homepage: http://klima.uni-trier.de
 
 Package: ec-frame
 Architecture: any
