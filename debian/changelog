@@ -1,4 +1,10 @@
-ec-frame (0.3.7) trusty,xenial; urgency=low
+ec-frame (0.3.7-2) trusty; urgency=low
+
+  * fixed package section (Science)
+
+ -- Clemens Drüe <druee@uni-trier.de>  Thu, 30 Mar 2016 23:06:00 +0100
+
+ec-frame (0.3.7-1) trusty; urgency=low
 
   * parallelized ec_pre for multi-processor systems
 
