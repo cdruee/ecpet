@@ -1,3 +1,9 @@
+ec-frame (0.3.7-3) trusty; urgency=low
+
+  * fixed building under ubntu 16.4 (xenial)
+
+ -- Clemens Drüe <druee@uni-trier.de>  Mon, 02 May 2016 23:46:00 +0100
+
 ec-frame (0.3.7-2) trusty; urgency=low
 
   * fixed package section (Science)
