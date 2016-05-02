@@ -5,6 +5,7 @@ define([release],esyscmd([sh -c "grep -E 'release[ ]*=' ec_common.f90 | sed 's/.
 AC_PREFIX_DEFAULT(.)
 AC_INIT([ec-frame], [release], [druee@uni-trier.de])
 AC_LANG([Fortran])
+AC_CANONICAL_TARGET
 AM_INIT_AUTOMAKE([-Wall -Werror foreign])
 # fix for automake 1.14+
 #m4_pattern_allow([AM_PROG_AR])
@@ -29,14 +30,14 @@ AC_OPENMP
 FCFLAGS="$FCFLAGS $OPENMP_FCFLAGS"
 FCFLAGS="$FCFLAGS -Wall -fbounds-check $FC_MODINC/usr/include"
 FCLIBS="$FCLIBS -static"
-#
+
+echo "==> FCLIBS= $FCLIBS"
+echo "==> FCFLAGS= $FCFLAGS"
+
 echo "=========== test prerequisites ==============="
-AC_PROG_RANLIB
-PKG_CHECK_MODULES([libnetcdf], [netcdf])
-libnetcdf_LIBS="$libnetcdf_LIBS -lnetcdff"
-
-
 echo "=========== host= $host ==============="
+
+
 AS_CASE([$host],
   [i686-w64-mingw32],[libnetcdf_CFLAGS="-g -O2 -I/usr/i686-w64-mingw32/include -L/usr/i686-w64-mingw32/lib"],
   [libnetcdf_CFLAGS=$(pkg-config --variable=fflags netcdf)]
@@ -47,6 +48,11 @@ AS_CASE([$host],
 )
 AC_SUBST([libnetcdf_CFLAGS])
 AC_SUBST([libnetcdf_LIBS])
+
+AC_PROG_RANLIB
+PKG_CHECK_MODULES([libnetcdf], [netcdf])
+libnetcdf_CFLAGS="$libnetcdf_CFLAGS -L/usr/lib/$target_cpu-$target_os"
+libnetcdf_LIBS="$libnetcdf_LIBS  -lnetcdff"
 
 echo "==> libnetcdf_CFLAGS= $libnetcdf_CFLAGS"
 echo "==> libnetcdf_LIBS= $libnetcdf_LIBS"
