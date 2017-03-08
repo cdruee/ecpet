@@ -716,7 +716,6 @@ IF (nis.GT.0) THEN
     j=1
     READ (insfid,'(x,a4)',IOSTAT=IOSTAT) line
     IF (IOSTAT == 0.AND.line(1:4) == 'TOA5') THEN
-      CALL log_verbose('  found file '//trim(FILE(isname(ifil))))
       DO WHILE (IOSTAT == 0)
         READ (insfid,'(a)',IOSTAT=IOSTAT) line
         IF (IOSTAT == 0) THEN
@@ -735,6 +734,7 @@ IF (nis.GT.0) THEN
           END IF
         END IF
       END DO
+      CALL log_verbose('  found file '//trim(FILE(isname(ifil))))
       CALL log_verbose('  ranges from '//timestr(istime(ifil,1))//  &
           ' to '//timestr(istime(ifil,2)))
     ELSE
@@ -752,14 +752,15 @@ iftime=-1
 !$OMP PARALLEL PRIVATE(inffid,iostat,ilin,j,line,i1,i2,datstr,time)
 !$OMP DO
 DO ifil=1,nif
+!$OMP CRITICAL
   CALL get_lun(inffid)
   OPEN(inffid,FILE=ifname(ifil),STATUS='old',IOSTAT=IOSTAT)
+!$OMP END CRITICAL
   IF (iostat .EQ. 0) THEN
     ilin=1
     j=1
     READ (inffid,'(x,a4)',IOSTAT=IOSTAT) line
     IF (IOSTAT == 0.AND.line == 'TOA5') THEN
-      CALL log_verbose('  found file '//trim(FILE(ifname(ifil))))
       DO WHILE (IOSTAT == 0)
         READ (inffid,'(a)',IOSTAT=IOSTAT) line
         IF (IOSTAT == 0) THEN
@@ -778,6 +779,7 @@ DO ifil=1,nif
           END IF
         END IF
       END DO
+      CALL log_verbose('  found file '//trim(FILE(ifname(ifil))))
       CALL log_verbose('  ranges from '//timestr(iftime(ifil,1))//  &
           ' to '//timestr(iftime(ifil,2)))
     ELSE
@@ -799,19 +801,33 @@ DO ifil=1,nis
   isidx(ifil)=minloc(istime(1:nis,1),1,srt(1:nis))
   srt(isidx(ifil))=.false.
 END DO
-!       CALL log_info(isidx(1:nis))
+WRITE (tmpstr,*) ifidx(1:nis)
+CALL log_insane(trim(tmpstr))
+i=0
 DO ifil=1,nis-1
   IF (istime(isidx(ifil),2) > istime(isidx(ifil+1),1)) THEN
-    CALL log_error ('files ovelap: '//  &
+    CALL log_error ('files overlap: '//  &
         trim(FILE(isname(isidx(ifil))))//' and '// &
         trim(FILE(isname(isidx(ifil+1)))) )
+    i=i+1    
   END IF
   IF (istime(isidx(ifil+1),1)-istime(isidx(ifil),2) > 600000)THEN
     CALL log_warning ('more than 10min gap between:'// &
         trim(FILE(isname(isidx(ifil))))//' and '// &
         trim(FILE(isname(isidx(ifil+1)))) )
+    i=i+1
   END IF
 END DO
+IF (i>1) THEN
+  CALL log_debug ('  #  No from                to                  file')
+  DO ifil=1,nis
+    write (tmpstr,'(I3,X,I3,X,A19,X,A19,X,A)') &
+          ifil,isidx(ifil),timestr(istime(isidx(ifil),1)), &
+          timestr(istime(isidx(ifil),2)),FILE(isname(isidx(ifil)))
+    CALL log_debug (trim(tmpstr))
+  ENDDO
+END IF
+
 
 !     sort fast data input files
 
@@ -823,16 +839,28 @@ DO ifil=1,nif
 END DO
 WRITE (tmpstr,*) ifidx(1:nif)
 CALL log_insane('ifidx: '//trim(tmpstr))
+i=0
 DO ifil=1,nif-1
   IF (iftime(ifidx(ifil),2) > iftime(ifidx(ifil+1),1)) THEN
-    WRITE (0,*) 'ERROR: files ovelap:',  &
+    WRITE (0,*) 'ERROR: files overlap:',  &
         trim(FILE(ifname(ifidx(ifil)))),' and ', trim(FILE(ifname(ifidx(ifil+1))))
+    i=i+1
   END IF
   IF (iftime(ifidx(ifil+1),1)-iftime(ifidx(ifil),2) > 60000)THEN
+    i=i+1
     WRITE (0,*) 'warning: more than 60s gap between:',  &
         trim(FILE(ifname(ifidx(ifil)))),' and ', trim(FILE(ifname(ifidx(ifil+1))))
   END IF
 END DO
+IF (i>1) THEN
+  CALL log_debug ('  #  No from                to                  file')
+  DO ifil=1,nif
+    write (tmpstr,'(I3,X,I3,X,A19,X,A19,X,A)') &
+          ifil,ifidx(ifil),timestr(iftime(ifidx(ifil),1)), &
+          timestr(iftime(ifidx(ifil),2)),FILE(ifname(ifidx(ifil)))
+    CALL log_debug (trim(tmpstr))
+  ENDDO
+END IF
 
 !     auto-detect processing time range
 
