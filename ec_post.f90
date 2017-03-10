@@ -1,9 +1,11 @@
 !**********************************************************************
-
+!
+PROGRAM ec_post
+!
 ! Code converted using TO_F90 by Alan Miller
 ! Date: 2016-03-22  Time: 17:18:32
-
-PROGRAM ec_post
+!
+!**********************************************************************
 
 ! TODO List
 
@@ -15,29 +17,30 @@ use ec_common
 use ec_nan
 use ec_datetime
 use ec_ecpack, rhoco2 => co2
-use ec_foot
+!use ec_foot
 
 IMPLICIT NONE
 
-INTEGER, PARAMETER ::  mxrec=6*24*365
+INTEGER, PARAMETER ::  mxrec=52704  !6*24*366
 INTEGER, PARAMETER ::  mxp=128
 INTEGER, PARAMETER ::  mxsrc=32
 INTEGER, PARAMETER ::  noutval=24
 
 
-INTEGER i,j,k ,del(nflx)  &
+INTEGER :: i,j,k ,del(nflx)  &
     ,flag1(nval,ntst,mxrec) ,flag2(nval,npts,mxrec)  &
     ,flag(nflx,mxrec) ,flagtmp(nflx)  &
     ,flgtime(2,3,mxrec) ,flxtime(2,3,mxrec)  &
-    ,fverb ,iconf  &
+    ,fverb ,iarg ,iconf  &
     ,idir(2) ,iflx,ipts,iq2,ival  &
     ,IOSTAT ,iotmp  &
-    ,it,iv,IF ,inttime(2,3,mxrec)  &
+    ,it,iv,inttime(2,3,mxrec)  &
     ,kill ,nex  &
+    ,narg &
     ,ni,nf,nd ,np(mxsrc)  &
     ,nsrc ,tfn,tfval(nval*(ntst+npts))
-INTEGER  cfgfid,flgfid,intfid,qccfid
-REAL   dd(mxrec) ,ff(mxrec)  &
+INTEGER  :: cfgfid,flgfid,intfid,qccfid
+REAL  :: dd(mxrec) ,ff(mxrec)  &
     ,tau(mxrec) ,tau_err(mxrec)  &
     ,h0(mxrec) ,h0_err(mxrec)  &
     ,e0(mxrec) ,e0_err(mxrec)  &
@@ -50,8 +53,8 @@ REAL   dd(mxrec) ,ff(mxrec)  &
     ,q(mxrec) ,rho(mxrec)  &
     ,sigma(nval,mxrec) ,tl(mxrec)  &
     ,theta(mxrec) ,theta_v(mxrec)  &
-    ,wmean(mxrec) ,xmax(mxrec)
-REAL   a_theta ,c0_errthr,cerrmin,cerrfac  &
+    ,wmean(mxrec)
+REAL  :: a_theta ,c0_errthr,cerrmin,cerrfac  &
     ,d_0 ,ditc  &
     ,e0_errthr,eerrmin,eerrfac ,ex(2,mxp)  &
     ,f ,h0_errthr,herrmin,herrfac  &
@@ -67,37 +70,26 @@ LOGICAL ::disable(npts) ,terr
 
 CHARACTER (LEN=10):: valtmp(2)
 CHARACTER (LEN=7):: flgname(nval,ntst),tfnam(nval*(ntst+npts))
+CHARACTER (LEN=22):: cverb
 CHARACTER (LEN=32):: token
 CHARACTER (LEN=256):: FMT
-CHARACTER (LEN=512):: qcconf
+CHARACTER (LEN=512):: qcconf,mainconf
 CHARACTER (LEN=512):: string
 CHARACTER (LEN=512):: ff1name,intname,flxname,polname,poltmp
 CHARACTER (LEN=512):: outname,ff2name,sonname,filnam
 CHARACTER (LEN=512):: opath,ppath
-CHARACTER (LEN=1024):: srcstr
+CHARACTER (LEN=1024):: srcstr,tmpstr
 CHARACTER (LEN=2048):: line
 CHARACTER (LEN=2048):: frules(nflx),irules
 CHARACTER (LEN=2048):: frutmp(nflx),irutmp
 
-verb=1
-
 ! say hello
-
-IF (verb > 0) THEN
-  WRITE (*,*)
-  WRITE (*,*) 'EC_POST: EC-Pack postprocessing, Version '//version
-  WRITE (*,*) '(c) 2011 '// 'Clemens Druee, Umweltmeteorologie, Uni Trier'
-  WRITE (*,*)
-!     look at the clock
-  WRITE (*,*)'started at ',ctime(INT(time8()))
-END IF
+CALL log_info('')
+CALL log_info('EC_POST: EC-Pack postprocessing, Version '//version)
+CALL log_info('(c) 2010-2017 Clemens Druee, Umweltmeteorologie, Uni Trier')
+CALL log_info('')
 
 ! default settings
-
-CALL get_lun(cfgfid)
-CALL get_lun(flgfid)
-CALL get_lun(intfid)
-CALL get_lun(qccfid)
 
 opath='tmp'
 ppath='ec-flux-conf'
@@ -119,11 +111,68 @@ nsrc=0
 nex=0
 kill=2
 
-! read stdin (ec-pack main config file syntax)
+! comand line arguments
+narg=iargc()
+IF (narg == 0) THEN
+  ! read main config from stdin
+  mainconf='-'
+ELSE
+  mainconf=''
+  ! read command line options
+  iarg=1
+  DO WHILE (iarg .LE. narg)
+    CALL getarg(iarg,line)
+    CALL log_debug(istr(narg)//' '//istr(iarg)//' '//trim(line))
+    ! is agrument a switch?
+    IF (line(1:1) == '-') THEN
+      ! get help
+      IF (INDEX(line,'h') .GT. 0) THEN
+        CALL usage
+      END IF
+      ! set verbosity
+      IF (INDEX(line,'v') .GT. 0) THEN
+        iarg=iarg+1
+        CALL getarg(iarg,cverb)
+        READ(cverb,*,IOSTAT=IOSTAT) verb
+        CALL log_debug('set logging level to '//istr(verb))
+      END IF
+    ELSE
+      IF (mainconf == '') THEN
+        CALL getarg(iarg,mainconf)
+        CALL log_debug('read main configuration from'//trim(mainconf))
+      ELSE
+        CALL log_error('multiple configuration files given')
+        STOP
+      ENDIF
+    END IF
+    iarg=iarg+1
+  END DO
+END IF
+!     look at the clock
+CALL log_verbose('started at '//ctime(INT(time8())))
 
-IF (verb > 0) WRITE (*,*) 'read main configuration'
+! read ec-pack main config file
+
+IF (mainconf == '') THEN
+  CALL log_critical('no configuration file given')
+  STOP
+ELSE IF (mainconf == '-') THEN
+  CALL log_verbose('read main configuration from stdin')
+  ! File name "-" means read stdin
+  cfgfid=5
+ELSE
+  CALL log_info('read main configuration file')
+  ! open File
+  CALL get_lun(cfgfid)
+  OPEN (cfgfid,file=trim(mainconf),status='old')
+ENDIF
 CALL conf2buf(cfgfid) ! => nconf,conftok,confval
-IF (verb > 0) WRITE (*,*) '... done'
+IF (cfgfid.NE.5) THEN
+  ! close File
+  CLOSE (cfgfid)
+ENDIF
+CALL log_verbose('... done')
+
 
 DO iconf = 1,nconf
 ! interpret data
@@ -135,67 +184,70 @@ DO iconf = 1,nconf
     IF (opath(len_trim(opath):len_trim(opath)) == '/') THEN
       opath=opath(1:len_trim(opath)-1)
     END IF
-    IF(verb > 0) WRITE(*,*) 'output path        :',trim(opath)
+    CALL log_verbose('output path        :'//trim(opath))
   ELSE IF (trim(token) == upcase('FluxName')) THEN
     flxname=unquote(string)
-    IF(verb > 0) WRITE(*,*) 'ec-flux data file  :',trim(flxname)
+    CALL log_verbose('ec-flux data file  :'//trim(flxname))
   ELSE IF (trim(token) == upcase('Parmdir')) THEN
     ppath=unquote(string)
     IF (ppath(len_trim(ppath):len_trim(ppath)) == '/') THEN
       ppath=ppath(1:len_trim(ppath)-1)
     END IF
-    IF(verb > 0) WRITE(*,*) 'param. path        :',trim(ppath)
+    CALL log_verbose('param. path        :'//trim(ppath))
   ELSE IF (trim(token) == upcase('SonName')) THEN
     sonname=unquote(string)
-    IF(verb > 0) WRITE(*,*) 'sonic calibration  :',trim(sonname)
+    CALL log_verbose('sonic calibration  :'//trim(sonname))
   ELSE IF (trim(token) == upcase('InterName')) THEN
     intname=unquote(string)
-    IF(verb > 0) WRITE(*,*) 'interval file      :',trim(intname)
+    CALL log_verbose('interval file      :'//trim(intname))
 ! extensions
   ELSE IF (trim(token) == upcase('QCConf')) THEN
     qcconf=unquote(string)
-    IF(verb > 0) WRITE(*,*) 'qc config file     :',trim(qcconf)
+    CALL log_verbose('qc config file     :'//trim(qcconf))
   ELSE IF (trim(token) == upcase('QCOutName')) THEN
     outname=unquote(string)
-    IF(verb > 0) WRITE(*,*) 'qc flux output file:',trim(outname)
+    CALL log_verbose('qc flux output file:'//trim(outname))
   ELSE IF (trim(token) == upcase('FlagsNamePre')) THEN
     ff1name=unquote(string)
-    IF(verb > 0) WRITE(*,*) 'preproc. flags file:',trim(ff1name)
+    CALL log_verbose('preproc. flags file:'//trim(ff1name))
   ELSE IF (trim(token) == upcase('FlagsNamePost')) THEN
     ff2name=unquote(string)
-    IF(verb > 0) WRITE(*,*) 'postpr. flags file :',trim(ff2name)
+    CALL log_verbose('postpr. flags file :'//trim(ff2name))
   ELSE IF (trim(token) == upcase('QCdisable')) THEN
     DO i=1,npts
       IF (INDEX(trim(string),pts(i)) > 0) THEN
         disable(i)=.true.
-        IF(verb > 0) WRITE(*,*) 'disabled post test '//pts(i)
+        CALL log_verbose('disabled post test '//pts(i))
       END IF
     END DO
   ELSE IF (trim(token) == upcase('SourceArea')) THEN
     polname=unquote(string)
-    IF(verb > 0) WRITE(*,*) 'source area polygon file  :',trim(polname)
+    CALL log_verbose('source area polygon file  :'//trim(polname))
   ELSE IF (trim(token) == upcase('ExcludeSector')) THEN
     line=unquote(string)
     nex=nex+1
     READ(line,*) ex(1,nex),ex(2,nex)
     IF (ex(1,nex) >= ex(2,nex)) THEN
-      IF(verb > 0) WRITE(*,*) 'ERROR: excluded sector start >= end value'
+      CALL log_critical('excluded sector start >= end value')
       STOP
     END IF
-    IF(verb > 0) WRITE(*,*) 'excluded sector #',nex  &
+    write (tmpstr,*) 'excluded sector #',nex  &
         ,'(',ex(1,nex),'--',ex(2,nex),')'
+    CALL log_verbose(tmpstr)
   ELSE IF (trim(token) == upcase('InstLatLon')) THEN
     line=unquote(string)
     DO WHILE (INDEX(line,",") > 0)
       line(INDEX(line,","):INDEX(line,","))=" "
     END DO
     READ (line,*) lat,lon
-    IF(verb > 0) WRITE(*,*) 'instrument position lat: ',lat,'°',  &
+    write (tmpstr,*) 'instrument position lat: ',lat,'°',  &
         ' lon: ',lon,'°'
+    CALL log_verbose(tmpstr)
   ELSE IF (trim(token) == upcase('Displacement')) THEN
     line=unquote(string)
     READ (line,*) d_0
-    IF(verb > 0) WRITE(*,*) 'diplacement height  :',d_0,'m'
+    write (tmpstr,*) 'diplacement height  :',d_0,'m'
+    CALL log_verbose(tmpstr)
   ELSE IF (trim(token) == upcase('FlagRules')) THEN
     line=unquote(string)
     iflx=-1
@@ -207,13 +259,13 @@ DO iconf = 1,nconf
     END DO
     IF (iflx > 0) THEN
       frules(iflx)=adjustl(line(4:))
-      WRITE (*,*)'FlagRules for ',flx(iflx),':',frules(iflx)
+      CALL log_verbose('FlagRules for '//flx(iflx)//':'//frules(iflx))
     ELSE
-      IF(verb > 0) WRITE(*,*)'ERROR: no flux in flagrule:'//line
+      CALL log_error('no flux in flagrule:'//line)
     END IF
   ELSE IF (trim(token) == upcase('InterRules')) THEN
     irules=unquote(string)
-    IF(verb > 0) WRITE(*,*)'InterRules:',trim(irules)
+    CALL log_verbose('InterRules:'//trim(irules))
   END IF
 END DO
 
@@ -222,14 +274,14 @@ END DO
 IF (len_trim(ppath) == 0) ppath='.'
 IF (len_trim(opath) == 0) opath='.'
 IF (direxist(opath,.true.)) THEN
-  IF(verb > 0) WRITE(*,*) 'output directory present:'
-  IF(verb > 0) WRITE(*,*) '  '//trim(opath)
+  CALL log_verbose('output directory present: '//trim(opath))
 END IF
 
 ! get anemometer heigth from configuartion file
 
 CALL getcalconfig(sonname,ppath,sonprefix,'QQZ',z_m)
-WRITE (*,*)'anemometer height is ',z_m,'m'
+WRITE (tmpstr,*) 'anemometer height is ',z_m,'m'
+CALL log_verbose(tmpstr)
 
 ! quality check configuartion
 
@@ -239,8 +291,9 @@ CALL postconfig(trim(qcconf),trim(ppath),qc_prefix)
 
 IF (.NOT.disable(itc)) THEN
   IF (isnan(lat).OR.ABS(lat) > 90.) THEN
-    WRITE(0,*)'ERROR: itc test activated but latitude is invalid'
-    WRITE(0,'(a,x,f7.3)')'       lat =',lat
+    WRITE(tmpstr,'(a,x,f7.3)')'       lat =',lat
+    CALL log_error(tmpstr)
+    CALL log_critical('itc test activated but latitude is invalid')
     STOP
   END IF
 END IF
@@ -250,6 +303,8 @@ END IF
 ! interval file
 
 filnam=trim(ppath)//'/'//trim(intname)
+CALL log_info('read interval file:'//trim(filnam))
+CALL get_lun(intfid)
 OPEN(intfid,FILE=trim(filnam),STATUS="old")
 READ (intfid,'(a)',IOSTAT=IOSTAT) line
 IF (INDEX(line,'ncfile') /= 0.AND.IOSTAT == 0) THEN
@@ -258,7 +313,7 @@ IF (INDEX(line,'ncfile') /= 0.AND.IOSTAT == 0) THEN
     READ (intfid,'(a)',IOSTAT=IOSTAT) line
     IF (IOSTAT == 0) THEN
       ni=ni+1
-      WRITE (*,*)trim(line)
+      CALL log_insane(trim(line))
       READ (line, '(2(i3.3,x,i2.2,x,i2.2,x)'//  &
           ',a10,x,a8,x,a,x,a)') &
 !     &         ',f10.8,x,f8.2,x,a,x,a)')  &
@@ -278,12 +333,12 @@ IF (INDEX(line,'ncfile') /= 0.AND.IOSTAT == 0) THEN
           pp(ni)=pnull
         END IF
       END IF
-!             write (*,*)pp(ni)
     END IF
   END DO
-  IF(verb > 0) WRITE(*,*)'read ',ni,' intervals from '//trim(filnam)
+  WRITE (tmpstr,*) 'read ',ni,' intervals from '//trim(filnam)
+  CALL log_verbose(tmpstr)
 ELSE
-  WRITE (0,*) 'ERROR: interval file missing or corrupt' //':'//trim(filnam)
+  CALL log_critical('interval file missing or corrupt:'//trim(filnam))
   STOP
 END IF
 CLOSE(intfid)
@@ -291,13 +346,16 @@ CLOSE(intfid)
 ! flags file
 
 filnam=trim(opath)//'/'//trim(ff1name)
+CALL log_info('read flags file:'//trim(filnam))
+CALL get_lun(flgfid)
 OPEN(flgfid,FILE=trim(filnam),STATUS="old")
 READ (flgfid,'(a)',IOSTAT=IOSTAT) line
 IF (INDEX(line,'ux__spk') /= 0.AND.IOSTAT == 0) THEN
 ! throw away time column names
   line=adjustl(line)
   DO i=1,6
-    WRITE (*,*)"ignoring cloumn '"//line(1:INDEX(line," ")-1)//"'"
+    WRITE (tmpstr,*) "ignoring cloumn '"//line(1:INDEX(line," ")-1)//"'"
+    CALL log_debug(tmpstr)
     line=line(INDEX(line," ")+1:len_trim(line))
   END DO
 ! read flag names
@@ -305,10 +363,12 @@ IF (INDEX(line,'ux__spk') /= 0.AND.IOSTAT == 0) THEN
     DO iv=1,nval
       flgname(iv,it)=line(1:INDEX(line," ")-1)
       line=line(INDEX(line," ")+1:len_trim(line))
-      WRITE (*,*)"val",iv,"tst",it,"name '"//flgname(iv,it)//"'"
+      WRITE (tmpstr,*)"val",iv,"tst",it,"name '"//flgname(iv,it)//"'"
+      CALL log_debug(tmpstr)
       IF (flgname(iv,it) /= val(iv)//'_'//tst(it)) THEN
-        WRITE (0,*) 'ERROR: expected ', 'flag ',val(iv)//'_'//tst(it),  &
+        WRITE (tmpstr,*) 'expected ', 'flag ',val(iv)//'_'//tst(it),  &
             ', got ',flgname(iv,it)
+        CALL log_critical(tmpstr)
         STOP
       END IF
     END DO
@@ -326,9 +386,10 @@ IF (INDEX(line,'ux__spk') /= 0.AND.IOSTAT == 0) THEN
           (flgtime(2,i,nf),i=1,3), ((flag1(iv,it,nf),iv=1,nval),it=1,ntst)
     END IF
   END DO
-  IF(verb > 0) WRITE(*,*)'read ',nf,' flags from '//trim(filnam)
+  WRITE (tmpstr,*) 'read ',nf,' flags from '//trim(filnam)
+  CALL log_verbose(tmpstr)
 ELSE
-  WRITE (0,*) 'ERROR: flags file missing or corrupt' //':'//trim(filnam)
+  CALL log_critical('flags file missing or corrupt:'//trim(filnam))
   STOP
 END IF
 CLOSE(flgfid)
@@ -336,16 +397,17 @@ CLOSE(flgfid)
 ! flux data file
 
 filnam=trim(opath)//'/'//trim(flxname)
+CALL log_info('read flux data file:'//trim(filnam))
 OPEN(flxfid,FILE=trim(filnam),STATUS="old")
 READ (flxfid,'(a)',IOSTAT=IOSTAT) line
 IF (INDEX(line,'EC_NCDF') == 0) THEN
-  WRITE (0,*) 'ERROR: flux data file is corrupt'
+  CALL log_critical('flux data file is corrupt:'//trim(filnam))
   STOP
 END IF
 READ (flxfid,'(a)',IOSTAT=IOSTAT) line
 ! old format          dMeanW           #CO2
 IF (INDEX(line,'dMeanW           #CO2') /= 0 .AND.IOSTAT == 0) THEN
-  IF(verb > 0) WRITE(*,*) 'old flux data format recognized'
+  CALL log_verbose('old flux data format recognized')
   nd=0
   READ (flxfid,*)
   DO WHILE (IOSTAT == 0)
@@ -671,9 +733,10 @@ IF (INDEX(line,'dMeanW           #CO2') /= 0 .AND.IOSTAT == 0) THEN
       END IF
     END IF
   END DO
-  IF(verb > 0) WRITE(*,*) 'read ',nf,' flux data from '//trim(filnam)
+  WRITE (tmpstr,*) 'read ',nf,' flux data from '//trim(filnam)
+  CALL log_verbose(tmpstr)
 ELSE
-  WRITE (0,*) 'ERROR: flux data file missing or corrupt' //':'//trim(filnam)
+  CALL log_critical('flux data file missing or corrupt:'//trim(filnam))
   STOP
 END IF
 CLOSE(flxfid)
@@ -686,23 +749,24 @@ DO i=1,nd
     IF (flxtime(1,j,i) /= flgtime(1,j,i)) terr=.true.
   END DO
   IF (terr) THEN
-    WRITE (0,'(a,x,i3,2(x,i2))')  &
-        'ERROR: flux data and flag time inconsistent at:', (flxtime(1,j,i),j=1,3)
-!           write (*,*)(flxtime(1,j,i),j=1,3),'=/=',(flgtime(1,j,i),j=1,3)
+    WRITE (tmpstr,'(a,x,i3,2(x,i2))')  &
+        'flux data and flag time inconsistent at:', (flxtime(1,j,i),j=1,3)
+    CALL log_critical(tmpstr)
     STOP
   END IF
   DO j=1,3
     IF (flxtime(1,j,i) /= inttime(1,j,i)) terr=.true.
   END DO
   IF (terr) THEN
-    WRITE (0,'(a,x,i3,2(x,i2))')  &
+    WRITE (tmpstr,'(a,x,i3,2(x,i2))')  &
         'ERROR: flux data and interval time inconsistent at:',  &
         (flxtime(1,j,i),j=1,3)
-    WRITE (*,*)(flxtime(1,j,i),j=1,3),'=/=',(inttime(1,j,i),j=1,3)
+!    WRITE (*,*)(flxtime(1,j,i),j=1,3),'=/=',(inttime(1,j,i),j=1,3)
+    CALL log_critical(tmpstr)
     STOP
   END IF
 END DO
-IF(verb > 0) WRITE(*,*) 'file time consitency checked ok'
+CALL log_verbose('file time consitency checked ok')
 
 ! read source area
 
@@ -720,6 +784,7 @@ IF (.NOT.disable(fkm)) THEN
       j=len_trim(poltmp)
     END IF
     filnam=trim(ppath)//'/'//trim(poltmp(1:j))
+    CALL log_info('read source area  file:'//trim(filnam))
     OPEN(polfid,FILE=trim(filnam),STATUS="old")
     IOSTAT=0
     DO WHILE (IOSTAT == 0)
@@ -743,10 +808,11 @@ IF (.NOT.disable(fkm)) THEN
           xp(nsrc,np(nsrc)+1)=xtmp
           yp(nsrc,np(nsrc)+1)=ytmp
           np(nsrc)=np(nsrc)+1
-          WRITE (*,*)'source polygon #',nsrc,":"  &
+          WRITE (tmpstr,*)'source polygon #',nsrc,":"  &
               ,np(nsrc),xp(nsrc,np(nsrc)),yp(nsrc,np(nsrc))
+          CALL log_debug(tmpstr)
         ELSE
-          WRITE (*,*)'ignoring coordinate :',trim(line)
+          CALL log_debug('ignoring coordinate :'//trim(line))
         END IF
       END IF
     END DO
@@ -763,22 +829,26 @@ END IF
 
 flag2=0
 DO k=1,nd
-  WRITE (*,*)'post-processing:',(flxtime(1,j,k),j=1,3)
+  WRITE (tmpstr,*)'post-processing:',(flxtime(1,j,k),j=1,3)
+  CALL log_info(tmpstr)
 ! i. mean vertical wind
   IF (.NOT.disable(mnw)) THEN
 !           write (*,*)(flxtime(1,j,k),j=1,3),abs(wmean(k))
     qm2(qmmnw,k)=ABS(wmean(k))
     IF (notnan(wmean(k))) THEN
       IF (ABS(wmean(k)) > wlimit1) THEN
-        WRITE (*,*)'mean w: limit1 exeed at',(flxtime(1,j,k),j=1,3)
+        WRITE (tmpstr,*)'mean w: limit1 exeed at',(flxtime(1,j,k),j=1,3)
+        CALL log_verbose(tmpstr)
         flag2(:,mnw,k)=1
       END IF
       IF (ABS(wmean(k)) > wlimit2) THEN
-        WRITE (*,*)'mean w: limit2 exeed at',(flxtime(1,j,k),j=1,3)
+        WRITE (tmpstr,*)'mean w: limit2 exeed at',(flxtime(1,j,k),j=1,3)
+        CALL log_verbose(tmpstr)
         flag2(:,mnw,k)=2
       END IF
     ELSE
-      WRITE (*,*)'mean w: missing',(flxtime(1,j,k),j=1,3)
+      WRITE (tmpstr,*)'mean w: missing',(flxtime(1,j,k),j=1,3)
+      CALL log_warning(tmpstr)
       flag2(:,mnw,k)=2
     END IF
   END IF
@@ -857,7 +927,8 @@ DO k=1,nd
       IF (notnan((itcc)).AND. notnan(itcm).AND.itcm /= 0) THEN
         ditc=ABS(itcc-itcm)/ABS(itcc)
         IF (ditc/=ditc) THEN
-          WRITE(*,*)'WARNING: ITC unexplained nan in',val(ival)
+          WRITE (tmpstr,*) 'ITC unexplained nan in',val(ival)
+          CALL log_verbose(tmpstr)
         END IF
       ELSE
         ditc = nan
@@ -881,10 +952,12 @@ DO k=1,nd
         flag2(ival,itc,k)=1
       END IF
       IF (ditc > itclim2) THEN
-        WRITE (*,*)'ITC: limit exeeded ',val(ival),ditc
+        WRITE (tmpstr,*)'ITC: limit exeeded ',val(ival),ditc
+        CALL log_verbose(tmpstr)
         flag2(ival,itc,k)=2
       ELSE IF (isnan(ditc)) THEN
-        WRITE (*,*)'ITC: undefined ',val(ival)
+        WRITE (tmpstr,*)'ITC: undefined ',val(ival)
+        CALL log_verbose(tmpstr)
         flag2(ival,itc,k)=1
       END IF
     END DO
@@ -895,34 +968,35 @@ DO k=1,nd
       DO i=1,nex
         IF (dd(k) > ex(1,i).AND.dd(k) < ex(2,i)) THEN
           flag2(:,exs,k)=2
-          WRITE (*,*)'wind direction from excluded sector:' ,dd(k)
+          WRITE (tmpstr,*)'wind direction from excluded sector:' ,dd(k)
+          CALL log_verbose(tmpstr)
         END IF
       END DO
     END IF
   END IF
 ! iv. footprint model after Kormann & Meixner
-  IF (.NOT.disable(fkm)) THEN
-    IF (notnan(dd(k)).AND. notnan(ff(k)).AND.ff(k) > 0..AND.  &
-          notnan(sigma(uz,k)).AND.sigma(uz,k) > 0..AND.  &
-          notnan(u_st(k)).AND.u_st(k) > 0..AND. notnan(l_st(k))) THEN
-      CALL int_phi(nsrc,xp,yp,np,dd(k)  &
-          ,z_m-d_0,sigma(uz,k),ff(k),u_st(k),l_st(k) ,in(:,k),xmax(k))
-      qm2(qmfkf,k)=in(1,k)
-      qm2(qmfkx,k)=xmax(k)
-      IF (in(1,k) < minfoot) THEN
-        WRITE (*,*)'footprint (K&M) off source #1 area' ,in(1,k)
-        flag2(:,fkm,k)=2
-!             else
-!               write (*,*)'footprint (K&M) fraction:      '
-!      &               ,in
-      END IF
-    ELSE
-      qm2(qmfkf,k)=0.
-      qm2(qmfkx,k)=0.
-      WRITE (*,*)'footprint (K&M) indefinite'
-      flag2(:,fkm,k)=2
-    END IF
-  END IF
+!  IF (.NOT.disable(fkm)) THEN
+!    IF (notnan(dd(k)).AND. notnan(ff(k)).AND.ff(k) > 0..AND.  &
+!          notnan(sigma(uz,k)).AND.sigma(uz,k) > 0..AND.  &
+!          notnan(u_st(k)).AND.u_st(k) > 0..AND. notnan(l_st(k))) THEN
+!      CALL int_phi(nsrc,xp,yp,np,dd(k)  &
+!          ,z_m-d_0,sigma(uz,k),ff(k),u_st(k),l_st(k) ,in(:,k),xmax(k))
+!      qm2(qmfkf,k)=in(1,k)
+!      qm2(qmfkx,k)=xmax(k)
+!      IF (in(1,k) < minfoot) THEN
+!        WRITE (*,*)'footprint (K&M) off source #1 area' ,in(1,k)
+!        flag2(:,fkm,k)=2
+!!             else
+!!               write (*,*)'footprint (K&M) fraction:      '
+!!      &               ,in
+!      END IF
+!    ELSE
+!      qm2(qmfkf,k)=0.
+!      qm2(qmfkx,k)=0.
+!      WRITE (*,*)'footprint (K&M) indefinite'
+!      flag2(:,fkm,k)=2
+!    END IF
+!  END IF
 ! iv. exessive error
   IF (.NOT.disable(exe)) THEN
     h0_errthr=SQRT(herrmin**2+(herrfac*h0(k))**2)
@@ -931,23 +1005,27 @@ DO k=1,nd
     tauerrthr=SQRT(terrmin**2+(terrfac*(rho(k)*u_st(k)**2))**2)
     tauerr=rho(k)*2.*u_st(k)*u_st_err(k)
     IF (h0_err(k) > h0_errthr) THEN
-      WRITE (*,*)'exessive error in sensible heat flux:'  &
+      WRITE (tmpstr,*)'exessive error in sensible heat flux:'  &
           ,h0_err(k)/ABS(h0(k))*100.,'%'
+      CALL log_verbose(tmpstr)
       flag2(ts,exe,k)=2
     END IF
     IF (e0_err(k) > e0_errthr) THEN
-      WRITE (*,*)'exessive error in   latent heat flux:'  &
+      WRITE (tmpstr,*)'exessive error in   latent heat flux:'  &
           ,e0_err(k)/ABS(e0(k))*100.,'%'
+      CALL log_verbose(tmpstr)
       flag2(h2o,exe,k)=2
     END IF
     IF (c0_err(k) > c0_errthr) THEN
-      WRITE (*,*)'exessive error in           CO2 flux:'  &
+      WRITE (tmpstr,*)'exessive error in           CO2 flux:'  &
           ,c0_err(k)/ABS(c0(k))*100.,'%'
+      CALL log_verbose(tmpstr)
       flag2(co2,exe,k)=2
     END IF
     IF (tauerr > tauerrthr) THEN
-      WRITE (*,*)'exessive error in      momentum flux:'  &
+      WRITE (tmpstr,*)'exessive error in      momentum flux:'  &
           ,tauerr/(rho(k)*u_st(k)**2)*100.,'%'
+      CALL log_verbose(tmpstr)
       flag2(ux:uy,exe,k)=2
     END IF
   END IF
@@ -959,9 +1037,10 @@ END DO
 del=0
 fverb=1
 DO k=1,nd
-  WRITE (*,*)'applying flags:',(flxtime(1,j,k),j=1,3)
+  WRITE (tmpstr,*)'applying flags:',(flxtime(1,j,k),j=1,3)
+  CALL log_info(tmpstr)
   DO iflx=1,nflx
-    WRITE (*,*)'... for flux:',flx(iflx)
+    CALL log_verbose('... for flux:'//flx(iflx))
 ! test flag dependences
     tfn=0
     DO iv=1,nval
@@ -976,13 +1055,13 @@ DO k=1,nd
         tfval(tfn)=flag2(iv,it,k)
       END DO
     END DO
-    CALL fapply (tfn,tfnam,tfval,frules(iflx),fverb,flag(iflx,k))
+    CALL fapply (tfn,tfnam,tfval,frules(iflx),flag(iflx,k))
   END DO
 !       run fapply only once verbosely
   IF (fverb > 0) fverb=0
 ! flux flag interdependences
   flagtmp=flag(:,k)
-  CALL flinter(verb,nflx,flx,trim(irules),flagtmp,flag(:,k))
+  CALL flinter(nflx,flx,trim(irules),flagtmp,flag(:,k))
 ! delete bad flux values
   IF (flag(flt,k) >= kill) THEN
     u_st(k) = nan
@@ -1040,7 +1119,7 @@ DO k=1,nd
 END DO
 CLOSE(ff2fid)
 
-! wite output data
+! write output data
 
 IOSTAT=0
 filnam=trim(opath)//'/'//trim(outname)
@@ -1086,12 +1165,13 @@ END DO
 CLOSE(outfid)
 !     statistics
 DO iflx=1,nflx
-  WRITE (*,*)'flux '//flx(iflx)//  &
+  WRITE (tmpstr,*)'flux '//flx(iflx)//  &
       ' eliminated:',100.*REAL(del(iflx))/REAL(nd),'%'
+  CALL log_info(tmpstr)
 END DO
-!     look at the clock
-WRITE (*,*)'finished at ',ctime(INT(time8()))
 
+!     look at the clock
+CALL log_verbose('finished at '//ctime(INT(time8())))
 
 !----------------------------------------------------------------------
 contains
@@ -1263,17 +1343,18 @@ END FUNCTION
 !       end function
 !----------------------------------------------------------------------
 SUBROUTINE postconfig(qccfile,path,prefix)
-IMPLICIT NONE
 
 ! get config values for quality checks
 
-CHARACTER (LEN=*) qccfile,path,prefix
-CHARACTER (LEN=1024) istr
-CHARACTER (LEN=1024) iline,filename
-CHARACTER (LEN=32) token
-INTEGER i,IOSTAT,ival,iflx
-REAL value
-LOGICAL  :: FILE
+IMPLICIT NONE
+CHARACTER (LEN=*), INTENT(IN) :: qccfile,path,prefix
+
+CHARACTER (LEN=1024) :: istr,tmpstr
+CHARACTER (LEN=1024) :: iline,filename
+CHARACTER (LEN=32)   :: token
+INTEGER               :: i,IOSTAT,ival,iflx
+REAL                  :: value
+LOGICAL               :: FILE
 
 ! first set defaults
 
@@ -1332,13 +1413,13 @@ IF (FILE) THEN
   OPEN (qccfid,FILE=qccfile,STATUS='old',IOSTAT=IOSTAT)
 ! if found use file else use defaults
   IF (IOSTAT == 0) THEN
-    WRITE (*,*)'using qc configuration file ',trim(qccfile)
+    CALL log_verbose('using qc configuration file '//trim(qccfile))
   ELSE
-    WRITE (*,*)'ERROR: failed to open qc configuration file: ' ,trim(qccfile)
+    CALL log_critical('failed to open qc configuration file: '//trim(qccfile))
     STOP
   END IF
 ELSE
-  WRITE (*,*)'reading qc configuration from command buffer'
+  CALL log_verbose('reading qc configuration from command buffer')
 END IF
 ! loop declarations
 IOSTAT=0
@@ -1443,7 +1524,7 @@ DO WHILE (IOSTAT == 0)
     IF (iflx > 0) THEN
       frutmp(iflx)=adjustl(line(4:))
     ELSE
-      WRITE (*,*) 'ERROR: no flux in flagrule:'//line
+      CALL log_error('no flux in flagrule:'//line)
     END IF
   ELSE IF (trim(token) == upcase('interrule')) THEN
     irutmp=adjustl(unquote(istr))
@@ -1451,7 +1532,7 @@ DO WHILE (IOSTAT == 0)
   ELSE IF (trim(token) == upcase('kill')) THEN
     kill=nint(value)
   ELSE
-    IF(verb > 0) WRITE(*,*) 'WARNING: unkown config value: ',token
+    CALL log_verbose('WARNING: unkown config value: '//token)
   END IF
   iconf=iconf+1
   IF (.NOT.FILE.AND.iconf > nconf) THEN
@@ -1461,40 +1542,46 @@ END DO
 IF (FILE) THEN
   CLOSE(qccfid)
 END IF
-IF(verb > 0) WRITE(*,*)'done reading qc configuration values:',iconf-1
+WRITE (tmpstr,*) 'done reading qc configuration values:',iconf-1
+CALL log_verbose(tmpstr)
 
 ! skip flux-flag dependecies if user settings are found
 DO iflx=1,nflx
   IF (len_trim(frules(iflx)) == 0) THEN
-    IF(verb > 0) WRITE(*,*)'use flagrules from qc configuration for '//  &
-        flx(iflx)
+    CALL log_verbose('use flagrules from qc configuration for '//  &
+        flx(iflx))
     frules(iflx)=frutmp(iflx)
   ELSE
-    IF(verb > 0) WRITE(*,*)'use flagrules from command line for '//  &
-        flx(iflx)
+    CALL log_verbose('use flagrules from command line for '//  &
+        flx(iflx))
   END IF
 END DO
 IF (len_trim(irules) == 0) THEN
-  IF (verb > 0) WRITE(*,*) 'use interrules from qc configuration'
+  CALL log_verbose('use interrules from qc configuration')
   irules=irutmp
 ELSE
-  IF(verb > 0) WRITE(*,*) 'use interrules from command line'
+  CALL log_verbose('use interrules from command line')
 END IF
 CLOSE(29)
 END SUBROUTINE
 !----------------------------------------------------------------------
-SUBROUTINE fapply(nf,fnam,fval,rstr,verb,outf)
-INTEGER nf,fval(nf),verb,outf
-INTEGER i,j,ll,thr
-CHARACTER (LEN=7) fnam(nf)
-CHARACTER (LEN=1) action
-CHARACTER (LEN=*) rstr
-CHARACTER (LEN=2048) str
+SUBROUTINE fapply(nf,fnam,fval,rstr,outf)
+
+INTEGER, INTENT(IN) :: nf,fval(nf)
+INTEGER, INTENT(OUT) :: outf
+CHARACTER (LEN=7), INTENT(IN) :: fnam(nf)
+CHARACTER (LEN=*), INTENT(IN) :: rstr
+
+INTEGER               :: i,j,ll,thr
+CHARACTER (LEN=1)    :: action
+CHARACTER (LEN=1024) :: tmpstr
+CHARACTER (LEN=2048) :: str
+
 str=rstr ! dereference
 outf=0
 DO WHILE (len_trim(str) > 0)
   str=adjustl(str)
-  IF (verb > 1) WRITE (*,*)'#'//trim(str)//'#'
+  CALL log_debug('#'//trim(str)//'#')
   DO
     IF (str(1:1) == " ".OR.len_trim(str) == 0) EXIT
     i=-1
@@ -1502,7 +1589,7 @@ DO WHILE (len_trim(str) > 0)
       IF (str(1:7) == fnam(j)) i=j
     END DO
     IF (i == -1) THEN
-      WRITE (*,*) 'ERROR: unknown condition in flagrules'
+      CALL log_critical('ERROR: unknown condition in flagrules')
       STOP
     ELSE
     END IF
@@ -1517,32 +1604,35 @@ DO WHILE (len_trim(str) > 0)
       action='q'
       thr=0
     END IF
-    IF (verb > 0) THEN
-      WRITE (*,*)'fapply cond ',fnam(i),' action ',action ,' thr ',thr
-    END IF
+    WRITE (tmpstr,*)'fapply cond ',fnam(i),' action ',action ,' thr ',thr
+    CALL log_verbose(tmpstr)
     select case (action)
     case ('u')
     outf=MAX(outf,fval(i))
     IF (fval(i) > 0) THEN
-      WRITE (*,*)'... fapply uses      ',fnam(i),'=',fval(i)
+      WRITE (tmpstr,*)'... fapply uses      ',fnam(i),'=',fval(i)
+      CALL log_info(tmpstr)
     END IF
     case ('i')
     IF (fval(i) >= thr) THEN
       outf=MIN(2,outf+1)
-      WRITE (*,*)'... fapply increase  ',fnam(i),'=',fval(i)
+      WRITE (tmpstr,*)'... fapply increase  ',fnam(i),'=',fval(i)
+      CALL log_info(tmpstr)
     END IF
     case ('s')
     IF (fval(i) >= thr) THEN
       outf=1
-      WRITE (*,*)'... fapply soft flag ',fnam(i),'=',fval(i)
+      WRITE (tmpstr,*)'... fapply soft flag ',fnam(i),'=',fval(i)
+      CALL log_info(tmpstr)
     END IF
     case ('h')
     IF (fval(i) >= thr) THEN
       outf=2
-      WRITE (*,*)'... fapply hard flag ',fnam(i),'=',fval(i)
+      WRITE (tmpstr,*)'... fapply hard flag ',fnam(i),'=',fval(i)
+      CALL log_info(tmpstr)
     END IF
     case default
-    WRITE (*,*) 'ERROR: unknown action in fapply'
+    CALL log_critical('unknown action in fapply')
     STOP
   END select
   str=adjustl(str(ll:))
@@ -1550,33 +1640,36 @@ END DO
 END DO
 END SUBROUTINE
 !----------------------------------------------------------------------
-SUBROUTINE flinter(verb,nf,ff,rstr,inpf,outf)
-INTEGER verb,nf,inpf(nf),outf(nf)
-INTEGER i,j,o
-CHARACTER (LEN=3) ff(nf)
-CHARACTER (LEN=1) r
-CHARACTER (LEN=*) rstr
-CHARACTER (LEN=2048) str
-LOGICAL yes
+SUBROUTINE flinter(nf,ff,rstr,inpf,outf)
+INTEGER, INTENT (IN) :: nf,inpf(nf)
+INTEGER, INTENT (OUT) :: outf(nf)
+CHARACTER (LEN=3), INTENT(IN) :: ff(nf)
+CHARACTER (LEN=*), INTENT(IN) ::  rstr
+
+INTEGER               :: i,j,o
+CHARACTER (LEN=1)    ::  r
+CHARACTER (LEN=2048) :: str
+LOGICAL               :: yes
+
 outf=inpf
 str=rstr
 DO WHILE (len_trim(str) > 0)
   str=adjustl(str)
-!         write (*,*)'#'//trim(str)//'#'
+  CALL log_debug('#'//trim(str)//'#')
   o=-1
   DO j=1,nf
     IF (str(1:3) == ff(j)) o=j
   END DO
   IF (o == -1) THEN
-    WRITE (0,*) 'ERROR: unknown target flux in FluxInter rules'
+    CALL log_critical('unknown target flux in FluxInter rules')
     STOP
   ELSE
-!           write (*,*)'FluxInter target',ff(o)
+  CALL log_debug('FluxInter target'//ff(o))
   END IF
   r=str(4:4)
   str=str(5:)
   IF (str(1:1) == " ") THEN
-    WRITE (0,*) 'ERROR: missing condition in FluxInter rules'
+    CALL log_critical('missing condition in FluxInter rules')
     STOP
   END IF
   yes=.true.
@@ -1587,34 +1680,41 @@ DO WHILE (len_trim(str) > 0)
       IF (str(1:3) == ff(j)) i=j
     END DO
     IF (i == -1) THEN
-      WRITE (0,*) 'ERROR: unknown condition in FluxInter rules'
+      CALL log_critical('unknown condition in FluxInter rules')
       STOP
     ELSE
-!             write (*,*)'FluxInter condition',ff(i)
+    CALL log_debug('FluxInter condition'//ff(i))
     END IF
     IF (inpf(i) >= 2.AND.yes) THEN
       yes=.true.
-!             write (*,*)'                   ... yes'
+      CALL log_debug('                   ... yes')
     ELSE
       yes=.false.
-!             write (*,*)'                   ... no'
+      CALL log_debug('                   ... no')
     END IF
     str=str(4:)
   END DO
   IF (yes) THEN
-    select case (r)
-    case ('d')
-    outf(o)=2
-    IF (verb > 0) WRITE (*,*) '... FluxInter mark bad ',ff(o)
-    case ('i')
-    outf(o)=MIN(2,outf(o)+1)
-    IF (verb > 0) WRITE (*,*) '... FluxInter increase ',ff(o)
-    case default
-    IF (verb > 0) WRITE (0,*) 'ERROR: unknown action in FluxInter rules'
-    STOP
-  END select
-END IF
+    SELECT CASE (r)
+      CASE ('d')
+        outf(o)=2
+        CALL log_verbose('... FluxInter mark bad '//ff(o))
+      CASE ('i')
+        outf(o)=MIN(2,outf(o)+1)
+        CALL log_verbose('... FluxInter increase '//ff(o))
+      CASE DEFAULT
+        CALL log_critical('unknown action in FluxInter rules')
+        STOP
+    END SELECT
+  END IF
 END DO
+END SUBROUTINE
+!----------------------------------------------------------------------
+SUBROUTINE usage ()
+  WRITE (0,*) 'usage: ec_post '// &
+      '[-v <verbosity level [1]>] '//  &
+      ' <ec-pack main config file>'
+  STOP
 END SUBROUTINE
 !----------------------------------------------------------------------
 END PROGRAM ec_post

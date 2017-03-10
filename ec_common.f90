@@ -208,6 +208,7 @@ module ec_common
   nf=0
   ll=len_trim(line)
   IF (ll /= 0) THEN
+    ALLOCATE(CHARACTER(ll)::tmpstr)
     tmpstr=trim(line)
     l=0
     DO WHILE (INDEX(tmpstr(l+1:),sep) > 0)
