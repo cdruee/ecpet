@@ -896,7 +896,7 @@ CALL log_debug('prepare output files')
 
 !     allocate estimated-size array for output-file names
 allocate (ofidx(1:ninv))
-allocate (ofname(1+(ninv*avi)/86400))
+allocate (ofname(2+(ninv*avi)/86400))
 
 
 ! loop intervals
