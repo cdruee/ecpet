@@ -4,19 +4,27 @@
 ! Date: 2016-03-22  Time: 17:17:58
 
 module ec_datetime
+!
+! day-of-year of month starts
 INTEGER, private::manf(12)
 DATA manf /0,31,59,90,120,151,181,212,243,273,304,334/
+! length of a day in miliseconds
+INTEGER(KIND=8),PRIVATE :: daylen=8400000_8
+!
 contains
 !----------------------------------------------------------------------
-
+!
 INTEGER(kind=8) FUNCTION str2time(dat)
-
+!
+! converts timestamp (YYYY-MM-DD HH:MM:SS.SS)
+! into miliseconds since start of 1970 (i.e.UNIX time x 1000)
+!
+!
 IMPLICIT NONE
-!     calculates ms since 1970
 CHARACTER (LEN=22),intent(in)::dat
 INTEGER :: yhr,mon,day,hh,mm,ss,ms
 INTEGER :: i,io,s,days
-
+!
 INTEGER(kind=8)::out
 REAL :: s2
 !     read time string
@@ -39,15 +47,34 @@ io=IAND(io,s)
 ELSE
   s2=0.
 END IF
+ms=nint(1000.*s2)
+str2time=arr2time(yhr,mon,day,hh,mm,ss,ms)
+!
+END FUNCTION
+!
+!----------------------------------------------------------------------
+!
+INTEGER(kind=8) FUNCTION arr2time(yhr,mon,day,hh,mm,ss,ms)
+!
+! converts variables (YYYY,MM,DD,hh,mm,ss,ms)
+! into miliseconds since start of 1970 (i.e.UNIX time x 1000)
+!
+!
+IMPLICIT NONE
+INTEGER, INTENT(IN) :: yhr,mon,day,hh,mm,ss,ms
+INTEGER :: i,s,days
+!
+INTEGER(kind=8)::out
+REAL :: s2
+!
 IF (io.EQ.0 .AND. &
     mon .GE. 1 .AND. mon .LE. 12 .AND. &
     day .GE. 1 .AND. day .LE. 31 .AND. &
     hh .GE. 0 .AND. hh .LE. 23 .AND. &
     mm .GE. 0 .AND. mm .LE. 60 .AND. &
     ss .GE. 0 .AND. ss .LE. 60 .AND. &
-    s2 .GE. 0. .AND. s2 .LT. 1. .AND. &
+    ma .GE. 0 .AND. ma .LT. 1000 .AND. &
     yhr .GE. 1970 ) THEN
-  ms=nint(1000.*s2)
   !     calculate days
   days=(yhr-1970)*365+manf(mon)+day-1
   !     leap days
@@ -64,13 +91,17 @@ IF (io.EQ.0 .AND. &
 ELSE
   out=-1
 END IF
-str2time=out
-
+arr2time=out
+!
 END FUNCTION
+!
 !----------------------------------------------------------------------
+!
 FUNCTION time2arr(time)
+!
+! converts ms since 1970 into tuple /(YYYY,MM,DD,hh,mm,ss,ms)/
+!
 IMPLICIT NONE
-!     calculates ms since 1970
 INTEGER :: time2arr(7)
 INTEGER(kind=8),intent(in)::time
 INTEGER(kind=8)::tmp
@@ -121,10 +152,13 @@ time2arr(5)=mm
 time2arr(6)=ss
 time2arr(7)=ms
 END FUNCTION
+!
 !----------------------------------------------------------------------
-
+!
 CHARACTER(LEN=22) FUNCTION timestr(time)
-
+!
+!  converts ms since 1970 into timestamp YYYY-MM-DD HH:MM:SS.SS
+!
 IMPLICIT NONE
 INTEGER :: tarr(7)
 
@@ -138,9 +172,13 @@ tarr(7)=tarr(7)/10
 WRITE (tmpstr,FMT) tarr
 timestr=tmpstr
 END FUNCTION
+!
 !----------------------------------------------------------------------
-
+!
 INTEGER FUNCTION doy(yhr,mon,day)
+!
+!  returns day-of-year for a given date
+!
 IMPLICIT NONE
 INTEGER, intent(in) :: yhr,mon,day
 INTEGER :: leap(12),n
@@ -152,6 +190,90 @@ ELSE
 END IF
 n=manf(mon)+leap(mon)+day
 doy=n
+END FUNCTION
+!
+!----------------------------------------------------------------------
+!
+INTEGER FUNCTION weekday(time)
+!
+!  returns weekday for a given date
+!
+!  0=Mon ... 7=Sun
+!
+IMPLICIT NONE
+INTEGER, intent(in) :: yhr,mon,day
+INTEGER(KIND=8) :: time
+INTEGER :: days,wod
+INTEGER :: off=3 ! 1970-01-01 was thursday
+
+time = arr2time(yhr,mon,day,0,0,0,0)
+days = time / daylen
+weekday = mod(days+off,7)
+!
+END FUNCTION
+!
+!----------------------------------------------------------------------
+!
+INTEGER FUNCTION nextweek(time)
+!
+!  returns start of week following (time)
+!
+!  0=Sun 1=Mon ... 7=Sat
+!
+IMPLICIT NONE
+INTEGER, intent(in) :: yhr,mon,day
+INTEGER(KIND=8) :: time
+INTEGER :: daydiff,wod
+!
+time0 = daystart(time)
+daydiff = 8 - weekday(time)
+nextweek = time0 + integer(daydiff,8) * daylen
+!
+END FUNCTION
+!
+!----------------------------------------------------------------------
+!
+INTEGER FUNCTION daystart(time)
+!
+!  returns start time of current day at (time)
+!
+!
+IMPLICIT NONE
+INTEGER(KIND=8), INTENT(IN) :: time
+INTEGER :: arr(7)
+!
+arr=time2arr(time)
+daystart=arr2time(arr(1),arr(2),arr(3),0,0,0,0)
+!
+END FUNCTION
+!
+!
+!----------------------------------------------------------------------
+!
+INTEGER(kind=8) FUNCTION arr2difftime(yhr,mon,day,hh,mm,ss,ms)
+!
+! converts variables (YYYY,MM,DD,hh,mm,ss,ms)
+! time difference in miliseconds
+! NOTE:
+!   1 year is calculated as 365 days
+!   1 month is calculated as 30 days
+!
+IMPLICIT NONE
+INTEGER, INTENT(IN) :: yhr,mon,day,hh,mm,ss,ms
+INTEGER :: i,s,days
+!
+INTEGER(kind=8)::out
+!
+!     calculate time
+out = int(yhr,8) * 12_8 + int(mon,8) ! months
+out = out * 30_8 + int(day,8)        ! days
+out = out * 24_8 + int(hr,8)         ! hours
+out = out * 60_8 + int(mm,8)         ! minutes
+out = out * 60_8 + int(ss,8)         ! seconds
+out = out * 1000_8 + int(ms,8)       ! miliseconds
+!
+arr2time=out
+!
 END FUNCTION
 !----------------------------------------------------------------------
 END module ec_datetime
