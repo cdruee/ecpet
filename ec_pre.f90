@@ -809,7 +809,7 @@ DO ifil=1,nis-1
     CALL log_error ('files overlap: '//  &
         trim(FILE(isname(isidx(ifil))))//' and '// &
         trim(FILE(isname(isidx(ifil+1)))) )
-    i=i+1    
+    i=i+1
   END IF
   IF (istime(isidx(ifil+1),1)-istime(isidx(ifil),2) > 600000)THEN
     CALL log_warning ('more than 10min gap between:'// &
@@ -929,12 +929,13 @@ DO intv = 1,ninv
       deallocate(ofcopy)
     END IF
     ! create new output file
-    ofname(nof)=trim(dpath)//'/'//trim(oftmp)
+    ofname(nof)=trim(oftmp)
     ! NetCDF output for despiked data
     IF (ncout) THEN
       nodat=1
 !             ! create netCDF dataset: enter define mode
-      STATUS=nf90_create(trim(ofname(iof))//'.nc' ,nf90_clobber,ncid)
+      STATUS=nf90_create(trim(dpath)//'/'//trim(ofname(iof))//'.nc' &
+                         ,nf90_clobber,ncid)
       IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
 !             ! define dimensions: from name and length
       STATUS=nf90_def_dim(ncid,'clock', nf90_unlimited, dimid)
@@ -974,7 +975,8 @@ DO intv = 1,ninv
     IF (toaout) THEN
       ! TOA5 output for despiked data
       CALL get_lun(toafid)
-      OPEN(toafid,FILE=trim(ofname(iof))//'.toa5' ,STATUS='replace')
+      OPEN(toafid,FILE=trim(dpath)//'/'//trim(ofname(iof))//'.toa5' &
+           ,STATUS='replace')
       WRITE (toafid,'(a)') '"TOA5",,,,,,,'
       WRITE (toafid,'(a)') '"TIMESTAMP","RECORD","Ux","Uy","Uz"'//  &
           ',"co2","h2o","Ts","press"'// ',"diag_csat","diag_irga"'
@@ -1689,7 +1691,8 @@ loop_ifil: DO ifil = 1, nif
 !$OMP CRITICAL
 
 !     ! open existing netCDF dataset
-      STATUS=nf90_open(trim(ofname(ofidx(intv)))//'.nc' ,nf90_write, ncid)
+      STATUS=nf90_open(trim(dpath)//'/'//trim(ofname(ofidx(intv)))//'.nc' &
+                       ,nf90_write, ncid)
       IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
 !     ! provide new variable values
       DO j=1,nbuf
@@ -1738,7 +1741,8 @@ loop_ifil: DO ifil = 1, nif
 
 !     ! TOA5 output for despiked data
       CALL get_lun(toafid)
-      OPEN(toafid,FILE=trim(ofname(ofidx(intv)))//'.toa5', &
+      OPEN(toafid, &
+           FILE=trim(dpath)//'/'//trim(ofname(ofidx(intv)))//'.toa5', &
            STATUS='old', POSITION='append')
       DO j=1,nbuf
         outstr=','
@@ -1780,7 +1784,7 @@ loop_ifil: DO ifil = 1, nif
         ',f10.8,x,f8.1,x,a,x,a)') doy(invarr(1,1),invarr(2,1),invarr(3,1)),  &
         invarr(4,1),invarr(5,1), doy(invarr(1,2),invarr(2,2),invarr(3,2)),  &
         invarr(4,2),invarr(5,2), s_qf(intv),s_pp(intv),  &
-        trim(oftmp)//'.nc',trim(oftmp)//'.imed'
+        trim(ofname(ofidx(intv)))//'.nc',trim(ofname(ofidx(intv)))//'.imed'
 ! convert all +Inf,-Inf into nan
     DO it=1,nqm
       DO iv=1,nval
