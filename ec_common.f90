@@ -7,7 +7,7 @@
 module ec_common
 !----------------------------------------------------------------------
 
-  CHARACTER (LEN=*), PARAMETER :: version='0.3.8'
+  CHARACTER (LEN=*), PARAMETER :: version='0.3.8_pre'
 
   ! unit numbers
   !INTEGER, PARAMETER :: cfgfid=5
