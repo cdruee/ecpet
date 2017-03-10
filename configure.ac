@@ -16,6 +16,9 @@ AM_PROG_AR
 #AC_FC_PP_SRCEXT(f90)
 #
 echo "=========== setup F90+ compiler ==============="
+STACKSIZE=esyscmd([sh -c "ulimit -s| tr -d '\n'"])
+FCFLAGS="-g -fmax-stack-var-size=$STACKSIZE"
+echo "$FCFLAGS"
 AC_LANG([Fortran])
 AC_PROG_FC
 AC_FC_FREEFORM
@@ -24,7 +27,7 @@ AC_FC_DUMMY_MAIN
 AC_FC_MAIN
 AC_FC_WRAPPERS
 AC_FC_FUNC
-AC_FC_CHECK_BOUNDS
+#AC_FC_CHECK_BOUNDS
 AC_FC_MODULE_FLAG
 AC_OPENMP
 FCFLAGS="$FCFLAGS $OPENMP_FCFLAGS"
