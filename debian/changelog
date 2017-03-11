@@ -1,3 +1,10 @@
+ec-frame (0.3.8-1) trusty; urgency=low
+
+  * fixed mixed-up times in interval file
+  * fixed crash of ec_post under ubntu 16.4 (xenial)
+
+ -- Clemens Drüe <druee@uni-trier.de>  Sat, 11 Mar 2017 00:46:00 +0100
+
 ec-frame (0.3.7-3) trusty; urgency=low
 
   * fixed building under ubntu 16.4 (xenial)
