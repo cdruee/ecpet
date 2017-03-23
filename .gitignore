@@ -1,6 +1,9 @@
 # common
 
+.unison*
 *~
+*.zip
+*.tar.gz
 
 # Fortran
 
@@ -19,4 +22,12 @@ autom4te.cache/
 compile
 config.*
 
+# LaTex
+
+*.dvi
+*.aux
+*.bbl
+*.toc
+*.log
+*.pdf
 
