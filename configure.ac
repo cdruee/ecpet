@@ -1,7 +1,7 @@
 #
 # $Id$
 #
-define([release],esyscmd([sh -c "grep -E 'release[ ]*=' ec_common.f90 | sed 's/.*'\''\(.*\)'\''.*/\1/'| tr -d '\n'"]))
+define([release],esyscmd([sh -c "grep -E 'release[ ]*=' src/ec_common.f90 | sed 's/.*'\''\(.*\)'\''.*/\1/'| tr -d '\n'"]))
 AC_PREFIX_DEFAULT(.)
 AC_INIT([ec-frame], [release], [druee@uni-trier.de])
 AC_LANG([Fortran])
@@ -11,11 +11,24 @@ AM_INIT_AUTOMAKE([-Wall -Werror foreign])
 #m4_pattern_allow([AM_PROG_AR])
 AM_PROG_AR
 #
+echo "=========== check for LaTeX ==============="
+#
+AC_CHECK_PROG(PDFLATEX, pdflatex, pdflatex)
+if test -z "$PDFLATEX"; then
+  AC_MSG_WARN([Unable to create PDF version of the user manual.])
+fi
+AC_CHECK_PROG(BIBTEX, bibtex, bibtex)
+if test -z "$BIBTEX"; then
+  AC_MSG_WARN([Unable to create LaTeX bibliography.])
+fi
+#
+AM_CONDITIONAL([HAVE_PDFLATEX], test -n "$PDFLATEX")
+#
+echo "=========== setup F90+ compiler ==============="
 ## olny works autoconf > 2.69
 #AC_F77_PP_SRCEXT(f)
 #AC_FC_PP_SRCEXT(f90)
 #
-echo "=========== setup F90+ compiler ==============="
 STACKSIZE=esyscmd([sh -c "ulimit -s| tr -d '\n'"])
 FCFLAGS="-g -fmax-stack-var-size=$STACKSIZE"
 echo "$FCFLAGS"
@@ -41,14 +54,8 @@ echo "=========== test prerequisites ==============="
 echo "=========== host= $host ==============="
 
 
-AS_CASE([$host],
-  [i686-w64-mingw32],[libnetcdf_CFLAGS="-g -O2 -I/usr/i686-w64-mingw32/include -L/usr/i686-w64-mingw32/lib"],
-  [libnetcdf_CFLAGS=$(pkg-config --variable=fflags netcdf)]
-)
-AS_CASE([$host],
-  [i686-w64-mingw32],[libnetcdf_LIBS="-lnetcdf"],
-  [libnetcdf_LIBS=$(pkg-config --variable=flibs netcdf)]
-)
+libnetcdf_CFLAGS=$(pkg-config --variable=fflags netcdf)
+libnetcdf_LIBS=$(pkg-config --variable=flibs netcdf)
 AC_SUBST([libnetcdf_CFLAGS])
 AC_SUBST([libnetcdf_LIBS])
 
@@ -61,7 +68,5 @@ echo "==> libnetcdf_CFLAGS= $libnetcdf_CFLAGS"
 echo "==> libnetcdf_LIBS= $libnetcdf_LIBS"
 
 echo "=========== finish ==============="
-AC_CONFIG_FILES([
- Makefile
-])
+AC_CONFIG_FILES([Makefile src/Makefile doc/Makefile])
 AC_OUTPUT

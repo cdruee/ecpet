@@ -1,29 +1,29 @@
-ec-frame (0.3.8-1) trusty; urgency=low
+ec-frame (0.3.8-1) unstable; urgency=low
 
   * fixed mixed-up times in interval file
   * fixed crash of ec_post under ubntu 16.4 (xenial)
 
  -- Clemens Drüe <druee@uni-trier.de>  Sat, 11 Mar 2017 00:46:00 +0100
 
-ec-frame (0.3.7-3) trusty; urgency=low
+ec-frame (0.3.7-3) unstable; urgency=low
 
   * fixed building under ubntu 16.4 (xenial)
 
  -- Clemens Drüe <druee@uni-trier.de>  Mon, 02 May 2016 23:46:00 +0100
 
-ec-frame (0.3.7-2) trusty; urgency=low
+ec-frame (0.3.7-2) unstable; urgency=low
 
   * fixed package section (Science)
 
  -- Clemens Drüe <druee@uni-trier.de>  Thu, 30 Mar 2016 23:06:00 +0100
 
-ec-frame (0.3.7-1) trusty; urgency=low
+ec-frame (0.3.7-1) unstable; urgency=low
 
   * parallelized ec_pre for multi-processor systems
 
  -- Clemens Drüe <druee@uni-trier.de>  Thu, 29 Mar 2016 18:33:00 +0100
 
-ec-frame (0.3.6.162) trusty; urgency=low
+ec-frame (0.3.6.162) unstable; urgency=low
 
   * changed: number of input files and output intervals in ec_pre is now unlimited
 
@@ -35,13 +35,13 @@ ec-frame (0.3.5.158) precise; urgency=low
 
  -- Clemens Drüe <druee@uni-trier.de>  Thu, 19 Feb 2015 02:28:00 +0100
 
-ec-frame (0.3.4.149) trusty; urgency=low
+ec-frame (0.3.4.149) unstable; urgency=low
 
   * fixed specific humidity
 
  -- Clemens Drüe <druee@uni-trier.de>  Fri, 15 Feb 2015 13:53:00 +0100
 
-ec-frame (0.3.4.149) precise; urgency=low
+ec-frame (0.3.4.149) unstable; urgency=low
 
   * fixed specific humidity
 
