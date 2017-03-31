@@ -1,5 +1,5 @@
 Source: ec-frame
-Section: Science
+Section: non-free/science
 Priority: optional
 Maintainer: Clemens Druee <druee@uni-trier.de>
 Build-Depends: debhelper (>= 8.0.0), autotools-dev, pkg-config, gfortran, libnetcdf-dev, libnetcdff5| libnetcdff6, libnetcdfc7 | libnetcdff-dev 

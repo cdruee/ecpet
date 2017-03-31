@@ -1,69 +1,61 @@
 SHELL='/bin/bash'
-SRCDIR=.
-FC=/usr/bin/i686-w64-mingw32-gfortran
-CC=/usr/bin/i686-w64-mingw32-gcc
+
+PWD=$(shell pwd)
+SUBDIRS=src doc
+#export LIBDIR=$(PWD)/libsrc
+export SRCDIR=$(PWD)/src
+export DOCDIR=$(PWD)/doc
 
 NETCDF=netcdf-4.4.1
 NETCDF-FOR=netcdf-fortran-4.4.4
-
-VERSION=$(shell awk 'BEGIN{FS="'\''"}/version/{print $$2}' ec_common.f90 )
-
-EXE_PROGRAMS=ec_post.exe ec_pre.exe
 NETCDF_LIBRARIES=netcdf/lib/libnetcdf.a netcdf/lib/libnetcdff.a
+
+export NCDIR=$(PWD)/netcdf
+export FC=/usr/bin/i686-w64-mingw32-gfortran
+export FFLAGS=-fbounds-check -g -O3 -ffixed-line-length-none
+export CC=/usr/bin/i686-w64-mingw32-gcc
+
+export VERSION=$(shell awk 'BEGIN{FS="'\''"}/version/{print $$2}' $(SRCDIR)/ec_common.f90 )
+export EXE_PROGRAMS=ec_post.exe ec_pre.exe
+export DOC_DATA=ec-frame-manual.pdf
+
+
 
 all: zip clean
 
-win: $(NETCDF_LIBRARIES) $(EXE_PROGRAMS)
+win: $(NETCDF_LIBRARIES) $(SUBDIRS)
+
+$(SUBDIRS):
+	$(MAKE) -C $@ -f Makefile.win
+
+.PHONY: $(SUBDIRS)
 
 clean-compile:
-	rm -vf -v *.mod *.o *.a
+	for D in $(SUBDIRS); do make -C $$D -f Makefile.win $@ ; done
 
-clean-libs:
-	rm -rv netcdf*/
+clean-netcdf:
+	rm -rv netcdf-*/ $(NCDIR)
 
-mostyl-clean: clean-compile clean-libs
+mostyl-clean: clean-compile clean-netcdf
 
-clean: clean-compile clean-libs
-	rm -v *.exe
+clean: clean-compile clean-netcdf
+
 
 zip: win
-	zip ec-frame-$(VERSION).zip $(EXE_PROGRAMS)
-
-ec_pre.exe: $(SRCDIR)/ec_pre.f90 ec_nan.o ec_common.o  ec_datetime.o ec_qcvm.o ec_qcext.o slatec_routines.o
-	$(FC) -fbounds-check -g -O3 -fopenmp \
-	 $(SRCDIR)/ec_pre.f90 \
-	 ec_common.o ec_nan.o ec_datetime.o \
-	 ec_qcvm.o ec_qcext.o slatec_routines.o \
-	 -o ec_pre.exe \
-	 `./netcdf/bin/nf-config --fflags --flibs` --static
-
-
-ec_post.exe: $(SRCDIR)/ec_post.f90 ec_nan.o ec_common.o ec_datetime.o parcnst.o ec_ecpack.o ec_foot.o nswc_routines.o
-	$(FC) -fbounds-check -g -O3 \
-	         ec_common.o ec_nan.o ec_datetime.o \
-	         ec_ecpack.o ec_foot.o nswc_routines.o \
-	         $(SRCDIR)/ec_post.f90 -o ec_post.exe --static
-
-
-ec_nan.o: $(SRCDIR)/ec_nan.f90
-	$(FC) -c -fbounds-check -g -fno-range-check $<
-
-ec_qcext.o: $(SRCDIR)/ec_qcext.f90 slatec_routines.o
-	$(FC) -c -fbounds-check -g  $<
-
-ec_foot.o: $(SRCDIR)/ec_foot.f90 ec_common.o nswc_routines.o
-	$(FC) -c -fbounds-check -g  $<
-
-
-%.o: $(SRCDIR)/%.f90
-	$(FC) -c -fbounds-check -g $<
+	D=$(PWD) ; \
+	 pushd $(SRCDIR) ; \
+	 zip $$D/ec-frame-$(VERSION).zip $(EXE_PROGRAMS) ; \
+	 popd ; \
+	 pushd $(DOCDIR) ; \
+	 zip -u $$D/ec-frame-$(VERSION).zip $(DOC_DATA) ; \
+	 popd
 
 netcdf/lib/libnetcdf.a:
 	if [ ! -e $(NETCDF).tar.gz ]; \
           then wget 'ftp://ftp.unidata.ucar.edu/pub/netcdf/$(NETCDF).tar.gz'; \
 	  fi
 	tar -xzvf $(NETCDF).tar.gz
-	if [ ! -d netcdf ] ;then mkdir -v netcdf ;fi
+	if [ ! -d $(NCDIR) ] ;then mkdir -vp $(NCDIR) ;fi
 	pushd $(NETCDF); \
 	 ./configure \
 	 FC=$(FC) CC=$(CC) \
@@ -72,7 +64,7 @@ netcdf/lib/libnetcdf.a:
 	 --disable-netcdf-4 \
 	 --host=i586-mingw32msvc --build=x86_64-unknown-linux-gnu \
 	 --disable-shared \
-	 --disable-fortran-type-check --prefix=`cd ../netcdf; pwd`; \
+	 --disable-fortran-type-check --prefix=`cd $(NCDIR); pwd`; \
 	 make; \
 	 make install; \
 	 popd
@@ -85,16 +77,16 @@ netcdf/lib/libnetcdff.a:
 	  then wget 'ftp://ftp.unidata.ucar.edu/pub/netcdf/$(NETCDF-FOR).tar.gz'; \
 	  fi
 	tar -xzvf $(NETCDF-FOR).tar.gz
-	if [ ! -d netcdf ] ;then mkdir -v netcdf ;fi
+	if [ ! -d $(NCDIR) ] ;then mkdir -vp $(NCDIR) ;fi
 	pushd $(NETCDF-FOR); \
          ./configure \
          FC=$(FC) CC=$(CC) \
 	 FCFLAGS='-DpgiFortran' \
-	 CCFLAGS='-DpgiFortran' \
-	 --disable-netcdf-4 \
+	 CCFLAGS='-DpgiFortran -I$(NCDIR)/include' \
+	 CPPFLAGS='-DpgiFortran -I$(NCDIR)/include' \
 	 --host=i586-mingw32msvc --build=x86_64-unknown-linux-gnu \
 	 --disable-shared \
-         --prefix=`cd ../netcdf; pwd`; \
+         --prefix=`cd $(NCDIR); pwd`; \
          make; \
          make install; \
          popd
