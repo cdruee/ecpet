@@ -148,13 +148,10 @@ def find_files(path,names):
 #
 # main processing
 #
-def main(args):
+def main(arglist):
 
   logging.debug('working directory: %s'%os.getcwd())
 
-
-  arglist = vars(args)
-  
   if arglist['verb'] != None:
     logging.basicConfig(level=arglist['verb'])
     if arglist['verb']==logging.DEBUG :
@@ -168,7 +165,7 @@ def main(args):
 #    logging.getLevelName(logging.getLogger().getEffectiveLevel())
 
   print arglist['ConfName']
-  print arglist['ForceConf']
+  print arglist['action']
 
 
 
@@ -252,79 +249,128 @@ def main(args):
 #
 # command line interface
 #
-def command_line_parser(defaults):
+def command_line_parser(default):
   #read command line
   parser = argparse.ArgumentParser(description='Run eddy-covariance'+
                        ' processing by ECPACK/EC-FRAME')
   swconf=parser.add_mutually_exclusive_group()
-  print type(swconf)
-  swconf.add_argument('-C', '--force-conf', 
-                      dest='ForceConf', nargs='?',
-                      help='strictly use this configuration file []',
-                      metavar='CONF', default=None)
-  swconf.add_argument('-c', '--conf', 
-                      dest='ConfName', nargs='?',
+  swconf.add_argument('-C', '--update-conf', 
+                      dest='updateconf', nargs=1,
                       help='use this configuration file '+
+                      '(but update it according to the given parameters)'+
                       '[%s]'%defaults['ConfName'],
-                      metavar='CONF', 
-                      default=defaults['ConfName'])
+                      metavar='CONF')
+#                      , 
+#                      default=defaults['ConfName'])
+  swconf.add_argument('-c', '--conf', 
+                      dest='conf', nargs=1,
+                      help='use this configuration file (as it is)'+
+                      '[%s]'%defaults['ConfName'],
+                      metavar='CONF')
+#                      , 
+#                      default=defaults['ConfName'])
+  swconf.add_argument('-N', '--make-conf', 
+                      dest='makeconf', nargs=1,
+                      help='generate a new default configuration file  '+
+                      '(but update it according to the given parameters)'+
+                      '[%s]'%defaults['ConfName'],
+                      metavar='CONF')
+#                      , 
+#                      default=defaults['ConfName'])
   parser.add_argument('-a', '--AvgInterval', 
                       dest='AvgInterval', nargs='?',
                       help='duration for the averaging interval in seconds'+
                       '[%s]'%defaults['AvgInterval'],
-                      metavar='SECONDS', 
-                      default=defaults['AvgInterval'])
+                      metavar='SECONDS')
+#                      , 
+#                      default=defaults['AvgInterval'])
   parser.add_argument('-b', '--DateBegin', 
                       dest='DateBegin', nargs='?',
                       help='start time of fist averaging interval',
-                      metavar='TIMESTAMNP', 
-                      default=None)
+                      metavar='TIMESTAMNP')
+#                      , 
+#                      default=None)
   parser.add_argument('-e', '--DateEnd', 
                       dest='DateEnd', nargs='?',
                       help='end time of fist averaging interval',
-                      metavar='TIMESTAMNP', 
-                      default=None)
+                      metavar='TIMESTAMNP')
+#                      , 
+#                      default=None)
   parser.add_argument('-d', '--RawDir',
                       dest='RawDir', nargs='?',
                       help='directory containing the data to process. '+
                       'all names specified under -f or -s are relative '+
                       'to this directory '+
                       '[%s]'%defaults['RawDir'],
-                      metavar='DIR',
-                      default=defaults['RawDir'])
+                      metavar='DIR')
+#                      ,
+#                      default=defaults['RawDir'])
   parser.add_argument('-f', '--RawFastName', dest='RawFastName', nargs='+',
                       help='fast (high frequency) data files: given as'+
                       'one or more filenames, wildcard pattern, or '+
                       'a sub-directory of RawDir (for all files within)'+
                       '[%s]'%defaults['RawFastName'],
-                      metavar='FILE',
-                      default=defaults['RawFastName'])
+                      metavar='FILE')
+#                      ,
+#                      default=defaults['RawFastName'])
   parser.add_argument('-s', '--RawSlowName', dest='RawSlowName', nargs="+",
                       help='fast (high frequency) data files: given as'+
                       'one or more filenames, wildcard pattern, or '+
                       'a sub-directory of RawDir (for all files within)'+
                       '[%s]'%defaults['RawSlowName'],
-                      metavar='FILE',
-                      default=defaults['RawSlowName'])
+                      metavar='FILE')
+#                      ,
+#                      default=defaults['RawSlowName'])
   parser.add_argument('-o', '--OutDir', dest='OutDir', nargs='?',
                       help='directory where to store the output '+
                       '[%s]'%defaults['OutDir'],
-                      metavar='FILE',
-                      default=defaults['OutDir'])
+                      metavar='FILE')
+#                      ,
+#                      default=defaults['OutDir'])
   parser.add_argument('-p', '--PlfitInterval', 
                       dest='PlfitInterval', nargs='?',
                       help='duration for the averaging interval in days'+
                       '[%s]'%defaults['PlfitInterval'],
-                      metavar='DAYS', 
-                      default=defaults['PlfitInterval'])
+                      metavar='DAYS')
+#                      , 
+#                      default=defaults['PlfitInterval'])
   verb=parser.add_mutually_exclusive_group()
   verb.add_argument('-v', '--verbose', dest='verb', action='store_const',
-                      const=logging.INFO, help='enable debugging output')
+                      const=logging.INFO, help='enable verbose output')
   verb.add_argument('-D', '--debug', dest='verb', action='store_const',
                       const=logging.DEBUG, help='enable debugging output')
 
+  arglist = vars(parser.parse_args())
+  
+  # -c/--conf mut be the only argument
+  if arglist['conf'] is not None:
+    for k,v in  arglist.items():
+      print k,v
+      if k not in ['conf','verb'] and v is not None:
+        logging.critical('option -c mut not occur together with any other option')
+        quit()
+    arglist['ConfName']=arglist['conf']
+    arglist['action']='freeze'
+  else:
+    if arglist['updateconf'] is not None:
+      arglist['ConfName']=arglist['updateconf']
+      arglist['action']='update'
+    elif arglist['makeconf'] is not None:
+      arglist['ConfName']=arglist['makeconf']
+      arglist['action']='make'
+    else:
+      arglist['ConfName']=default['ConfName']
+      arglist['action']='auto'
+  for i in ['conf','makeconf','updateconf']:
+    del arglist[i]
     
-  return parser
+  # fill in defaults for options not specified  
+  for i in ['AvgInterval','ConfName','RawDir','RawFastName','RawSlowName',
+            'OutDir','PlfitInterval']:
+    if arglist[i] is None:
+      arglist[i]=defaults[i]
+
+  return arglist
    
 # ----------------------------------------------------------------
 #
@@ -349,8 +395,7 @@ def user_interface():
   # 1 -> only command given
   if len(sys.argv) > 1 :
     # if command line arguments are present
-    parser = command_line_parser(defaults)
-    arglist = parser.parse_args()
+    arglist = command_line_parser(defaults)
   else:
     # if called without any argument call GUI
     try:
