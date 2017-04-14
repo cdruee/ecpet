@@ -7,6 +7,8 @@
 module ec_common
 !----------------------------------------------------------------------
 
+  USE ec_default
+
   CHARACTER (LEN=*), PARAMETER :: version='0.3.9_pre'
 
   ! unit numbers
@@ -478,6 +480,17 @@ module ec_common
 
   END SUBROUTINE conf2buf
 
+!  !----------------------------------------------------------------------
+!  SUBROUTINE buf2conf(confunit) ! => nconf,conftok,confval
+!  !----------------------------------------------------------------------
+!  !     routine to read configutaion into buffer array
+!  !     in : confunit (file unit)              : int
+!  ! c     out: nconf (# configration statements) : int
+!  ! c          conftok (configuration tokens)    : char*(*)
+!  ! c          confval (config value strings)    : char*(*)
+!  !----------------------------------------------------------------------
+
+!  END SUBROUTINE buf2conf(confunit)
 
   !----------------------------------------------------------------------
   SUBROUTINE getcalconfig(calfile,path,prefix,calpar,calval)

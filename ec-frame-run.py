@@ -155,22 +155,30 @@ def main(arglist):
 
   logging.debug('working directory: %s'%os.getcwd())
   logging.debug('run_action selected: "%s"'%arglist['run_action'])  
-
+  #
+  # split arlist into inetrnal variables and options
+  #
   action=arglist['run_action']
-  ConfName=arglist['ConfName']
-  AvgInterval=arglist['AvgInterval']
-  DateBegin=arglist['DateBegin']
-  DateEnd=arglist['DateEnd']
-  RawDir =arglist['RawDir']
-  RawFastName=arglist['RawFastName']
-  RawSlowName=arglist['RawSlowName']
-  OutDir=arglist['OutDir']
-  PlfitInterval=arglist['PlfitInterval']
-  
+  opt={}
+  for k,v in arglist.items():
+    if k[0:4] != 'run_': opt[k]=v
 
-
+  ConfName=opt['ConfName']
+#  AvgInterval=opt['AvgInterval']
+#  DateBegin=opt['DateBegin']
+#  DateEnd=opt['DateEnd']
+  RawDir =opt['RawDir']
+  RawFastName=opt['RawFastName']
+  RawSlowName=opt['RawSlowName']
+#  OutDir=opt['OutDir']
+#  PlfitInterval=opt['PlfitInterval']
 
   conf = ConfigParser.SafeConfigParser()
+  # preserve case 
+  # http://stackoverflow.com/questions/1611799/
+  #        preserve-case-in-configparser/1611877
+  conf.optionxform=str
+  
   if action in ['run','update']:   
     logging.info('reading configuration fomr %s'%ConfName)
     conf.read(ConfName)
@@ -180,19 +188,6 @@ def main(arglist):
   else:
     logging.critical('internal error: unkown action "%s"'%action)
     raise ValueError
-    
-  print conf
-  print conf.sections()  
-    
-  if action == 'update':
-    for k,v in arglist.items():
-      if k[0:4] != 'run_' and v is not None:
-        print k,v
-        conf.set('Main',k,v)
-  
-  conf.write(open('test.conf','w'))
-          
-
     
   #
   # test if RawDir exists  
@@ -204,7 +199,7 @@ def main(arglist):
     logging.critical('data directory not found: %s'%RawDir)
     quit()
   else:
-    logging.info('data directory found: %s'%RawDir)
+    logging.info('data directory found: %s'%RawDir)  
     
   #
   # create fast-data file list (expand patterns)
@@ -216,8 +211,8 @@ def main(arglist):
     quit()
   else:
     logging.info('found %i fast-data files'%len(list_fast))
-  RawFastData=" ".join(list_fast)
-  logging.debug('RawFastData="%s"'%RawFastData)
+  opt['RawFastData']=' '.join(list_fast)
+  logging.debug('RawFastData="%s"'%opt['RawFastData'])
     
   #  
   # create slow-data file list (expand patterns)
@@ -233,10 +228,18 @@ def main(arglist):
     quit()
   else:
     logging.info('found %i slow data files'%len(list_slow))
-  RawSlowData=" ".join(list_slow)
-  logging.debug('RawSlowData="%s"'%RawSlowData)  
+  opt['RawSlowData']=' '.join(list_slow)
+  logging.debug('RawSlowData="%s"'%opt['RawSlowData'])  
 
     
+  if action == 'update':
+    for k,v in opt.items():
+      if v is not None:
+        print k,v
+        conf.set('Main',k,v)
+  
+  conf.write(open('test.conf','w'))
+          
     
 
 
@@ -328,6 +331,8 @@ def command_line_parser(default):
                       const=logging.DEBUG, help='enable debugging output')
 
   arglist = vars(parser.parse_args())
+
+  print arglist 
   
   # convert lenght-1 lists into strings
   for a in arglist:
