@@ -6,7 +6,7 @@ print "!----------------------------------------------------------------------"
 print "!  code template to include default configuration file"
 print "!  as character variable at compile time"
 print "!"
-print "CHARACTER (LEN=1), PARAMETER:: new_line=CHAR(10)"
+print "CHARACTER (LEN=1), PARAMETER:: newline=CHAR(10)"
 print "CHARACTER (LEN=*), PARAMETER:: defaultconf = &"
 }
 {
@@ -17,7 +17,7 @@ print "CHARACTER (LEN=*), PARAMETER:: defaultconf = &"
     print indent"  '"frag"' // &"
     indent="  "
   }
-  print indent"  '"$0"'//char(10)// &"
+  print indent"  '"$0"'//newline// &"
 }
 END{
 print "  ''"

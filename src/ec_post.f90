@@ -14,10 +14,10 @@ PROGRAM ec_post
 !        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (13 Tage Überlappung), Outlyer-Test, BoxCox-Test, wie Tino Ra
 
 use ec_common
+use ec_default
 use ec_nan
 use ec_datetime
 use ec_ecpack, rhoco2 => co2
-!use ec_foot
 
 IMPLICIT NONE
 
@@ -91,6 +91,8 @@ CALL log_info('')
 
 ! default settings
 
+confbuf=defaultconf
+CALL parsebuf(confbuf,ndefault,defaulttok,defaultval)
 opath='tmp'
 ppath='ec-flux-conf'
 intname='inter-ec.dat'
@@ -166,11 +168,13 @@ ELSE
   CALL get_lun(cfgfid)
   OPEN (cfgfid,file=trim(mainconf),status='old')
 ENDIF
-CALL conf2buf(cfgfid) ! => nconf,conftok,confval
+CALL file2buf(cfgfid,confbuf)
 IF (cfgfid.NE.5) THEN
   ! close File
   CLOSE (cfgfid)
 ENDIF
+CALL parsebuf(confbuf,nconf,conftok,confval)
+CALL mergeconf(nconf,conftok,confval,ndefault,defaulttok,defaultval)
 CALL log_verbose('... done')
 
 
@@ -248,12 +252,12 @@ DO iconf = 1,nconf
     READ (line,*) d_0
     write (tmpstr,*) 'diplacement height  :',d_0,'m'
     CALL log_verbose(tmpstr)
-  ELSE IF (trim(token) == upcase('FlagRules')) THEN
+  ELSE IF (token(1:5) == upcase('Flag_')) THEN
     line=unquote(string)
     iflx=-1
     DO i=1,nflx
 !             write (*,*)flx(i),index(trim(line),flx(i))
-      IF (INDEX(line,flx(i)) == 1) THEN
+      IF (INDEX(token,flx(i)) == 1) THEN
         iflx=i
       END IF
     END DO
@@ -1711,9 +1715,13 @@ END DO
 END SUBROUTINE
 !----------------------------------------------------------------------
 SUBROUTINE usage ()
-  WRITE (0,*) 'usage: ec_post '// &
-      '[-v <verbosity level [1]>] '//  &
-      ' <ec-pack main config file>'
+  WRITE (0,*) 'usage: ec_post [-h] [-v LEVEL]'// &
+               ' [CONFIG]'
+  WRITE (0,*) ''
+  WRITE (0,*) 'options:'
+  WRITE (0,*) '         -h        : show this help'
+  WRITE (0,*) '         -v LEVEL  : verbosity level [1]'
+  WRITE (0,*) '         CONFIG    :ec-pack main config file'
   STOP
 END SUBROUTINE
 !----------------------------------------------------------------------

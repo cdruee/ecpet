@@ -101,13 +101,42 @@ CHARACTER (LEN=512):: prefs(8),files(8)
 CHARACTER (LEN=512):: ipath,dpath,ppath,opath
 CHARACTER (LEN=1024):: line,tail,outstr,tmpstr
 
-
 ! say hello
 
 CALL log_info('')
 CALL log_info('EC_PRE: EC-Pack preprocessing, Version '//version)
 CALL log_info('(c) 2010-2016 Clemens Druee, Umweltmeteorologie, Uni Trier')
 CALL log_info('')
+
+confbuf=defaultconf
+CALL parsebuf(confbuf,ndefault,defaulttok,defaultval)
+ipath=''
+opath='out'
+ppath='ec-flux-conf'
+ofini='ts_despiked'
+intname='inter-ec.dat'
+flgname='flags1-ec.dat'
+ecconf='-'
+qcconf='-'
+sonname='-'
+coupname='-'
+hygname='-'
+co2name='-'
+fcconf='-'
+scconf='-'
+ncout=.true.
+toaout=.false.
+disable=.false.
+despike=spk
+flag_camp_ex=.false.
+flag_camp_none=.false.
+flag_irga_est=.false.
+flag_irga_none=.false.
+bad_remove=.true.
+bad_interpol=.true.
+xyaw=0.
+
+! parse command line
 narg=iargc()
 nif=0
 nis=0
@@ -220,31 +249,8 @@ DATA timevar /'year','doy','hour_min','sec'/
 DATA timeunit /'-','-','-','-'/
 
 ! date format:  "yyyy/mm/dd-hh:mm:ss.ss"
-ipath=''
-opath='out'
-ppath='ec-flux-conf'
-ofini='ts_despiked'
-intname='inter-ec.dat'
-flgname='flags1-ec.dat'
-ecconf='-'
-qcconf='-'
-sonname='-'
-coupname='-'
-hygname='-'
-co2name='-'
-fcconf='-'
-scconf='-'
-ncout=.true.
-toaout=.false.
-disable=.false.
-despike=spk
-flag_camp_ex=.false.
-flag_camp_none=.false.
-flag_irga_est=.false.
-flag_irga_none=.false.
-bad_remove=.true.
-bad_interpol=.true.
-xyaw=0.
+
+
 
 ! read ec-pack main config file
 IF (mainconf == '') THEN
@@ -260,11 +266,13 @@ ELSE
   CALL get_lun(cfgfid)
   OPEN (cfgfid,file=trim(mainconf),status='old')
 ENDIF
-CALL conf2buf(cfgfid) ! => nconf,conftok,confval
+CALL file2buf(cfgfid,confbuf)
 IF (cfgfid.NE.5) THEN
   ! close File
   CLOSE (cfgfid)
 ENDIF
+CALL parsebuf(confbuf,nconf,conftok,confval)
+CALL mergeconf(nconf,conftok,confval,ndefault,defaulttok,defaultval)
 CALL log_verbose('... done')
 
 DO iconf = 1,nconf
@@ -2452,18 +2460,31 @@ SUBROUTINE fillnan(mask,values,nbuf,remove,interpol,maxgap,stillbad)
 END SUBROUTINE fillnan
 !----------------------------------------------------------------------
 SUBROUTINE usage ()
-  WRITE (0,*) 'usage: ec_pre '// &
-      '[-v <verbosity level [1]>] '//  &
-      '[-b <begin processing timestamp>] '//  &
-      '[-e <end processing timestamp>] '// &
-      '[-a <averaging interval>] '//  &
-      '[-o <output directory>] '// &
-      '[-s <slow data input files> ]'//  &
-      '[-f <fast data input files> ]'// &
-      ' <ec-pack main config file>'
-  WRITE (0,*) 'command line arguments override settings in '//  &
-      'ec-pack main config file'
-  WRITE (0,*) 'timestamp format: yyyy/mm/dd-hh:mm:ss.ss'
+  WRITE (0,*) 'usage: ec_pre [-h] '// &
+      '[-v LEVEL ] '//  &
+      '[-b TIME ] '//  &
+      '[-e TIME ] '// &
+      '[-a SECS ] '//  &
+      '[-o PATH ] '// &
+      '[-s FILE(s)]'//  &
+      '[-f FILE(s)]'// &
+      ' - CONFIG'
+  WRITE (0,*) ''
+  WRITE (0,*) 'options:'
+  WRITE (0,*) '         -h        : show this help'
+  WRITE (0,*) '         -v LEVEL  : verbosity level [1]'
+  WRITE (0,*) '         -b TIME   : begin processing timestamp'
+  WRITE (0,*) '         -e TIME   : end processing timestamp'
+  WRITE (0,*) '         -a SECS   : averaging interval'
+  WRITE (0,*) '         -o PATH   : output directory'
+  WRITE (0,*) '         -s FILE(s):  one or more slow-data input files'
+  WRITE (0,*) '         -f FILE(s):  one or more slow-data input files'
+  WRITE (0,*) '         CONFIG    :ec-pack main config file'
+  WRITE (0,*) 'note:'
+  WRITE (0,*) '         * command line arguments override settings'// &
+               ' in ec-pack main config file'
+  WRITE (0,*) '         * timestamp format:'// &
+               ' [yyyy[/mm[/dd[-hh[:mm[:ss.ss]]]]]'
   STOP
 END SUBROUTINE
 !----------------------------------------------------------------------

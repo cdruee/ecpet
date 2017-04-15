@@ -6,8 +6,8 @@
 !----------------------------------------------------------------------
 module ec_common
 !----------------------------------------------------------------------
-
   USE ec_default
+  IMPLICIT NONE
 
   CHARACTER (LEN=*), PARAMETER :: version='0.3.9_pre'
 
@@ -18,7 +18,7 @@ module ec_common
   !INTEGER, PARAMETER :: intfid=22
   !INTEGER, PARAMETER :: flgfid=23
   INTEGER, PARAMETER :: flxfid=24
-  INTEGER, PARAMETER :: incfid=25
+  !INTEGER, PARAMETER :: incfid=25
   INTEGER, PARAMETER :: calfid=26
   INTEGER, PARAMETER :: sccfid=27
   INTEGER, PARAMETER :: fccfid=28
@@ -30,6 +30,11 @@ module ec_common
   INTEGER, PARAMETER :: tstfid=34
 
   ! configuration buffer
+  INTEGER, PARAMETER         :: lenbuf=32768
+  INTEGER, PARAMETER         :: lentok=32
+  INTEGER, PARAMETER         :: lenval=8192
+  CHARACTER (LEN=lenbuf)     :: confbuf
+  ! configuration
   INTEGER, PARAMETER         :: mconf=512
   CHARACTER (LEN=8),PARAMETER:: sonprefix= 'soncal. '
   CHARACTER (LEN=8),PARAMETER:: coupprefix='coupcal.'
@@ -39,8 +44,9 @@ module ec_common
   CHARACTER (LEN=8),PARAMETER:: qc_prefix= 'qcconf. '
   CHARACTER (LEN=8),PARAMETER:: sccprefix= 'slowfmt.'
   CHARACTER (LEN=8),PARAMETER:: fccprefix= 'fastfmt.'
-  CHARACTER (LEN=255)        :: conftok(mconf),confval(mconf)
-  INTEGER :: nconf
+  INTEGER :: nconf,ndefault
+  CHARACTER (LEN=lentok)        :: conftok(mconf),defaulttok(mconf)
+  CHARACTER (LEN=lenval)        :: confval(mconf),defaultval(mconf)
   ! slow values definitions
   INTEGER, PARAMETER :: spp=1,srh=2,stc=3
   ! turbulence values definitions
@@ -105,8 +111,10 @@ module ec_common
       ,r_l = 287. ,omega=7.2921E-5   &   ! earth rotation frequence
       ,pi=3.141592654 ,deg2rad=pi/180.
 
-  !  EOT (end-of-text)
-  CHARACTER (LEN=1), PARAMETER :: eot=char(3)
+  !  ASCII characters
+  CHARACTER (LEN=1), PARAMETER :: eot=char(3)  ! end-of-file
+  CHARACTER (LEN=1), PARAMETER :: tab=char(3)  ! TAB caharacter
+  ! + newline declared in ec_default
 
 
   INTERFACE str
@@ -316,9 +324,9 @@ module ec_common
 
   !----------------------------------------------------------------------
   FUNCTION upcase(str)
-
+  !----------------------------------------------------------------------
   ! convert string to uppercase
-
+  !----------------------------------------------------------------------
   CHARACTER (LEN=*) :: str
   CHARACTER (LEN=LEN(str)):: upcase
   INTEGER :: i,a
@@ -330,45 +338,214 @@ module ec_common
   END FUNCTION upcase
 
   !----------------------------------------------------------------------
-  SUBROUTINE conf2buf(confunit) ! => nconf,conftok,confval
+  LOGICAL FUNCTION inarr(arr,str,sens)
+  !----------------------------------------------------------------------
+  !     determine if string is contained in array
+  !     in : arr (character array)         : char*(*)
+  !          str (string to search for)    : char*
+  !          sens (case sensitive)         : logical
+  !----------------------------------------------------------------------
+  CHARACTER (LEN=*), INTENT(IN) :: arr(*)
+  CHARACTER (LEN=*), INTENT(IN) :: str
+  LOGICAL              :: sens
+  INTEGER i
+  LOGICAL found
+  found=.FALSE.
+  DO i=1,len(arr)
+    IF (sens) THEN
+      IF (trim(arr(i))==trim(str)) found=.TRUE.
+    ELSE
+      IF (upcase(trim(arr(i)))==upcase(trim(str))) found=.TRUE.
+    ENDIF
+  ENDDO
+  inarr=found
+  END FUNCTION inarr
+
+
+  !----------------------------------------------------------------------
+  SUBROUTINE mergeconf(nc,ctok,cval,nd,dtok,dval)
+  !----------------------------------------------------------------------
+  !     fill configuration routine to read configutaion into buffer array
+  !     inout:nc (# configration statements) : int
+  !           ctok (configuration tokens)    : char*(*)
+  !           cval (config value strings)    : char*(*)
+  !     in:   nd (# default config statemts) : int
+  !           dtok (default conf tokens)    : char*(*)
+  !           dval (default conf strings)    : char*(*)
+  IMPLICIT NONE
+  INTEGER, INTENT(INOUT)                :: nc
+  CHARACTER (LEN=lentok), INTENT(INOUT) :: ctok(mconf)
+  CHARACTER (LEN=lenval), INTENT(INOUT) :: cval(mconf)
+  INTEGER, INTENT(IN)                   :: nd
+  CHARACTER (LEN=lentok), INTENT(INOUT) :: dtok(mconf)
+  CHARACTER (LEN=lenval), INTENT(INOUT) :: dval(mconf)
+
+  INTEGER i,n
+
+  ! make sure that the current configuration contains only
+  ! legal tokens, i.e. tokens that occur in the default config
+  !
+  DO i=1,nc
+    IF (.NOT. inarr(dtok(1:nd),ctok(i),.FALSE.)) THEN
+      CALL log_critical('unknown configuration token: '//trim(ctok(i)))
+    END IF
+  END DO
+
+  ! fill missing tokens in current configuration from default config
+  !
+  n=nc
+  DO i=1,nd
+    IF (.NOT. inarr(ctok(1:nc),dtok(i),.FALSE.)) THEN
+      ! this token must be added to current config
+      nc=nc+1
+      ctok(nc)=dtok(i)
+      cval(nc)=dval(i)
+      CALL log_insane(ctok(i)//' from default')
+    ELSE
+      CALL log_insane(ctok(i)//' from config file')
+    END IF
+  END DO
+
+  IF (nd/=nc) THEN
+    CALL log_critical('different number of tokens in current/default config')
+  END IF
+
+  CALL log_debug(str(n)//' of '//str(nc)//' config tokens given in config files')
+
+  END SUBROUTINE mergeconf
+
+
+  !----------------------------------------------------------------------
+  SUBROUTINE parsebuf(readconf,nc,ctok,cval)
   !----------------------------------------------------------------------
   !     routine to read configutaion into buffer array
-  !     in : confunit (file unit)              : int
-  ! c     out: nconf (# configration statements) : int
-  ! c          conftok (configuration tokens)    : char*(*)
-  ! c          confval (config value strings)    : char*(*)
+  !     in : readconf (text buffer)         : char*
+  !     out: nc (# configration statements) : int
+  !          ctok (configuration tokens)    : char*(*)
+  !          cval (config value strings)    : char*(*)
   !----------------------------------------------------------------------
   IMPLICIT NONE
 
-  INTEGER :: confunit
+  CHARACTER (LEN=lenbuf), INTENT(IN) :: readconf
+  INTEGER, INTENT(OUT)                :: nc
+  CHARACTER (LEN=lentok), INTENT(OUT)   :: ctok(mconf)
+  CHARACTER (LEN=lenval), INTENT(OUT)   :: cval(mconf)
 
-  INTEGER :: minc,iinc
-  PARAMETER       (minc=2)
-  INTEGER :: i,kindex,IOSTAT
-  INTEGER :: incunit(minc)
+  CHARACTER (LEN=1), PARAMETER :: cmtchar='#'
+
+  INTEGER :: i,kindex,il,ir,lbuf
   CHARACTER (LEN=1024) :: line
-  CHARACTER (LEN=512) :: tokline, valline, dumstring
-  CHARACTER (LEN=255) :: parmdir
-  CHARACTER (LEN=255) :: incfile(minc)
-  CHARACTER (LEN=1) :: cmtchar
-  DATA            cmtchar /'#'/
-
+  CHARACTER (LEN=lentok) :: tokline
+  CHARACTER (LEN=lenval) :: valline
   !     clear arrays
   DO i = 1,mconf
-    conftok(i)=''
-    confval(i)=''
+    ctok(i)=''
+    cval(i)=''
   END DO
-  nconf=0
+  nc=0
+
+  !     read the data
+  lbuf=len_trim(readconf)
+  il=-1
+  ir=-1
+  DO WHILE (ir < lbuf-1)
+    il=ir+2
+    ir=il+index(readconf(il:),newline)-2
+    IF  (ir>=il .AND. ir<=lbuf ) THEN
+      line=readconf(il:ir)
+
+      ! strip old-style pre/postprocessor prefix
+      kindex=INDEX(line,'//$')
+      IF (kindex > 1) THEN
+        line(kindex:len_trim(line)-3) =line(kindex+3:len_trim(line))//'   '
+      ELSE IF (kindex == 1) THEN
+        line=line(4:len_trim(line))//'   '
+      END IF
+
+      ! strip comments
+      kindex=INDEX(line,cmtchar)
+      IF (kindex > 1) THEN
+        line=line(:kindex-1)
+      ELSE IF (kindex == 1) THEN
+        line=''
+      END IF
+
+      ! strip old-sytle main-config comments
+      kindex=INDEX(line,'//')
+      IF (kindex > 1) THEN
+        line=line(:kindex-1)
+      ELSE IF (kindex == 1) THEN
+        line=''
+      END IF
+
+      ! only process non-empty lines
+      IF (len_trim(line) > 0) THEN
+        ! find the equality sign
+!             print *,'>',trim(line),'<'
+        kindex = INDEX(line, '=')
+!             print *,'>=<',kindex
+        IF (kindex == 0) THEN
+          CALL log_warning('no equality sign found in: '//trim(line))
+          CALL log_warning('assuming an empty line')
+        ELSE
+          ! split into token and value
+!             print *,'>',line(:kindex-1),'||',line(kindex+1:),'<'
+          tokline=trim(line(:kindex-1))
+          tokline=trim(upcase(unquote(tokline)))
+          valline=trim(line(kindex+1:))
+          valline=trim(unquote(valline))
+!             print *,'>',trim(tokline),'||',trim(valline),'<'
+          ! if declaration is unique, it  put into array
+          IF ( .NOT. inarr(ctok,tokline,.FALSE.)) THEN
+            nc=nc+1
+            ctok(nc)=trim(tokline)
+            cval(nc)=trim(valline)
+          ELSE
+            CALL log_critical('declaration '//trim(tokline)// &
+                  ' repeated in configuration')
+          ENDIF
+        END IF
+      END IF
+    ELSE
+      CALL log_critical('pointer error reading command buffer '// &
+                         str(il)//' '//str(ir)//' '//str(lbuf))
+
+    END IF
+  END DO
+
+  END SUBROUTINE parsebuf
+
+
+  !----------------------------------------------------------------------
+  SUBROUTINE file2buf(cunit,readconf)
+  !----------------------------------------------------------------------
+  !     routine to read configutaion into text buffer
+  !     in : cunit (file unit)                      : int
+  !     out: readconf (configuration file contents) : char*(*)
+  !----------------------------------------------------------------------
+  IMPLICIT NONE
+
+  INTEGER, INTENT(IN)               :: cunit
+  CHARACTER (LEN=lenbuf), INTENT(OUT) :: readconf
+
+  INTEGER, PARAMETER :: minc=2
+
+  INTEGER :: i,iinc,IOSTAT
+  INTEGER :: incunit(minc)
+  CHARACTER (LEN=1024) :: line
+  CHARACTER (LEN=255) :: parmdir
+  CHARACTER (LEN=255) :: incfile(minc)
+  CHARACTER (LEN=512) :: dumstring
+
+  !     clear arrays
+  readconf=''
+  iinc=1
   DO i = 1,minc
     incunit(i)=0
     incfile(i)=''
   END DO
-  iinc=1
-  incunit(1)=confunit
+  incunit(1)=cunit
   incfile(1)='-'
-
-  CALL log_verbose('current configuration:')
-  IF (verb >= verbose) WRITE(*,*) cmtchar,'------8<-----------------------------'
 
   !     read the data
   DO WHILE (iinc > 0)
@@ -383,9 +560,7 @@ module ec_common
       IF (IOSTAT /= 0) THEN
         CALL log_critical('include file not found: '//trim(dumstring))
       ELSE
-        IF (verb >= verbose) THEN
-          WRITE(*,*) cmtchar, ' including file ',trim(dumstring)
-        ENDIF
+        CALL log_verbose(' including file '//trim(dumstring))
       END IF
     END IF
 
@@ -395,102 +570,47 @@ module ec_common
       READ (incunit(iinc),'(a)',IOSTAT=IOSTAT) line
       IF (IOSTAT == 0) THEN
 
-  !         strip old-style pre/postprocessor prefix
-        kindex=INDEX(line,'//$')
-        IF (kindex > 1) THEN
-          line(kindex:len_trim(line)-3) =line(kindex+3:len_trim(line))//'   '
-        ELSE IF (kindex == 1) THEN
-          line=line(4:len_trim(line))//'   '
-        END IF
-
-  !         strip comments
-        kindex=INDEX(line,cmtchar)
-        IF (kindex > 1) THEN
-          line=line(:kindex-1)
-        ELSE IF (kindex == 1) THEN
-          line=''
-        END IF
-  !         strip old-sytle main-config comments
-        kindex=INDEX(line,'//')
-        IF (kindex > 1) THEN
-          line=line(:kindex-1)
-        ELSE IF (kindex == 1) THEN
-          line=''
-        END IF
-
-  !         only process non-empty lines
+  !     only process non-empty lines
         IF (len_trim(line) > 0) THEN
-  !         find the equality sign
-  !             print *,'>',trim(line),'<'
-          kindex = INDEX(line, '=')
-  !             print *,'>=<',kindex
-          IF (kindex == 0) THEN
-            CALL log_warning('no equality sign found in: '//trim(line))
-            CALL log_warning('assuming an empty line')
-          ELSE
-  !              split into token and value
-  !             print *,'>',line(:kindex-1),'||',line(kindex+1:),'<'
-            tokline=trim(line(:kindex-1))
-            tokline=unquote(tokline)
-            valline=trim(line(kindex+1:))
-            valline=unquote(valline)
-  !             print *,'>',trim(tokline),'||',trim(valline),'<'
-  !              put into buffer
-            nconf=nconf+1
-            conftok(nconf)=trim(tokline)
-            confval(nconf)=trim(valline)
-  !              remember includes and where the are stored
-            tokline=upcase(tokline)
-            IF (trim(tokline) == upcase('parmdir')) THEN
-              parmdir = trim(valline)
-              IF (verb >= verbose) THEN
-                WRITE (*,*) trim(conftok(nconf)),' == ' ,trim(confval(nconf))
-              ENDIF
-            ELSE IF(trim(tokline) == upcase('include')) THEN
-              IF (iinc >= 2) THEN
-                CALL log_critical ('ERROR: includes are not allowed '//  &
-                    'in included files: '//trim(incfile(iinc)) )
-              ELSE
-                iinc=iinc+1
-                incfile(iinc) = trim(valline)
-                incunit(iinc) = incfid
-  !                    write (*,*) 'info: including :',trim(incfile(iinc))
-                EXIT
-              END IF
-            ELSE
-              IF (verb >= verbose) THEN
-                WRITE (*,*) trim(conftok(nconf)),' = ' ,trim(confval(nconf))
-              END IF
-            END IF
-          END IF
+  !       add line to buffer
+          readconf=readconf//trim(line)//newline
         END IF
+
+  !     remember includes and where the are stored
+        dumstring=trim(line)
+        IF ( upcase(dumstring(1:7))=='INCLUDE' ) THEN
+          IF (iinc >= 2) THEN
+            CALL log_critical ('ERROR: includes are not allowed '//  &
+                'in included files: '//trim(incfile(iinc)) )
+          ELSE
+            ! get filename from the portion of the line behind 'include'
+            dumstring=dumstring(8:)
+            ! bail out if there is nothing
+            IF (len_trim(dumstring)>0) THEN
+              iinc=iinc+1
+              ! skip leading whitespace and '='
+              DO WHILE ((dumstring(1:1)=='=' &
+                     .OR.dumstring(1:1)==' ' &
+                     .OR.dumstring(1:1)=='\t') &
+                     .AND.len_trim(dumstring)>1)
+                dumstring=dumstring(2:)
+              ENDDO
+              incfile(iinc) = trim(dumstring)
+              CALL get_lun(incunit(iinc))
+  !            write (*,*) 'info: including :',trim(incfile(iinc))
+              EXIT
+            ENDIF
+          END IF
+        ENDIF
       ELSE
         CLOSE(incunit(iinc))
-        IF (verb >= verbose) THEN
-          WRITE (*,*) cmtchar, ' end of include ',trim(incfile(iinc))
-        END IF
+        CALL log_verbose(' end of include '//trim(incfile(iinc)))
         iinc=iinc-1
       END IF
     END DO
   END DO
 
-  IF (verb >= verbose) THEN
-    WRITE(*,*) cmtchar,'------8<-----------------------------'
-  END IF
-
-  END SUBROUTINE conf2buf
-
-!  !----------------------------------------------------------------------
-!  SUBROUTINE buf2conf(confunit) ! => nconf,conftok,confval
-!  !----------------------------------------------------------------------
-!  !     routine to read configutaion into buffer array
-!  !     in : confunit (file unit)              : int
-!  ! c     out: nconf (# configration statements) : int
-!  ! c          conftok (configuration tokens)    : char*(*)
-!  ! c          confval (config value strings)    : char*(*)
-!  !----------------------------------------------------------------------
-
-!  END SUBROUTINE buf2conf(confunit)
+  END SUBROUTINE file2buf
 
   !----------------------------------------------------------------------
   SUBROUTINE getcalconfig(calfile,path,prefix,calpar,calval)
@@ -610,7 +730,7 @@ module ec_common
     ENDIF
     IF (retval.EQ.critical) THEN
       WRITE (0,*) 'CRITICAL: '//text
-      WRITE (0,*) text
+      CALL EXIT(1)
     ELSE IF (retval.EQ.error.AND.verb.GE.error) THEN
       WRITE (0,*) 'ERROR: '//text
     ELSE IF (retval.EQ.warning.AND.verb.GE.warning) THEN
