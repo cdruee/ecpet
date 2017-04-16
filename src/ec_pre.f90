@@ -271,6 +271,7 @@ IF (cfgfid.NE.5) THEN
   ! close File
   CLOSE (cfgfid)
 ENDIF
+print *,len_trim(confbuf)
 CALL parsebuf(confbuf,nconf,conftok,confval)
 CALL mergeconf(nconf,conftok,confval,ndefault,defaulttok,defaultval)
 CALL log_verbose('... done')

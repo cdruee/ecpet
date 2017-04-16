@@ -338,20 +338,22 @@ module ec_common
   END FUNCTION upcase
 
   !----------------------------------------------------------------------
-  LOGICAL FUNCTION inarr(arr,str,sens)
+  LOGICAL FUNCTION inarr(na,arr,str,sens)
   !----------------------------------------------------------------------
   !     determine if string is contained in array
-  !     in : arr (character array)         : char*(*)
+  !     in : na (lenght of array arr)      : integer
+  !          arr (character array)         : char*(*)
   !          str (string to search for)    : char*
   !          sens (case sensitive)         : logical
   !----------------------------------------------------------------------
-  CHARACTER (LEN=*), INTENT(IN) :: arr(*)
+  INTEGER, INTENT(IN)            :: na
+  CHARACTER (LEN=*), INTENT(IN) :: arr(na)
   CHARACTER (LEN=*), INTENT(IN) :: str
   LOGICAL              :: sens
   INTEGER i
   LOGICAL found
   found=.FALSE.
-  DO i=1,len(arr)
+  DO i=1,na
     IF (sens) THEN
       IF (trim(arr(i))==trim(str)) found=.TRUE.
     ELSE
@@ -386,8 +388,10 @@ module ec_common
   ! legal tokens, i.e. tokens that occur in the default config
   !
   DO i=1,nc
-    IF (.NOT. inarr(dtok(1:nd),ctok(i),.FALSE.)) THEN
+    IF (.NOT. inarr(nd,dtok(1:nd),ctok(i),.FALSE.)) THEN
       CALL log_critical('unknown configuration token: '//trim(ctok(i)))
+    ELSE
+      CALL log_insane('verified configuration token: '//trim(ctok(i)))
     END IF
   END DO
 
@@ -395,7 +399,7 @@ module ec_common
   !
   n=nc
   DO i=1,nd
-    IF (.NOT. inarr(ctok(1:nc),dtok(i),.FALSE.)) THEN
+    IF (.NOT. inarr(nc,ctok(1:nc),dtok(i),.FALSE.)) THEN
       ! this token must be added to current config
       nc=nc+1
       ctok(nc)=dtok(i)
@@ -453,6 +457,7 @@ module ec_common
     ir=il+index(readconf(il:),newline)-2
     IF  (ir>=il .AND. ir<=lbuf ) THEN
       line=readconf(il:ir)
+      CALL log_insane('raw:'//trim(line))
 
       ! strip old-style pre/postprocessor prefix
       kindex=INDEX(line,'//$')
@@ -494,12 +499,13 @@ module ec_common
           tokline=trim(upcase(unquote(tokline)))
           valline=trim(line(kindex+1:))
           valline=trim(unquote(valline))
-!             print *,'>',trim(tokline),'||',trim(valline),'<'
+          CALL log_insane('>'//trim(tokline)//'<->'//trim(valline)//'<')
           ! if declaration is unique, it  put into array
-          IF ( .NOT. inarr(ctok,tokline,.FALSE.)) THEN
+          IF ( .NOT. inarr(nc,ctok,tokline,.FALSE.)) THEN
             nc=nc+1
             ctok(nc)=trim(tokline)
             cval(nc)=trim(valline)
+            CALL log_insane('declaration accepted')
           ELSE
             CALL log_critical('declaration '//trim(tokline)// &
                   ' repeated in configuration')
@@ -548,6 +554,7 @@ module ec_common
   incfile(1)='-'
 
   !     read the data
+  CALL log_insane('reading conf file from unit '//str(cunit))
   DO WHILE (iinc > 0)
   !      after reading the main config process included files
     IF (iinc > 1) THEN
@@ -568,12 +575,14 @@ module ec_common
     IOSTAT=0
     DO WHILE (IOSTAT == 0)
       READ (incunit(iinc),'(a)',IOSTAT=IOSTAT) line
+      CALL log_insane('reading line: '//line(1:60)//'...')
       IF (IOSTAT == 0) THEN
 
   !     only process non-empty lines
         IF (len_trim(line) > 0) THEN
   !       add line to buffer
-          readconf=readconf//trim(line)//newline
+          readconf=trim(readconf)//trim(line)//newline
+          CALL log_insane('corrent buffer length: '//str(len_trim(readconf)))
         END IF
 
   !     remember includes and where the are stored
