@@ -15,32 +15,121 @@ import argparse
 import io,sys
 import os,glob
 import logging
-import ConfigParser
 
 logging.basicConfig(level=logging.DEBUG)
 
-#default values
-defaults={
-  'ParmDir':'',
-  'ConfName':'ec-frame.conf',
-  'ExeDir':'',
-  'ec_pre':'ec_pre',
-  'ec_fit':'planang',
-  'ec_calc':'ec_ncdf',
-  'ec_post':'ec_post',
-  'RawDir':'',
-  'RawFastName':'*ts*',
-  'RawSlowName':'*rpv*',
-  'DatDir':'',
-  'OutDir':'',
-  'AvgInterval':'1800',
-  'PlfitInterval':'7d'
-}
-
+cwd= os.getcwd()
+all_options=['AvgInterval','ConfName','DateBegin','DateEnd',
+            'RawDir','RawFastData','RawSlowData',
+            'OutDir','PlfitInterval']
+ 
 # ################################################################
 #
 # utitlity functions
 #
+# ----------------------------------------------------------------
+#
+# remove quotes around a string
+#
+def unquote(string):
+  if string.startswith('"') and string.endswith('"'):
+    string = string[1:-1]
+  elif string.startswith('\'') and string.endswith('\''):
+    string = string[1:-1]
+  return string  
+# ----------------------------------------------------------------
+#
+# remove quotes around a string
+#
+def uncomment(string):
+  for sep in ['#','//']:
+    if sep in string:
+      string=string.split(sep, 1)[0]
+  return string  
+# ----------------------------------------------------------------
+#
+# get subset of a dict
+# (https://www.safaribooksonline.com/library/view/python-cookbook-2nd/0596007973/ch04s14.html)
+#
+def sub_dict(somedict, somekeys, default=None):
+  return dict([ (k, somedict.get(k, default)) for k in somekeys ])
+# ----------------------------------------------------------------
+#
+# read config file that contains no sections
+# (http://stackoverflow.com/questions/2819696/parsing-properties-file-in-python/28563058#28563058)
+#
+def read_conf_file(f):
+  logging.debug('parsing config file %s'%f)
+  with open(f) as fid:
+    content=fid.readlines()
+  cd={} 
+  for line in content:
+    l = uncomment(line.strip())
+    if '=' in l:
+      k,v=l.split('=',2)
+      cd[k.strip()]=v.strip()
+
+#    config = StringIO.StringIO()
+#    config.write('[dummy_section]\n')
+#    config.write(fid.read().replace('%', '%%'))
+#    config.seek(0, os.SEEK_SET)
+#
+#    cp = ConfigParser.SafeConfigParser()
+#    # preserve case 
+#    # http://stackoverflow.com/questions/1611799/
+#    #    preserve-case-in-configparser/1611877
+#    cp.optionxform=str
+#    cp.readfp(config)
+#    cd=dict(cp.items('dummy_section'))
+
+  for i in cd:
+   cd[i]=unquote(cd[i])
+     
+  return cd
+
+# ----------------------------------------------------------------
+#
+# write config file that contains no sections
+#
+def write_conf_file(f,cd):
+  logging.debug('writing config file %s'%f)
+  
+  # put quotes around non-numeric values
+  for i in cd:
+    try:
+      float(cd[i])
+    except ValueError:
+      cd[i]='"'+cd[i]+'"'
+ # write all values
+  with open(f,'w') as fid:
+    for k,v in cd.items():
+      fid.write('%s = %s\n'%(k,v))
+  
+
+# ----------------------------------------------------------------
+#
+# find default settings file
+#
+#
+def defaultfile():
+  prefix=os.path.dirname(os.path.dirname(os.path.realpath(sys.argv[0])))
+  home= os.path.expanduser("~")
+  name='ec-frame'
+  dp=[os.path.join(prefix,'etc',name+'.conf'),
+      os.path.join(home,'.'+name),
+      os.path.join(cwd,name+'.conf'),
+      os.path.join(cwd,'src','default.conf')]
+  df=None
+  for p in dp:
+    logging.debug('probing defaults file %s'%p)
+    if df is None and os.path.isfile(p):
+      logging.debug('defaults file found')
+      df=p
+  if df is None:
+    raise  EnvironmentError
+  else:
+    return df  
+    
 # ----------------------------------------------------------------
 #
 # check if a file is in TOA5-format
@@ -61,7 +150,6 @@ def toa5_check_file(filename):
     else:
       result=True
   return result
-
 
 # ----------------------------------------------------------------
 #
@@ -105,6 +193,44 @@ def string_to_interval(string):
 #
 # find files from pattern list
 #
+#def find_files(path,names):
+#  # make names a non-empty list 
+#  if names is None: 
+#    names=['']
+#  elif isinstance(names,str):
+#    names=[names]
+#  elif len(names) == 0: 
+#    names=['']
+#  # now iterate names  
+#  file_list=[]
+#  for name in names:
+#    pattern=os.path.join(path,name)
+#    logging.debug('searching for "%s"'%pattern)
+#    # if filename exists in RawDir   
+#    if os.path.exists(pattern):
+#      # if it is a file -> use only this one
+#      if os.path.isfile(pattern):
+#        file_list=file_list+[pattern]
+#        logging.debug('found data file %s'%pattern)
+#      # if it is a dir -> use all files in this dir (but no recursion) 
+#      elif os.path.isdir(pattern):
+#        new_list=os.listdir(pattern)
+#        logging.debug('found %i data files in %s'%(len(new_list),pattern))
+#        for file in new_list:
+#          file_list.append(os.path.join(pattern,file))
+#    # if RawDir filename does not exist, assume its a glob pattern
+#    else:       
+#      new_list=[]
+#      for file in glob.glob(pattern):
+#        if os.path.isfile(file):
+#          new_list.append(file)
+#      logging.debug('found %i data files matching %s'%(len(new_list),pattern))
+#      file_list=file_list+new_list
+#  logging.debug('found %i files in total'%len(file_list))
+#  # check if files are in TOA5-format:
+#  toa5_list = [x for x in file_list if toa5_check_file(x)]
+#  logging.debug('found %i files in TOA5 format'%len(toa5_list))
+#  return toa5_list
 def find_files(path,names):
   # make names a non-empty list 
   if names is None: 
@@ -118,29 +244,29 @@ def find_files(path,names):
   for name in names:
     pattern=os.path.join(path,name)
     logging.debug('searching for "%s"'%pattern)
-    # if RawDir filename exists   
+    # if filename exists in RawDir   
     if os.path.exists(pattern):
       # if it is a file -> use only this one
       if os.path.isfile(pattern):
-        file_list=file_list+[pattern]
+        file_list=file_list+[name]
         logging.debug('found data file %s'%pattern)
       # if it is a dir -> use all files in this dir (but no recursion) 
       elif os.path.isdir(pattern):
         new_list=os.listdir(pattern)
         logging.debug('found %i data files in %s'%(len(new_list),pattern))
         for file in new_list:
-          file_list.append(os.path.join(pattern,file))
-    # if RawDir filename does not exist, assume its a glob pattern
+          file_list.append(os.path.join(name,file))
+    # if RawDir/filename does not exist, assume its a glob pattern
     else:       
       new_list=[]
       for file in glob.glob(pattern):
         if os.path.isfile(file):
-          new_list.append(file)
+          new_list.append(os.path.relpath(file,path))
       logging.debug('found %i data files matching %s'%(len(new_list),pattern))
       file_list=file_list+new_list
   logging.debug('found %i files in total'%len(file_list))
   # check if files are in TOA5-format:
-  toa5_list = [x for x in file_list if toa5_check_file(x)]
+  toa5_list = [x for x in file_list if toa5_check_file(os.path.join(path,x))]
   logging.debug('found %i files in TOA5 format'%len(toa5_list))
   return toa5_list
 
@@ -149,7 +275,7 @@ def find_files(path,names):
 #
 # main processing
 #
-def main(arglist):
+def main(defaults,arglist):
 
 #    logging.getLevelName(logging.getLogger().getEffectiveLevel())
 
@@ -159,39 +285,43 @@ def main(arglist):
   # split arlist into inetrnal variables and options
   #
   action=arglist['run_action']
-  opt={}
-  for k,v in arglist.items():
-    if k[0:4] != 'run_': opt[k]=v
-
-  ConfName=opt['ConfName']
-#  AvgInterval=opt['AvgInterval']
-#  DateBegin=opt['DateBegin']
-#  DateEnd=opt['DateEnd']
-  RawDir =opt['RawDir']
-  RawFastName=opt['RawFastName']
-  RawSlowName=opt['RawSlowName']
-#  OutDir=opt['OutDir']
-#  PlfitInterval=opt['PlfitInterval']
-
-  conf = ConfigParser.SafeConfigParser()
-  # preserve case 
-  # http://stackoverflow.com/questions/1611799/
-  #        preserve-case-in-configparser/1611877
-  conf.optionxform=str
   
+  # if no config file name was on the command line use default
+  if arglist['ConfName'] is None:
+    ConfName=os.path.join(cwd,defaults['ConfName'])
+  else:
+    ConfName=arglist['ConfName']
+
+  # collect config from files:
+  conf=defaults.copy()
   if action in ['run','update']:   
-    logging.info('reading configuration fomr %s'%ConfName)
-    conf.read(ConfName)
+    logging.info('reading configuration from %s'%ConfName)
+    # use defaults and update option that are in file ConfName
+    conf.update(read_conf_file(ConfName))
   elif action in ['make']:
-    pass
-#    conf_fill(conf)
+    # use defaults
+    pass #conf=defaults
   else:
     logging.critical('internal error: unkown action "%s"'%action)
     raise ValueError
-    
+
+  # apply command line options to config
+  if action in ['update','make']:
+    for i in all_options:
+      if arglist[i] is not None: 
+        logging.debug('applying cmdline option: %s = %s'%(i,arglist[i]))
+        conf[i]=arglist[i]
+
+  #  
+  # replace any glob patterns by file names
+  #
+  # shorthands:
+  RawDir =conf['RawDir']
+  RawFastData=conf['RawFastData']
+  RawSlowData=conf['RawSlowData']
+   
   #
   # test if RawDir exists  
-  #
   logging.debug('got RawDir string "%s"'%RawDir)
   if RawDir == '': 
     RawDir='.'
@@ -203,42 +333,41 @@ def main(arglist):
     
   #
   # create fast-data file list (expand patterns)
-  #
-  list_fast=find_files(RawDir,RawFastName)
-  # quit if nothing id found
+  list_fast=find_files(RawDir,RawFastData)
+  # quit if nothing is found
   if len(list_fast) == 0 :
     logging.critical('no fast-data files found')
     quit()
   else:
     logging.info('found %i fast-data files'%len(list_fast))
-  opt['RawFastData']=' '.join(list_fast)
-  logging.debug('RawFastData="%s"'%opt['RawFastData'])
+  conf['RawFastData']=' '.join(list_fast)
+  logging.debug('RawFastData="%s"'%conf['RawFastData'])
     
   #  
   # create slow-data file list (expand patterns)
-  #  
-  if RawSlowName==['']:
+  if RawSlowData==['']:
     list_slow=list_fast
     logging.info('using fast-data files as slow-data files)')
   else:
-    list_slow=find_files(RawDir,RawSlowName)
+    list_slow=find_files(RawDir,RawSlowData)
   # quit if nothing is found
   if len(list_slow) == 0 :
     logging.critical('no slow-data files found')
     quit()
   else:
     logging.info('found %i slow data files'%len(list_slow))
-  opt['RawSlowData']=' '.join(list_slow)
-  logging.debug('RawSlowData="%s"'%opt['RawSlowData'])  
-
-    
-  if action == 'update':
-    for k,v in opt.items():
-      if v is not None:
-        print k,v
-        conf.set('Main',k,v)
+  conf['RawSlowData']=' '.join(list_slow)
+  logging.debug('RawSlowData="%s"'%conf['RawSlowData'])  
   
-  conf.write(open('test.conf','w'))
+  #
+  # write minimized config file
+  #
+  changed=[]
+  for i in sorted(defaults): 
+    if defaults[i] != conf[i]: 
+      print i,defaults[i],' =//= ',conf[i]
+      changed.append(i)
+  write_conf_file(ConfName,sub_dict(conf,changed))
           
     
 
@@ -259,7 +388,7 @@ def main(arglist):
 #
 # command line interface
 #
-def command_line_parser(default):
+def command_line_parser(defaults):
   #read command line
   parser = argparse.ArgumentParser(description='Run eddy-covariance'+
                        ' processing by ECPACK/EC-FRAME')
@@ -302,17 +431,17 @@ def command_line_parser(default):
                         'to this directory '+
                         '[%s]'%defaults['RawDir'],
                         metavar='DIR')
-    i.add_argument('-f', '--RawFastName', dest='RawFastName', nargs='+',
+    i.add_argument('-f', '--RawFastData', dest='RawFastData', nargs='+',
                         help='fast (high frequency) data files: given as'+
                         'one or more filenames, wildcard pattern, or '+
                         'a sub-directory of RawDir (for all files within)'+
-                        '[%s]'%defaults['RawFastName'],
+                        '[%s]'%defaults['RawFastData'],
                         metavar='FILE')
-    i.add_argument('-s', '--RawSlowName', dest='RawSlowName', nargs="+",
+    i.add_argument('-s', '--RawSlowData', dest='RawSlowData', nargs="+",
                         help='fast (high frequency) data files: given as'+
                         'one or more filenames, wildcard pattern, or '+
                         'a sub-directory of RawDir (for all files within)'+
-                        '[%s]'%defaults['RawSlowName'],
+                        '[%s]'%defaults['RawSlowData'],
                         metavar='FILE')
     i.add_argument('-o', '--OutDir', dest='OutDir', nargs='?',
                         help='directory where to store the output '+
@@ -370,14 +499,13 @@ def command_line_parser(default):
     arglist['PlfitInterval']=None    
   del(arglist['plfitstring'])
 
-  # fill in defaults for options not specified  
-  for i in ['AvgInterval','ConfName','RawDir','RawFastName','RawSlowName',
-            'OutDir','PlfitInterval']:
-    if arglist[i] is None:
-      arglist[i]=defaults[i]
+  # make sure all options are there
+  for i in all_options:
+    if not i in arglist: arglist[i]=None
 
   for k,v in arglist.items():
     logging.debug('arglist: %s = %s'%(k,v))
+    
   return arglist
    
 # ----------------------------------------------------------------
@@ -399,6 +527,7 @@ def graphical_interface(defaults):
 # switch user interface
 #
 def user_interface():
+  defaults=read_conf_file(defaultfile())
   # check number of command line arguments
   # 1 -> only command given
   if len(sys.argv) > 1 :
@@ -411,7 +540,7 @@ def user_interface():
     except:
       quit()
   # call main processing
-  main(arglist)
+  main(defaults,arglist)
 
     
 # ----------------------------------------------------------------
