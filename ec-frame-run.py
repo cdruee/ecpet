@@ -16,14 +16,50 @@ import io,sys
 import os,glob
 import logging
 
-logging.basicConfig(level=logging.DEBUG)
+try:
+  import wx
+  import wx.wizard
+  have_wx=True
+except:
+  have_wx=False  
+  
 
+logging.basicConfig(level=logging.DEBUG)
 cwd= os.getcwd()
-all_options=['AvgInterval','ConfName','DateBegin','DateEnd',
-            'RawDir','RawFastData','RawSlowData',
-            'OutDir','PlfitInterval']
- 
-# ################################################################
+
+set_gui=[
+'RawDir','OutDir',
+'RawFastData','RawSlowData',
+'fastfmt.U_col',
+'fastfmt.V_col',
+'fastfmt.W_col',
+'fastfmt.Tsonic_col',
+'fastfmt.Humidity_col',
+'fastfmt.CO2_col',
+'fastfmt.Press_col',
+'fastfmt.diag_col',
+'fastfmt.agc_col',
+'slowfmt.Tref_col',
+'slowfmt.RelHum_col',
+'slowfmt.Pref_col',
+'InstLatLon',
+'SourceArea',
+'Par.FREQ',
+'SonCal.QQType',
+'SonCal.QQX',
+'SonCal.QQY',
+'SonCal.QQZ',
+'SonCal.QQYaw',
+'SonCal.QQPath',
+'SonCal.QQExt3',
+'SonCal.QQExt4',
+'HygCal.QQType',
+'HygCal.QQX',
+'HygCal.QQY',
+'HygCal.QQZ',
+'HygCal.QQPath',
+]
+#
 #
 # utitlity functions
 #
@@ -193,44 +229,6 @@ def string_to_interval(string):
 #
 # find files from pattern list
 #
-#def find_files(path,names):
-#  # make names a non-empty list 
-#  if names is None: 
-#    names=['']
-#  elif isinstance(names,str):
-#    names=[names]
-#  elif len(names) == 0: 
-#    names=['']
-#  # now iterate names  
-#  file_list=[]
-#  for name in names:
-#    pattern=os.path.join(path,name)
-#    logging.debug('searching for "%s"'%pattern)
-#    # if filename exists in RawDir   
-#    if os.path.exists(pattern):
-#      # if it is a file -> use only this one
-#      if os.path.isfile(pattern):
-#        file_list=file_list+[pattern]
-#        logging.debug('found data file %s'%pattern)
-#      # if it is a dir -> use all files in this dir (but no recursion) 
-#      elif os.path.isdir(pattern):
-#        new_list=os.listdir(pattern)
-#        logging.debug('found %i data files in %s'%(len(new_list),pattern))
-#        for file in new_list:
-#          file_list.append(os.path.join(pattern,file))
-#    # if RawDir filename does not exist, assume its a glob pattern
-#    else:       
-#      new_list=[]
-#      for file in glob.glob(pattern):
-#        if os.path.isfile(file):
-#          new_list.append(file)
-#      logging.debug('found %i data files matching %s'%(len(new_list),pattern))
-#      file_list=file_list+new_list
-#  logging.debug('found %i files in total'%len(file_list))
-#  # check if files are in TOA5-format:
-#  toa5_list = [x for x in file_list if toa5_check_file(x)]
-#  logging.debug('found %i files in TOA5 format'%len(toa5_list))
-#  return toa5_list
 def find_files(path,names):
   # make names a non-empty list 
   if names is None: 
@@ -307,8 +305,8 @@ def main(defaults,arglist):
 
   # apply command line options to config
   if action in ['update','make']:
-    for i in all_options:
-      if arglist[i] is not None: 
+    for i in arglist:
+      if arglist[i] is not None and not i.startswith('run_'): 
         logging.debug('applying cmdline option: %s = %s'%(i,arglist[i]))
         conf[i]=arglist[i]
 
@@ -461,7 +459,9 @@ def command_line_parser(defaults):
 
   arglist = vars(parser.parse_args())
 
-  print arglist 
+  all_options=['AvgInterval','ConfName','DateBegin','DateEnd',
+            'RawDir','RawFastData','RawSlowData',
+            'OutDir','PlfitInterval']
   
   # convert lenght-1 lists into strings
   for a in arglist:
@@ -512,13 +512,199 @@ def command_line_parser(defaults):
 #
 # graphical interface  using wxpython 
 #
+class Page_Welcome(wx.wizard.WizardPageSimple):
+
+  #----------------------------------------------------------------------
+  def __init__(self, parent):
+    """Constructor"""
+    wx.wizard.WizardPageSimple.__init__(self, parent)
+ 
+ 
+    # define the elements
+    self.left_sizer = wx.BoxSizer(wx.VERTICAL)
+    self.right_sizer = wx.BoxSizer(wx.VERTICAL)
+    self.logo_bmp=wx.Bitmap('EC-TRICK_3.bmp',wx.BITMAP_TYPE_BMP)
+    self.logo = wx.StaticBitmap(self, wx.ID_ANY, self.logo_bmp)
+    self.title = wx.StaticText(self, wx.ID_ANY, 'Weclome')
+    self.title.SetFont(wx.Font(18, wx.SWISS, wx.NORMAL, wx.BOLD))
+    self.info = wx.StaticText(self, wx.ID_ANY, 'Lorem ipsum dolor sit amet.')
+    self.info.SetFont(wx.Font(12, wx.SWISS, wx.NORMAL, wx.NORMAL))
+    
+    # assemble the page    
+    self.columns = wx.BoxSizer(wx.HORIZONTAL)
+    self.SetSizer(self.columns)
+    self.columns.Add(self.left_sizer)
+    self.columns.Add(self.right_sizer)
+    self.left_sizer.Add(self.logo)
+
+    self.right_sizer.Add(self.title, 0, wx.ALIGN_CENTRE|wx.ALL, 5)
+    self.right_sizer.Add(self.info, 0, wx.EXPAND|wx.ALL, 5)
+    
+    self.right_sizer.Add(wx.StaticLine(self, -1), 0, wx.EXPAND|wx.ALL, 5)
+
+class Page_Files(wx.wizard.WizardPageSimple):
+
+  #----------------------------------------------------------------------
+  def __init__(self, parent):
+    # call generic constructor
+    wx.wizard.WizardPageSimple.__init__(self, parent)
+ 
+    # define the elements
+    self.left_sizer = wx.BoxSizer(wx.VERTICAL)
+    self.right_sizer = wx.BoxSizer(wx.VERTICAL)
+    self.logo_bmp=wx.Bitmap('EC-TRICK_3.bmp',wx.BITMAP_TYPE_BMP)
+    self.logo = wx.StaticBitmap(self, wx.ID_ANY, self.logo_bmp)
+
+    self.title = wx.StaticText(self, wx.ID_ANY, 'Step1: Select directories')
+    self.rawdir_sizer = wx.BoxSizer(wx.HORIZONTAL)
+    self.rawdir_txt = wx.TextCtrl(self,wx.ID_ANY,size=(360,-1))
+    self.rawdir_btn = wx.Button(self,wx.ID_ANY, 'Browse')
+    self.rawfast_sizer = wx.BoxSizer(wx.HORIZONTAL)
+    self.rawfast_list = wx.ListCtrl(self,wx.ID_ANY,size=(360,180),
+                                  style=(wx.LC_VIRTUAL|wx.ALL))
+    self.rawfast_list.InsertColumn(0,'name',wx.LIST_AUTOSIZE)
+    self.rawslow_chk = wx.CheckBox(self,wx.ID_ANY,size=(120,-1), label='Use different\nfiles for slow\n(refercence)\ndata:')
+    self.rawslow_sizer = wx.BoxSizer(wx.HORIZONTAL)
+    self.rawslow_list = wx.ListCtrl(self,wx.ID_ANY,size=(360,180),
+                                  style=(wx.LC_VIRTUAL|wx.ALL))
+    self.rawslow_list.InsertColumn(0,'name',wx.LIST_AUTOSIZE)
+    self.outdir_sizer = wx.BoxSizer(wx.HORIZONTAL)
+    self.outdir_txt = wx.TextCtrl(self,wx.ID_ANY,size=(360,-1))
+    self.outdir_btn = wx.Button(self,wx.ID_ANY, 'Browse')
+
+    # assemble the page    
+    self.columns = wx.BoxSizer(wx.HORIZONTAL)
+    self.SetSizer(self.columns)
+    self.columns.Add(self.left_sizer)
+    self.columns.Add(self.right_sizer)
+    self.left_sizer.Add(self.logo)
+
+    self.right_sizer.Add(self.title, 0, wx.ALIGN_CENTRE|wx.ALL, 5)
+    self.right_sizer.Add(self.rawdir_sizer)
+    self.rawdir_sizer.AddSpacer((120,-1))
+    self.rawdir_sizer.Add(self.rawdir_txt, 0, wx.EXPAND|wx.ALL, 5)
+    self.rawdir_sizer.Add(self.rawdir_btn, 0, wx.ALL, 5)
+    self.right_sizer.Add(self.rawfast_sizer)
+    self.rawfast_sizer.AddSpacer((120,-1))
+    self.rawfast_sizer.Add(self.rawfast_list, 0, wx.EXPAND|wx.ALL, 5)
+    self.right_sizer.Add(self.rawslow_sizer)
+    self.rawslow_sizer.Add(self.rawslow_chk)
+    self.rawslow_sizer.Add(self.rawslow_list, 0, wx.EXPAND|wx.ALL, 5)
+    self.right_sizer.Add(self.outdir_sizer)
+    self.outdir_sizer.AddSpacer((120,-1))
+    self.outdir_sizer.Add(self.outdir_txt, 0, wx.EXPAND|wx.ALL, 5)
+    self.outdir_sizer.Add(self.outdir_btn, 0, wx.ALL, 5)
+    self.right_sizer.Add(wx.StaticLine(self, -1), 0, wx.EXPAND|wx.ALL, 5)
+
+    # set design
+    self.title.SetFont(wx.Font(18, wx.SWISS, wx.NORMAL, wx.BOLD))
+    
+    # event bindings
+    self.Bind(wx.EVT_BUTTON, self.rawdir_browse, self.rawdir_btn)   
+    self.Bind(wx.EVT_BUTTON, self.outdir_browse, self.outdir_btn)   
+    self.Bind(wx.EVT_CHECKBOX, self.rawslow_toggle, self.rawslow_chk)   
+    
+    # fill in initially
+    self.Update()
+
+
+    
+  def rawfast_find(self):
+    files=find_files(guilist['RawDir'],guilist['RawFastData'])
+    self.rawfast_list.DeleteAllItems()
+    self.rawfast_list.SetItemCount(len(files))
+    for i in range(len(files)):
+      logging.debug('rawfast_list:'+sorted(files)[i])
+      self.rawfast_list.SetItemText(i,sorted(files)[i])    
+    self.rawfast_list.Refresh()
+
+  def rawslow_find(self):
+    files=find_files(guilist['RawDir'],guilist['RawSlowData'])
+    self.rawslow_list.DeleteAllItems()
+    self.rawslow_list.SetItemCount(len(files))
+    for i in range(len(files)):
+      logging.debug('rawslow_list:'+sorted(files)[i])
+      self.rawslow_list.SetItemText(i,sorted(files)[i])    
+    self.rawslow_list.Refresh()
+
+  def rawslow_toggle(self, event):
+    checked=self.rawslow_chk.IsChecked()
+    if not checked:
+      guilist['RawSlowData']=guilist['RawFastData']
+    self.Update()  
+
+  def rawdir_browse(self, event):
+    dlg = wx.DirDialog(self, message="Choose a directory", \
+                        defaultPath=guilist['RawDir'])
+    if dlg.ShowModal() == wx.ID_OK:
+        guilist['RawDir'] = dlg.GetPath()
+    dlg.Destroy()  # best to do this sooner than later
+    self.Update()
+
+  def outdir_browse(self, event):
+    dlg = wx.DirDialog(self, message="Choose a directory", \
+                        defaultPath=guilist['OutDir'])
+    if dlg.ShowModal() == wx.ID_OK:
+        guilist['OutDir'] = dlg.GetPath()
+    dlg.Destroy()  # best to do this sooner than later
+    self.Update()
+
+  def Update(self):
+        self.rawdir_txt.ChangeValue(os.path.abspath(guilist['RawDir']))
+        self.outdir_txt.ChangeValue(os.path.abspath(guilist['OutDir']))
+        self.rawfast_find()
+        self.rawslow_find()
+        logging.debug('rawslow_chk.IsChecked'+str(self.rawslow_chk.IsChecked()))
+        self.rawslow_list.Enable(self.rawslow_chk.IsChecked())
+        
+        
+class TitledPage(wx.wizard.WizardPageSimple):
+
+  #----------------------------------------------------------------------
+  def __init__(self, parent, title):
+    """Constructor"""
+    wx.wizard.WizardPageSimple.__init__(self, parent)
+ 
+    sizer = wx.BoxSizer(wx.VERTICAL)
+    self.SetSizer(sizer)
+ 
+    title = wx.StaticText(self, -1, title)
+    title.SetFont(wx.Font(18, wx.SWISS, wx.NORMAL, wx.BOLD))
+    sizer.Add(title, 0, wx.ALIGN_CENTRE|wx.ALL, 5)
+    sizer.Add(wx.TextCtrl(self,), 0, wx.LEFT|wx.ALL, 5)
+    sizer.Add(wx.Button(self,label='Select'), 0, wx.ALIGN_RIGHT|wx.ALL, 5)
+    
+    sizer.Add(wx.StaticLine(self, -1), 0, wx.EXPAND|wx.ALL, 5)
+   
+   
+def setup_wizard():
+  wizard = wx.wizard.Wizard(None, -1, "Simple Wizard")
+  page1 = Page_Welcome(wizard)
+  page2 = Page_Files(wizard)
+  page3 = TitledPage(wizard, "Page 3")
+  page4 = TitledPage(wizard, "Page 4")
+ 
+  wx.wizard.WizardPageSimple.Chain(page1, page2)
+  wx.wizard.WizardPageSimple.Chain(page2, page3)
+  wx.wizard.WizardPageSimple.Chain(page3, page4)
+  wizard.FitToPage(page1)
+ 
+  wizard.RunWizard(page1)
+ 
+  wizard.Destroy()
+
+# ----------------------------------------------------------------
+#
 def graphical_interface(defaults):
-  logging.debug('GUI stub called')
-  quit()
-#  app = wx.App(False)  # Create a new app, don't redirect stdout/stderr to a window.
-#   5 frame = wx.Frame(None, wx.ID_ANY, "Hello World") # A Frame is a top-level window.
-#   6 frame.Show(True)     # Show the frame.
-#   7 app.MainLoop()
+  global guilist
+  guilist={ x : defaults[x] for x in set_gui }
+  app = wx.App(False)
+  setup_wizard()
+  app.MainLoop()
+  app.Destroy()
+  arglist=guilist
+  del(guilist)
+  return arglist
 
     
     
@@ -535,9 +721,10 @@ def user_interface():
     arglist = command_line_parser(defaults)
   else:
     # if called without any argument call GUI
-    try:
+    if (have_wx):
       arglist=graphical_interface(defaults)
-    except:
+    else:
+      logging.critical('text mode wizard not yet impemented')
       quit()
   # call main processing
   main(defaults,arglist)
