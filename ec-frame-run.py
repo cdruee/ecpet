@@ -28,7 +28,7 @@ logging.basicConfig(level=logging.DEBUG)
 cwd= os.getcwd()
 
 set_gui=[
-'RawDir','OutDir',
+'RawDir','DatDir','OutDir',
 'RawFastData','RawSlowData',
 'fastfmt.U_col',
 'fastfmt.V_col',
@@ -82,6 +82,17 @@ def uncomment(string):
     if sep in string:
       string=string.split(sep, 1)[0]
   return string  
+# ----------------------------------------------------------------
+#
+# remove quotes around a string
+#
+def isglob(string):
+  if ( '*' in string or
+       '?' in string or 
+      ( '[' in string and  ']' in string )):
+    return True
+  else:
+    return False
 # ----------------------------------------------------------------
 #
 # get subset of a dict
@@ -542,7 +553,8 @@ class Page_Welcome(wx.wizard.WizardPageSimple):
     
     self.right_sizer.Add(wx.StaticLine(self, -1), 0, wx.EXPAND|wx.ALL, 5)
 
-class Page_Files(wx.wizard.WizardPageSimple):
+#----------------------------------------------------------------------
+class Page_Dirs(wx.wizard.WizardPageSimple):
 
   #----------------------------------------------------------------------
   def __init__(self, parent):
@@ -559,15 +571,9 @@ class Page_Files(wx.wizard.WizardPageSimple):
     self.rawdir_sizer = wx.BoxSizer(wx.HORIZONTAL)
     self.rawdir_txt = wx.TextCtrl(self,wx.ID_ANY,size=(360,-1))
     self.rawdir_btn = wx.Button(self,wx.ID_ANY, 'Browse')
-    self.rawfast_sizer = wx.BoxSizer(wx.HORIZONTAL)
-    self.rawfast_list = wx.ListCtrl(self,wx.ID_ANY,size=(360,180),
-                                  style=(wx.LC_VIRTUAL|wx.ALL))
-    self.rawfast_list.InsertColumn(0,'name',wx.LIST_AUTOSIZE)
-    self.rawslow_chk = wx.CheckBox(self,wx.ID_ANY,size=(120,-1), label='Use different\nfiles for slow\n(refercence)\ndata:')
-    self.rawslow_sizer = wx.BoxSizer(wx.HORIZONTAL)
-    self.rawslow_list = wx.ListCtrl(self,wx.ID_ANY,size=(360,180),
-                                  style=(wx.LC_VIRTUAL|wx.ALL))
-    self.rawslow_list.InsertColumn(0,'name',wx.LIST_AUTOSIZE)
+    self.datir_sizer = wx.BoxSizer(wx.HORIZONTAL)
+    self.datir_txt = wx.TextCtrl(self,wx.ID_ANY,size=(360,-1))
+    self.datir_btn = wx.Button(self,wx.ID_ANY, 'Browse')
     self.outdir_sizer = wx.BoxSizer(wx.HORIZONTAL)
     self.outdir_txt = wx.TextCtrl(self,wx.ID_ANY,size=(360,-1))
     self.outdir_btn = wx.Button(self,wx.ID_ANY, 'Browse')
@@ -584,12 +590,10 @@ class Page_Files(wx.wizard.WizardPageSimple):
     self.rawdir_sizer.AddSpacer((120,-1))
     self.rawdir_sizer.Add(self.rawdir_txt, 0, wx.EXPAND|wx.ALL, 5)
     self.rawdir_sizer.Add(self.rawdir_btn, 0, wx.ALL, 5)
-    self.right_sizer.Add(self.rawfast_sizer)
-    self.rawfast_sizer.AddSpacer((120,-1))
-    self.rawfast_sizer.Add(self.rawfast_list, 0, wx.EXPAND|wx.ALL, 5)
-    self.right_sizer.Add(self.rawslow_sizer)
-    self.rawslow_sizer.Add(self.rawslow_chk)
-    self.rawslow_sizer.Add(self.rawslow_list, 0, wx.EXPAND|wx.ALL, 5)
+    self.right_sizer.Add(self.datir_sizer)
+    self.datir_sizer.AddSpacer((120,-1))
+    self.datir_sizer.Add(self.datir_txt, 0, wx.EXPAND|wx.ALL, 5)
+    self.datir_sizer.Add(self.datir_btn, 0, wx.ALL, 5)
     self.right_sizer.Add(self.outdir_sizer)
     self.outdir_sizer.AddSpacer((120,-1))
     self.outdir_sizer.Add(self.outdir_txt, 0, wx.EXPAND|wx.ALL, 5)
@@ -601,43 +605,25 @@ class Page_Files(wx.wizard.WizardPageSimple):
     
     # event bindings
     self.Bind(wx.EVT_BUTTON, self.rawdir_browse, self.rawdir_btn)   
+    self.Bind(wx.EVT_BUTTON, self.datir_browse, self.datir_btn)   
     self.Bind(wx.EVT_BUTTON, self.outdir_browse, self.outdir_btn)   
-    self.Bind(wx.EVT_CHECKBOX, self.rawslow_toggle, self.rawslow_chk)   
     
     # fill in initially
     self.Update()
-
-
-    
-  def rawfast_find(self):
-    files=find_files(guilist['RawDir'],guilist['RawFastData'])
-    self.rawfast_list.DeleteAllItems()
-    self.rawfast_list.SetItemCount(len(files))
-    for i in range(len(files)):
-      logging.debug('rawfast_list:'+sorted(files)[i])
-      self.rawfast_list.SetItemText(i,sorted(files)[i])    
-    self.rawfast_list.Refresh()
-
-  def rawslow_find(self):
-    files=find_files(guilist['RawDir'],guilist['RawSlowData'])
-    self.rawslow_list.DeleteAllItems()
-    self.rawslow_list.SetItemCount(len(files))
-    for i in range(len(files)):
-      logging.debug('rawslow_list:'+sorted(files)[i])
-      self.rawslow_list.SetItemText(i,sorted(files)[i])    
-    self.rawslow_list.Refresh()
-
-  def rawslow_toggle(self, event):
-    checked=self.rawslow_chk.IsChecked()
-    if not checked:
-      guilist['RawSlowData']=guilist['RawFastData']
-    self.Update()  
 
   def rawdir_browse(self, event):
     dlg = wx.DirDialog(self, message="Choose a directory", \
                         defaultPath=guilist['RawDir'])
     if dlg.ShowModal() == wx.ID_OK:
         guilist['RawDir'] = dlg.GetPath()
+    dlg.Destroy()  # best to do this sooner than later
+    self.Update()
+
+  def datir_browse(self, event):
+    dlg = wx.DirDialog(self, message="Choose a directory", \
+                        defaultPath=guilist['DatDir'])
+    if dlg.ShowModal() == wx.ID_OK:
+        guilist['DatDir'] = dlg.GetPath()
     dlg.Destroy()  # best to do this sooner than later
     self.Update()
 
@@ -651,13 +637,144 @@ class Page_Files(wx.wizard.WizardPageSimple):
 
   def Update(self):
         self.rawdir_txt.ChangeValue(os.path.abspath(guilist['RawDir']))
+        self.datir_txt.ChangeValue(os.path.abspath(guilist['DatDir']))
         self.outdir_txt.ChangeValue(os.path.abspath(guilist['OutDir']))
+
+
+#----------------------------------------------------------------------
+class Page_Files(wx.wizard.WizardPageSimple):
+
+  #----------------------------------------------------------------------
+  def __init__(self, parent):
+    # call generic constructor
+    wx.wizard.WizardPageSimple.__init__(self, parent)
+ 
+    # define the elements
+    self.left_sizer = wx.BoxSizer(wx.VERTICAL)
+    self.right_sizer = wx.BoxSizer(wx.VERTICAL)
+    self.logo_bmp=wx.Bitmap('EC-TRICK_3.bmp',wx.BITMAP_TYPE_BMP)
+    self.logo = wx.StaticBitmap(self, wx.ID_ANY, self.logo_bmp)
+
+    self.title = wx.StaticText(self, wx.ID_ANY, 'Step2: Select raw data files')
+    self.patfast_sizer = wx.BoxSizer(wx.HORIZONTAL)
+    self.patfast_lbl = wx.StaticText(self, wx.ID_ANY, 'Filter:')
+    self.patfast_txt = wx.TextCtrl(self,wx.ID_ANY,size=(300,-1))
+    self.patfast_btn = wx.Button(self,wx.ID_ANY, 'Apply')
+    self.rawfast_sizer = wx.BoxSizer(wx.HORIZONTAL)
+    self.rawfast_list = wx.ListCtrl(self,wx.ID_ANY,size=(360,180),
+                                  style=wx.LC_REPORT)
+    self.rawfast_list.InsertColumn(0,'Fast raw data files',wx.LIST_AUTOSIZE)
+    self.patslow_sizer = wx.BoxSizer(wx.HORIZONTAL)
+    self.patslow_lbl = wx.StaticText(self, wx.ID_ANY, 'Filter:')
+    self.patslow_txt = wx.TextCtrl(self,wx.ID_ANY,size=(300,-1))
+    self.patslow_btn = wx.Button(self,wx.ID_ANY, 'Apply')
+    self.rawslow_chk = wx.CheckBox(self,wx.ID_ANY,size=(120,-1), label='Use different\nfiles for slow\n(refercence)\ndata:')
+    self.rawslow_chk.SetValue(True)
+    self.rawslow_sizer = wx.BoxSizer(wx.HORIZONTAL)
+    self.rawslow_list = wx.ListCtrl(self,wx.ID_ANY,size=(360,180),
+                                  style=wx.LC_REPORT)
+    self.rawslow_list.InsertColumn(0,'Slow raw data files',wx.LIST_AUTOSIZE)
+
+    # assemble the page    
+    self.columns = wx.BoxSizer(wx.HORIZONTAL)
+    self.SetSizer(self.columns)
+    self.columns.Add(self.left_sizer)
+    self.columns.Add(self.right_sizer)
+    self.left_sizer.Add(self.logo)
+
+    self.right_sizer.Add(self.title, 0, wx.ALIGN_CENTRE|wx.ALL, 5)
+    self.right_sizer.Add(self.patfast_sizer)
+    self.patfast_sizer.AddSpacer((120,-1))
+    self.patfast_sizer.Add(self.patfast_lbl, 0, wx.ALL, 5)
+    self.patfast_sizer.Add(self.patfast_txt, 0, wx.EXPAND|wx.ALL, 5)
+    self.patfast_sizer.Add(self.patfast_btn, 0, wx.ALL, 5)
+    self.right_sizer.Add(self.rawfast_sizer)
+    self.rawfast_sizer.AddSpacer((120,-1))
+    self.rawfast_sizer.Add(self.rawfast_list, 0, wx.EXPAND|wx.ALL, 5)
+    self.right_sizer.Add(self.patslow_sizer)
+    self.patslow_sizer.AddSpacer((120,-1))
+    self.patslow_sizer.Add(self.patslow_lbl, 0, wx.ALL, 5)
+    self.patslow_sizer.Add(self.patslow_txt, 0, wx.EXPAND|wx.ALL, 5)
+    self.patslow_sizer.Add(self.patslow_btn, 0, wx.ALL, 5)
+    self.right_sizer.Add(self.rawslow_sizer)
+    self.rawslow_sizer.Add(self.rawslow_chk)
+    self.rawslow_sizer.Add(self.rawslow_list, 0, wx.EXPAND|wx.ALL, 5)
+    self.right_sizer.Add(wx.StaticLine(self, -1), 0, wx.EXPAND|wx.ALL, 5)
+
+    # set design
+    self.title.SetFont(wx.Font(18, wx.SWISS, wx.NORMAL, wx.BOLD))
+    
+    # event bindings
+    self.Bind(wx.EVT_BUTTON, self.patfast_browse, self.patfast_btn)   
+    self.Bind(wx.EVT_BUTTON, self.patslow_browse, self.patslow_btn)   
+    self.Bind(wx.EVT_CHECKBOX, self.rawslow_toggle, self.rawslow_chk)
+    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Update)
+    
+    # fill in initially
+    self.Update()
+    
+  def rawfast_find(self):
+    files=find_files(guilist['RawDir'],str(guilist['RawFastData']))
+    self.rawfast_list.DeleteAllItems()
+    for i in range(len(files)):
+      logging.debug('rawfast_list:'+sorted(files)[i])
+      self.rawfast_list.InsertStringItem(0,sorted(files)[i])    
+    self.rawfast_list.SetColumnWidth(0,wx.LIST_AUTOSIZE)  
+    self.rawfast_list.Refresh()
+
+  def rawslow_find(self):
+    files=find_files(guilist['RawDir'],str(guilist['RawSlowData']))
+    self.rawslow_list.DeleteAllItems()
+    for i in range(len(files)):
+      logging.debug('rawslow_list:'+sorted(files)[i])
+      self.rawslow_list.InsertStringItem(0,sorted(files)[i])    
+    self.rawslow_list.SetColumnWidth(0,wx.LIST_AUTOSIZE)  
+    self.rawslow_list.Refresh()
+
+  def rawslow_toggle(self, event):
+    checked=self.rawslow_chk.IsChecked()
+    if not checked:
+      guilist['RawSlowData']=guilist['RawFastData']
+    self.Update()  
+
+  def patfast_browse(self, event):
+    guilist['RawFastData']=self.patfast_txt.GetValue()
+    self.Update()
+
+  def patslow_browse(self, event):
+    guilist['RawSlowData']=self.patslow_txt.GetValue()
+    self.Update()
+
+  def Update(self, event=0):
+        logging.debug('RawDir'+str(guilist['RawDir']))
+        if isglob(guilist['RawFastData']):
+          self.patfast_txt.ChangeValue(guilist['RawFastData'])
+        elif guilist['RawFastData']=='': 
+          self.patfast_txt.ChangeValue('*')
+        else:
+          self.patslow_txt.ChangeValue('')
+        if isglob(guilist['RawSlowData']):
+          self.patslow_txt.ChangeValue(guilist['RawSlowData'])
+        elif guilist['RawSlowData']=='': 
+          self.patfslow_txt.ChangeValue('*')
+        else:
+          self.patfast_txt.ChangeValue('')
         self.rawfast_find()
         self.rawslow_find()
         logging.debug('rawslow_chk.IsChecked'+str(self.rawslow_chk.IsChecked()))
-        self.rawslow_list.Enable(self.rawslow_chk.IsChecked())
+        if self.rawslow_chk.IsChecked():
+          self.rawslow_list.Enable(True)
+          self.rawslow_list.SetTextColour(wx.SystemSettings_GetColour(wx.SYS_COLOUR_WINDOWTEXT))
+          self.patslow_txt.Enable(True)
+          self.patslow_btn.Enable(True)
+        else:  
+          self.rawslow_list.Enable(False)
+          self.rawslow_list.SetTextColour(wx.SystemSettings_GetColour(wx.SYS_COLOUR_GRAYTEXT))
+          self.patslow_txt.Enable(False)
+          self.patslow_btn.Enable(False)
+        self.rawslow_list.Refresh()
         
-        
+#----------------------------------------------------------------------
 class TitledPage(wx.wizard.WizardPageSimple):
 
   #----------------------------------------------------------------------
@@ -680,8 +797,8 @@ class TitledPage(wx.wizard.WizardPageSimple):
 def setup_wizard():
   wizard = wx.wizard.Wizard(None, -1, "Simple Wizard")
   page1 = Page_Welcome(wizard)
-  page2 = Page_Files(wizard)
-  page3 = TitledPage(wizard, "Page 3")
+  page2 = Page_Dirs(wizard)
+  page3 = Page_Files(wizard)
   page4 = TitledPage(wizard, "Page 4")
  
   wx.wizard.WizardPageSimple.Chain(page1, page2)
