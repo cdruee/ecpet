@@ -814,7 +814,7 @@ class Page_Files(wx.wizard.WizardPageSimple):
         if isglob(guilist['RawSlowData']):
           self.patslow_txt.ChangeValue(guilist['RawSlowData'])
         elif guilist['RawSlowData']=='': 
-          self.patfslow_txt.ChangeValue('*')
+          self.patslow_txt.ChangeValue('*')
         else:
           self.patfast_txt.ChangeValue('')
         self.rawfast_find()
@@ -841,34 +841,28 @@ class Page_Columns(wx.wizard.WizardPageSimple):
     wx.wizard.WizardPageSimple.__init__(self, parent)
 
     #definitions
+
     self.vars=['U','V','W','Tsonic','Humidity','CO2','Press','diag','agc',
                'Tref','RelHum','Pref']
-    self.var_type={'U':'fast',
-                   'V':'fast',
-                   'W':'fast',
-                   'Tsonic':'fast',
-                   'Humidity':'fast',
-                   'CO2':'fast',
-                   'Press':'fast',
-                   'diag':'fast',
-                   'agc':'fast',
-                   'Tref':'slow',
-                   'RelHum':'slow',
-                   'Pref':'slow'}
-    self.var_desc={'U':'eastward wind component',
-                   'V':'northward wind component',
-                   'W':'upward wind component',
-                   'Tsonic':'Sonic temperature',
-                   'Humidity':'Water vapor density',
-                   'CO2':'CO2 density',
-                   'Press':'Barometric pressure',
-                   'diag':'CSAT diagnostic word',
-                   'agc':'Li-7xxx diagnostic word',
-                   'Tref':'reference air temperature',
-                   'RelHum':'reference relative himidity',
-                   'Pref':'reference barometric pressure'}
-    self.var_icol={ v:int(guilist[self.var_type[v]+'fmt.'+v+'_col']) for v in self.vars}
-    self.cols=[]
+    self.var_type=['fast','fast','fast','fast','fast','fast','fast','fast','fast',
+                   'slow','slow','slow']
+    self.var_desc=['eastward wind component',
+                   'northward wind component',
+                   'upward wind component',
+                   'Sonic temperature',
+                   'Water vapor density',
+                   'CO2 density',
+                   'Barometric pressure',
+                   'CSAT diagnostic word',
+                   'Li-7xxx diagnostic word',
+                   'reference air temperature',
+                   'reference relative himidity',
+                   'reference barometric pressure']
+    self.ivars=range(len(self.vars))
+    self.var_para=[ self.var_type[i]+'fmt.'+self.vars[i]+'_col'
+                    for i in self.ivars]
+    self.fastcols=[]
+    self.slowcols=[]
 
     # define the elements
     self.left_sizer = wx.BoxSizer(wx.VERTICAL)
@@ -885,12 +879,12 @@ class Page_Columns(wx.wizard.WizardPageSimple):
     self.txt_typ=[]
     self.txt_dsc=[]
     self.box_col=[]
-    for v in self.vars:
-      self.txt_var.append(wx.StaticText(self, wx.ID_ANY, v)) 
-      self.txt_typ.append(wx.StaticText(self, wx.ID_ANY, self.var_type[v])) 
-      self.txt_dsc.append(wx.StaticText(self, wx.ID_ANY, self.var_desc[v])) 
+    for i in self.ivars:
+      self.txt_var.append(wx.StaticText(self, wx.ID_ANY, self.vars[i])) 
+      self.txt_typ.append(wx.StaticText(self, wx.ID_ANY, self.var_type[i])) 
+      self.txt_dsc.append(wx.StaticText(self, wx.ID_ANY, self.var_desc[i])) 
       self.box_col.append(wx.ComboBox(self,   wx.ID_ANY,
-                                             choices=self.cols,
+                                             choices=[],
                                              style=wx.CB_DROPDOWN|wx.CB_READONLY )) 
 
     # assemble the page    
@@ -906,7 +900,7 @@ class Page_Columns(wx.wizard.WizardPageSimple):
     self.grid.Add(self.tit_typ, 0, wx.ALIGN_LEFT|wx.ALL, 0)
     self.grid.Add(self.tit_dsc, 0, wx.ALIGN_LEFT|wx.ALL, 0)
     self.grid.Add(self.tit_col, 0, wx.ALIGN_LEFT|wx.ALL, 0)
-    for i in range(len(self.vars)):
+    for i in self.ivars:
       self.grid.Add(self.txt_var[i], 0, wx.ALIGN_LEFT|wx.ALL, 0)
       self.grid.Add(self.txt_typ[i], 0, wx.ALIGN_LEFT|wx.ALL, 0)
       self.grid.Add(self.txt_dsc[i], 0, wx.ALIGN_LEFT|wx.ALL, 0)
@@ -924,10 +918,12 @@ class Page_Columns(wx.wizard.WizardPageSimple):
     
     # event bindings
     self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.fill_box)
-#    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.store_files)
+    for i in self.ivars:
+      self.Bind(wx.EVT_COMBOBOX, self.check_double, self.box_col[i])
+    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.Next)
     
     # fill in initially
-#    self.Update()
+
 
   def get_column_info(self):
     cols={}
@@ -943,49 +939,112 @@ class Page_Columns(wx.wizard.WizardPageSimple):
     cols['unitslow']=header['column_units']
     cols['smplslow']=header['column_sampling']
     cols['num_slow']=header['column_count']
-    return cols
+    self.fastcols=[]
+    for c in range(cols['num_fast']):
+      self.fastcols.append('%02i: '%(c+1)+cols['namefast'][c])
+    self.fastcols.append('(not present)')
+    self.slowcols=[]
+    for c in range(cols['num_slow']):
+      self.slowcols.append('%02i: '%(c+1)+cols['nameslow'][c])
+    self.slowcols.append('(not present)')
     
-  def fill_box(self,event):
-    cols=self.get_column_info()
-    for i in range(len(self.vars)):
-      if self.var_type[self.vars[i]]=='fast':
-        for c in range(cols['num_fast']):
-          self.box_col[i].Append('%02i: '%c+cols['namefast'][c])
-      elif self.var_type[self.vars[i]]=='slow':
-        for c in range(cols['num_slow']):
-          self.box_col[i].Append('%02i: '%c+cols['nameslow'][c])
+  def get_settings(self):
+    for i in self.ivars:
+      param_name=self.var_para[i]
+      # must be zero based here !!
+      setting=int(guilist[param_name])-1
+      if self.var_type[i]=='fast':
+        if setting <= 0:
+          text=self.fastcols[-1]
+        else:
+          text=self.fastcols[setting]
+      elif self.var_type[i]=='slow':
+        if setting <= 0:
+          text=self.slowcols[-1]
+        else:
+          text=self.slowcols[setting]
       else:
         raise TypeError
+      self.box_col[i].SetValue(text)
 
-#  def store_files(self,event):
-#    nf=self.rawfast_list.GetSelectedItemCount()
-#    ns=self.rawfast_list.GetSelectedItemCount()
-#    if nf == 0 or ns == 0:
-#      dlg = wx.MessageDialog(self, 
-#                             message='You must select at least one file.',
-#                             caption='Error',
-#                             style=wx.OK | wx.ICON_ERROR)
-#      dlg.ShowModal()
-#      dlg.Destroy()
-#    else:
-#      logging.debug('fast files selcted: '+str(nf))
-#      files=[]
-#      for i in range( self.rawfast_list.GetItemCount() ):
-#        if  self.rawfast_list.IsSelected(i):
-#          files.append(self.rawfast_list.GetItemText(i))
-#      guilist['RawFastData']=' '.join(files)
-#      logging.debug('slow files selcted: '+str(ns))
-#      files=[]
-#      for i in range( self.rawslow_list.GetItemCount() ):
-#        if  self.rawslow_list.IsSelected(i):
-#          files.append(self.rawslow_list.GetItemText(i))
-#      guilist['RawSlowData']=' '.join(files)
-    
+  def store_settings(self):
+    for i in self.ivars:
+      param_name=self.var_para[i]
+      # must be zero based here !!
+      setting=int(guilist[param_name])-1
+      if self.var_type[i]=='fast':
+        text=self.box_col[i].GetValue()
+        if text == self.fastcols[-1]:
+          setting = -1
+        else:
+          setting=self.fastcols.index(text)+1
+      elif self.var_type[i]=='slow':
+        text=self.box_col[i].GetValue()
+        if text == self.slowcols[-1]:
+          setting = -1
+        else:
+          setting=self.slowcols.index(text)+1
+      else:
+        raise TypeError
+      guilist[param_name]=str(setting)
+      logging.debug(' '.join(['stored',param_name,str(setting)]))
 
-  def Update(self, event=0):
+  def fill_box(self,event):
+    self.get_column_info()
+    for i in self.ivars:
+      self.box_col[i].Clear()
+      if self.var_type[i]=='fast':
+        for c in self.fastcols:
+          self.box_col[i].Append(c)
+      elif self.var_type[i]=='slow':
+        for c in self.slowcols:
+          self.box_col[i].Append(c)
+      else:
+        raise TypeError
+    self.get_settings()        
+
+  def check_double(self,event=0):
+    double=False
+    for t in ['fast','slow']:
+      selected=[]
+      for i in self.ivars:
+        if self.var_type[i] == t:
+          b = self.box_col[i]
+          selected.append(b.GetValue())
+        else:
+          selected.append(None)
+      for i in self.ivars:
+        if selected[i] is None:
+          pass
+        elif selected.count(selected[i]) > 1:
+          self.box_col[i].SetBackgroundColour(wx.RED)
+          double=True
+          logging.debug('column selection not unique '+selected[i])
+        else:
+          self.box_col[i].SetBackgroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
+    return double    
+        
+      
+  def Update(self, event):
     # get data
-    column_info=self.get_column_info()
+    self.get_settings()
  
+  def Next(self, event):
+    print 'Next'
+    if self.check_double():
+      dlg=wx.MessageDialog(self,'Warning: duplicate selections',
+                                style=wx.OK|wx.CANCEL)
+      result = dlg.ShowModal()                          
+      dlg.Destroy()
+      print result
+      ok = ( result == wx.ID_OK ) 
+    else: 
+      ok = True
+    print 'ok',ok
+    if ok:
+      self.store_settings()
+    else:
+      event.Veto()
         
 #----------------------------------------------------------------------
 class TitledPage(wx.wizard.WizardPageSimple):
@@ -1058,6 +1117,7 @@ def user_interface():
     else:
       logging.critical('text mode wizard not yet impemented')
       quit()
+  logging.debug(str(arglist))
   # call main processing
   main(defaults,arglist)
 
