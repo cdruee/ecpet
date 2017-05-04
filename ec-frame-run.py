@@ -12,6 +12,9 @@
 
 
 import argparse
+import datetime as dt
+import dateutil.parser
+import pytz
 import io,sys
 import re
 import os,glob
@@ -20,6 +23,8 @@ import logging
 try:
   import wx
   import wx.wizard
+  import wx.calendar
+  from wx.lib.masked import TimeCtrl
   have_wx=True
 except:
   have_wx=False  
@@ -225,6 +230,39 @@ def toa5_get_header(filename):
     # read header line 4
     header['column_sampling']=getfields(fid.readline())
   return header
+# ----------------------------------------------------------------
+#
+# get TOA5-file time information
+#
+def toa5_get_times(filename,count=False):
+  with io.open(filename, 'rb') as fid:
+    # skip header
+    for i in range(4):
+      fid.readline()
+    first_line=fid.readline()
+    if count:
+      n=1
+      for l in fid.readlines():
+        last_line=l
+        n+=1
+    else:
+      last_line=None
+      offs = -100
+      while last_line is None:
+          fid.seek(offs, os.SEEK_END)
+          lines = fid.readlines()
+          if len(lines)>1:
+              last_line = lines[-1]
+          else:
+            offs *= 2
+    first=getfields(first_line)[0]
+    last=getfields(last_line)[0]
+    if count:
+      info=[first,last,n]
+    else:
+      info=[first,last]
+  return info
+
 # ----------------------------------------------------------------
 #
 # convert string to time interval
@@ -739,13 +777,14 @@ class Page_Files(wx.wizard.WizardPageSimple):
     self.Bind(wx.EVT_BUTTON, self.patslow_browse, self.patslow_btn)   
     self.Bind(wx.EVT_CHECKBOX, self.rawslow_toggle, self.rawslow_chk)
     self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Update)
-    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.store_files)
+    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.Leave)
     
     # fill in initially
     self.Update()
 
   
   def rawfast_find(self):
+    sandclock = wx.BusyCursor()
     files=find_files(guilist['RawDir'],guilist['RawFastData'].split(' '))
     self.rawfast_list.DeleteAllItems()
     for i in range(len(files)):
@@ -754,8 +793,10 @@ class Page_Files(wx.wizard.WizardPageSimple):
       self.rawfast_list.Select(0,True)    
     self.rawfast_list.SetColumnWidth(0,wx.LIST_AUTOSIZE)  
     self.rawfast_list.Refresh()
+    del sandclock
 
   def rawslow_find(self):
+    sandclock = wx.BusyCursor()
     files=find_files(guilist['RawDir'],guilist['RawSlowData'].split(' '))
     self.rawslow_list.DeleteAllItems()
     for i in range(len(files)):
@@ -764,30 +805,23 @@ class Page_Files(wx.wizard.WizardPageSimple):
       self.rawslow_list.Select(0,True)    
     self.rawslow_list.SetColumnWidth(0,wx.LIST_AUTOSIZE)  
     self.rawslow_list.Refresh()
+    del sandclock
 
   def store_files(self,event):
     nf=self.rawfast_list.GetSelectedItemCount()
     ns=self.rawfast_list.GetSelectedItemCount()
-    if nf == 0 or ns == 0:
-      dlg = wx.MessageDialog(self, 
-                             message='You must select at least one file.',
-                             caption='Error',
-                             style=wx.OK | wx.ICON_ERROR)
-      dlg.ShowModal()
-      dlg.Destroy()
-    else:
-      logging.debug('fast files selcted: '+str(nf))
-      files=[]
-      for i in range( self.rawfast_list.GetItemCount() ):
-        if  self.rawfast_list.IsSelected(i):
-          files.append(self.rawfast_list.GetItemText(i))
-      guilist['RawFastData']=' '.join(files)
-      logging.debug('slow files selcted: '+str(ns))
-      files=[]
-      for i in range( self.rawslow_list.GetItemCount() ):
-        if  self.rawslow_list.IsSelected(i):
-          files.append(self.rawslow_list.GetItemText(i))
-      guilist['RawSlowData']=' '.join(files)
+    logging.debug('fast files selcted: '+str(nf))
+    files=[]
+    for i in range( self.rawfast_list.GetItemCount() ):
+      if  self.rawfast_list.IsSelected(i):
+        files.append(self.rawfast_list.GetItemText(i))
+    guilist['RawFastData']=' '.join(files)
+    logging.debug('slow files selcted: '+str(ns))
+    files=[]
+    for i in range( self.rawslow_list.GetItemCount() ):
+      if  self.rawslow_list.IsSelected(i):
+        files.append(self.rawslow_list.GetItemText(i))
+    guilist['RawSlowData']=' '.join(files)
     
   def rawslow_toggle(self, event):
     checked=self.rawslow_chk.IsChecked()
@@ -831,7 +865,29 @@ class Page_Files(wx.wizard.WizardPageSimple):
           self.patslow_txt.Enable(False)
           self.patslow_btn.Enable(False)
         self.rawslow_list.Refresh()
-        
+
+  def Leave(self, event):
+    if event.GetDirection() == True:
+      # only brag around if were going foreward
+      nf=self.rawfast_list.GetSelectedItemCount()
+      ns=self.rawfast_list.GetSelectedItemCount()
+      if nf == 0 or ns == 0:
+        dlg = wx.MessageDialog(self,'No file(s) selected',
+                               style=wx.OK)
+        # why does ShowModal raise an exeption here
+        # although it works fine ???
+        try:
+          dlg.ShowModal()
+        except:
+          pass
+        dlg.Destroy()
+        event.Veto()
+        logging.debug('wizard page next blocked')
+      else:
+        self.store_files(event)
+    else:
+      pass
+    
 #----------------------------------------------------------------------
 class Page_Columns(wx.wizard.WizardPageSimple):
 
@@ -917,10 +973,10 @@ class Page_Columns(wx.wizard.WizardPageSimple):
     self.tit_col.SetFont(bf)
     
     # event bindings
-    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.fill_box)
+    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Enter)
     for i in self.ivars:
       self.Bind(wx.EVT_COMBOBOX, self.check_double, self.box_col[i])
-    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.Next)
+    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.Leave)
     
     # fill in initially
 
@@ -989,20 +1045,6 @@ class Page_Columns(wx.wizard.WizardPageSimple):
       guilist[param_name]=str(setting)
       logging.debug(' '.join(['stored',param_name,str(setting)]))
 
-  def fill_box(self,event):
-    self.get_column_info()
-    for i in self.ivars:
-      self.box_col[i].Clear()
-      if self.var_type[i]=='fast':
-        for c in self.fastcols:
-          self.box_col[i].Append(c)
-      elif self.var_type[i]=='slow':
-        for c in self.slowcols:
-          self.box_col[i].Append(c)
-      else:
-        raise TypeError
-    self.get_settings()        
-
   def check_double(self,event=0):
     double=False
     for t in ['fast','slow']:
@@ -1023,28 +1065,301 @@ class Page_Columns(wx.wizard.WizardPageSimple):
         else:
           self.box_col[i].SetBackgroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
     return double    
+
         
-      
+  def Enter(self,event):
+    self.get_column_info()
+    for i in self.ivars:
+      self.box_col[i].Clear()
+      if self.var_type[i]=='fast':
+        for c in self.fastcols:
+          self.box_col[i].Append(c)
+      elif self.var_type[i]=='slow':
+        for c in self.slowcols:
+          self.box_col[i].Append(c)
+      else:
+        raise TypeError
+    self.get_settings()        
+
   def Update(self, event):
     # get data
     self.get_settings()
  
-  def Next(self, event):
-    print 'Next'
-    if self.check_double():
-      dlg=wx.MessageDialog(self,'Warning: duplicate selections',
-                                style=wx.OK|wx.CANCEL)
-      result = dlg.ShowModal()                          
-      dlg.Destroy()
-      print result
-      ok = ( result == wx.ID_OK ) 
-    else: 
-      ok = True
-    print 'ok',ok
-    if ok:
-      self.store_settings()
+  def Leave(self, event):
+    if event.GetDirection() == True:
+      # only brag around if were going foreward
+      if self.check_double():
+        dlg=wx.MessageDialog(self,'Warning: duplicate selections',
+                                  style=wx.OK|wx.CANCEL)
+        result = dlg.ShowModal()                          
+        dlg.Destroy()
+        ok = ( result == wx.ID_OK ) 
+      else: 
+        ok = True
+      if ok:
+        self.store_settings()
+      else:
+        event.Veto()
+        logging.debug('wizard page next blocked')
     else:
-      event.Veto()
+      pass
+    
+        
+# ----------------------------------------------------------------
+# convert datetime.datetime to wx.DateTime
+#
+def dt2wx(dt):
+  fmt="%Y-%m-%d %H:%M:%S"
+  string=dt.strftime("%Y-%m-%d %H:%M:%S")
+  wxt=wx.DateTime()
+  wx.DateTime.ParseFormat(wxt,string,fmt)
+  return wxt
+#----------------------------------------------------------------------
+class Page_Time(wx.wizard.WizardPageSimple):
+
+  #----------------------------------------------------------------------
+  def __init__(self, parent):
+    # call generic constructor
+    wx.wizard.WizardPageSimple.__init__(self, parent)
+
+    #definitions
+
+    # define the elements
+    self.left_sizer = wx.BoxSizer(wx.VERTICAL)
+    self.right_sizer = wx.BoxSizer(wx.VERTICAL)
+    self.logo_bmp=wx.Bitmap('EC-TRICK_3.bmp',wx.BITMAP_TYPE_BMP)
+    self.logo = wx.StaticBitmap(self, wx.ID_ANY, self.logo_bmp)
+    self.title = wx.StaticText(self, wx.ID_ANY, 'Step4: Select time to process')
+    self.radio_auto = wx.RadioBox(self, label='Processing begin/end times',
+         choices=['automatic','set manually'], 
+         majorDimension=1,
+         style = wx.RA_SPECIFY_ROWS)
+    self.box_time = wx.StaticBox(self, wx.ID_ANY,label="Manual selection")
+    self.bsz_time = wx.StaticBoxSizer(self.box_time,wx.VERTICAL)
+    self.grd_time = wx.FlexGridSizer(rows=3, cols=2, hgap=25, vgap=10)
+    self.txtstart = wx.StaticText(self, wx.ID_ANY, 'Processing begin date')
+    self.calstart = wx.calendar.CalendarCtrl(self, wx.ID_ANY,
+         date=wx.DateTime.Now(),
+         style=wx.calendar.CAL_MONDAY_FIRST|wx.calendar.CAL_SEQUENTIAL_MONTH_SELECTION)
+    self.time_sizer_start = wx.BoxSizer(wx.HORIZONTAL)
+    self.tx2start = wx.StaticText(self, wx.ID_ANY, 'begin time: ')
+    self.spbstart = wx.SpinButton( self, wx.ID_ANY, style=wx.SP_VERTICAL )
+    self.timstart = TimeCtrl(self, wx.ID_ANY,
+         value = '00:00',
+         style = wx.TE_PROCESS_TAB,
+         format = '24HHMM',
+         fmt24hr = True,
+         displaySeconds = False,
+         spinButton = self.spbstart)
+    self.txtstop = wx.StaticText(self, wx.ID_ANY, 'Processing end date')
+    self.calstop = wx.calendar.CalendarCtrl(self, wx.ID_ANY,
+         date=wx.DateTime.Now(),
+         style=wx.calendar.CAL_MONDAY_FIRST|wx.calendar.CAL_SEQUENTIAL_MONTH_SELECTION)
+    self.time_sizer_stop = wx.BoxSizer(wx.HORIZONTAL)
+    self.tx2stop = wx.StaticText(self, wx.ID_ANY, 'end time: ')
+    self.spbstop = wx.SpinButton( self, wx.ID_ANY, style=wx.SP_VERTICAL )
+    self.timstop = TimeCtrl(self, wx.ID_ANY,
+         value = '00:00',
+         style = wx.TE_PROCESS_TAB,
+         format = '24HHMM',
+         fmt24hr = True,
+         displaySeconds = False,
+         spinButton = self.spbstop)
+    self.low_time = wx.BoxSizer(wx.VERTICAL)
+    self.btn_time_guess = wx.Button(self, wx.ID_ANY,
+                                    label='Guess from fast raw-data files')
+    self.box_freq = wx.StaticBox(self, wx.ID_ANY,label="Measurement Rate")
+    self.bsz_freq = wx.StaticBoxSizer(self.box_time,wx.HORIZONTAL)
+    self.lbl_freq = wx.StaticText(self, wx.ID_ANY,'Frequency (Hz):')
+    self.txt_freq = wx.TextCtrl(self,value=guilist['Par.FREQ'],
+                                size=(120,-1))
+    self.btn_freq_guess = wx.Button(self, wx.ID_ANY,
+                                    label='Guess from fast raw-data files')
+    
+
+
+    # assemble the page    
+    self.columns = wx.BoxSizer(wx.HORIZONTAL)
+    self.SetSizer(self.columns)
+    self.columns.Add(self.left_sizer)
+    self.columns.Add(self.right_sizer)
+    self.left_sizer.Add(self.logo)
+
+    self.right_sizer.Add(self.title, flag=wx.ALIGN_CENTRE|wx.ALL, border=5)
+    self.right_sizer.Add(self.radio_auto,flag=wx.EXPAND)
+    self.right_sizer.AddSpacer((15,15))
+    self.right_sizer.Add(self.bsz_time, flag=wx.EXPAND)
+    self.bsz_time.Add(self.grd_time, flag=wx.EXPAND)
+    self.grd_time.Add(self.txtstart)
+    self.grd_time.Add(self.txtstop)
+    self.grd_time.Add(self.calstart, border=5)
+    self.grd_time.Add(self.calstop, border=5)
+    self.grd_time.Add(self.time_sizer_start)
+    self.time_sizer_start.Add(self.tx2start)
+    self.time_sizer_start.Add(self.timstart)
+    self.time_sizer_start.Add(self.spbstart)
+    self.grd_time.Add(self.time_sizer_stop)
+    self.time_sizer_stop.Add(self.tx2stop)
+    self.time_sizer_stop.Add(self.timstop)
+    self.time_sizer_stop.Add(self.spbstop)
+    self.bsz_time.Add(self.low_time, flag=wx.EXPAND)
+    self.low_time.Add(self.btn_time_guess, flag=wx.ALIGN_CENTRE|wx.ALL)    
+
+    self.right_sizer.AddSpacer((15,15))
+    self.box_freq = wx.StaticBox(self, wx.ID_ANY,label="Measurement Rate")
+    self.bsz_freq = wx.StaticBoxSizer(self.box_time,wx.HORIZONTAL)
+    self.right_sizer.Add(self.bsz_freq, flag=wx.EXPAND)
+    self.bsz_freq.Add(self.lbl_freq, flag=wx.EXPAND|wx.ALL, border=15)
+    self.bsz_freq.Add(self.txt_freq, flag=wx.EXPAND|wx.ALL, border=15)
+    self.bsz_freq.Add(self.btn_freq_guess, flag=wx.EXPAND|wx.ALL, border=15)
+    
+
+    # set design
+    self.title.SetFont(wx.Font(18, wx.SWISS, wx.NORMAL, wx.BOLD))
+    
+    # event bindings
+    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+    self.Bind(wx.EVT_RADIOBOX,self.onRadioBox,self.radio_auto)
+    self.Bind(wx.EVT_BUTTON,self.time_guess,self.btn_time_guess)
+    self.Bind(wx.EVT_BUTTON,self.freq_guess,self.btn_freq_guess)
+    
+    # fill in initially
+    self.radio_auto.SetSelection(0)
+    self.Update()
+
+  def get_time_info(parent):
+    time_range=[dt.datetime.now(pytz.UTC),dt.datetime(1970,01,01,00,00,00,00,pytz.UTC)]
+    files=[os.path.join(guilist['RawDir'],x) for x in guilist['RawFastData'].split(' ')]
+    for f in files:
+      fs=toa5_get_times(f)
+      ft=[ dateutil.parser.parse(x[0:16]+':00 UTC') for x in fs ]
+      time_range[0]=min(time_range[0],ft[0])
+      time_range[1]=max(time_range[1],ft[1])
+    return time_range
+    
+  def Enter(self, event):
+    pass
+  
+  def onRadioBox(self,event):
+    self.Update()
+  
+  def time_guess(self, event):
+    sandclock = wx.BusyCursor
+    tr = self.get_time_info()
+    DateTimestart = dt2wx(tr[0])
+    DateTimestop = dt2wx(tr[1])
+    self.calstart.SetDate(DateTimestart)
+    self.calstop.SetDate(DateTimestop)
+    self.timstart.SetValue(DateTimestart)
+    self.timstop.SetValue(DateTimestop)
+    del sandclock
+
+  def freq_guess(self, event):
+    sandclock = wx.BusyCursor
+    files=[os.path.join(guilist['RawDir'],x) for x in guilist['RawFastData'].split(' ')]
+    fs=toa5_get_times(files[0],count=True)
+    time_first=dateutil.parser.parse(fs[0][0:16]+':00 UTC')
+    time_last=dateutil.parser.parse(fs[1][0:16]+':00 UTC')
+    f_raw=(fs[2]-1)/(time_last-time_first).total_seconds()
+    logging.debug('raw frequeny estimate %f'%f_raw)
+    f=round(f_raw)
+    self.txt_freq.SetValue('%3i'%f)
+    del sandclock
+    
+  def Update(self, event=0):
+    if self.radio_auto.GetSelection() == 0:
+      self.box_time.Disable()
+      self.calstart.Disable()
+      self.calstop.Disable()
+      self.timstart.Disable()
+      self.timstop.Disable()
+      self.spbstart.Disable()
+      self.spbstop.Disable()
+      self.btn_time_guess.Disable()
+    else:
+      self.box_time.Enable()
+      self.calstart.Enable()
+      self.calstop.Enable()
+      self.timstart.Enable()
+      self.timstop.Enable()
+      self.spbstart.Enable()
+      self.spbstop.Enable()
+      self.btn_time_guess.Enable()
+
+
+ 
+  def Leave(self, event):
+    pass
+#    if self.check_double():
+#      dlg=wx.MessageDialog(self,'Warning: duplicate selections',
+#                                style=wx.OK|wx.CANCEL)
+#      result = dlg.ShowModal()                          
+#      dlg.Destroy()
+#      print result
+#      ok = ( result == wx.ID_OK ) 
+#    else: 
+#      ok = True
+#    if ok:
+#      self.store_settings()
+#    else:
+#      event.Veto()
+        
+class Page_Location(wx.wizard.WizardPageSimple):
+
+  #----------------------------------------------------------------------
+  def __init__(self, parent):
+    # call generic constructor
+    wx.wizard.WizardPageSimple.__init__(self, parent)
+
+    #definitions
+
+    # define the elements
+    self.left_sizer = wx.BoxSizer(wx.VERTICAL)
+    self.right_sizer = wx.BoxSizer(wx.VERTICAL)
+    self.logo_bmp=wx.Bitmap('EC-TRICK_3.bmp',wx.BITMAP_TYPE_BMP)
+    self.logo = wx.StaticBitmap(self, wx.ID_ANY, self.logo_bmp)
+    self.title = wx.StaticText(self, wx.ID_ANY, 'Step5: Specify sensor locations')
+
+    # assemble the page    
+    self.columns = wx.BoxSizer(wx.HORIZONTAL)
+    self.SetSizer(self.columns)
+    self.columns.Add(self.left_sizer)
+    self.columns.Add(self.right_sizer)
+    self.left_sizer.Add(self.logo)
+
+    self.right_sizer.Add(self.title, 0, wx.ALIGN_CENTRE|wx.ALL, 5)
+
+
+    # set design
+    self.title.SetFont(wx.Font(18, wx.SWISS, wx.NORMAL, wx.BOLD))
+    
+    # event bindings
+#    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.fill_box)
+#    for i in self.ivars:
+#      self.Bind(wx.EVT_COMBOBOX, self.check_double, self.box_col[i])
+#    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.Next)
+    
+    # fill in initially
+
+  def Update(self, event):
+    pass
+ 
+  def Next(self, event):
+    pass
+#    if self.check_double():
+#      dlg=wx.MessageDialog(self,'Warning: duplicate selections',
+#                                style=wx.OK|wx.CANCEL)
+#      result = dlg.ShowModal()                          
+#      dlg.Destroy()
+#      print result
+#      ok = ( result == wx.ID_OK ) 
+#    else: 
+#      ok = True
+#    if ok:
+#      self.store_settings()
+#    else:
+#      event.Veto()
         
 #----------------------------------------------------------------------
 class TitledPage(wx.wizard.WizardPageSimple):
@@ -1072,12 +1387,16 @@ def setup_wizard():
   page2 = Page_Dirs(wizard)
   page3 = Page_Files(wizard)
   page4 = Page_Columns(wizard)
-  page5 = TitledPage(wizard, "Page 4")
+  page5 = Page_Time(wizard)
+  page6 = Page_Location(wizard)
+  page7 = TitledPage(wizard, "Page 8")
  
   wx.wizard.WizardPageSimple.Chain(page1, page2)
   wx.wizard.WizardPageSimple.Chain(page2, page3)
   wx.wizard.WizardPageSimple.Chain(page3, page4)
   wx.wizard.WizardPageSimple.Chain(page4, page5)
+  wx.wizard.WizardPageSimple.Chain(page5, page6)
+  wx.wizard.WizardPageSimple.Chain(page6, page7)
   wizard.FitToPage(page1)
  
   wizard.RunWizard(page1)
@@ -1096,7 +1415,6 @@ def graphical_interface(defaults):
   arglist=guilist
   del(guilist)
   return arglist
-
     
     
 # ----------------------------------------------------------------
