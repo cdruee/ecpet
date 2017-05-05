@@ -48,9 +48,10 @@ set_gui=[
 'slowfmt.Tref_col',
 'slowfmt.RelHum_col',
 'slowfmt.Pref_col',
+'DateBegin','DateEnd',
+'Par.FREQ',
 'InstLatLon',
 'SourceArea',
-'Par.FREQ',
 'SonCal.QQType',
 'SonCal.QQX',
 'SonCal.QQY',
@@ -633,16 +634,28 @@ class Page_Dirs(wx.wizard.WizardPageSimple):
     self.logo = wx.StaticBitmap(self, wx.ID_ANY, self.logo_bmp)
 
     self.title = wx.StaticText(self, wx.ID_ANY, 'Step1: Select directories')
+    self.rawdir_box = wx.StaticBox(self, wx.ID_ANY,label="RawDir")
+    self.rawdir_bsz = wx.StaticBoxSizer(self.rawdir_box,wx.VERTICAL)
+    self.rawdir_desc = wx.StaticText(self, wx.ID_ANY, 
+        'Select directory, where the raw data are located:')
     self.rawdir_sizer = wx.BoxSizer(wx.HORIZONTAL)
-    self.rawdir_txt = wx.TextCtrl(self,wx.ID_ANY,size=(360,-1),
+    self.rawdir_txt = wx.TextCtrl(self,wx.ID_ANY,size=(480,-1),
                                 style=wx.TE_RIGHT)
     self.rawdir_btn = wx.Button(self,wx.ID_ANY, 'Browse')
-    self.datir_sizer = wx.BoxSizer(wx.HORIZONTAL)
-    self.datir_txt = wx.TextCtrl(self,wx.ID_ANY,size=(360,-1),
+    self.datdir_box = wx.StaticBox(self, wx.ID_ANY,label="DatDir")
+    self.datdir_bsz = wx.StaticBoxSizer(self.datdir_box,wx.VERTICAL)
+    self.datdir_desc = wx.StaticText(self, wx.ID_ANY, 
+        'Select directory, where intermediate data will be stored:')
+    self.datdir_sizer = wx.BoxSizer(wx.HORIZONTAL)
+    self.datir_txt = wx.TextCtrl(self,wx.ID_ANY,size=(480,-1),
                                 style=wx.TE_RIGHT)
     self.datir_btn = wx.Button(self,wx.ID_ANY, 'Browse')
+    self.outdir_box = wx.StaticBox(self, wx.ID_ANY,label="OutDir")
+    self.outdir_bsz = wx.StaticBoxSizer(self.outdir_box,wx.VERTICAL)
+    self.outdir_desc = wx.StaticText(self, wx.ID_ANY, 
+        'Select directory, where the result files will be stored):')
     self.outdir_sizer = wx.BoxSizer(wx.HORIZONTAL)
-    self.outdir_txt = wx.TextCtrl(self,wx.ID_ANY,size=(360,-1),
+    self.outdir_txt = wx.TextCtrl(self,wx.ID_ANY,size=(480,-1),
                                 style=wx.TE_RIGHT)
     self.outdir_btn = wx.Button(self,wx.ID_ANY, 'Browse')
 
@@ -654,16 +667,24 @@ class Page_Dirs(wx.wizard.WizardPageSimple):
     self.left_sizer.Add(self.logo)
 
     self.right_sizer.Add(self.title, 0, wx.ALIGN_CENTRE|wx.ALL, 5)
-    self.right_sizer.Add(self.rawdir_sizer)
-    self.rawdir_sizer.AddSpacer((120,-1))
+    self.right_sizer.Add(self.rawdir_bsz)
+    self.rawdir_bsz.Add(self.rawdir_desc)
+    self.rawdir_bsz.Add(self.rawdir_sizer)
+#    self.rawdir_sizer.AddSpacer((120,-1))
     self.rawdir_sizer.Add(self.rawdir_txt, 0, wx.EXPAND|wx.ALL, 5)
     self.rawdir_sizer.Add(self.rawdir_btn, 0, wx.ALL, 5)
-    self.right_sizer.Add(self.datir_sizer)
-    self.datir_sizer.AddSpacer((120,-1))
-    self.datir_sizer.Add(self.datir_txt, 0, wx.EXPAND|wx.ALL, 5)
-    self.datir_sizer.Add(self.datir_btn, 0, wx.ALL, 5)
-    self.right_sizer.Add(self.outdir_sizer)
-    self.outdir_sizer.AddSpacer((120,-1))
+
+    self.right_sizer.Add(self.datdir_bsz)
+    self.datdir_bsz.Add(self.datdir_desc)
+    self.datdir_bsz.Add(self.datdir_sizer)
+#    self.datdir_sizer.AddSpacer((120,-1))
+    self.datdir_sizer.Add(self.datir_txt, 0, wx.EXPAND|wx.ALL, 5)
+    self.datdir_sizer.Add(self.datir_btn, 0, wx.ALL, 5)
+
+    self.right_sizer.Add(self.outdir_bsz)
+    self.outdir_bsz.Add(self.outdir_desc)
+    self.outdir_bsz.Add(self.outdir_sizer)
+#    self.outdir_sizer.AddSpacer((120,-1))
     self.outdir_sizer.Add(self.outdir_txt, 0, wx.EXPAND|wx.ALL, 5)
     self.outdir_sizer.Add(self.outdir_btn, 0, wx.ALL, 5)
     self.right_sizer.Add(wx.StaticLine(self, -1), 0, wx.EXPAND|wx.ALL, 5)
@@ -1169,7 +1190,7 @@ class Page_Time(wx.wizard.WizardPageSimple):
     self.btn_time_guess = wx.Button(self, wx.ID_ANY,
                                     label='Guess from fast raw-data files')
     self.box_freq = wx.StaticBox(self, wx.ID_ANY,label="Measurement Rate")
-    self.bsz_freq = wx.StaticBoxSizer(self.box_time,wx.HORIZONTAL)
+    self.bsz_freq = wx.StaticBoxSizer(self.box_freq,wx.HORIZONTAL)
     self.lbl_freq = wx.StaticText(self, wx.ID_ANY,'Frequency (Hz):')
     self.txt_freq = wx.TextCtrl(self,value=guilist['Par.FREQ'],
                                 size=(120,-1))
@@ -1206,8 +1227,6 @@ class Page_Time(wx.wizard.WizardPageSimple):
     self.low_time.Add(self.btn_time_guess, flag=wx.ALIGN_CENTRE|wx.ALL)    
 
     self.right_sizer.AddSpacer((15,15))
-    self.box_freq = wx.StaticBox(self, wx.ID_ANY,label="Measurement Rate")
-    self.bsz_freq = wx.StaticBoxSizer(self.box_time,wx.HORIZONTAL)
     self.right_sizer.Add(self.bsz_freq, flag=wx.EXPAND)
     self.bsz_freq.Add(self.lbl_freq, flag=wx.EXPAND|wx.ALL, border=15)
     self.bsz_freq.Add(self.txt_freq, flag=wx.EXPAND|wx.ALL, border=15)
@@ -1221,12 +1240,17 @@ class Page_Time(wx.wizard.WizardPageSimple):
     self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Enter)
     self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.Leave)
     self.Bind(wx.EVT_RADIOBOX,self.onRadioBox,self.radio_auto)
+    self.Bind(wx.calendar.EVT_CALENDAR_SEL_CHANGED,self.time_check,self.calstart)
+    self.Bind(wx.calendar.EVT_CALENDAR_SEL_CHANGED,self.time_check,self.calstop)
+    self.Bind(wx.lib.masked.EVT_TIMEUPDATE,self.time_check,self.timstart)
+    self.Bind(wx.lib.masked.EVT_TIMEUPDATE,self.time_check,self.timstop)
     self.Bind(wx.EVT_BUTTON,self.time_guess,self.btn_time_guess)
+    self.Bind(wx.EVT_TEXT,self.freq_check,self.txt_freq)
     self.Bind(wx.EVT_BUTTON,self.freq_guess,self.btn_freq_guess)
     
     # fill in initially
     self.radio_auto.SetSelection(0)
-    self.Update()
+    self.onRadioBox(0)
 
   def get_time_info(parent):
     time_range=[dt.datetime.now(pytz.UTC),dt.datetime(1970,01,01,00,00,00,00,pytz.UTC)]
@@ -1237,12 +1261,75 @@ class Page_Time(wx.wizard.WizardPageSimple):
       time_range[0]=min(time_range[0],ft[0])
       time_range[1]=max(time_range[1],ft[1])
     return time_range
+
+  def time_check(self,event=0):
+    ok=None
+    DateTimestart = self.calstart.GetDate()
+    DateTimestop = self.calstop.GetDate()
+    DateTimestart += self.timstart.GetValue(as_wxTimeSpan=True)
+    DateTimestop += self.timstop.GetValue(as_wxTimeSpan=True)
+    if DateTimestart >= DateTimestop :
+      logging.debug('begin datetime after end datetime')
+      ok=False
+      color=wx.RED
+    else:
+      ok=True
+      color=wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW)
+    self.calstart.SetBackgroundColour(color)
+    self.calstop.SetBackgroundColour(color)
+    self.timstart.SetBackgroundColour(color)
+    self.timstop.SetBackgroundColour(color)
+    return ok
+
+  def freq_check(self,event=0):
+    ok=None
+    try:  
+      f=float(self.txt_freq.GetValue())
+    except:  
+      self.txt_freq.SetBackgroundColour(wx.RED)
+      logging.debug('non-numeric value entered for frequency')
+      ok=False
+    else:
+      if f < 1 or f > 50 :
+        self.txt_freq.SetBackgroundColour(wx.RED)
+        logging.debug('frequency out of range 0.1..50 Hz')
+        ok=False
+      else:
+        self.txt_freq.SetBackgroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
+        ok=True
+    return ok
+  
+  def store_settings(self):
+    DateTimestart = self.calstart.GetDate()
+    DateTimestop = self.calstop.GetDate()
+    DateTimestart += self.timstart.GetValue(as_wxTimeSpan=True)
+    DateTimestop += self.timstop.GetValue(as_wxTimeSpan=True)
+    guilist['DateBegin']=DateTimestart.Format('%Y-%m-%d %H:%M:%S')
+    guilist['DateEnd']  = DateTimestop.Format('%Y-%m-%d %H:%M:%S')
+    guilist['Par.FREQ'] = self.txt_freq.GetValue()
     
   def Enter(self, event):
     pass
   
   def onRadioBox(self,event):
-    self.Update()
+    if self.radio_auto.GetSelection() == 0:
+      self.box_time.Disable()
+      self.calstart.Disable()
+      self.calstop.Disable()
+      self.timstart.Disable()
+      self.timstop.Disable()
+      self.spbstart.Disable()
+      self.spbstop.Disable()
+      self.btn_time_guess.Disable()
+    else:
+      self.box_time.Enable()
+      self.calstart.Enable()
+      self.calstop.Enable()
+      self.timstart.Enable()
+      self.timstop.Enable()
+      self.spbstart.Enable()
+      self.spbstop.Enable()
+      self.btn_time_guess.Enable()
   
   def time_guess(self, event):
     sandclock = wx.BusyCursor
@@ -1267,43 +1354,29 @@ class Page_Time(wx.wizard.WizardPageSimple):
     self.txt_freq.SetValue('%3i'%f)
     del sandclock
     
-  def Update(self, event=0):
-    if self.radio_auto.GetSelection() == 0:
-      self.box_time.Disable()
-      self.calstart.Disable()
-      self.calstop.Disable()
-      self.timstart.Disable()
-      self.timstop.Disable()
-      self.spbstart.Disable()
-      self.spbstop.Disable()
-      self.btn_time_guess.Disable()
-    else:
-      self.box_time.Enable()
-      self.calstart.Enable()
-      self.calstop.Enable()
-      self.timstart.Enable()
-      self.timstop.Enable()
-      self.spbstart.Enable()
-      self.spbstop.Enable()
-      self.btn_time_guess.Enable()
-
-
  
   def Leave(self, event):
-    pass
-#    if self.check_double():
-#      dlg=wx.MessageDialog(self,'Warning: duplicate selections',
-#                                style=wx.OK|wx.CANCEL)
-#      result = dlg.ShowModal()                          
-#      dlg.Destroy()
-#      print result
-#      ok = ( result == wx.ID_OK ) 
-#    else: 
-#      ok = True
-#    if ok:
-#      self.store_settings()
-#    else:
-#      event.Veto()
+    if not self.time_check():
+      dlg=wx.MessageDialog(self,'Error: begin is not earlier than end date & time',
+                                style=wx.CANCEL)
+      result = dlg.ShowModal()                          
+      dlg.Destroy()
+      ok = False
+    else: 
+      ok = True
+    if ok and not self.freq_check():
+      dlg=wx.MessageDialog(self,'Warning: frequency out of range 0.1..50 Hz',
+                                style=wx.OK|wx.CANCEL)
+      result = dlg.ShowModal()                          
+      dlg.Destroy()
+      ok = ( result == wx.ID_OK ) 
+    else: 
+      ok = True
+    if ok:
+      self.store_settings()
+    else:
+      event.Veto()
+    
         
 class Page_Location(wx.wizard.WizardPageSimple):
 
@@ -1320,6 +1393,9 @@ class Page_Location(wx.wizard.WizardPageSimple):
     self.logo_bmp=wx.Bitmap('EC-TRICK_3.bmp',wx.BITMAP_TYPE_BMP)
     self.logo = wx.StaticBitmap(self, wx.ID_ANY, self.logo_bmp)
     self.title = wx.StaticText(self, wx.ID_ANY, 'Step5: Specify sensor locations')
+#    self.box_loc= wx.StaticBox(self, wx.ID_ANY, label="Measurement Location")
+#    self.bsz_loc = wx.StaticBoxSizer(self.box_freq,wx.HORIZONTAL)
+
 
     # assemble the page    
     self.columns = wx.BoxSizer(wx.HORIZONTAL)
@@ -1335,31 +1411,18 @@ class Page_Location(wx.wizard.WizardPageSimple):
     self.title.SetFont(wx.Font(18, wx.SWISS, wx.NORMAL, wx.BOLD))
     
     # event bindings
-#    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.fill_box)
-#    for i in self.ivars:
-#      self.Bind(wx.EVT_COMBOBOX, self.check_double, self.box_col[i])
-#    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.Next)
-    
+    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.Leave)
     # fill in initially
+
+  def Enter(self, event):
+    pass
 
   def Update(self, event):
     pass
  
-  def Next(self, event):
+  def Leave(self, event):
     pass
-#    if self.check_double():
-#      dlg=wx.MessageDialog(self,'Warning: duplicate selections',
-#                                style=wx.OK|wx.CANCEL)
-#      result = dlg.ShowModal()                          
-#      dlg.Destroy()
-#      print result
-#      ok = ( result == wx.ID_OK ) 
-#    else: 
-#      ok = True
-#    if ok:
-#      self.store_settings()
-#    else:
-#      event.Veto()
         
 #----------------------------------------------------------------------
 class TitledPage(wx.wizard.WizardPageSimple):
