@@ -29,6 +29,19 @@ try:
 except:
   have_wx=False  
   
+try:
+  import matplotlib as mpl
+  mpl.use('WXAgg')
+  from matplotlib.backends.backend_wxagg import FigureCanvasWxAgg as FigureCanvas
+  from matplotlib.backends.backend_wx import NavigationToolbar2Wx
+  #from matplotlib.figure import Figure
+  from mpl_toolkits.basemap import Basemap
+  import matplotlib.pyplot as plt
+  import numpy as np
+  have_mpl=True
+except:
+  have_mpl=False  
+
 
 logging.basicConfig(level=logging.DEBUG)
 cwd= os.getcwd()
@@ -1300,12 +1313,16 @@ class Page_Time(wx.wizard.WizardPageSimple):
     return ok
   
   def store_settings(self):
-    DateTimestart = self.calstart.GetDate()
-    DateTimestop = self.calstop.GetDate()
-    DateTimestart += self.timstart.GetValue(as_wxTimeSpan=True)
-    DateTimestop += self.timstop.GetValue(as_wxTimeSpan=True)
-    guilist['DateBegin']=DateTimestart.Format('%Y-%m-%d %H:%M:%S')
-    guilist['DateEnd']  = DateTimestop.Format('%Y-%m-%d %H:%M:%S')
+    if self.radio_auto.GetSelection() == 1 :
+      DateTimestart = self.calstart.GetDate()
+      DateTimestop = self.calstop.GetDate()
+      DateTimestart += self.timstart.GetValue(as_wxTimeSpan=True)
+      DateTimestop += self.timstop.GetValue(as_wxTimeSpan=True)
+      guilist['DateBegin']=DateTimestart.Format('%Y-%m-%d %H:%M:%S')
+      guilist['DateEnd']  = DateTimestop.Format('%Y-%m-%d %H:%M:%S')
+    else:
+      guilist['DateBegin'] = ''
+      guilist['DateEnd']  = ''
     guilist['Par.FREQ'] = self.txt_freq.GetValue()
     
   def Enter(self, event):
@@ -1356,7 +1373,7 @@ class Page_Time(wx.wizard.WizardPageSimple):
     
  
   def Leave(self, event):
-    if not self.time_check():
+    if self.radio_auto.GetSelection() == 1 and not self.time_check():
       dlg=wx.MessageDialog(self,'Error: begin is not earlier than end date & time',
                                 style=wx.CANCEL)
       result = dlg.ShowModal()                          
@@ -1393,8 +1410,39 @@ class Page_Location(wx.wizard.WizardPageSimple):
     self.logo_bmp=wx.Bitmap('EC-TRICK_3.bmp',wx.BITMAP_TYPE_BMP)
     self.logo = wx.StaticBitmap(self, wx.ID_ANY, self.logo_bmp)
     self.title = wx.StaticText(self, wx.ID_ANY, 'Step5: Specify sensor locations')
-#    self.box_loc= wx.StaticBox(self, wx.ID_ANY, label="Measurement Location")
-#    self.bsz_loc = wx.StaticBoxSizer(self.box_freq,wx.HORIZONTAL)
+
+    self.box_loc= wx.StaticBox(self, wx.ID_ANY, label="Measurement Location")
+    self.bsz_loc = wx.StaticBoxSizer(self.box_loc,wx.HORIZONTAL)
+    self.fig_map = mpl.figure.Figure()
+    
+    ax=self.fig_map.add_subplot(111)
+    
+    self.lat=50
+    self.lon=7
+    self.delta=2
+    
+    self.map = Basemap(projection='merc',
+                       llcrnrlat=self.lat-self.delta,
+                       urcrnrlat=self.lat+self.delta,
+                       llcrnrlon=self.lon-2*self.delta,
+                       urcrnrlon=self.lon+2*self.delta,
+                       lat_ts=20,resolution='l',
+                       ax=ax)
+    # draw coastlines, country boundaries, fill continents.
+    self.map.drawcoastlines(linewidth=0.25)
+    self.map.drawcountries(linewidth=0.25)
+    self.map.fillcontinents(color='coral',lake_color='aqua')
+    # draw the edge of the map projection region (the projection limb)
+    self.map.drawmapboundary(fill_color='aqua')
+    # draw lat/lon grid lines every 30 degrees.
+    self.map.drawmeridians(np.arange(self.lon-2*self.delta,
+                                     self.lon+2*self.delta,
+                                     self.delta))
+    self.map.drawparallels(np.arange(self.lat-self.delta,
+                                     self.lat+self.delta,
+                                     0.5*self.delta))
+
+    self.can_map = FigureCanvas(self, -1, self.fig_map)
 
 
     # assemble the page    
@@ -1405,6 +1453,7 @@ class Page_Location(wx.wizard.WizardPageSimple):
     self.left_sizer.Add(self.logo)
 
     self.right_sizer.Add(self.title, 0, wx.ALIGN_CENTRE|wx.ALL, 5)
+    self.right_sizer.Add(self.can_map, 0, wx.EXPAND|wx.ALL, 5)
 
 
     # set design
