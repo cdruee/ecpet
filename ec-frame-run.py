@@ -34,9 +34,9 @@ try:
   mpl.use('WXAgg')
   from matplotlib.backends.backend_wxagg import FigureCanvasWxAgg as FigureCanvas
   from matplotlib.backends.backend_wx import NavigationToolbar2Wx
-  #from matplotlib.figure import Figure
-  from mpl_toolkits.basemap import Basemap
-  import matplotlib.pyplot as plt
+#  from matplotlib.figure import Figure
+  from mpl_toolkits.basemap import Basemap as Basemap
+#  import matplotlib.pyplot as plt
   import numpy as np
   have_mpl=True
 except:
@@ -120,6 +120,17 @@ def isglob(string):
 #
 def sub_dict(somedict, somekeys, default=None):
   return dict([ (k, somedict.get(k, default)) for k in somekeys ])
+# ----------------------------------------------------------------
+#
+# convert between degrees (float) into degree/minutes/seconds
+#
+def deg2dms(deg):
+  m,s = divmod(deg*3600,60)
+  d,m = divmod(m,60)
+  return (d,m,s)
+def dms2deg(d,m,s):
+  deg = float(d) + float(m)/60. + float(s)/3600.
+  return deg
 # ----------------------------------------------------------------
 #
 # read config file that contains no sections
@@ -1397,6 +1408,9 @@ class Page_Time(wx.wizard.WizardPageSimple):
         
 class Page_Location(wx.wizard.WizardPageSimple):
 
+  lat=None
+  lon=None
+
   #----------------------------------------------------------------------
   def __init__(self, parent):
     # call generic constructor
@@ -1413,36 +1427,53 @@ class Page_Location(wx.wizard.WizardPageSimple):
 
     self.box_loc= wx.StaticBox(self, wx.ID_ANY, label="Measurement Location")
     self.bsz_loc = wx.StaticBoxSizer(self.box_loc,wx.HORIZONTAL)
-    self.fig_map = mpl.figure.Figure()
-    
-    ax=self.fig_map.add_subplot(111)
-    
-    self.lat=50
-    self.lon=7
-    self.delta=2
-    
-    self.map = Basemap(projection='merc',
-                       llcrnrlat=self.lat-self.delta,
-                       urcrnrlat=self.lat+self.delta,
-                       llcrnrlon=self.lon-2*self.delta,
-                       urcrnrlon=self.lon+2*self.delta,
-                       lat_ts=20,resolution='l',
-                       ax=ax)
-    # draw coastlines, country boundaries, fill continents.
-    self.map.drawcoastlines(linewidth=0.25)
-    self.map.drawcountries(linewidth=0.25)
-    self.map.fillcontinents(color='coral',lake_color='aqua')
-    # draw the edge of the map projection region (the projection limb)
-    self.map.drawmapboundary(fill_color='aqua')
-    # draw lat/lon grid lines every 30 degrees.
-    self.map.drawmeridians(np.arange(self.lon-2*self.delta,
-                                     self.lon+2*self.delta,
-                                     self.delta))
-    self.map.drawparallels(np.arange(self.lat-self.delta,
-                                     self.lat+self.delta,
-                                     0.5*self.delta))
 
+    self.fig_map = mpl.figure.Figure(figsize=(4.8,3.6),dpi=75)
+    self.axs_map=self.fig_map.add_subplot(111)
+    self.fig_map.subplots_adjust(left=0.0, right=1.0, top=1.0, bottom=0.0)
+#    self.fig_map.tight_layout()
     self.can_map = FigureCanvas(self, -1, self.fig_map)
+#    self.can_map.SetSize=((200,150))
+
+    self.sizer_nav = wx.BoxSizer(wx.VERTICAL)
+    self.sizer_nav_zoom = wx.BoxSizer(wx.HORIZONTAL)
+    self.label_nav_zoom = wx.StaticText(self, wx.ID_ANY, 'Zoom')
+    self.spin_nav_zoom = wx.SpinButton( self, wx.ID_ANY,
+                                       style=wx.SP_HORIZONTAL|wx.SP_ARROW_KEYS)
+    self.delta_step=[90,20,10,5,2,1,0.5,0.2,0.1,0.05,0.02,0.01]
+    self.detail_step=['c','c','c','l','l','l','i','i','i','h','h','h']
+    self.spin_nav_zoom.SetMin(0)
+    self.spin_nav_zoom.SetMax(len(self.delta_step)-1)
+    self.spin_nav_zoom.SetValue(4)
+    self.label_nav_move = wx.StaticText(self, wx.ID_ANY, 'Center')
+    self.btn_nav_move_u = wx.Button(self, wx.ID_ANY, label=' Up  ')
+    self.sizer_nav_move = wx.BoxSizer(wx.HORIZONTAL)
+    self.btn_nav_move_l = wx.Button(self, wx.ID_ANY, label='Left ',
+                                    style=wx.BU_EXACTFIT)
+    self.btn_nav_move_r = wx.Button(self, wx.ID_ANY, label='Right',
+                                    style=wx.BU_EXACTFIT)
+    self.btn_nav_move_d = wx.Button(self, wx.ID_ANY, label='Down ')
+    
+    self.sizer_latlon = wx.FlexGridSizer(3,5,0,0)
+    self.label_latlon = wx.StaticText(self, wx.ID_ANY, 'Postion')
+    self.label_latlon_float = wx.StaticText(self, wx.ID_ANY, 'in degrees /w decimals')
+    self.label_lat_float = wx.StaticText(self, wx.ID_ANY, 'Lat:')
+    self.label_lon_float = wx.StaticText(self, wx.ID_ANY, 'Lon:')
+    self.txt_lat_float=wx.TextCtrl(self, value='-000.0000',
+                                 style=wx.TE_PROCESS_ENTER,
+                                 size=(100,-1))
+    self.txt_lon_float=wx.TextCtrl(self, value='-000.0000',
+                                 style=wx.TE_PROCESS_ENTER,
+                                 size=(100,-1))
+    self.label_latlon_dms = wx.StaticText(self, wx.ID_ANY, 'in degrees, minutes, and seconds')
+    self.label_lat_dms = wx.StaticText(self, wx.ID_ANY, 'Lat:')
+    self.label_lon_dms = wx.StaticText(self, wx.ID_ANY, 'Lon:')
+    self.txt_lat_dms=wx.TextCtrl(self, value='-000°00\'00\'\'',
+                                 style=wx.TE_PROCESS_ENTER,
+                                 size=(120,-1))
+    self.txt_lon_dms=wx.TextCtrl(self, value='-000°00\'00\'\'',
+                                 style=wx.TE_PROCESS_ENTER,
+                                 size=(120,-1))
 
 
     # assemble the page    
@@ -1453,8 +1484,40 @@ class Page_Location(wx.wizard.WizardPageSimple):
     self.left_sizer.Add(self.logo)
 
     self.right_sizer.Add(self.title, 0, wx.ALIGN_CENTRE|wx.ALL, 5)
-    self.right_sizer.Add(self.can_map, 0, wx.EXPAND|wx.ALL, 5)
+    self.right_sizer.Add(self.bsz_loc,0 , wx.EXPAND|wx.ALL, 5)
 
+    self.bsz_loc.Add(self.can_map, 0, wx.EXPAND|wx.ALL, 5)
+    self.bsz_loc.Add(self.sizer_nav,0 , wx.EXPAND|wx.ALL, 5)
+    self.sizer_nav.Add(self.sizer_nav_zoom)
+    self.sizer_nav_zoom.Add(self.label_nav_zoom,0,wx.EXPAND|wx.ALL,5)
+    self.sizer_nav_zoom.Add(self.spin_nav_zoom,0,wx.EXPAND|wx.ALL,5)
+
+    self.sizer_nav.AddSpacer((-1,25))
+    self.sizer_nav.AddSpacer(self.label_nav_move,0,wx.EXPAND|wx.ALL,5)
+    self.sizer_nav.AddSpacer((-1,10))
+    self.sizer_nav.Add(self.btn_nav_move_u,0,wx.CENTER|wx.ALL,5)
+    self.sizer_nav.Add(self.sizer_nav_move,0,wx.EXPAND|wx.ALL,5)
+    self.sizer_nav_move.Add(self.btn_nav_move_l,0,wx.CENTER|wx.ALL,5)
+    self.sizer_nav_move.Add(self.btn_nav_move_r,0,wx.CENTER|wx.ALL,5)
+    self.sizer_nav.Add(self.btn_nav_move_d,0,wx.CENTER|wx.ALL,5)
+
+    self.right_sizer.Add(self.sizer_latlon,0 , wx.EXPAND|wx.ALL, 5)
+    self.sizer_latlon.Add(self.label_latlon)
+    self.sizer_latlon.Add((0,0))
+    self.sizer_latlon.Add(self.label_latlon_float)
+    self.sizer_latlon.Add((0,0))
+    self.sizer_latlon.Add(self.label_latlon_dms)
+    self.sizer_latlon.Add((0,0))
+    self.sizer_latlon.Add(self.label_lat_float,0,wx.RIGHT|wx.ALL)
+    self.sizer_latlon.Add(self.txt_lat_float)
+    self.sizer_latlon.Add(self.label_lat_dms,0,wx.RIGHT|wx.ALL)
+    self.sizer_latlon.Add(self.txt_lat_dms)
+    self.sizer_latlon.Add((0,0))
+    self.sizer_latlon.Add(self.label_lon_float,0,wx.RIGHT|wx.ALL)
+    self.sizer_latlon.Add(self.txt_lon_float)
+    self.sizer_latlon.Add(self.label_lon_dms,0,wx.RIGHT|wx.ALL)
+    self.sizer_latlon.Add(self.txt_lon_dms)
+    
 
     # set design
     self.title.SetFont(wx.Font(18, wx.SWISS, wx.NORMAL, wx.BOLD))
@@ -1462,16 +1525,134 @@ class Page_Location(wx.wizard.WizardPageSimple):
     # event bindings
     self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Enter)
     self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.Leave)
-    # fill in initially
+    self.Bind(wx.EVT_SPIN, self.OnZoom, self.spin_nav_zoom)
+    self.Bind(wx.EVT_BUTTON, self.OnMoveU, self.btn_nav_move_u)
+    self.Bind(wx.EVT_BUTTON, self.OnMoveL, self.btn_nav_move_l)
+    self.Bind(wx.EVT_BUTTON, self.OnMoveR, self.btn_nav_move_r)
+    self.Bind(wx.EVT_BUTTON, self.OnMoveD, self.btn_nav_move_d)
+    self.Bind(wx.EVT_TEXT_ENTER, self.OnTextdeg, self.txt_lat_float)
+    self.Bind(wx.EVT_TEXT_ENTER, self.OnTextdeg, self.txt_lon_float)
+    self.Bind(wx.EVT_TEXT_ENTER, self.OnTextdms, self.txt_lat_dms)
+    self.Bind(wx.EVT_TEXT_ENTER, self.OnTextdms, self.txt_lon_dms)
 
+    # fill in initially
+    try:
+      lat,lon=guilist['InstLatLon'].split(',')
+    except:
+      lat,lon=('0','0')
+    self.lat=float(lat)
+    self.lon=float(lon)
+    self.Update()
+
+  def draw_map(self):
+    sandclock = wx.BusyCursor()
+    zoom = self.spin_nav_zoom.GetValue()
+    delta = self.delta_step[zoom]
+    detail= self.detail_step[zoom]
+    self.axs_map.clear()
+    self.map = Basemap(projection='merc',
+                       llcrnrlat=self.lat-delta,
+                       urcrnrlat=self.lat+delta,
+                       llcrnrlon=self.lon-2*delta,
+                       urcrnrlon=self.lon+2*delta,
+                       lat_ts=20,resolution=detail,
+                       ax=self.axs_map)
+    # draw coastlines, country boundaries, fill continents.
+    self.map.drawcoastlines(linewidth=0.25)
+    self.map.drawcountries(linewidth=0.25)
+    self.map.fillcontinents(color='coral',lake_color='aqua')
+    # draw the edge of the map projection region (the projection limb)
+    self.map.drawmapboundary(fill_color='aqua')
+    self.map.drawrivers(linewidth=0.25,color='blue')
+    # draw lat/lon grid lines every 30 degrees.
+    self.map.drawmeridians(np.arange(self.lon-2*delta,
+                                     self.lon+2*delta,
+                                     delta))
+    self.map.drawparallels(np.arange(self.lat-delta,
+                                     self.lat+delta,
+                                     0.5*delta))
+    self.can_map.draw()
+    del sandclock
+
+  def OnZoom(self,event):
+    logging.debug('set zoom level %i'%self.spin_nav_zoom.GetValue())
+    self.draw_map()
+#    event.Veto()
+    
+  def OnMoveU(self,event):
+    logging.debug('move center up')
+    self.Update(move=(0,0.5))
+  def OnMoveL(self,event):
+    logging.debug('move center left')
+    self.Update(move=(-1,0))
+  def OnMoveR(self,event):
+    logging.debug('move center right')
+    self.Update(move=( 1,0))
+  def OnMoveD(self,event):
+    logging.debug('move center down')
+    self.Update(move=(0,-0.5))
+    
+  def OnTextdeg(self,event):
+    err=False
+    try:
+      self.lat=float(self.txt_lat_float.GetValue())
+    except:
+      self.txt_lat_float.SetBackgroundColour(wx.RED)
+      err=True
+    try:
+      self.lon=float(self.txt_lon_float.GetValue())
+    except:
+      self.txt_lon_float.SetBackgroundColour(wx.RED)
+      err=True
+    if err:
+      event.Skip()
+    else:
+      pass
+      self.Update()
+
+  def OnTextdms(self,event):
+    err=False
+    try:
+      d,m,s=[ x for x in re.split('[°\']',self.txt_lat_dms.GetValue()) if x ]
+      self.lat=dms2deg(d,m,s)
+    except:
+      self.txt_lat_dms.SetBackgroundColour(wx.RED)
+      err=True
+    try:
+      d,m,s=[ x for x in re.split('[°\']',self.txt_lon_dms.GetValue()) if x ]
+      self.lon=dms2deg(d,m,s)
+    except:
+      self.txt_lon_dms.SetBackgroundColour(wx.RED)
+      err=True
+    if err:
+      event.Skip()
+    else:
+      pass
+      self.Update()
+      
   def Enter(self, event):
     pass
 
-  def Update(self, event):
-    pass
+  def Update(self,event=0,move=(0,0)):
+    zoom = self.spin_nav_zoom.GetValue()
+    color=wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW)
+    self.lat += move[1]*self.delta_step[zoom]
+    self.lon += move[0]*self.delta_step[zoom]
+    self.txt_lat_float.ChangeValue('%10.5f'%self.lat)
+    self.txt_lon_float.ChangeValue('%10.5f'%self.lon)
+    self.txt_lat_float.SetBackgroundColour(color)
+    self.txt_lon_float.SetBackgroundColour(color)
+    self.txt_lat_dms.ChangeValue(u'%4i°%02i\'%5.2f\'\''%deg2dms(self.lat))
+    self.txt_lon_dms.ChangeValue(u'%4i°%02i\'%5.2f\'\''%deg2dms(self.lon))
+    self.txt_lat_dms.SetBackgroundColour(color)
+    self.txt_lon_dms.SetBackgroundColour(color)
+    self.draw_map()
  
   def Leave(self, event):
-    pass
+    latlon=','.join((self.txt_lat_float.GetValue(),
+                                   self.txt_lon_float.GetValue()))
+    logging.debug('stored InstLatLon %s'%latlon)                               
+    guilist['InstLatLon']=latlon
         
 #----------------------------------------------------------------------
 class TitledPage(wx.wizard.WizardPageSimple):
