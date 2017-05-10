@@ -1,3 +1,9 @@
+ec-frame (0.3.9-1) unstable; urgency=low
+
+  * reorganized code to allow Windows Version to compile
+
+ -- Clemens Drüe <druee@uni-trier.de>  Wed, 10 May 2017 20:46:00 +0100
+
 ec-frame (0.3.8-1) unstable; urgency=low
 
   * fixed mixed-up times in interval file
