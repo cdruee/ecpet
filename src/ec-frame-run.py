@@ -43,6 +43,8 @@ except:
 
 logging.basicConfig(level=logging.DEBUG)
 cwd= os.getcwd()
+prefix=os.path.dirname(os.path.dirname(os.path.realpath(sys.argv[0])))
+
 #
 # List of variables that are set by the GUI
 #
@@ -84,23 +86,26 @@ set_gui=[
 ]
 
 
-ApCodes=['CSATSonic','TCouple','CampKrypton','Pt100','Psychro',
+ApCodes=['Select',
+         'CSATSonic','TCouple','CampKrypton','Pt100','Psychro',
          'Son3Dcal', 'MierijLyma', 'LiCor7500', 'KaijoTR90',
          'KaijoTR61', 'GillSolent', 'GenericSonic']
-ApType={'CSATSonic':'Sonic'
+ApType={'Select':'Select'
+       ,'CSATSonic':'Sonic'
        ,'TCouple':'Thermo'
-       ,'CampKrypton':'Hygro Co2'
+       ,'CampKrypton':'Hygro'
        ,'Pt100':'Thermo'
        ,'Psychro':'Hygro'
        ,'Son3Dcal':'Sonic'
-       ,'MierijLyma':'Hygro Co2'
-       ,'LiCor7500':'Hygro Co2'
+       ,'MierijLyma':'Hygro'
+       ,'LiCor7500':'Hygro'
        ,'KaijoTR90':'Sonic'
        ,'KaijoTR61':'Sonic'
        ,'GillSolent':'Sonic'
        ,'GenericSonic':'Sonic'
        }
-ApCompany={'CSATSonic':'Campbell Scientific'
+ApCompany={'Select':'Select',
+       'CSATSonic':'Campbell Scientific'
        ,'TCouple':''
        ,'CampKrypton':'Campbell Scientific Inc'
        ,'Pt100':''
@@ -113,7 +118,8 @@ ApCompany={'CSATSonic':'Campbell Scientific'
        ,'GillSolent':'Gill Instruments'
        ,'GenericSonic':''
        }
-ApMake={'CSATSonic':'CSAT3'
+ApMake={'Select':'Select'
+       ,'CSATSonic':'CSAT3'
        ,'TCouple':''
        ,'CampKrypton':'KH20'
        ,'Pt100':'Pt100'
@@ -126,7 +132,8 @@ ApMake={'CSATSonic':'CSAT3'
        ,'GillSolent':'Gill Instruments'
        ,'GenericSonic':''
        }
-ApPath={'CSATSonic':0.10
+ApPath={'Select':0
+       ,'CSATSonic':0.10
        ,'TCouple':None
        ,'CampKrypton':0
        ,'Pt100':None
@@ -234,13 +241,14 @@ def write_conf_file(f,cd):
 #
 #
 def defaultfile():
-  prefix=os.path.dirname(os.path.dirname(os.path.realpath(sys.argv[0])))
+  
   home= os.path.expanduser("~")
   name='ec-frame'
-  dp=[os.path.join(prefix,'etc',name+'.conf'),
+  dp=[os.path.join(cwd,'default.conf'),
+      os.path.join(prefix,'etc',name+'.conf'),
       os.path.join(home,'.'+name),
       os.path.join(cwd,name+'.conf'),
-      os.path.join(cwd,'src','default.conf')]
+      ]
   df=None
   for p in dp:
     logging.debug('probing defaults file %s'%p)
@@ -684,7 +692,7 @@ class Page_Welcome(wx.wizard.WizardPageSimple):
     # define the elements
     self.left_sizer = wx.BoxSizer(wx.VERTICAL)
     self.right_sizer = wx.BoxSizer(wx.VERTICAL)
-    self.logo_bmp=wx.Bitmap('EC-TRICK_3.bmp',wx.BITMAP_TYPE_BMP)
+    self.logo_bmp=wx.Bitmap(gui_image,wx.BITMAP_TYPE_BMP)
     self.logo = wx.StaticBitmap(self, wx.ID_ANY, self.logo_bmp)
     self.title = wx.StaticText(self, wx.ID_ANY, 'Weclome')
     self.title.SetFont(wx.Font(18, wx.SWISS, wx.NORMAL, wx.BOLD))
@@ -714,7 +722,7 @@ class Page_Dirs(wx.wizard.WizardPageSimple):
     # define the elements
     self.left_sizer = wx.BoxSizer(wx.VERTICAL)
     self.right_sizer = wx.BoxSizer(wx.VERTICAL)
-    self.logo_bmp=wx.Bitmap('EC-TRICK_3.bmp',wx.BITMAP_TYPE_BMP)
+    self.logo_bmp=wx.Bitmap(gui_image,wx.BITMAP_TYPE_BMP)
     self.logo = wx.StaticBitmap(self, wx.ID_ANY, self.logo_bmp)
 
     self.title = wx.StaticText(self, wx.ID_ANY, 'Step1: Select directories')
@@ -825,7 +833,7 @@ class Page_Files(wx.wizard.WizardPageSimple):
     # define the elements
     self.left_sizer = wx.BoxSizer(wx.VERTICAL)
     self.right_sizer = wx.BoxSizer(wx.VERTICAL)
-    self.logo_bmp=wx.Bitmap('EC-TRICK_3.bmp',wx.BITMAP_TYPE_BMP)
+    self.logo_bmp=wx.Bitmap(gui_image,wx.BITMAP_TYPE_BMP)
     self.logo = wx.StaticBitmap(self, wx.ID_ANY, self.logo_bmp)
 
     self.title = wx.StaticText(self, wx.ID_ANY, 'Step2: Select raw data files')
@@ -1028,7 +1036,7 @@ class Page_Columns(wx.wizard.WizardPageSimple):
     # define the elements
     self.left_sizer = wx.BoxSizer(wx.VERTICAL)
     self.right_sizer = wx.BoxSizer(wx.VERTICAL)
-    self.logo_bmp=wx.Bitmap('EC-TRICK_3.bmp',wx.BITMAP_TYPE_BMP)
+    self.logo_bmp=wx.Bitmap(gui_image,wx.BITMAP_TYPE_BMP)
     self.logo = wx.StaticBitmap(self, wx.ID_ANY, self.logo_bmp)
     self.title = wx.StaticText(self, wx.ID_ANY, 'Step3: Select data columns')
     self.grid = wx.FlexGridSizer(rows=len(self.vars)+1, cols=4, hgap=5, vgap=5)
@@ -1232,7 +1240,7 @@ class Page_Time(wx.wizard.WizardPageSimple):
     # define the elements
     self.left_sizer = wx.BoxSizer(wx.VERTICAL)
     self.right_sizer = wx.BoxSizer(wx.VERTICAL)
-    self.logo_bmp=wx.Bitmap('EC-TRICK_3.bmp',wx.BITMAP_TYPE_BMP)
+    self.logo_bmp=wx.Bitmap(gui_image,wx.BITMAP_TYPE_BMP)
     self.logo = wx.StaticBitmap(self, wx.ID_ANY, self.logo_bmp)
     self.title = wx.StaticText(self, wx.ID_ANY, 'Step4: Select time to process')
     self.radio_auto = wx.RadioBox(self, label='Processing begin/end times',
@@ -1481,7 +1489,7 @@ class Page_Location(wx.wizard.WizardPageSimple):
     # define the elements
     self.left_sizer = wx.BoxSizer(wx.VERTICAL)
     self.right_sizer = wx.BoxSizer(wx.VERTICAL)
-    self.logo_bmp=wx.Bitmap('EC-TRICK_3.bmp',wx.BITMAP_TYPE_BMP)
+    self.logo_bmp=wx.Bitmap(gui_image,wx.BITMAP_TYPE_BMP)
     self.logo = wx.StaticBitmap(self, wx.ID_ANY, self.logo_bmp)
     self.title = wx.StaticText(self, wx.ID_ANY, 'Step5: Specify sensor locations')
 
@@ -1719,6 +1727,259 @@ class Page_Location(wx.wizard.WizardPageSimple):
     guilist['InstLatLon']=latlon
         
 #----------------------------------------------------------------------
+class Page_Apparatus(wx.wizard.WizardPageSimple):
+
+  #----------------------------------------------------------------------
+  def __init__(self, parent):
+    # call generic constructor
+    wx.wizard.WizardPageSimple.__init__(self, parent)
+
+    #definitions
+    ApImage={'Select':'missing.png'
+           ,'CSATSonic':'CSATSonic.png'
+           ,'TCouple':'missing.png'
+           ,'CampKrypton':'missing.png'
+           ,'Pt100':'missing.png'
+           ,'Psychro':'missing.png'
+           ,'Son3Dcal':'missing.png'
+           ,'MierijLyma':'missing.png'
+           ,'LiCor7500':'LiCor7500.png'
+           ,'KaijoTR90':'missing.png'
+           ,'KaijoTR61':'missing.png'
+           ,'GillSolent':'GillSolent.png'
+           ,'GenericSonic':'missing.png'
+           }
+    self.aparatus_bmp={x:wx.Bitmap(os.path.join(prefix,'images',ApImage[x]),wx.BITMAP_TYPE_PNG) for x in ApCodes }
+
+    # define the elements
+    self.left_sizer = wx.BoxSizer(wx.VERTICAL)
+    self.right_sizer = wx.BoxSizer(wx.VERTICAL)
+    self.select_sizer = wx.BoxSizer(wx.HORIZONTAL)
+    self.logo_bmp=wx.Bitmap(gui_image,wx.BITMAP_TYPE_BMP)
+    self.logo = wx.StaticBitmap(self, wx.ID_ANY, self.logo_bmp)
+    self.title = wx.StaticText(self, wx.ID_ANY, 'Step5: Select devices')
+    
+    self.box_sonic = wx.StaticBox(self, wx.ID_ANY,label="Anemometer")
+    self.bsz_sonic = wx.StaticBoxSizer(self.box_sonic,wx.VERTICAL)
+    lst_sonic=[ x for x in ApCodes if ApType[x] == 'Sonic' ]
+    self.cho_sonic = wx.Choice(self, wx.ID_ANY,choices=lst_sonic)
+    self.bmp_sonic = wx.StaticBitmap(self, wx.ID_ANY, self.aparatus_bmp['Select'],)
+    self.txt_sonic_manu = wx.StaticText(self, wx.ID_ANY, 'Manufacturer:')
+    self.txt_sonic_make = wx.StaticText(self, wx.ID_ANY, 'Model:')
+    self.txt_sonic_path = wx.StaticText(self, wx.ID_ANY, 'Averaging path')
+    self.txc_sonic_manu = wx.TextCtrl(self, wx.ID_ANY, '')
+    self.txc_sonic_make = wx.TextCtrl(self, wx.ID_ANY, '')
+    self.txc_sonic_path = wx.TextCtrl(self, wx.ID_ANY, '')
+
+    self.box_thermo = wx.StaticBox(self, wx.ID_ANY,label="Thermometer")
+    self.bsz_thermo = wx.StaticBoxSizer(self.box_thermo,wx.VERTICAL)
+    lst_thermo=[ x for x in ApCodes if ApType[x] == 'Thermo' ]
+    self.cho_thermo = wx.Choice(self, wx.ID_ANY, choices=lst_thermo)
+    self.bmp_thermo = wx.StaticBitmap(self, wx.ID_ANY, self.aparatus_bmp['Select'])
+    self.txt_thermo_manu = wx.StaticText(self, wx.ID_ANY, 'Manufacturer:')
+    self.txt_thermo_make = wx.StaticText(self, wx.ID_ANY, 'Model:')
+    self.txt_thermo_path = wx.StaticText(self, wx.ID_ANY, '')
+    self.txc_thermo_manu = wx.TextCtrl(self, wx.ID_ANY, '')
+    self.txc_thermo_make = wx.TextCtrl(self, wx.ID_ANY, '')
+    self.txc_thermo_path = wx.TextCtrl(self, wx.ID_ANY, '')
+
+    self.box_hygro = wx.StaticBox(self, wx.ID_ANY,label="Gas analyzer")
+    self.bsz_hygro = wx.StaticBoxSizer(self.box_hygro,wx.VERTICAL)
+    lst_hygro=[ x for x in ApCodes if ApType[x] == 'Hygro' ]
+    self.cho_hygro = wx.Choice(self, wx.ID_ANY, choices=lst_hygro)
+    self.bmp_hygro = wx.StaticBitmap(self, wx.ID_ANY, self.aparatus_bmp['Select'])
+    self.txt_hygro_manu = wx.StaticText(self, wx.ID_ANY, 'Manufacturer:')
+    self.txt_hygro_make = wx.StaticText(self, wx.ID_ANY, 'Model:')
+    self.txt_hygro_path = wx.StaticText(self, wx.ID_ANY, 'Averaging path')
+    self.txc_hygro_manu = wx.TextCtrl(self, wx.ID_ANY, '')
+    self.txc_hygro_make = wx.TextCtrl(self, wx.ID_ANY, '')
+    self.txc_hygro_path = wx.TextCtrl(self, wx.ID_ANY, '')
+    
+
+
+    # assemble the page    
+    self.columns = wx.BoxSizer(wx.HORIZONTAL)
+    self.SetSizer(self.columns)
+    self.columns.Add(self.left_sizer)
+    self.columns.Add(self.right_sizer)
+    self.left_sizer.Add(self.logo)
+
+    self.right_sizer.Add(self.title, flag=wx.ALIGN_CENTRE|wx.ALL, border=5)
+    self.right_sizer.Add(self.select_sizer)
+    self.select_sizer.Add(self.bsz_sonic, flag=wx.EXPAND)
+    self.bsz_sonic.Add(self.cho_sonic)
+    self.bsz_sonic.Add(self.bmp_sonic)
+    self.bsz_sonic.Add(self.txt_sonic_manu)
+    self.bsz_sonic.Add(self.txc_sonic_manu)
+    self.bsz_sonic.Add(self.txt_sonic_make)
+    self.bsz_sonic.Add(self.txc_sonic_make)
+    self.bsz_sonic.Add(self.txt_sonic_path)
+    self.bsz_sonic.Add(self.txc_sonic_path)
+    
+    self.select_sizer.Add(self.bsz_thermo, flag=wx.EXPAND)
+    self.bsz_thermo.Add(self.cho_thermo)
+    self.bsz_thermo.Add(self.bmp_thermo)
+    self.bsz_thermo.Add(self.txt_thermo_manu)
+    self.bsz_thermo.Add(self.txc_thermo_manu)
+    self.bsz_thermo.Add(self.txt_thermo_make)
+    self.bsz_thermo.Add(self.txc_thermo_make)
+    self.bsz_thermo.Add(self.txt_thermo_path)
+    self.bsz_thermo.Add(self.txc_thermo_path)
+
+    self.select_sizer.Add(self.bsz_hygro, flag=wx.EXPAND)
+    self.bsz_hygro.Add(self.cho_hygro)
+    self.bsz_hygro.Add(self.bmp_hygro)
+    self.bsz_hygro.Add(self.txt_hygro_manu)
+    self.bsz_hygro.Add(self.txc_hygro_manu)
+    self.bsz_hygro.Add(self.txt_hygro_make)
+    self.bsz_hygro.Add(self.txc_hygro_make)
+    self.bsz_hygro.Add(self.txt_hygro_path)
+    self.bsz_hygro.Add(self.txc_hygro_path)
+
+    # set design
+    self.title.SetFont(wx.Font(18, wx.SWISS, wx.NORMAL, wx.BOLD))
+    
+    # event bindings
+    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+    self.Bind(wx.EVT_CHOICE, self.OnSelection, self.cho_sonic)
+    self.Bind(wx.EVT_CHOICE, self.OnSelection, self.cho_thermo)
+    self.Bind(wx.EVT_CHOICE, self.OnSelection, self.cho_hygro)
+    
+    # fill in initially
+
+  def get_settings(self):
+    try:
+      i=int(guilist['SonCal.QQType'])
+    except:
+      i=0
+    self.code_sonic=ApCodes[i]
+    logging.debug('SonCal.QQType = %i -> code_sonic = %s'%(i,self.code_sonic))
+    try:
+      i=int(guilist['CoupCal.QQType'])
+    except:
+      i=0
+    self.code_thermo=ApCodes[i]
+    logging.debug('CoupCal.QQType = %i -> code_thermo = %s'%(i,self.code_thermo))
+    try:
+      i=int(guilist['HygCal.QQType'])
+    except:
+      i=0
+    self.code_hygro=ApCodes[i]
+    logging.debug('HygCal.QQType = %i -> code_hygro = %s'%(i,self.code_hygro))
+    #Co2Cal.QQType ignored since all known devices are dual-use
+    try:
+      v=int(guilist['SonCal.QQYaw'])
+    except:
+      v=0.
+    self.yaw_sonic=v
+    logging.debug('SonCal.QQYaw = %f -> code_hygro = %f'%(v,self.yaw_sonic))
+    axname=['QQX','QQY','QQZ']
+    self.pos_sonic=[0,0,0]
+    for i in range(3):
+      key='SonCal.'+axname[i]
+      try:
+        v=float(guilist[key])
+      except:
+        v=0.
+      self.pos_sonic[i]=v
+      logging.debug('%s -> pos_sonic[%i] = %f'%(key,i,v))
+    self.pos_thermo=[0,0,0]
+    for i in range(3):
+      key='CoupCal.'+axname[i]
+      try:
+        v=float(guilist[key])
+      except:
+        v=0.
+      self.pos_thermo[i]=v
+      logging.debug('%s -> pos_thermo[%i] = %f'%(key,i,v))
+    self.pos_hygro=[0,0,0]
+    for i in range(3):
+      key='HygCal.'+axname[i]
+      try:
+        v=float(guilist[key])
+      except:
+        v=0.
+      self.pos_hygro[i]=v
+      logging.debug('%s -> pos_hygro[%i] = %f'%(key,i,v))
+      
+
+  def store_settings(self):
+    axname=['QQX','QQY','QQZ']
+    guilist['SonCal.QQType']=str(ApCodes.index(self.code_sonic))
+    guilist['CoupCal.QQType']=str(ApCodes.index(self.code_thermo))
+    guilist['HygCal.QQType']=str(ApCodes.index(self.code_hygro))
+    guilist['Co2Cal.QQType']=str(ApCodes.index(self.code_hygro))
+
+    guilist['SonCal.QQPitch']=str(0.0) # only used if fixed angles are selected
+    guilist['SonCal.QQRoll']=str(0.0)  # only used if fixed angles are selected
+    guilist['SonCal.QQYaw']=str(self.yaw_sonic)
+
+
+    guilist['SonCal.QQPath']=str(ApPath[self.code_sonic])
+    # Coup.QQPath is not used
+    guilist['HygCal.QQPath']=str(ApPath[self.code_hygro])
+    guilist['Co2Cal.QQPath']=str(ApPath[self.code_hygro])
+
+    for i in range(3):
+      guilist['SonCal.'+axname[i]]=str(self.pos_sonic[i])
+      guilist['CoupCal.'+axname[i]]=str(self.pos_thermo[i])
+      guilist['HygCal.'+axname[i]]=str(self.pos_hygro[i])
+      guilist['Co2Cal.'+axname[i]]=str(self.pos_hygro[i])
+    
+  def Update(self):
+    self.cho_sonic.SetStringSelection(self.code_sonic)    
+    self.cho_thermo.SetStringSelection(self.code_thermo)    
+    self.cho_hygro.SetStringSelection(self.code_hygro)    
+
+    self.bmp_sonic.SetBitmap(self.aparatus_bmp[self.code_sonic])    
+    self.bmp_thermo.SetBitmap(self.aparatus_bmp[self.code_thermo])    
+    self.bmp_hygro.SetBitmap(self.aparatus_bmp[self.code_hygro])    
+
+    self.txc_sonic_manu.SetValue(ApCompany[self.code_sonic])    
+    self.txc_thermo_manu.SetValue(ApCompany[self.code_thermo])    
+    self.txc_hygro_manu.SetValue(ApCompany[self.code_hygro])    
+    
+    self.txc_sonic_make.SetValue(ApMake[self.code_sonic])    
+    self.txc_thermo_make.SetValue(ApMake[self.code_thermo])    
+    self.txc_sonic_make.SetValue(ApMake[self.code_hygro])    
+
+    self.txc_sonic_make.SetValue(ApMake[self.code_sonic])    
+    self.txc_thermo_make.SetValue(ApMake[self.code_thermo])    
+    self.txc_hygro_make.SetValue(ApMake[self.code_hygro])    
+
+    self.txc_hygro_path.SetValue(ApMake[self.code_sonic])
+    if self.code_sonic in ['Son3Dcal', 'GenericSonic']:
+      self.txc_sonic_path.SetEditable(True)
+    else:
+      self.txc_sonic_path.SetEditable(False)
+    #self.txc_thermo_path is only placeholder
+    self.txc_hygro_path.SetValue(ApMake[self.code_hygro])    
+    if self.code_sonic in ['MierijLyma']:
+      self.txc_sonic_path.SetEditable(True)
+    else:
+      self.txc_sonic_path.SetEditable(False)
+
+  def Enter(self, event):
+    self.get_settings()
+    self.Update()
+
+  def OnSelection(self, event):
+    self.code_sonic=self.cho_sonic.GetStringSelection()
+    self.code_thermo=self.cho_thermo.GetStringSelection()
+    self.code_hygro=self.cho_hygro.GetStringSelection()
+    self.Update()
+    
+  def Leave(self, event):
+    pass
+#    if ok:
+#      self.store_settings()
+#    else:
+#      event.Veto()
+
+
+
+#----------------------------------------------------------------------
 class TitledPage(wx.wizard.WizardPageSimple):
 
   #----------------------------------------------------------------------
@@ -1746,7 +2007,8 @@ def setup_wizard():
   page4 = Page_Columns(wizard)
   page5 = Page_Time(wizard)
   page6 = Page_Location(wizard)
-  page7 = TitledPage(wizard, "Page 8")
+  page7 = Page_Apparatus(wizard)
+  page8 = TitledPage(wizard, "Page 8")
  
   wx.wizard.WizardPageSimple.Chain(page1, page2)
   wx.wizard.WizardPageSimple.Chain(page2, page3)
@@ -1754,6 +2016,7 @@ def setup_wizard():
   wx.wizard.WizardPageSimple.Chain(page4, page5)
   wx.wizard.WizardPageSimple.Chain(page5, page6)
   wx.wizard.WizardPageSimple.Chain(page6, page7)
+  wx.wizard.WizardPageSimple.Chain(page7, page8)
   wizard.FitToPage(page1)
  
   wizard.RunWizard(page1)
@@ -1765,6 +2028,8 @@ def setup_wizard():
 def graphical_interface(defaults):
   global guilist
   guilist={ x : defaults[x] for x in set_gui }
+  global gui_image
+  gui_image=os.path.join('..','images','gui-image.bmp')
   app = wx.App(False)
   setup_wizard()
   app.MainLoop()
