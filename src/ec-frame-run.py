@@ -1735,6 +1735,7 @@ class Page_Apparatus(wx.wizard.WizardPageSimple):
     wx.wizard.WizardPageSimple.__init__(self, parent)
 
     #definitions
+    lbl=['X:','Y:','Z:']
     ApImage={'Select':'missing.png'
            ,'CSATSonic':'CSATSonic.png'
            ,'TCouple':'missing.png'
@@ -1761,19 +1762,23 @@ class Page_Apparatus(wx.wizard.WizardPageSimple):
     
     self.box_sonic = wx.StaticBox(self, wx.ID_ANY,label="Anemometer")
     self.bsz_sonic = wx.StaticBoxSizer(self.box_sonic,wx.VERTICAL)
-    lst_sonic=[ x for x in ApCodes if ApType[x] == 'Sonic' ]
+    lst_sonic=['Select']+[ x for x in ApCodes if ApType[x] == 'Sonic' ]
     self.cho_sonic = wx.Choice(self, wx.ID_ANY,choices=lst_sonic)
     self.bmp_sonic = wx.StaticBitmap(self, wx.ID_ANY, self.aparatus_bmp['Select'],)
     self.txt_sonic_manu = wx.StaticText(self, wx.ID_ANY, 'Manufacturer:')
     self.txt_sonic_make = wx.StaticText(self, wx.ID_ANY, 'Model:')
-    self.txt_sonic_path = wx.StaticText(self, wx.ID_ANY, 'Averaging path')
+    self.txt_sonic_path = wx.StaticText(self, wx.ID_ANY, 'Path length (m):')
     self.txc_sonic_manu = wx.TextCtrl(self, wx.ID_ANY, '')
     self.txc_sonic_make = wx.TextCtrl(self, wx.ID_ANY, '')
     self.txc_sonic_path = wx.TextCtrl(self, wx.ID_ANY, '')
-
+    self.txt_sonic_pos = wx.StaticText(self, wx.ID_ANY, 'Position (m):')
+    self.szr_sonic_pos = [wx.BoxSizer(wx.HORIZONTAL) for i in range(3) ]
+    self.lbl_sonic_pos = [wx.StaticText(self, wx.ID_ANY, lbl[i]) for i in range(3) ]
+    self.txc_sonic_pos = [wx.TextCtrl(self, wx.ID_ANY, '') for i in range(3)]
+  
     self.box_thermo = wx.StaticBox(self, wx.ID_ANY,label="Thermometer")
     self.bsz_thermo = wx.StaticBoxSizer(self.box_thermo,wx.VERTICAL)
-    lst_thermo=[ x for x in ApCodes if ApType[x] == 'Thermo' ]
+    lst_thermo=['Select']+[ x for x in ApCodes if ApType[x] == 'Thermo' ]
     self.cho_thermo = wx.Choice(self, wx.ID_ANY, choices=lst_thermo)
     self.bmp_thermo = wx.StaticBitmap(self, wx.ID_ANY, self.aparatus_bmp['Select'])
     self.txt_thermo_manu = wx.StaticText(self, wx.ID_ANY, 'Manufacturer:')
@@ -1782,21 +1787,27 @@ class Page_Apparatus(wx.wizard.WizardPageSimple):
     self.txc_thermo_manu = wx.TextCtrl(self, wx.ID_ANY, '')
     self.txc_thermo_make = wx.TextCtrl(self, wx.ID_ANY, '')
     self.txc_thermo_path = wx.TextCtrl(self, wx.ID_ANY, '')
+    self.txt_thermo_pos = wx.StaticText(self, wx.ID_ANY, 'Position (m):')
+    self.szr_thermo_pos = [wx.BoxSizer(wx.HORIZONTAL) for i in range(3) ]
+    self.lbl_thermo_pos = [wx.StaticText(self, wx.ID_ANY, lbl[i]) for i in range(3) ]
+    self.txc_thermo_pos = [wx.TextCtrl(self, wx.ID_ANY, '') for i in range(3)]
 
     self.box_hygro = wx.StaticBox(self, wx.ID_ANY,label="Gas analyzer")
     self.bsz_hygro = wx.StaticBoxSizer(self.box_hygro,wx.VERTICAL)
-    lst_hygro=[ x for x in ApCodes if ApType[x] == 'Hygro' ]
+    lst_hygro=['Select']+[ x for x in ApCodes if ApType[x] == 'Hygro' ]
     self.cho_hygro = wx.Choice(self, wx.ID_ANY, choices=lst_hygro)
     self.bmp_hygro = wx.StaticBitmap(self, wx.ID_ANY, self.aparatus_bmp['Select'])
     self.txt_hygro_manu = wx.StaticText(self, wx.ID_ANY, 'Manufacturer:')
     self.txt_hygro_make = wx.StaticText(self, wx.ID_ANY, 'Model:')
-    self.txt_hygro_path = wx.StaticText(self, wx.ID_ANY, 'Averaging path')
+    self.txt_hygro_path = wx.StaticText(self, wx.ID_ANY, 'Path length (m):')
     self.txc_hygro_manu = wx.TextCtrl(self, wx.ID_ANY, '')
     self.txc_hygro_make = wx.TextCtrl(self, wx.ID_ANY, '')
     self.txc_hygro_path = wx.TextCtrl(self, wx.ID_ANY, '')
+    self.txt_hygro_pos = wx.StaticText(self, wx.ID_ANY, 'Position (m):')
+    self.szr_hygro_pos = [wx.BoxSizer(wx.HORIZONTAL) for i in range(3) ]
+    self.lbl_hygro_pos = [wx.StaticText(self, wx.ID_ANY, lbl[i]) for i in range(3) ]
+    self.txc_hygro_pos = [wx.TextCtrl(self, wx.ID_ANY, '') for i in range(3)]
     
-
-
     # assemble the page    
     self.columns = wx.BoxSizer(wx.HORIZONTAL)
     self.SetSizer(self.columns)
@@ -1805,36 +1816,55 @@ class Page_Apparatus(wx.wizard.WizardPageSimple):
     self.left_sizer.Add(self.logo)
 
     self.right_sizer.Add(self.title, flag=wx.ALIGN_CENTRE|wx.ALL, border=5)
-    self.right_sizer.Add(self.select_sizer)
-    self.select_sizer.Add(self.bsz_sonic, flag=wx.EXPAND)
-    self.bsz_sonic.Add(self.cho_sonic)
-    self.bsz_sonic.Add(self.bmp_sonic)
-    self.bsz_sonic.Add(self.txt_sonic_manu)
-    self.bsz_sonic.Add(self.txc_sonic_manu)
-    self.bsz_sonic.Add(self.txt_sonic_make)
-    self.bsz_sonic.Add(self.txc_sonic_make)
-    self.bsz_sonic.Add(self.txt_sonic_path)
-    self.bsz_sonic.Add(self.txc_sonic_path)
-    
-    self.select_sizer.Add(self.bsz_thermo, flag=wx.EXPAND)
-    self.bsz_thermo.Add(self.cho_thermo)
-    self.bsz_thermo.Add(self.bmp_thermo)
-    self.bsz_thermo.Add(self.txt_thermo_manu)
-    self.bsz_thermo.Add(self.txc_thermo_manu)
-    self.bsz_thermo.Add(self.txt_thermo_make)
-    self.bsz_thermo.Add(self.txc_thermo_make)
-    self.bsz_thermo.Add(self.txt_thermo_path)
-    self.bsz_thermo.Add(self.txc_thermo_path)
+    self.right_sizer.Add(self.select_sizer, flag=wx.EXPAND)
 
+    self.select_sizer.AddSpacer((15,-1))
+    self.select_sizer.Add(self.bsz_sonic, flag=wx.EXPAND)
+    self.bsz_sonic.Add(self.cho_sonic, 0, wx.EXPAND|wx.ALL, 5)
+    self.bsz_sonic.Add(self.bmp_sonic, 0, wx.EXPAND|wx.ALL, 5)
+    self.bsz_sonic.Add(self.txt_sonic_manu, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
+    self.bsz_sonic.Add(self.txc_sonic_manu, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
+    self.bsz_sonic.Add(self.txt_sonic_make, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
+    self.bsz_sonic.Add(self.txc_sonic_make, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
+    self.bsz_sonic.Add(self.txt_sonic_path, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
+    self.bsz_sonic.Add(self.txc_sonic_path, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
+    self.bsz_sonic.Add(self.txt_sonic_pos, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
+    for i in range(3):
+      self.bsz_sonic.Add(self.szr_sonic_pos[i], 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
+      self.szr_sonic_pos[i].Add(self.lbl_sonic_pos[i])
+      self.szr_sonic_pos[i].Add(self.txc_sonic_pos[i], flag=wx.EXPAND)
+    
+    self.select_sizer.AddSpacer((15,-1))
+    self.select_sizer.Add(self.bsz_thermo, flag=wx.EXPAND)
+    self.bsz_thermo.Add(self.cho_thermo, 0, wx.EXPAND|wx.ALL, 5)
+    self.bsz_thermo.Add(self.bmp_thermo, 0, wx.EXPAND|wx.ALL, 5)
+    self.bsz_thermo.Add(self.txt_thermo_manu, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
+    self.bsz_thermo.Add(self.txc_thermo_manu, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
+    self.bsz_thermo.Add(self.txt_thermo_make, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
+    self.bsz_thermo.Add(self.txc_thermo_make, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
+    self.bsz_thermo.Add(self.txt_thermo_path, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
+    self.bsz_thermo.Add(self.txc_thermo_path, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
+    self.bsz_thermo.Add(self.txt_thermo_pos, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
+    for i in range(3):
+      self.bsz_thermo.Add(self.szr_thermo_pos[i], 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
+      self.szr_thermo_pos[i].Add(self.lbl_thermo_pos[i])
+      self.szr_thermo_pos[i].Add(self.txc_thermo_pos[i], flag=wx.EXPAND)
+
+    self.select_sizer.AddSpacer((15,-1))
     self.select_sizer.Add(self.bsz_hygro, flag=wx.EXPAND)
-    self.bsz_hygro.Add(self.cho_hygro)
-    self.bsz_hygro.Add(self.bmp_hygro)
-    self.bsz_hygro.Add(self.txt_hygro_manu)
-    self.bsz_hygro.Add(self.txc_hygro_manu)
-    self.bsz_hygro.Add(self.txt_hygro_make)
-    self.bsz_hygro.Add(self.txc_hygro_make)
-    self.bsz_hygro.Add(self.txt_hygro_path)
-    self.bsz_hygro.Add(self.txc_hygro_path)
+    self.bsz_hygro.Add(self.cho_hygro, 0, wx.EXPAND|wx.ALL, 5)
+    self.bsz_hygro.Add(self.bmp_hygro, 0, wx.EXPAND|wx.ALL, 5)
+    self.bsz_hygro.Add(self.txt_hygro_manu, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
+    self.bsz_hygro.Add(self.txc_hygro_manu, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
+    self.bsz_hygro.Add(self.txt_hygro_make, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
+    self.bsz_hygro.Add(self.txc_hygro_make, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
+    self.bsz_hygro.Add(self.txt_hygro_path, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
+    self.bsz_hygro.Add(self.txc_hygro_path, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
+    self.bsz_hygro.Add(self.txt_hygro_pos, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
+    for i in range(3):
+      self.bsz_hygro.Add(self.szr_hygro_pos[i], 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
+      self.szr_hygro_pos[i].Add(self.lbl_hygro_pos[i])
+      self.szr_hygro_pos[i].Add(self.txc_hygro_pos[i], flag=wx.EXPAND)
 
     # set design
     self.title.SetFont(wx.Font(18, wx.SWISS, wx.NORMAL, wx.BOLD))
@@ -1942,23 +1972,25 @@ class Page_Apparatus(wx.wizard.WizardPageSimple):
     
     self.txc_sonic_make.SetValue(ApMake[self.code_sonic])    
     self.txc_thermo_make.SetValue(ApMake[self.code_thermo])    
-    self.txc_sonic_make.SetValue(ApMake[self.code_hygro])    
-
-    self.txc_sonic_make.SetValue(ApMake[self.code_sonic])    
-    self.txc_thermo_make.SetValue(ApMake[self.code_thermo])    
     self.txc_hygro_make.SetValue(ApMake[self.code_hygro])    
 
-    self.txc_hygro_path.SetValue(ApMake[self.code_sonic])
+    self.txc_sonic_path.SetValue(str(ApPath[self.code_sonic]))
     if self.code_sonic in ['Son3Dcal', 'GenericSonic']:
       self.txc_sonic_path.SetEditable(True)
     else:
       self.txc_sonic_path.SetEditable(False)
     #self.txc_thermo_path is only placeholder
-    self.txc_hygro_path.SetValue(ApMake[self.code_hygro])    
-    if self.code_sonic in ['MierijLyma']:
-      self.txc_sonic_path.SetEditable(True)
+    self.txc_hygro_path.SetValue(str(ApPath[self.code_hygro]))
+    if self.code_hygro in ['MierijLyma']:
+      self.txc_hygro_path.SetEditable(True)
     else:
-      self.txc_sonic_path.SetEditable(False)
+      self.txc_hygro_path.SetEditable(False)
+
+    for i in range(3):
+      self.txc_sonic_pos[i].SetValue(str(self.pos_sonic[i]))
+      self.txc_thermo_pos[i].SetValue(str(self.pos_thermo[i]))
+      self.txc_hygro_pos[i].SetValue(str(self.pos_hygro[i]))
+
 
   def Enter(self, event):
     self.get_settings()
