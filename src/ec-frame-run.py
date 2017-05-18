@@ -113,11 +113,11 @@ ApType={'Not present':'Select'
        }
 ApCompany={'Not present':'',
        'CSATSonic':'Campbell Scientific'
-       ,'TCouple':''
+       ,'TCouple':'generic'
        ,'CampKrypton':'Campbell Scientific Inc'
-       ,'Pt100':''
-       ,'Psychro':''
-       ,'Son3Dcal':''
+       ,'Pt100':'generic'
+       ,'Psychro':'generic'
+       ,'Son3Dcal':'various'
        ,'MierijLyma':'Mierij Meteo BV'
        ,'LiCor7500':'LiCor Inc'
        ,'KaijoTR90':'Sonic Corporation (ex Kaijo Denki)'
@@ -130,14 +130,14 @@ ApMake={'Not present':''
        ,'TCouple':'Thermocouple'
        ,'CampKrypton':'KH20'
        ,'Pt100':'Pt100'
-       ,'Psychro':''
-       ,'Son3Dcal':''
+       ,'Psychro':'Psychrometer'
+       ,'Son3Dcal':'KNMI-calibrated'
        ,'MierijLyma':'Lyman-alpha hygrometer'
        ,'LiCor7500':'Li-7500'
        ,'KaijoTR90':'TR90-AH probe'
        ,'KaijoTR61':'TR-61 probe'
-       ,'GillSolent':'Gill Instruments'
-       ,'GenericSonic':''
+       ,'GillSolent':'Gill Solent'
+       ,'GenericSonic':'3-D Sonic Anemometer'
        }
 ApPath={'Not present':0
        ,'CSATSonic':0.10
@@ -148,7 +148,7 @@ ApPath={'Not present':0
        ,'Son3Dcal':0
        ,'MierijLyma':0
        ,'LiCor7500':0.10
-       ,'KaijoTR90':0
+       ,'KaijoTR90':0.05
        ,'KaijoTR61':0
        ,'GillSolent':0
        ,'GenericSonic':-1
@@ -1752,19 +1752,19 @@ class Page_Apparatus(wx.wizard.WizardPageSimple):
 
     #definitions
     lbl=['X:','Y:','Z:']
-    ApImage={'Not present':'missing.png'
+    ApImage={'Not present':'not-present.png'
            ,'CSATSonic':'CSATSonic.png'
-           ,'TCouple':'missing.png'
+           ,'TCouple':'TCouple.png'
            ,'CampKrypton':'CampKrypton.png'
-           ,'Pt100':'missing.png'
+           ,'Pt100':'Open-Wire.png'
            ,'Psychro':'missing.png'
-           ,'Son3Dcal':'missing.png'
+           ,'Son3Dcal':'MetekUSA1.png'
            ,'MierijLyma':'missing.png'
            ,'LiCor7500':'LiCor7500.png'
-           ,'KaijoTR90':'missing.png'
+           ,'KaijoTR90':'KaijoTR90.png'
            ,'KaijoTR61':'KaijoTR61.png'
            ,'GillSolent':'GillSolent.png'
-           ,'GenericSonic':'missing.png'
+           ,'GenericSonic':'MetekUSA1.png'
            }
     self.aparatus_bmp={x:wx.Bitmap(os.path.join(prefix,'images',ApImage[x]),wx.BITMAP_TYPE_PNG) for x in ApCodes }
 
@@ -2034,6 +2034,11 @@ class Page_Apparatus(wx.wizard.WizardPageSimple):
 #----------------------------------------------------------------------
 class Page_Intervals(wx.wizard.WizardPageSimple):
 
+  interval_avg=None
+  interval_plfit=None
+  unit_avg=None
+  unit_plfit=None
+
   #----------------------------------------------------------------------
   def __init__(self, parent):
     # call generic constructor
@@ -2047,8 +2052,28 @@ class Page_Intervals(wx.wizard.WizardPageSimple):
     self.select_sizer = wx.BoxSizer(wx.HORIZONTAL)
     self.logo_bmp=wx.Bitmap(gui_image,wx.BITMAP_TYPE_PNG)
     self.logo = wx.StaticBitmap(self, wx.ID_ANY, self.logo_bmp)
-    self.title = wx.StaticText(self, wx.ID_ANY, 'Step5: Select devices')
+    self.title = wx.StaticText(self, wx.ID_ANY, 'Step5: Select intervals')
     
+    self.box_averaging = wx.StaticBox(self, wx.ID_ANY,label="Averaging interval")
+    self.bsz_averaging = wx.StaticBoxSizer(self.box_averaging,wx.HORIZONTAL)
+    self.txt_averaging = wx.StaticText(self, wx.ID_ANY, 'Duration:')
+    self.txc_averaging = wx.TextCtrl(self, wx.ID_ANY, '', 
+                                     size=(100,-1),
+                                     style=wx.TE_PROCESS_ENTER)
+    self.cbx_averaging = wx.ComboBox(self, wx.ID_ANY, 
+                                     choices=['s','m','h','d','w'],
+                                     style=wx.CB_DROPDOWN|wx.CB_READONLY)
+
+    self.box_planarfit = wx.StaticBox(self, wx.ID_ANY,label="Planar-fit interval")
+    self.bsz_planarfit = wx.StaticBoxSizer(self.box_planarfit,wx.HORIZONTAL)
+    self.txt_planarfit = wx.StaticText(self, wx.ID_ANY, 'Duration:')
+    self.txc_planarfit = wx.TextCtrl(self, wx.ID_ANY, '', 
+                                     size=(100,-1),
+                                     style=wx.TE_PROCESS_ENTER)
+    self.cbx_planarfit = wx.ComboBox(self, wx.ID_ANY, 
+                                     choices=['s','m','h','d','w'],
+                                     style=wx.CB_DROPDOWN|wx.CB_READONLY)
+
     
     # assemble the page    
     self.columns = wx.BoxSizer(wx.HORIZONTAL)
@@ -2058,7 +2083,21 @@ class Page_Intervals(wx.wizard.WizardPageSimple):
     self.left_sizer.AddSpacer((-1,self.logo.GetSize()[1]/2))
     self.left_sizer.Add(self.logo)
 
-    self.right_sizer.Add(self.title, flag=wx.ALIGN_CENTRE|wx.ALL, border=5)
+    self.right_sizer.Add(self.title, flag=wx.ALIGN_CENTRE|wx.ALL, border=10)
+    
+    self.right_sizer.Add(self.bsz_averaging, flag=wx.EXPAND|wx.ALL, border=5)
+    self.bsz_averaging.Add(self.txt_averaging)
+    self.bsz_averaging.AddSpacer((10,-1))
+    self.bsz_averaging.Add(self.txc_averaging)
+    self.bsz_averaging.AddSpacer((10,-1))
+    self.bsz_averaging.Add(self.cbx_averaging)
+
+    self.right_sizer.Add(self.bsz_planarfit, flag=wx.EXPAND|wx.ALL, border=5)
+    self.bsz_planarfit.Add(self.txt_planarfit)
+    self.bsz_planarfit.AddSpacer((10,-1))
+    self.bsz_planarfit.Add(self.txc_planarfit)
+    self.bsz_planarfit.AddSpacer((10,-1))
+    self.bsz_planarfit.Add(self.cbx_planarfit)
 
     # set design
     self.title.SetFont(wx.Font(18, wx.SWISS, wx.NORMAL, wx.BOLD))
@@ -2066,34 +2105,106 @@ class Page_Intervals(wx.wizard.WizardPageSimple):
     # event bindings
     self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Enter)
     self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+    self.Bind(wx.EVT_TEXT_ENTER, self.OnValue, self.txc_averaging)
+    self.Bind(wx.EVT_TEXT_ENTER, self.OnValue, self.txc_planarfit)
+    self.Bind(wx.EVT_COMBOBOX, self.OnUnit, self.cbx_averaging)
+    self.Bind(wx.EVT_COMBOBOX, self.OnUnit, self.cbx_planarfit)
+    
     
     # fill in initially
 
   def get_settings(self):
+    # get value 
     try:
       i=int(guilist['AvgInterval'])
     except:
       i=0
-    self.avg_interval=i
-    logging.debug('AvgInterval = %i'%self.avg_interval)
+    self.interval_avg=i
+    logging.debug('AvgInterval = %i'%self.interval_avg)
+    # convert longer intervals to longer units
+    if self.interval_avg%3600 ==0:
+      self.unit_avg='h'
+      self.interval_avg=self.interval_avg/3600
+    elif  self.interval_avg%60 ==0:
+      self.unit_avg='m'
+      self.interval_avg=self.interval_avg/60
+    else:
+      self.unit_avg='s'
+    
     try:
       i=int(guilist['PlfitInterval'])
     except:
       i=0
-    self.plfit_interval=i
-    logging.debug('PlfitInterval = %i'%self.plfit_interval)
+    self.interval_plfit=i
+    logging.debug('PlfitInterval = %i'%self.interval_plfit)
+    # convert longer intervals to longer units
+    if self.interval_plfit%(7*86400) ==0:
+      self.unit_plfit='w'
+      self.interval_plfit=self.interval_plfit/(7*86400)
+    elif self.interval_plfit%86400 ==0:
+      self.unit_plfit='d'
+      self.interval_plfit=self.interval_plfit/86400
+    elif self.interval_plfit%3600 ==0:
+      self.unit_plfit='h'
+      self.interval_plfit=self.interval_plfit/3600
+    elif  self.interval_plfit%60 ==0:
+      self.unit_plfit='m'
+      self.interval_plfit=self.interval_plfit/60
+    else:
+      self.unit_plfit='s'
+      
 
   def store_settings(self):
-    guilist['AvgInterval']=str(self.avg_interval)
+    #convert to seconds
+    self.interval_avg=string_to_interval(str(self.interval_avg)+self.unit_avg)
+    guilist['AvgInterval']=str(self.interval_avg)
     logging.debug('stored AvgInterval %s'%guilist['AvgInterval'])
-    guilist['PlfitInterval']=str(self.plfit_interval)
+    #convert to seconds
+    self.interval_plfit=string_to_interval(str(self.interval_plfit)+self.unit_plfit)
+    guilist['PlfitInterval']=str(self.interval_plfit)
     logging.debug('stored PlfitInterval %s'%guilist['PlfitInterval'])
     
   def Update(self):
-    pass
+    self.txc_averaging.SetValue(str(self.interval_avg))
+    self.cbx_averaging.SetValue(self.unit_avg)
+    self.txc_planarfit.SetValue(str(self.interval_plfit))
+    self.cbx_planarfit.SetValue(self.unit_plfit)
 
   def Enter(self, event):
     self.get_settings()
+    self.Update()
+    
+  def OnValue(self, event):
+    self.interval_avg=float(self.txc_averaging.GetValue())
+    self.unit_avg=self.cbx_averaging.GetValue()
+    self.interval_plfit=float(self.txc_planarfit.GetValue())
+    self.unit_plfit=self.cbx_planarfit.GetValue()
+
+  def OnUnit(self, event):
+    mult={'s':1,
+          'm':60,
+          'h':3600,
+          'd':86400,
+          'w':604800}
+    # averageing      
+    mult_avg_old=mult[self.unit_avg]
+    unit_avg_new=self.cbx_averaging.GetValue()
+    mult_avg_new=mult[unit_avg_new]
+    interval_avg_new=self.interval_avg*mult_avg_old/mult_avg_new
+    if interval_avg_new > 0.1 : 
+      self.interval_avg=interval_avg_new
+      self.unit_avg=unit_avg_new
+      
+    # planar fit
+    mult_plfit_old=mult[self.unit_plfit]
+    unit_plfit_new=self.cbx_planarfit.GetValue()
+    mult_plfit_new=mult[unit_plfit_new]
+    interval_plfit_new=self.interval_plfit*mult_plfit_old/mult_plfit_new
+    if interval_plfit_new > 0.1 : 
+      self.interval_plfit=interval_plfit_new
+      self.unit_plfit=unit_plfit_new
+    # 
+    self.Update()
 
   def Leave(self, event):
     ok=True
@@ -2131,7 +2242,8 @@ def setup_wizard():
   page5 = Page_Time(wizard)
   page6 = Page_Location(wizard)
   page7 = Page_Apparatus(wizard)
-  page8 = TitledPage(wizard, "Page 8")
+  page8 = Page_Intervals(wizard)
+  page9 = TitledPage(wizard, "Page 8")
  
   wx.wizard.WizardPageSimple.Chain(page1, page2)
   wx.wizard.WizardPageSimple.Chain(page2, page3)
@@ -2140,6 +2252,7 @@ def setup_wizard():
   wx.wizard.WizardPageSimple.Chain(page5, page6)
   wx.wizard.WizardPageSimple.Chain(page6, page7)
   wx.wizard.WizardPageSimple.Chain(page7, page8)
+  wx.wizard.WizardPageSimple.Chain(page8, page9)
   wizard.FitToPage(page1)
  
   wizard.RunWizard(page1)
