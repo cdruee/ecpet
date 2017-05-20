@@ -19,12 +19,16 @@ import io,sys
 import re
 import os,glob
 import logging
+import subprocess
+
+import time
 
 try:
   import wx
   import wx.wizard
   import wx.calendar
   from wx.lib.masked import TimeCtrl
+  import multiprocessing as mp
   have_wx=True
 except:
   have_wx=False  
@@ -501,8 +505,6 @@ def main(defaults,arglist):
       changed.append(i)
   write_conf_file(ConfName,sub_dict(conf,changed))
           
-    
-
 
 # ec_progs=defaults(['ec_pre','ec_fit','ec_calc','ec_post'])
 #  for ec in ec_progs:  
@@ -796,7 +798,11 @@ class Page_Welcome(wx.wizard.WizardPageSimple):
                'to the selected directory')
       ok=False
     if ok:
-      self.wizard.defaults['ConfName']=os.path.basename(self.conf_write)
+      if self.rbx_defs.GetSelection() == 0:
+        self.wizard.guilist['run_action']='make'
+      else:
+        self.wizard.guilist['run_action']='update'
+      self.wizard.guilist['ConfName']=os.path.basename(self.conf_write)
       cwd=os.path.dirname(self.conf_write)
       os.chdir(cwd)
     else:
@@ -2266,6 +2272,7 @@ class Wizard(wx.wizard.Wizard):
     self.guilist=pars
    
 def setup_wizard(defaults,guilist):
+  app = wx.App(False)
   wizard = Wizard(None, -1, "EC-Frame Setup Wizard",
                   bitmap=wx.Bitmap(os.path.join(prefix,'images','gui-image.png'),
                                    wx.BITMAP_TYPE_PNG),
@@ -2292,61 +2299,110 @@ def setup_wizard(defaults,guilist):
   
   guilist=guilist
   wizard.Destroy()
+  app.MainLoop()
+  app.Destroy()
   return guilist
 
-class Console(wx.TextCtrl):
-  def __init__(self, parent):
-    self.txtctrl = wx.TextCtrl(parent, 
-                               style=wx.TE_MULTILINE | wx.TE_AUTO_SCROLL | wx.TE_RICH2,
-                               size=(640,480))
-
-  def write(self, message):        
-    self.txtctrl.AppendText('>>> ')
-    self.txtctrl.AppendText(message)
-
 class Run_Window(wx.Frame):
-#  def __init__(self, parent, id=-1, title=wx.EmptyString, 
-#                 pos=wx.DefaultPosition, size=wx.DefaultSize,
-#                 style=wx.DEFAULT_FRAME_STYLE, name=wx.FrameNameStr):
-#    wx.Frame.__init__(self, parent, id, title, pos, size, style, name)
-
-  def __init__(self,parent):
+  def __init__(self, parent, id=-1, title=wx.EmptyString, 
+                 pos=wx.DefaultPosition, size=(640,480),
+                 style=wx.DEFAULT_FRAME_STYLE, name=wx.FrameNameStr):
+    wx.Frame.__init__(self, parent, id, title, pos, size, style, name)
     self.sizer=wx.BoxSizer(wx.VERTICAL)      
     self.szr_buttons=wx.BoxSizer(wx.HORIZONTAL)      
-    self.console = Console(self)
+    self.console = wx.TextCtrl(self,wx.ID_ANY,
+                               style=wx.TE_MULTILINE | wx.TE_AUTO_SCROLL | wx.TE_RICH2,
+                               size=(640,400))
+    self.progress = wx.Gauge(self,wx.ID_ANY,
+                             size=(640,20),
+                             style=wx.GA_HORIZONTAL,
+                             range=100)                           
     self.btn_abort = wx.Button(self,wx.ID_ANY,'Abort')
     self.btn_close = wx.Button(self,wx.ID_ANY,'Close')
 
     self.SetSizer(self.sizer)
-    self.sizer.Add(self.console)
-    self.sizer.Add(self.szr_buttons)
-    self.szr_buttons.AddStretchSpacer()
+    self.sizer.Add(self.console,0, wx.EXPAND|wx.ALL, 5)
+    self.sizer.Add(self.progress,0, wx.EXPAND|wx.ALL, 5)
+    self.sizer.Add(self.szr_buttons,0, wx.EXPAND|wx.ALL, 5)
+    self.szr_buttons.AddSpacer( ( 0, 0), 1, wx.EXPAND, 0 )
     self.szr_buttons.Add(self.btn_abort)
     self.szr_buttons.Add(self.btn_close)
     
-    sys.stdout = self.console
-    sys.stderr = self.console
+    self.Bind(wx.EVT_BUTTON, self.OnAbort, self.btn_abort)
+    self.Bind(wx.EVT_BUTTON, self.OnClose, self.btn_close)
     
     self.btn_close.Disable()
-    self.Show(False)
+    self.Layout()
 
-    # Restore default stdout stream
-  def __del__(self):
+  def OnClose(self,event):
     self.Destroy()
-
-  def Destroy(self):
-    sys.stdout = sys.__stdout__
-    sys.stderr = sys.__stderr__
+    
+  def OnAbort(self,event):
+    if 'proc' in globals():
+      proc.kill()
+    self.Destroy()
+    quit()
+    
+  def write(self,text):
+    self.console.AppendText(text)
+    sys.__stdout__.write(text)
+    wx.Yield()
+  def flush(self):
+    pass
       
 def visual_main(defaults,arglist):
-  window=Run_Window(None,wx.ID_ANY,title="EC-Frame running ...")
-  window.console=Console(window)
-  window.Show(True)
-  sys.stdout=window.console
-  main(defaults,arglist)
-  window.Destroy()
-  sys.stdout = sys.__stdout__
+  app = wx.App()
+  app.window=Run_Window(None,wx.ID_ANY,title="EC-Frame running ...")
+  app.window.Show()
+  app.window.console.AppendText('starting ...')
+  app.window.Show(True)
+  app.window.Layout()
+  wx.Yield()
 
+## redirect logger
+## http://stackoverflow.com/q/2819791
+
+
+  sys.stdout.flush()
+  sys.stdout=app.window
+
+  print 'Hallo 1'
+  wx.Yield()
+  print 'Hallo 2'
+  wx.Yield()
+  print 'Hallo 3'
+  wx.Yield()
+  print 'Hallo 4'
+  wx.Yield()
+  print 'Hallo 5'
+  wx.Yield()
+  print 'Hallo 6'
+
+
+#  main(defaults,arglist)
+
+  global proc
+  proc = subprocess.Popen('exec ping -c 10 localhost',
+                          stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT,
+                          shell=True)
+  p=0
+  while True:
+    p += 5
+    app.window.progress.SetValue(p)
+    wx.Yield()
+    line = proc.stdout.readline()
+    if line.strip() == "":
+        pass
+    else:
+        print line.strip()
+    if not line: break
+  proc.wait()
+
+  app.window.btn_close.Enable()
+  sys.stdout=sys.__stdout__
+  app.MainLoop()
+  app.Destroy()
 # ----------------------------------------------------------------
 #
 def graphical_interface(defaults):
@@ -2400,11 +2456,9 @@ def graphical_interface(defaults):
   guilist={ x : defaults[x] for x in set_gui }
   global gui_image
   gui_image=os.path.join(prefix,'images','gui-image.png')
-  app = wx.App(False)
-  arglist=setup_wizard(defaults,guilist)
+#  arglist=setup_wizard(defaults,guilist)
+  arglist=guilist
   visual_main(defaults,arglist)
-  app.MainLoop()
-  app.Destroy()
     
     
 # ----------------------------------------------------------------
