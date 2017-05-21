@@ -20,15 +20,13 @@ import re
 import os,glob
 import logging
 import subprocess
-
-import time
+import tempfile
 
 try:
   import wx
   import wx.wizard
   import wx.calendar
   from wx.lib.masked import TimeCtrl
-  import multiprocessing as mp
   have_wx=True
 except:
   have_wx=False  
@@ -45,11 +43,11 @@ except:
   have_mpl=False  
 
 
-logging.basicConfig(level=logging.DEBUG)
+verb=logging.DEBUG
+logging.basicConfig(level=verb)
 cwd= os.getcwd()
 prefix=os.path.dirname(os.path.dirname(os.path.realpath(sys.argv[0])))
-
-
+action='make'
 
 ApCodes=['Not present',
          'CSATSonic','TCouple','CampKrypton','Pt100','Psychro',
@@ -406,50 +404,60 @@ def find_files(path,names):
   logging.debug('found %i files in TOA5 format'%len(toa5_list))
   return toa5_list
 
-
-# ################################################################
+# ----------------------------------------------------------------
 #
-# main processing
+# return a complete parameter list
+# i.e. contains all params from default with all changes from arglist applied
+# note: params in arglist that do not occur in defaults are DISCARDED
 #
-def main(defaults,arglist):
-
-#    logging.getLevelName(logging.getLogger().getEffectiveLevel())
-
-  logging.debug('working directory: %s'%os.getcwd())
-  logging.debug('run_action selected: "%s"'%arglist['run_action'])  
-  #
-  # split arlist into inetrnal variables and options
-  #
-  action=arglist['run_action']
-  
-  # if no config file name was on the command line use default
-  if arglist['ConfName'] is None:
-    ConfName=os.path.join(cwd,defaults['ConfName'])
-  else:
-    ConfName=arglist['ConfName']
-
-  # collect config from files:
+def conf_complete(defaults,arglist):
   conf=defaults.copy()
-  if action in ['run','update']:   
-    logging.info('reading configuration from %s'%ConfName)
-    # use defaults and update option that are in file ConfName
-    conf.update(read_conf_file(ConfName))
-  elif action in ['make']:
-    # use defaults
-    pass #conf=defaults
-  else:
-    logging.critical('internal error: unkown action "%s"'%action)
-    raise ValueError
-
-  # apply command line options to config
-  if action in ['update','make']:
-    for i in arglist:
-      if arglist[i] is not None and not i.startswith('run_'): 
-        logging.debug('applying cmdline option: %s = %s'%(i,arglist[i]))
-        conf[i]=arglist[i]
-
-  #  
-  # replace any glob patterns by file names
+  for i in arglist:
+    if i in defaults and arglist[i] is not None: 
+      logging.debug('applying option: %s = %s'%(i,arglist[i]))
+      conf[i]=arglist[i]
+  return conf
+  
+# ----------------------------------------------------------------
+#
+# replace all values in old config by values in arglist
+# note: params in arglist that do not occur in old config are APPENDEND
+#
+def conf_apply(old,arglist):
+  conf=old.copy()
+  for i in arglist:
+    if arglist[i] is not None: 
+      logging.debug('changing option: %s = %s'%(i,arglist[i]))
+      conf[i]=arglist[i]
+  return conf
+  
+# ----------------------------------------------------------------
+#
+# return a reduced parameter list
+# i.e. contains only params that have values different from their
+# default values
+# note: params in arglist that do not occur in defaults are DISCARDED
+#
+def conf_reduce(defaults,arglist):
+  #
+  # copy
+  conf=arglist.copy()
+  #
+  # find parameters with non-default values
+  #
+  changed=[]
+  for i in sorted(defaults): 
+    if defaults[i] != conf[i]: 
+      logging.info('keeping option %s: %s [%s]'%(str(i),conf[i],defaults[i]))
+      changed.append(i)
+  return sub_dict(conf,changed)
+  
+# ----------------------------------------------------------------
+#
+# replaces glob patterns in configuration by list of filenames
+#
+def conf_glob(parlist):
+  conf=parlist.copy()
   #
   # shorthands:
   RawDir =conf['RawDir']
@@ -494,30 +502,80 @@ def main(defaults,arglist):
     logging.info('found %i slow data files'%len(list_slow))
   conf['RawSlowData']=' '.join(list_slow)
   logging.debug('RawSlowData="%s"'%conf['RawSlowData'])  
-  
+
+  return conf  
+
+# ----------------------------------------------------------------
+#
+# write (minimized) config file
+#
+# if filename is None the file is name named after parameter ConfName
+#                     and is written to the current directory 
+# if full=True all parameters are written
+# if full=False(default) only parameters that are changed 
+#                        from their default values are written 
+#
+def conf_write(defaults,conf,ConfName=None,full=False): 
   #
-  # write minimized config file
+  # file name priority:
+  # 1) function argument
+  # 2) setting in conf
+  # 3) setting in defaults
   #
-  changed=[]
-  for i in sorted(defaults): 
-    if defaults[i] != conf[i]: 
-      print i,defaults[i],' =//= ',conf[i]
-      changed.append(i)
-  write_conf_file(ConfName,sub_dict(conf,changed))
+  if ConfName is None:
+    if 'ConfName' in conf.keys():
+      ConfName=conf['ConfName']
+    else:
+      ConfName=defaults['ConfName']
+  #
+  # write full or minimized config ?
+  #    
+  if full == True:
+    c = conf
+  elif full == False:
+    c = conf_reduce(defaults,conf)
+  else:
+    raise TypeError('parameter "full" must be True or False')
+  write_conf_file(ConfName, c)
+    
           
-
-# ec_progs=defaults(['ec_pre','ec_fit','ec_calc','ec_post'])
-#  for ec in ec_progs:  
-#    f_conf=open(conffile,'r')
-#    proc = subprocess.Popen([ec], 
-#                            stdin=f_conf,
-#                            stdout=subprocess.PIPE,
-#                            stderr=subprocess.STDOUT,
-#                            shell=False)
-#    (out, err) = proc.communicate()
-#    f_conf.close()
-
-
+# ################################################################
+#
+# main processing
+#
+def run_progs(conf,conffile,app=None):
+  global proc
+  p=0
+  ec_progs = [conf[x] for x in ['ec_pre','ec_fit','ec_calc','ec_post']]
+  for ec in ec_progs:  
+    cmdl=ec+' '+conffile
+    f_conf=open(conffile,'r')
+    if app is not None:
+      print 'command line: %s'%cmdl  
+    else:
+      logging.info('running "%s"'%cmdl)
+    proc = subprocess.Popen(cmdl,
+                        stdin=f_conf,    
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.STDOUT,
+                        shell=True)
+    while True:
+      if app is not None: 
+        wx.Yield()
+      line = proc.stdout.readline()
+      if line.strip() == "":
+          pass
+      else:
+          print line.strip()
+      if not line: break
+    proc.wait()
+    f_conf.close()
+    del(proc)
+    if app is not None: 
+      p=p+100/len(ec_progs)
+      app.window.progress.SetValue(p)
+    
+   
 # ----------------------------------------------------------------
 #
 # command line interface
@@ -616,6 +674,11 @@ def command_line_parser(defaults):
     verb=4
   logging.debug('ec-logging level: %i'%verb)
   del(arglist['run_verb'])
+
+  #set action
+  if arglist['run_action'] != None:
+    action=arglist['run_action']
+  del(arglist['run_action'])
 
   # convert averaging string into seconds
   if arglist['avgstring'] is not None:
@@ -778,9 +841,15 @@ class Page_Welcome(wx.wizard.WizardPageSimple):
   def Update(self,event=0):
     if self.rbx_defs.GetSelection() == 0:
       self.right_sizer.Hide(self.bsz_conf_read,recursive=True)
-      logging.debug('hide')
-    else:
+      self.right_sizer.Show(self.bsz_conf_write,recursive=True)
+      logging.debug('switch to make')
+    elif self.rbx_defs.GetSelection() == 1:
       self.right_sizer.Show(self.bsz_conf_read,recursive=True)
+      self.right_sizer.Hide(self.bsz_conf_write,recursive=True)
+      logging.debug('hide')
+    elif self.rbx_defs.GetSelection() == 2:
+      self.right_sizer.Show(self.bsz_conf_read,recursive=True)
+      self.right_sizer.Show(self.bsz_conf_write,recursive=True)
       logging.debug('show')
     self.Layout()
     self.txc_conf_read.Value=self.conf_read
@@ -797,14 +866,31 @@ class Page_Welcome(wx.wizard.WizardPageSimple):
       ErrorBox(self,'You dont have write access\n'+
                'to the selected directory')
       ok=False
+    if ( self.rbx_defs.GetSelection() == 2 and
+       self.conf_read == self.conf_write ):
+        # copy existing -> conf_read and conf_write must be different
+      ErrorBox(self,'Configuration files to read\n'+
+                    'and to write are identical!')
+      ok=False
     if ok:
-      if self.rbx_defs.GetSelection() == 0:
-        self.wizard.guilist['run_action']='make'
-      else:
-        self.wizard.guilist['run_action']='update'
+      #
+      # select action
+      #
+      if self.rbx_defs.GetSelection() == 1:
+        # modify existing
+        self.conf_write=self.conf_read
+      #
+      # apply name and path of config to write:
+      #
       self.wizard.guilist['ConfName']=os.path.basename(self.conf_write)
       cwd=os.path.dirname(self.conf_write)
       os.chdir(cwd)
+      if self.rbx_defs.GetSelection() in[1,2]:
+        # modify existing or
+        # copy and edit
+        oldconf=conf_reduce(self.wizard.defaults,read_conf_file(self.conf_read))
+        self.wizard.guilist=conf_apply(oldconf,self.wizard.guilist)
+      # from here on action is like make
     else:
       event.Veto()
 
@@ -2350,7 +2436,7 @@ class Run_Window(wx.Frame):
   def flush(self):
     pass
       
-def visual_main(defaults,arglist):
+def graphical_progs(conf,run_config):
   app = wx.App()
   app.window=Run_Window(None,wx.ID_ANY,title="EC-Frame running ...")
   app.window.Show()
@@ -2362,42 +2448,10 @@ def visual_main(defaults,arglist):
 ## redirect logger
 ## http://stackoverflow.com/q/2819791
 
-
   sys.stdout.flush()
   sys.stdout=app.window
 
-  print 'Hallo 1'
-  wx.Yield()
-  print 'Hallo 2'
-  wx.Yield()
-  print 'Hallo 3'
-  wx.Yield()
-  print 'Hallo 4'
-  wx.Yield()
-  print 'Hallo 5'
-  wx.Yield()
-  print 'Hallo 6'
-
-
-#  main(defaults,arglist)
-
-  global proc
-  proc = subprocess.Popen('exec ping -c 10 localhost',
-                          stdout=subprocess.PIPE,
-                          stderr=subprocess.STDOUT,
-                          shell=True)
-  p=0
-  while True:
-    p += 5
-    app.window.progress.SetValue(p)
-    wx.Yield()
-    line = proc.stdout.readline()
-    if line.strip() == "":
-        pass
-    else:
-        print line.strip()
-    if not line: break
-  proc.wait()
+  run_progs(conf,run_config,app=app)
 
   app.window.btn_close.Enable()
   sys.stdout=sys.__stdout__
@@ -2456,35 +2510,66 @@ def graphical_interface(defaults):
   guilist={ x : defaults[x] for x in set_gui }
   global gui_image
   gui_image=os.path.join(prefix,'images','gui-image.png')
-#  arglist=setup_wizard(defaults,guilist)
+  arglist=setup_wizard(defaults,guilist)
   arglist=guilist
-  visual_main(defaults,arglist)
-    
+  return arglist  
     
 # ----------------------------------------------------------------
 #
 # switch user interface
 #
 def user_interface():
+  logging.debug('working directory: %s'%os.getcwd())
   defaults=read_conf_file(defaultfile())
   # check number of command line arguments
   # 1 -> only command given
   if len(sys.argv) > 1 :
     # if command line arguments are present
     arglist = command_line_parser(defaults)
-    # call main processing immediately
-    main(defaults,arglist)
   else:
     # if called without any argument call GUI
     if (have_wx):
       arglist=graphical_interface(defaults)
       logging.debug(str(arglist))
+      action='visual'
     else:
       logging.critical('text mode wizard not yet impemented')
       quit()
+      
+  logging.debug('selected action: %s'%action)
+      
+  #
+  # create a complete config with all the user settings
+  if action in ['make','visual']:
+    conf = conf_complete(defaults,arglist)
+  elif action == 'update':
+    oldconf = conf_complete(defaults,read_conf_file(arglist['ConfName']))
+    conf = conf_apply(oldconf,arglist)
+  elif action =='run':  
+    conf = conf_complete(defaults,read_conf_file(arglist['ConfName']))
+  else:
+    raise ValueError('unknown action "%s"'%action)
+  #
+  # write reduced form of the settings to user-specified location
+  if action != 'run':
+    conf_write(defaults,conf)
+  #
+  # get a temporary filename
+  f=tempfile.NamedTemporaryFile(suffix='conf',delete=False)
+  run_config=f.name
+  f.close()
+  #
+  # store full config in temp file
+  conf_write(defaults,conf,ConfName=run_config,full=True )
+  
+  if action == 'visual':
+    graphical_progs(conf,run_config)
+  else:
+    run_progs(conf,run_config)
 
-    
-# ----------------------------------------------------------------
+  os.remove(run_config)
+  
+#----------------------------------------------------------------
 #
 # main call
 #
