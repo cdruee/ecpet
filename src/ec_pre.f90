@@ -37,7 +37,7 @@ INTEGER  :: i,j,n,ii,ptr,iv,it ,dimid  &
     ,iarg ,ilin  &
     ,ifil  &
     ,intv ,avi  &
-    ,clid ,col_f(9),col_s(3) &
+    ,clid ,col_f(10),col_s(3) &
     ,csatmask,irgamask  &
     ,flag(nval,ntst) ,i1,i2  &
     ,IOSTAT ,iotmp  &
@@ -356,27 +356,18 @@ DO iconf = 1,nconf
         IF (ii == 1) allocate(ifname(nif))
         tail=line
         nif=0
-        i=0
-        DO WHILE (i < len_trim(tail))
-          IF (INDEX(trim(tail),' ') == 1) THEN
-            i=i+1
+        DO WHILE (len_trim(tail) > 0)
+          IF (tail(1:1) == ' ') THEN
+            tail=tail(2:)
           ELSE
             nif=nif+1
-            j=INDEX(trim(tail),' ')
-            IF (j > 0) THEN
-              i=j-1
-            ELSE
-              i=len_trim(tail)
-            END IF
-            IF(ii == 1) ifname(nif)=tail(1:i)
-            IF (i < len_trim(tail)) THEN
-              tail=tail(i+1:)
-            ELSE
-              tail=''
-            END IF
+            i=INDEX(tail,' ')
+            IF(ii == 1) ifname(nif)=tail(1:i-1)
+            tail=tail(i+1:)
           END IF
         END DO
       END DO
+      CALL log_verbose('RawFastData from config file :'//str(nif))
     ELSE
       CALL log_verbose('RawFastData from command line '// &
                               'overrides config file')
@@ -391,50 +382,18 @@ DO iconf = 1,nconf
         IF (ii == 1) allocate(isname(nis))
         tail=line
         nis=0
-        i=0
-        DO WHILE (i < len_trim(tail))
-          IF (INDEX(trim(tail),' ') == 1) THEN
-            i=i+1
+        DO WHILE (len_trim(tail) > 0)
+          IF (tail(1:1) == ' ') THEN
+            tail=tail(2:)
           ELSE
             nis=nis+1
-            j=INDEX(trim(tail),' ')
-            IF (j > 0) THEN
-              i=j-1
-            ELSE
-              i=len_trim(tail)
-            END IF
-            IF(ii == 1) isname(nis)=tail(1:i)
-            IF (i < len_trim(tail)) THEN
-              tail=tail(i+1:)
-            ELSE
-              tail=''
-            END IF
+            i=INDEX(tail,' ')
+            IF(ii == 1) isname(nis)=tail(1:i-1)
+            tail=tail(i+1:)
           END IF
         END DO
       END DO
-  !         read file names
-      allocate(isname(nis))
-      tail=line
-      i=0
-      DO WHILE (i < len_trim(tail))
-        IF (INDEX(trim(tail),' ') == 1) THEN
-          i=i+1
-        ELSE
-          nis=nis+1
-          j=INDEX(trim(tail),' ')
-          IF (j > 0) THEN
-            i=j-1
-          ELSE
-            i=len_trim(tail)
-          END IF
-          isname(nis)=tail(1:i)
-          IF (i < len_trim(tail)) THEN
-            tail=tail(i+1:)
-          ELSE
-            tail=''
-          END IF
-        END IF
-      END DO
+      CALL log_verbose('RawSlowData from config file :'//str(nis))
     ELSE
       CALL log_verbose('RawSlowData from command line '// &
                               'overrides config file')
@@ -2196,8 +2155,11 @@ SUBROUTINE fast_columns (fccfile,path,prefix)
           READ(confval(iconf),*,IOSTAT=iotmp) col_f(diag_csat)
         ELSE IF (trim(token) == upcase('agc_col')) THEN
           READ(confval(iconf),*,IOSTAT=iotmp) col_f(diag_irga)
+        ELSE IF (trim(token) == upcase('tcouple_col')) THEN
+          READ(confval(iconf),*,IOSTAT=iotmp) col_f(tcoup)
         ELSE
           CALL log_warning('unkown token '//trim(conftok(iconf)))
+          iotmp=0
         END IF
         IF (iotmp /= 0) THEN
           CALL log_error('non-numeric value assigned to '//  &

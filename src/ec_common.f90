@@ -7,7 +7,7 @@
 module ec_common
 !----------------------------------------------------------------------
 
-  CHARACTER (LEN=*), PARAMETER :: version='0.3.9'
+  CHARACTER (LEN=*), PARAMETER :: version='0.3.10_pre'
 
   ! unit numbers
   !INTEGER, PARAMETER :: cfgfid=5
@@ -37,14 +37,15 @@ module ec_common
   CHARACTER (LEN=8),PARAMETER:: qc_prefix= 'qcconf. '
   CHARACTER (LEN=8),PARAMETER:: sccprefix= 'slowfmt.'
   CHARACTER (LEN=8),PARAMETER:: fccprefix= 'fastfmt.'
-  CHARACTER (LEN=255)        :: conftok(mconf),confval(mconf)
+  CHARACTER (LEN=255)         :: conftok(mconf)
+  CHARACTER (LEN=2048)        :: confval(mconf)
   INTEGER :: nconf
   ! slow values definitions
   INTEGER, PARAMETER :: spp=1,srh=2,stc=3
   ! turbulence values definitions
   INTEGER, PARAMETER :: nval=7,nec=9
   INTEGER, PARAMETER :: ux=1,uy=2,uz=3,co2=4,h2o=5,ts=6,pres=7,  &
-      diag_csat=8,diag_irga=9
+      diag_csat=8,diag_irga=9,tcoup=10
   CHARACTER (LEN=3),PARAMETER::  &
       val(nval)=(/'ux_','uy_','uz_','co2','h2o','ts_','prs'/)
 
@@ -301,12 +302,14 @@ module ec_common
     ELSE
       qu='"'
     END IF
-    i1=INDEX(full,qu)+1
-    IF (INDEX(full(1:len_trim(full)),qu) > 0) THEN
-      i2=INDEX(full,qu,.true.)-1
-      out=full(i1:i2)
-    ELSE
+    i1=INDEX(full,qu)
+    i2=INDEX(full,qu,.true.)
+    IF (i1 >= i2) THEN
       out=trim(full)
+    ELSE IF ( i2 == i1+1 ) THEN
+      out=""
+    ELSE
+      out=full(i1+1:i2-1)
     END IF
   END IF
   unquote=out
@@ -344,8 +347,8 @@ module ec_common
   PARAMETER       (minc=2)
   INTEGER :: i,kindex,IOSTAT
   INTEGER :: incunit(minc)
-  CHARACTER (LEN=1024) :: line
-  CHARACTER (LEN=512) :: tokline, valline, dumstring
+  CHARACTER (LEN=2048) :: line, valline
+  CHARACTER (LEN=512) :: tokline, dumstring
   CHARACTER (LEN=255) :: parmdir
   CHARACTER (LEN=255) :: incfile(minc)
   CHARACTER (LEN=1) :: cmtchar
