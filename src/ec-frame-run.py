@@ -815,7 +815,7 @@ class Page_Welcome(wx.wizard.WizardPageSimple):
     self.Bind(wx.EVT_RADIOBOX, self.Update, self.rbx_defs)
     self.Bind(wx.EVT_BUTTON, self.browse_conf_read, self.btn_conf_read)   
     self.Bind(wx.EVT_BUTTON, self.browse_conf_write, self.btn_conf_write)   
-    self.Bind(wx.wizard.EVT_WIZARD_PAGE_SHOWN, self.Enter)
+    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Enter)
     self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.Leave)
   
   def browse_conf_read(self, event):
