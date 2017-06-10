@@ -12,14 +12,18 @@ CHARACTER (LEN=*), PARAMETER:: defaultconf = &
   '#'//newline// &
   '########################################'//newline// &
   '#'//newline// &
+  '# configuration file name'//newline// &
+  'ConfName="current.conf"'//newline// &
+  '#'//newline// &
   '# input data file names (no default)'//newline// &
   'RawDir="." # directory where to find data files'//newline// &
-  'RawFastData=  # space-separted list'//newline// &
-  'RawSlowData=  # space-separted list'//newline// &
+  '# space-separated list of files in RAwDir (or glob patterns)'//newline// &
+  'RawFastData="*ts*"'//newline// &
+  'RawSlowData="*rpv*"'//newline// &
   '#'//newline// &
   '# averaging intervals'//newline// &
   'AvgInterval=1800 # averaging interval in s'//newline// &
-  'PlfPlfitInterval=7 # planar-fit interval in days'//newline// &
+  'PlfitInterval=7 # planar-fit interval in days'//newline// &
   '#'//newline// &
   '# time period to process (empty string = automatic)'//newline// &
   'DateBegin="" # YYYY/MM/DD hh:mm:ss'//newline// &
@@ -39,6 +43,7 @@ CHARACTER (LEN=*), PARAMETER:: defaultconf = &
   'fastfmt.V_col       =4'//newline// &
   'fastfmt.W_col       =5'//newline// &
   'fastfmt.Tsonic_col  =8'//newline// &
+  'fastfmt.Tcouple_col =0'//newline// &
   'fastfmt.Humidity_col=7'//newline// &
   'fastfmt.CO2_col     =6'//newline// &
   'fastfmt.Press_col   =9'//newline// &
@@ -54,10 +59,15 @@ CHARACTER (LEN=*), PARAMETER:: defaultconf = &
   '#---------------------------------------'//newline// &
   '#'//newline// &
   '# directories'//newline// &
+  'ExeDir='//newline// &
   'DatDir="./work"'//newline// &
   'Parmdir="."'//newline// &
   '#'//newline// &
   '# file names'//newline// &
+  'ec_pre="ec_pre"'//newline// &
+  'ec_fit="planang"'//newline// &
+  'ec_calc="ec_ncdf"'//newline// &
+  'ec_post="ec_post"'//newline// &
   'PlfIntName="inter-plfit.dat"'//newline// &
   'InterName="inter-ec.dat"'//newline// &
   'PlfName="planang.dat"'//newline// &
@@ -67,6 +77,7 @@ CHARACTER (LEN=*), PARAMETER:: defaultconf = &
   'V_var="Uy"'//newline// &
   'W_var="Uz"'//newline// &
   'Tsonic_var="Ts"'//newline// &
+  'Tcouple_var="Tc"'//newline// &
   'Humidity_var="h2o"'//newline// &
   'CO2_var="co2"'//newline// &
   'Hourmin_var="hour_min"'//newline// &
@@ -278,99 +289,133 @@ CHARACTER (LEN=*), PARAMETER:: defaultconf = &
   '#---------------------------------------'//newline// &
   '#'//newline// &
   '# external calibration files'//newline// &
-  '# SonName="calib-csat3-01.conf"'//newline// &
-  'Coupname=""'//newline// &
-  '# HygName="calib-li7500-h2o-01.conf"'//newline// &
-  '# CO2Name="calib-li7500-co2-01.conf"'//newline// &
+  '# SonName="calib-sonic.conf"'//newline// &
+  '# Coupname="calib-thermo.conf"'//newline// &
+  '# HygName="calib-hygro-h2o.conf"'//newline// &
+  '# CO2Name="calib-hygro-co2.conf"'//newline// &
   '#'//newline// &
-  '#CoupCal.Missing="ok"'//newline// &
   '#'//newline// &
-  'SonCal.QQType = 1  # Either of the ApXXXXXX numbers'//newline// &
-  'SonCal.QQIdent = 0  # True series-number of the apparatus'//newline// &
-  'SonCal.QQGain = 1  # Gain in this experiment'//newline// &
+  'SonCal.QQType = 1    # Either of the ApXXXXXX numbers'//newline// &
+  'SonCal.QQIdent = 0   # True series-number of the apparatus'//newline// &
+  'SonCal.QQGain = 1    # Gain in this experiment'//newline// &
   'SonCal.QQOffset = 0  # Offset in this experiment'//newline// &
-  'SonCal.QQX = 0    # Absolute x-position of the focal point'//newline// &
-  'SonCal.QQY = 0    # Absolute y-position of the focal point'//newline// &
-  'SonCal.QQZ = 2.0  # [m] Absolute z-position of the focal point'//newline// &
-  'SonCal.QQC0 = 0   # Zeroth order coefficient of calibration'//newline// &
-  'SonCal.QQC1 = 1   # First order coefficient of calibration'//newline// &
-  'SonCal.QQC2 = 0   # Second order coefficient of calibration'//newline// &
-  'SonCal.QQC3 = 0   # Third order coefficient of calibration'//newline// &
-  'SonCal.QQC4 = 0   # Fourth order coefficient of calibration'//newline// &
-  'SonCal.QQC5 = 0   # Fifth order coefficient of calibration'//newline// &
-  'SonCal.QQC6 = 0   # Sixth order coefficient of calibration'//newline// &
-  'SonCal.QQYaw = 0   # [degree] Yaw angle of apparatus relative to north'//newline// &
+  'SonCal.QQX = 0       # Absolute x-position of the focal point'//newline// &
+  'SonCal.QQY = 0       # Absolute y-position of the focal point'//newline// &
+  'SonCal.QQZ = 2.0     # [m] Absolute z-position of the focal point'//newline// &
+  'SonCal.QQC0 = 0      # unused'//newline// &
+  'SonCal.QQC1 = 0      # unused'//newline// &
+  'SonCal.QQC2 = 0      # unused'//newline// &
+  'SonCal.QQC3 = 0      # unused'//newline// &
+  'SonCal.QQC4 = 0      # unused'//newline// &
+  'SonCal.QQC5 = 0      # unused'//newline// &
+  'SonCal.QQC6 = 0      # unused'//newline// &
+  'SonCal.QQYaw = 0     # [degree] Yaw angle of apparatus relative to north'//newline// &
   'SonCal.QQPitch = 0   # Pitch angle'//newline// &
-  'SonCal.QQRoll = 0   # Roll angle'//newline// &
-  'SonCal.QQOrder = 1   # Order of the calibration model'//newline// &
-  'SonCal.QQFunc = 1   # Type of fitfunction'//newline// &
-  'SonCal.QQPath = 0.1   # [m] Path length over which sensor integrates'//newline// &
-  'SonCal.QQTime = 0   # Time constant'//newline// &
+  'SonCal.QQRoll = 0    # Roll angle'//newline// &
+  'SonCal.QQOrder = 0   # unused'//newline// &
+  'SonCal.QQFunc = 0    # unused'//newline// &
+  'SonCal.QQPath = 0.1  # [m] Path length over which sensor integrates'//newline// &
+  'SonCal.QQTime = 0    # unused'//newline// &
   'SonCal.QQDelay = 0   # [ms] Delay of this apparatus'//newline// &
-  'SonCal.QQExt1 = 0   # Factor for conversion of sonic temperature signal'//newline// &
-  'SonCal.QQExt2 = 1   # Multiplication factor for sonic temperature due to' // &
-    ' path length'//newline// &
-  'SonCal.QQExt3 = 0.0   # [m] distance w-u'//newline// &
-  'SonCal.QQExt4 = 0.1   # [m] path length sonic T'//newline// &
-  'SonCal.QQExt5 = 0   # Additional calibration coefficient'//newline// &
+  'SonCal.QQExt1 = 0    # unused ? Factor for conversion of sonic temperatu' // &
+    're signal'//newline// &
+  'SonCal.QQExt2 = 1    # unused ? Multiplication factor for sonic temperat' // &
+    'ure due to path length'//newline// &
+  'SonCal.QQExt3 = 0.0  # [m] distance w-u'//newline// &
+  'SonCal.QQExt4 = 0.1  # [m] path length sonic T'//newline// &
+  'SonCal.QQExt5 = 0    # Additional calibration coefficient'//newline// &
+  '#SonCal.QQExt6 = 0    # Additional calibration coefficient'//newline// &
+  '#SonCal.QQExt7 = 0    # Additional calibration coefficient'//newline// &
+  '#SonCal.QQExt8 = 0    # Additional calibration coefficient'//newline// &
+  '#SonCal.QQExt9 = 0    # Additional calibration coefficient'//newline// &
+  '#SonCal.QQExt10 = 0   # Additional calibration coefficient (Only QQType=' // &
+    '6)'//newline// &
+  '#SonCal.QQExt11 = 0   # Additional calibration coefficient (Only QQType=' // &
+    '6)'//newline// &
   '#'//newline// &
-  'HygCal.QQType = 8  # Either of the ApXXXXXX numbers'//newline// &
-  'HygCal.QQIdent = 0  # True series-number of the apparatus'//newline// &
-  'HygCal.QQGain = 1000  # Gain in this experiment'//newline// &
+  'CoupCal.QQType = 0   # Either of the ApXXXXXX numbers'//newline// &
+  'CoupCal.QQIdent = 0  # True series-number of the apparatus'//newline// &
+  'CoupCal.QQGain = 1   # Gain in this experiment'//newline// &
+  'CoupCal.QQOffset = 0 # Offset in this experiment'//newline// &
+  'CoupCal.QQX = 0      # Absolute x-position of the focal point'//newline// &
+  'CoupCal.QQY = 0      # Absolute y-position of the focal point'//newline// &
+  'CoupCal.QQZ = 2.0    # [m] Absolute z-position of the focal point'//newline// &
+  'CoupCal.QQC0 = 0     # Zeroth order coefficient of calibration'//newline// &
+  'CoupCal.QQC1 = 1     # First order coefficient of calibration'//newline// &
+  'CoupCal.QQC2 = 0     # Second order coefficient of calibration'//newline// &
+  'CoupCal.QQC3 = 0     # Third order coefficient of calibration'//newline// &
+  'CoupCal.QQC4 = 0     # Fourth order coefficient of calibration'//newline// &
+  'CoupCal.QQC5 = 0     # Fifth order coefficient of calibration'//newline// &
+  'CoupCal.QQC6 = 0     # Sixth order coefficient of calibration'//newline// &
+  'CoupCal.QQYaw = 0    # unused'//newline// &
+  'CoupCal.QQPitch = 0  # unused'//newline// &
+  'CoupCal.QQRoll = 0   # unused'//newline// &
+  'CoupCal.QQOrder = 1  # Order of the calibration model'//newline// &
+  'CoupCal.QQFunc = 1   # Type of fitfunction'//newline// &
+  'CoupCal.QQPath = 0   # unused'//newline// &
+  'CoupCal.QQTime = 0   # Time constant'//newline// &
+  'CoupCal.QQDelay = 0  # [ms] Delay of this apparatus'//newline// &
+  'CoupCal.QQExt1 = 0   # unused'//newline// &
+  'CoupCal.QQExt2 = 0   # unused'//newline// &
+  'CoupCal.QQExt3 = 0   # unused'//newline// &
+  'CoupCal.QQExt4 = 0   # unused'//newline// &
+  'CoupCal.QQExt5 = 0   # unused'//newline// &
+  '#'//newline// &
+  'HygCal.QQType = 8    # Either of the ApXXXXXX numbers'//newline// &
+  'HygCal.QQIdent = 0   # True series-number of the apparatus'//newline// &
+  'HygCal.QQGain = 1000 # Gain in this experiment'//newline// &
   'HygCal.QQOffset = 0  # Offset in this experiment'//newline// &
-  'HygCal.QQX = 0    # Absolute x-position of the focal point'//newline// &
-  'HygCal.QQY = 0    # Absolute y-position of the focal point'//newline// &
-  'HygCal.QQZ = 2.0  # [m] Absolute z-position of the focal point'//newline// &
-  'HygCal.QQC0 = 0   # Zeroth order coefficient of calibration'//newline// &
-  'HygCal.QQC1 = 1   # First order coefficient of calibration'//newline// &
-  'HygCal.QQC2 = 0   # Second order coefficient of calibration'//newline// &
-  'HygCal.QQC3 = 0   # Third order coefficient of calibration'//newline// &
-  'HygCal.QQC4 = 0   # Fourth order coefficient of calibration'//newline// &
-  'HygCal.QQC5 = 0   # Fifth order coefficient of calibration'//newline// &
-  'HygCal.QQC6 = 0   # Sixth order coefficient of calibration'//newline// &
-  'HygCal.QQYaw = 0   # [degree] Yaw angle of apparatus relative to north'//newline// &
-  'HygCal.QQPitch = 0   # Pitch angle'//newline// &
-  'HygCal.QQRoll = 0   # Roll angle'//newline// &
+  'HygCal.QQX = 0       # Absolute x-position of the focal point'//newline// &
+  'HygCal.QQY = 0       # Absolute y-position of the focal point'//newline// &
+  'HygCal.QQZ = 2.0     # [m] Absolute z-position of the focal point'//newline// &
+  'HygCal.QQC0 = 0      # Zeroth order coefficient of calibration'//newline// &
+  'HygCal.QQC1 = 1      # First order coefficient of calibration'//newline// &
+  'HygCal.QQC2 = 0      # Second order coefficient of calibration'//newline// &
+  'HygCal.QQC3 = 0      # Third order coefficient of calibration'//newline// &
+  'HygCal.QQC4 = 0      # Fourth order coefficient of calibration'//newline// &
+  'HygCal.QQC5 = 0      # Fifth order coefficient of calibration'//newline// &
+  'HygCal.QQC6 = 0      # Sixth order coefficient of calibration'//newline// &
+  'HygCal.QQYaw = 0     # unused'//newline// &
+  'HygCal.QQPitch = 0   # unused'//newline// &
+  'HygCal.QQRoll = 0    # unused'//newline// &
   'HygCal.QQOrder = 1   # Order of the calibration model'//newline// &
-  'HygCal.QQFunc = 1   # Type of fitfunction'//newline// &
-  'HygCal.QQPath = 0.1   # [m] Path length over which sensor integrates'//newline// &
-  'HygCal.QQTime = 0   # Time constant'//newline// &
+  'HygCal.QQFunc = 1    # Type of fitfunction'//newline// &
+  'HygCal.QQPath = 0.1  # [m] Path length over which sensor integrates'//newline// &
+  'HygCal.QQTime = 0    # unused'//newline// &
   'HygCal.QQDelay = 0   # [ms] Delay of this apparatus'//newline// &
-  'HygCal.QQExt1 = 0   # Factor for conversion of sonic temperature signal'//newline// &
-  'HygCal.QQExt2 = 1   # Multiplication factor for sonic temperature due to' // &
-    ' path length'//newline// &
-  'HygCal.QQExt3 = 0.0   # [m] distance w-u'//newline// &
-  'HygCal.QQExt4 = 0.1   # [m] path length sonic T'//newline// &
-  'HygCal.QQExt5 = 0   # Additional calibration coefficient'//newline// &
+  'HygCal.QQExt1 = 0    # unused'//newline// &
+  'HygCal.QQExt2 =      # unused'//newline// &
+  'HygCal.QQExt3 = 0    # unused'//newline// &
+  'HygCal.QQExt4 = 0    # unused'//newline// &
+  'HygCal.QQExt5 = 0    # unused'//newline// &
   '#'//newline// &
-  'Co2Cal.QQType = 8   # Either of the ApXXXXXX numbers'//newline// &
+  'Co2Cal.QQType = 8    # Either of the ApXXXXXX numbers'//newline// &
   'Co2Cal.QQIdent = 0   # True series-number of the apparatus'//newline// &
   'Co2Cal.QQGain = 1000000   # Gain in this experiment'//newline// &
-  'Co2Cal.QQOffset = 0   # Offset in this experiment'//newline// &
-  'Co2Cal.QQX = 0   # Absolute x-position of the focal point'//newline// &
-  'Co2Cal.QQY = 0   # Absolute y-position of the focal point'//newline// &
-  'Co2Cal.QQZ = 2.0  # [m] Absolute z-position of the focal point'//newline// &
-  'Co2Cal.QQC0 = 0   # Zeroth order coefficient of calibration'//newline// &
-  'Co2Cal.QQC1 = 1   # First order coefficient of calibration'//newline// &
-  'Co2Cal.QQC2 = 0   # Second order coefficient of calibration'//newline// &
-  'Co2Cal.QQC3 = 0   # Third order coefficient of calibration'//newline// &
-  'Co2Cal.QQC4 = 0   # Fourth order coefficient of calibration'//newline// &
-  'Co2Cal.QQC5 = 0   # Fifth order coefficient of calibration'//newline// &
-  'Co2Cal.QQC6 = 0   # Sixth order coefficient of calibration'//newline// &
-  'Co2Cal.QQYaw = 0   # [degree] Yaw angle of apparatus relative to north'//newline// &
-  'Co2Cal.QQPitch = 0   # Pitch angle'//newline// &
-  'Co2Cal.QQRoll = 0   # Roll angle'//newline// &
+  'Co2Cal.QQOffset = 0  # Offset in this experiment'//newline// &
+  'Co2Cal.QQX = 0       # Absolute x-position of the focal point'//newline// &
+  'Co2Cal.QQY = 0       # Absolute y-position of the focal point'//newline// &
+  'Co2Cal.QQZ = 2.0     # [m] Absolute z-position of the focal point'//newline// &
+  'Co2Cal.QQC0 = 0      # Zeroth order coefficient of calibration'//newline// &
+  'Co2Cal.QQC1 = 1      # First order coefficient of calibration'//newline// &
+  'Co2Cal.QQC2 = 0      # Second order coefficient of calibration'//newline// &
+  'Co2Cal.QQC3 = 0      # Third order coefficient of calibration'//newline// &
+  'Co2Cal.QQC4 = 0      # Fourth order coefficient of calibration'//newline// &
+  'Co2Cal.QQC5 = 0      # Fifth order coefficient of calibration'//newline// &
+  'Co2Cal.QQC6 = 0      # Sixth order coefficient of calibration'//newline// &
+  'Co2Cal.QQYaw = 0     # unused'//newline// &
+  'Co2Cal.QQPitch = 0   # unused'//newline// &
+  'Co2Cal.QQRoll = 0    # unused'//newline// &
   'Co2Cal.QQOrder = 1   # Order of the calibration model'//newline// &
-  'Co2Cal.QQFunc = 1   # Type of fitfunction'//newline// &
-  'Co2Cal.QQPath = 0.1   # [m] Path length over which sensor integrates'//newline// &
-  'Co2Cal.QQTime = 0   # Time constant'//newline// &
+  'Co2Cal.QQFunc = 1    # Type of fitfunction'//newline// &
+  'Co2Cal.QQPath = 0.1  # [m] Path length over which sensor integrates'//newline// &
+  'Co2Cal.QQTime = 0    # unused'//newline// &
   'Co2Cal.QQDelay = 0   # [ms] Delay of this apparatus'//newline// &
-  'Co2Cal.QQExt1 = 0   # Factor for conversion of sonic temperature signal'//newline// &
-  'Co2Cal.QQExt2 = 1   # Multiplication factor for sonic temperature due to' // &
-    ' path length'//newline// &
-  'Co2Cal.QQExt3 = 0.0   # [m] distance w-u'//newline// &
-  'Co2Cal.QQExt4 = 0.1   # [m] path length sonic T'//newline// &
-  'Co2Cal.QQExt5 = 0   # Additional calibration coefficient'//newline// &
+  'Co2Cal.QQExt1 = 0    # unused'//newline// &
+  'Co2Cal.QQExt2 = 0    # unused'//newline// &
+  'Co2Cal.QQExt3 = 0    # unused'//newline// &
+  'Co2Cal.QQExt4 = 0    # unused'//newline// &
+  'Co2Cal.QQExt5 = 0    # unused'//newline// &
   '#'//newline// &
   ''
 !----------------------------------------------------------------------

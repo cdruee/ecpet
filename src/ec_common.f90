@@ -11,6 +11,7 @@ module ec_common
 
   CHARACTER (LEN=*), PARAMETER :: version='0.3.9_pre'
 
+
   ! unit numbers
   !INTEGER, PARAMETER :: cfgfid=5
   INTEGER, PARAMETER :: insfid=20
@@ -29,24 +30,7 @@ module ec_common
   INTEGER, PARAMETER :: outfid=33
   INTEGER, PARAMETER :: tstfid=34
 
-  ! configuration buffer
-  INTEGER, PARAMETER         :: lenbuf=32768
-  INTEGER, PARAMETER         :: lentok=32
-  INTEGER, PARAMETER         :: lenval=8192
-  CHARACTER (LEN=lenbuf)     :: confbuf
-  ! configuration
-  INTEGER, PARAMETER         :: mconf=512
-  CHARACTER (LEN=8),PARAMETER:: sonprefix= 'soncal. '
-  CHARACTER (LEN=8),PARAMETER:: coupprefix='coupcal.'
-  CHARACTER (LEN=8),PARAMETER:: hygprefix= 'hygcal. '
-  CHARACTER (LEN=8),PARAMETER:: co2prefix= 'co2cal. '
-  CHARACTER (LEN=8),PARAMETER:: parprefix= 'par.    '
-  CHARACTER (LEN=8),PARAMETER:: qc_prefix= 'qcconf. '
-  CHARACTER (LEN=8),PARAMETER:: sccprefix= 'slowfmt.'
-  CHARACTER (LEN=8),PARAMETER:: fccprefix= 'fastfmt.'
-  INTEGER :: nconf,ndefault
-  CHARACTER (LEN=lentok)        :: conftok(mconf),defaulttok(mconf)
-  CHARACTER (LEN=lenval)        :: confval(mconf),defaultval(mconf)
+
   ! slow values definitions
   INTEGER, PARAMETER :: spp=1,srh=2,stc=3
   ! turbulence values definitions
@@ -202,34 +186,34 @@ module ec_common
   !----------------------------------------------------------------------
   !  get the number of fields in line, using fs as field separator
   !----------------------------------------------------------------------
-  IMPLICIT NONE
-  CHARACTER (LEN=*),           INTENT(IN) :: line
-  CHARACTER (LEN=1), OPTIONAL, INTENT(IN) :: fs
-  CHARACTER(:),ALLOCATABLE      :: tmpstr
-  CHARACTER (LEN=1)             :: sep
-  INTEGER                       :: ll,k,l,nf
+    IMPLICIT NONE
+    CHARACTER (LEN=*),           INTENT(IN) :: line
+    CHARACTER (LEN=1), OPTIONAL, INTENT(IN) :: fs
+    CHARACTER(:),ALLOCATABLE      :: tmpstr
+    CHARACTER (LEN=1)             :: sep
+    INTEGER                       :: ll,k,l,nf
 
-  IF(present(fs))THEN
-    sep=fs
-  ELSE
-    sep=','
-  END IF
+    IF(present(fs))THEN
+      sep=fs
+    ELSE
+      sep=','
+    END IF
 
-  nf=0
-  ll=len_trim(line)
-  IF (ll /= 0) THEN
-    ALLOCATE(CHARACTER(ll)::tmpstr)
-    tmpstr=trim(line)
-    l=0
-    DO WHILE (INDEX(tmpstr(l+1:),sep) > 0)
+    nf=0
+    ll=len_trim(line)
+    IF (ll /= 0) THEN
+      ALLOCATE(CHARACTER(ll)::tmpstr)
+      tmpstr=trim(line)
+      l=0
+      DO WHILE (INDEX(tmpstr(l+1:),sep) > 0)
+        nf=nf+1
+        k=INDEX(tmpstr(l+1:),sep)
+        l=l+k
+    !    print *,nf,k,tmpstr(l+1:)
+      END DO
       nf=nf+1
-      k=INDEX(tmpstr(l+1:),sep)
-      l=l+k
-  !    print *,nf,k,tmpstr(l+1:)
-    END DO
-    nf=nf+1
-  END IF
-  getnf=nf
+    END IF
+    getnf=nf
   END FUNCTION getnf
 
   !----------------------------------------------------------------------
@@ -238,88 +222,88 @@ module ec_common
   !  get field number fnr from line, using fs as field separators
   !  (tst=.true.): quitely ignore reading past line end in test mode
   !----------------------------------------------------------------------
-  IMPLICIT NONE
-  CHARACTER (:),allocatable             :: str
-  CHARACTER (LEN=*),INTENT(IN)          :: line
-  INTEGER, INTENT(IN)                   :: fnr
-  CHARACTER (LEN=1),INTENT(IN),OPTIONAL :: fs
-  LOGICAL,INTENT(IN),OPTIONAL           :: tst
-  CHARACTER (LEN=1) :: sep
-  INTEGER  :: l,il,ir,pos1,pos2,n
-  LOGICAL  :: test
+    IMPLICIT NONE
+    CHARACTER (:),allocatable             :: str
+    CHARACTER (LEN=*),INTENT(IN)          :: line
+    INTEGER, INTENT(IN)                   :: fnr
+    CHARACTER (LEN=1),INTENT(IN),OPTIONAL :: fs
+    LOGICAL,INTENT(IN),OPTIONAL           :: tst
+    CHARACTER (LEN=1) :: sep
+    INTEGER  :: l,il,ir,pos1,pos2,n
+    LOGICAL  :: test
 
-  pos1 = 1
-  n = 0
-  str=eot
-  IF(present(fs))THEN
-    sep=fs
-  ELSE
-    sep=','
-  END IF
-  IF(present(tst))THEN
-    test=tst
-  ELSE
-    test=.false.
-  END IF
-  l=len_trim(line)
-  DO WHILE (pos1 <= l)
-    pos2 = INDEX(line(pos1:),sep)
-    n = n+1
-    IF (pos2 == 0) THEN
-      il=pos1
-      ir=l
+    pos1 = 1
+    n = 0
+    str=eot
+    IF(present(fs))THEN
+      sep=fs
     ELSE
-      il=pos1
-      ir=pos1+pos2-2
+      sep=','
     END IF
-    IF (n == fnr) str=line(il:ir)
-    pos1 = ir+2
-  END DO
-  IF (fnr.gt.n .and. .not. test) THEN
-    CALL log_warning('[field] line has not enough fields')
-  ENDIF
+    IF(present(tst))THEN
+      test=tst
+    ELSE
+      test=.false.
+    END IF
+    l=len_trim(line)
+    DO WHILE (pos1 <= l)
+      pos2 = INDEX(line(pos1:),sep)
+      n = n+1
+      IF (pos2 == 0) THEN
+        il=pos1
+        ir=l
+      ELSE
+        il=pos1
+        ir=pos1+pos2-2
+      END IF
+      IF (n == fnr) str=line(il:ir)
+      pos1 = ir+2
+    END DO
+    IF (fnr.gt.n .and. .not. test) THEN
+      CALL log_warning('[field] line has not enough fields')
+    ENDIF
   END FUNCTION field
+
   !----------------------------------------------------------------------
-
-
   CHARACTER(LEN=512) FUNCTION FILE(full)
   !----------------------------------------------------------------------
   ! pretty-print filenames without path
-
-  CHARACTER (LEN=512) full
-  IF (INDEX(full,'/') == 0) THEN
-    FILE=trim(full)
-  ELSE
-    FILE=full((INDEX(full,'/',.true.)+1):len_trim(full))
-  END IF
-
+  !
+    IMPLICIT NONE
+    CHARACTER (LEN=512) full
+    IF (INDEX(full,'/') == 0) THEN
+      FILE=trim(full)
+    ELSE
+      FILE=full((INDEX(full,'/',.true.)+1):len_trim(full))
+    END IF
   END FUNCTION FILE
+
   !----------------------------------------------------------------------
   FUNCTION unquote(full)
-
   ! remove quotes enclosing a string
-
-  CHARACTER (LEN=*) :: full
-  CHARACTER (LEN=LEN(full)) unquote,out
-  CHARACTER (LEN=1) qu
-  INTEGER :: i1,i2
-  IF (INDEX(full,"'") == 0.AND.INDEX(full,'"') == 0) THEN
-    out=trim(full)
-  ELSE
-    IF (INDEX(full,"'") > 0) THEN
-      qu="'"
-    ELSE
-      qu='"'
-    END IF
-    i1=INDEX(full,qu)+1
-    IF (INDEX(full(1:len_trim(full)),qu) > 0) THEN
-      i2=INDEX(full,qu,.true.)-1
-      out=full(i1:i2)
-    ELSE
+  !----------------------------------------------------------------------
+    IMPLICIT NONE
+    CHARACTER (LEN=*) :: full
+    CHARACTER (LEN=LEN(full)) unquote,out
+    CHARACTER (LEN=1) qu
+    INTEGER :: i1,i2
+    IF (INDEX(full,"'") == 0.AND.INDEX(full,'"') == 0) THEN
       out=trim(full)
+    ELSE
+      IF (INDEX(full,"'") > 0) THEN
+        qu="'"
+      ELSE
+        qu='"'
+      END IF
+      i1=INDEX(full,qu)+1
+      IF (INDEX(full(1:len_trim(full)),qu) > 0) THEN
+        i2=INDEX(full,qu,.true.)-1
+        out=full(i1:i2)
+      ELSE
+        out=trim(full)
+      END IF
     END IF
-  END IF
-  unquote=out
+    unquote=out
   END FUNCTION unquote
 
   !----------------------------------------------------------------------
@@ -327,406 +311,109 @@ module ec_common
   !----------------------------------------------------------------------
   ! convert string to uppercase
   !----------------------------------------------------------------------
-  CHARACTER (LEN=*) :: str
-  CHARACTER (LEN=LEN(str)):: upcase
-  INTEGER :: i,a
-  upcase=str
-  DO i=1,LEN(str)
-    a=iachar(str(i:i))
-    IF (a >= 97.AND.a < 123) upcase(i:i) = achar(a-32)
-  END DO
+    IMPLICIT NONE
+    CHARACTER (LEN=*) :: str
+    CHARACTER (LEN=LEN(str)):: upcase
+    INTEGER :: i,a
+    upcase=str
+    DO i=1,LEN(str)
+      a=iachar(str(i:i))
+      IF (a >= 97.AND.a < 123) upcase(i:i) = achar(a-32)
+    END DO
   END FUNCTION upcase
 
   !----------------------------------------------------------------------
-  LOGICAL FUNCTION inarr(na,arr,str,sens)
+  INTEGER FUNCTION inarr(na,arr,str,sens)
   !----------------------------------------------------------------------
-  !     determine if string is contained in array
+  !     determine where string is contained in array
+  !     return zero if not in array
   !     in : na (lenght of array arr)      : integer
   !          arr (character array)         : char*(*)
   !          str (string to search for)    : char*
   !          sens (case sensitive)         : logical
   !----------------------------------------------------------------------
-  INTEGER, INTENT(IN)            :: na
-  CHARACTER (LEN=*), INTENT(IN) :: arr(na)
-  CHARACTER (LEN=*), INTENT(IN) :: str
-  LOGICAL              :: sens
-  INTEGER i
-  LOGICAL found
-  found=.FALSE.
-  DO i=1,na
-    IF (sens) THEN
-      IF (trim(arr(i))==trim(str)) found=.TRUE.
-    ELSE
-      IF (upcase(trim(arr(i)))==upcase(trim(str))) found=.TRUE.
-    ENDIF
-  ENDDO
-  inarr=found
+    IMPLICIT NONE
+    INTEGER, INTENT(IN)            :: na
+    CHARACTER (LEN=*), INTENT(IN) :: arr(na)
+    CHARACTER (LEN=*), INTENT(IN) :: str
+    LOGICAL              :: sens
+    INTEGER i
+    inarr=0
+    DO i=1,na
+      IF (sens) THEN
+        IF (trim(arr(i))==trim(str)) inarr=i
+      ELSE
+        IF (upcase(trim(arr(i)))==upcase(trim(str))) inarr=i
+      ENDIF
+    ENDDO
   END FUNCTION inarr
 
 
   !----------------------------------------------------------------------
-  SUBROUTINE mergeconf(nc,ctok,cval,nd,dtok,dval)
+  SUBROUTINE get1line(string,l,res)
   !----------------------------------------------------------------------
-  !     fill configuration routine to read configutaion into buffer array
-  !     inout:nc (# configration statements) : int
-  !           ctok (configuration tokens)    : char*(*)
-  !           cval (config value strings)    : char*(*)
-  !     in:   nd (# default config statemts) : int
-  !           dtok (default conf tokens)    : char*(*)
-  !           dval (default conf strings)    : char*(*)
-  IMPLICIT NONE
-  INTEGER, INTENT(INOUT)                :: nc
-  CHARACTER (LEN=lentok), INTENT(INOUT) :: ctok(mconf)
-  CHARACTER (LEN=lenval), INTENT(INOUT) :: cval(mconf)
-  INTEGER, INTENT(IN)                   :: nd
-  CHARACTER (LEN=lentok), INTENT(INOUT) :: dtok(mconf)
-  CHARACTER (LEN=lenval), INTENT(INOUT) :: dval(mconf)
-
-  INTEGER i,n
-
-  ! make sure that the current configuration contains only
-  ! legal tokens, i.e. tokens that occur in the default config
-  !
-  DO i=1,nc
-    IF (.NOT. inarr(nd,dtok(1:nd),ctok(i),.FALSE.)) THEN
-      CALL log_critical('unknown configuration token: '//trim(ctok(i)))
+    IMPLICIT NONE
+    CHARACTER (LEN=*), INTENT(IN) :: string
+    CHARACTER (LEN=:), ALLOCATABLE, INTENT(OUT) :: res
+    INTEGER :: i,l
+    i=index(string,newline)
+    IF ( i <= 0 ) THEN
+      ! string has no line break
+      res=string
+      l=LEN(string)
+    ELSE IF (i == 1) THEN
+      ! empty line
+      res=''
+      l=LEN(newline)
     ELSE
-      CALL log_insane('verified configuration token: '//trim(ctok(i)))
+      ! return 1st line
+      res=string(:i-1)
+      l=i-1+LEN(newline)
     END IF
-  END DO
-
-  ! fill missing tokens in current configuration from default config
-  !
-  n=nc
-  DO i=1,nd
-    IF (.NOT. inarr(nc,ctok(1:nc),dtok(i),.FALSE.)) THEN
-      ! this token must be added to current config
-      nc=nc+1
-      ctok(nc)=dtok(i)
-      cval(nc)=dval(i)
-      CALL log_insane(ctok(i)//' from default')
-    ELSE
-      CALL log_insane(ctok(i)//' from config file')
-    END IF
-  END DO
-
-  IF (nd/=nc) THEN
-    CALL log_critical('different number of tokens in current/default config')
-  END IF
-
-  CALL log_debug(str(n)//' of '//str(nc)//' config tokens given in config files')
-
-  END SUBROUTINE mergeconf
-
+  END SUBROUTINE get1line
 
   !----------------------------------------------------------------------
-  SUBROUTINE parsebuf(readconf,nc,ctok,cval)
-  !----------------------------------------------------------------------
-  !     routine to read configutaion into buffer array
-  !     in : readconf (text buffer)         : char*
-  !     out: nc (# configration statements) : int
-  !          ctok (configuration tokens)    : char*(*)
-  !          cval (config value strings)    : char*(*)
-  !----------------------------------------------------------------------
-  IMPLICIT NONE
-
-  CHARACTER (LEN=lenbuf), INTENT(IN) :: readconf
-  INTEGER, INTENT(OUT)                :: nc
-  CHARACTER (LEN=lentok), INTENT(OUT)   :: ctok(mconf)
-  CHARACTER (LEN=lenval), INTENT(OUT)   :: cval(mconf)
-
-  CHARACTER (LEN=1), PARAMETER :: cmtchar='#'
-
-  INTEGER :: i,kindex,il,ir,lbuf
-  CHARACTER (LEN=1024) :: line
-  CHARACTER (LEN=lentok) :: tokline
-  CHARACTER (LEN=lenval) :: valline
-  !     clear arrays
-  DO i = 1,mconf
-    ctok(i)=''
-    cval(i)=''
-  END DO
-  nc=0
-
-  !     read the data
-  lbuf=len_trim(readconf)
-  il=-1
-  ir=-1
-  DO WHILE (ir < lbuf-1)
-    il=ir+2
-    ir=il+index(readconf(il:),newline)-2
-    IF  (ir>=il .AND. ir<=lbuf ) THEN
-      line=readconf(il:ir)
-      CALL log_insane('raw:'//trim(line))
-
-      ! strip old-style pre/postprocessor prefix
-      kindex=INDEX(line,'//$')
-      IF (kindex > 1) THEN
-        line(kindex:len_trim(line)-3) =line(kindex+3:len_trim(line))//'   '
-      ELSE IF (kindex == 1) THEN
-        line=line(4:len_trim(line))//'   '
-      END IF
-
-      ! strip comments
-      kindex=INDEX(line,cmtchar)
-      IF (kindex > 1) THEN
-        line=line(:kindex-1)
-      ELSE IF (kindex == 1) THEN
-        line=''
-      END IF
-
-      ! strip old-sytle main-config comments
-      kindex=INDEX(line,'//')
-      IF (kindex > 1) THEN
-        line=line(:kindex-1)
-      ELSE IF (kindex == 1) THEN
-        line=''
-      END IF
-
-      ! only process non-empty lines
-      IF (len_trim(line) > 0) THEN
-        ! find the equality sign
-!             print *,'>',trim(line),'<'
-        kindex = INDEX(line, '=')
-!             print *,'>=<',kindex
-        IF (kindex == 0) THEN
-          CALL log_warning('no equality sign found in: '//trim(line))
-          CALL log_warning('assuming an empty line')
-        ELSE
-          ! split into token and value
-!             print *,'>',line(:kindex-1),'||',line(kindex+1:),'<'
-          tokline=trim(line(:kindex-1))
-          tokline=trim(upcase(unquote(tokline)))
-          valline=trim(line(kindex+1:))
-          valline=trim(unquote(valline))
-          CALL log_insane('>'//trim(tokline)//'<->'//trim(valline)//'<')
-          ! if declaration is unique, it  put into array
-          IF ( .NOT. inarr(nc,ctok,tokline,.FALSE.)) THEN
-            nc=nc+1
-            ctok(nc)=trim(tokline)
-            cval(nc)=trim(valline)
-            CALL log_insane('declaration accepted')
-          ELSE
-            CALL log_critical('declaration '//trim(tokline)// &
-                  ' repeated in configuration')
-          ENDIF
-        END IF
-      END IF
-    ELSE
-      CALL log_critical('pointer error reading command buffer '// &
-                         str(il)//' '//str(ir)//' '//str(lbuf))
-
-    END IF
-  END DO
-
-  END SUBROUTINE parsebuf
-
-
-  !----------------------------------------------------------------------
-  SUBROUTINE file2buf(cunit,readconf)
-  !----------------------------------------------------------------------
-  !     routine to read configutaion into text buffer
-  !     in : cunit (file unit)                      : int
-  !     out: readconf (configuration file contents) : char*(*)
-  !----------------------------------------------------------------------
-  IMPLICIT NONE
-
-  INTEGER, INTENT(IN)               :: cunit
-  CHARACTER (LEN=lenbuf), INTENT(OUT) :: readconf
-
-  INTEGER, PARAMETER :: minc=2
-
-  INTEGER :: i,iinc,IOSTAT
-  INTEGER :: incunit(minc)
-  CHARACTER (LEN=1024) :: line
-  CHARACTER (LEN=255) :: parmdir
-  CHARACTER (LEN=255) :: incfile(minc)
-  CHARACTER (LEN=512) :: dumstring
-
-  !     clear arrays
-  readconf=''
-  iinc=1
-  DO i = 1,minc
-    incunit(i)=0
-    incfile(i)=''
-  END DO
-  incunit(1)=cunit
-  incfile(1)='-'
-
-  !     read the data
-  CALL log_insane('reading conf file from unit '//str(cunit))
-  DO WHILE (iinc > 0)
-  !      after reading the main config process included files
-    IF (iinc > 1) THEN
-      IOSTAT=0
-      dumstring=''
-      IF (len_trim(parmdir) > 0) THEN
-        dumstring = trim(parmdir)//'/'//trim(incfile(iinc))
-      END IF
-      OPEN(incunit(iinc),FILE=dumstring, STATUS='old', IOSTAT=IOSTAT)
-      IF (IOSTAT /= 0) THEN
-        CALL log_critical('include file not found: '//trim(dumstring))
-      ELSE
-        CALL log_verbose(' including file '//trim(dumstring))
-      END IF
-    END IF
-
-  !      process the input
-    IOSTAT=0
-    DO WHILE (IOSTAT == 0)
-      READ (incunit(iinc),'(a)',IOSTAT=IOSTAT) line
-      CALL log_insane('reading line: '//line(1:60)//'...')
-      IF (IOSTAT == 0) THEN
-
-  !     only process non-empty lines
-        IF (len_trim(line) > 0) THEN
-  !       add line to buffer
-          readconf=trim(readconf)//trim(line)//newline
-          CALL log_insane('corrent buffer length: '//str(len_trim(readconf)))
-        END IF
-
-  !     remember includes and where the are stored
-        dumstring=trim(line)
-        IF ( upcase(dumstring(1:7))=='INCLUDE' ) THEN
-          IF (iinc >= 2) THEN
-            CALL log_critical ('ERROR: includes are not allowed '//  &
-                'in included files: '//trim(incfile(iinc)) )
-          ELSE
-            ! get filename from the portion of the line behind 'include'
-            dumstring=dumstring(8:)
-            ! bail out if there is nothing
-            IF (len_trim(dumstring)>0) THEN
-              iinc=iinc+1
-              ! skip leading whitespace and '='
-              DO WHILE ((dumstring(1:1)=='=' &
-                     .OR.dumstring(1:1)==' ' &
-                     .OR.dumstring(1:1)=='\t') &
-                     .AND.len_trim(dumstring)>1)
-                dumstring=dumstring(2:)
-              ENDDO
-              incfile(iinc) = trim(dumstring)
-              CALL get_lun(incunit(iinc))
-  !            write (*,*) 'info: including :',trim(incfile(iinc))
-              EXIT
-            ENDIF
-          END IF
-        ENDIF
-      ELSE
-        CLOSE(incunit(iinc))
-        CALL log_verbose(' end of include '//trim(incfile(iinc)))
-        iinc=iinc-1
-      END IF
-    END DO
-  END DO
-
-  END SUBROUTINE file2buf
-
-  !----------------------------------------------------------------------
-  SUBROUTINE getcalconfig(calfile,path,prefix,calpar,calval)
-  use ec_nan
-  IMPLICIT NONE
-  CHARACTER (LEN=*),intent(in) :: calfile,path
-  CHARACTER (LEN=*),intent(in):: prefix
-  CHARACTER (LEN=*),intent(in):: calpar
-  REAL, intent(out)           :: calval
-  CHARACTER (LEN=1024)        :: iline,inam,filename
-  CHARACTER (LEN=512)         :: string
-  CHARACTER (LEN=32)          :: token,pattern
-  INTEGER :: iconf,IOSTAT,iotmp
-  REAL :: value
-  calval=nan
-  ! read from command buffer (if filename empty) or file
-  IF (calfile /= '-') THEN
-    filename=trim(path)//'/'//trim(calfile)
-    OPEN (calfid,FILE=trim(filename),STATUS='old',IOSTAT=IOSTAT)
-  ! if found use file else use defaults
-    IF (IOSTAT == 0) THEN
-      CALL log_debug('using calibration file '//trim(calfile))
-      DO WHILE (IOSTAT == 0)
-        READ (calfid,'(a)',IOSTAT=IOSTAT) iline
-  ! ignore comment lines and EOF
-        IF (IOSTAT == 0.AND.INDEX(iline,'!') /= 1) THEN
-  ! strip appended comments
-          IF (INDEX(iline,'!') > 1) iline=iline(1:INDEX(iline,'!')-1)
-          DO WHILE (iline(1:1) == ' '.AND.len_trim(iline) > 1)
-            iline=iline(2:len_trim(iline))
-          END DO
-          IF (len_trim(iline) > 0  &
-                .AND. INDEX(iline,' ') < len_trim(iline)) THEN
-            inam=iline((INDEX(trim(iline),' ',.true.)+1) :len_trim(iline))
-            READ (iline(1:(INDEX(iline,' ')-1)),*) value
-  !               print *,index(trim(iline),' ',.true.)+1,len_trim(iline)
-  !      &               ,trim(inam),value
-            IF (trim(inam) == trim(calpar)) THEN
-              calval=value
-            END IF
-          END IF
-        END IF
-      END DO
-    END IF
-    CLOSE(calfid)
-  ! read from command buffer
-  ELSE
-    DO iconf=1,nconf
-      token=upcase(conftok(iconf))
-      pattern=upcase(trim(prefix)//trim(calpar))
-      string=trim(confval(iconf))
-      IF (trim(token) == trim(pattern)) THEN
-        READ (string,*,IOSTAT=iotmp) value
-        IF (iotmp == 0) THEN
-          calval=value
-        ELSE
-          CALL log_error('failed to convert '//  &
-              'calibration value "'//trim(token)// &
-              '" :"'//trim(string)//'"')
-        END IF
-      END IF
-    END DO
-  END IF
-  IF (isnan(calval)) THEN
-    CALL log_warning('calibration value "'//trim(calpar)//  &
-        '" not found in '//trim(calfile) )
-  END IF
-  END SUBROUTINE getcalconfig
-
-  !----------------------------------------------------------------------
-
   LOGICAL FUNCTION direxist(path,halt)
-  CHARACTER (LEN=*),intent(in) :: path
-  LOGICAL, intent(in),optional :: halt
-  INTEGER :: IOSTAT
-  LOGICAL :: result,really
+  !----------------------------------------------------------------------
+  !     tests if a directory exist
+  !     in : path (directory path)         : char*
+  !          halt (T:abort if not exists)  : logical
+  !----------------------------------------------------------------------
+    CHARACTER (LEN=*),intent(in) :: path
+    LOGICAL, intent(in),optional :: halt
+    INTEGER :: IOSTAT
+    LOGICAL :: result,really
 
-  !     default for optional parameter
-  really=.false.
-  IF (present(halt)) THEN
-    really=halt
-  END IF
-
-  OPEN (tstfid,FILE=trim(path)//'/.dir.tmp',IOSTAT=IOSTAT)
-  IF (IOSTAT /= 0) THEN
-    IF (really) THEN
-      CALL log_critical('directory missing or not writable' //':'//trim(path))
+    !     default for optional parameter
+    really=.false.
+    IF (present(halt)) THEN
+      really=halt
     END IF
-    result=.false.
-  ELSE
-    result=.true.
-  END IF
-  CLOSE (tstfid,STATUS='delete')
-  direxist=result
+
+    OPEN (tstfid,FILE=trim(path)//'/.dir.tmp',IOSTAT=IOSTAT)
+    IF (IOSTAT /= 0) THEN
+      IF (really) THEN
+        CALL log_critical('directory missing or not writable' //':'//trim(path))
+      END IF
+      result=.false.
+    ELSE
+      result=.true.
+    END IF
+    CLOSE (tstfid,STATUS='delete')
+    direxist=result
   END FUNCTION direxist
 
   !----------------------------------------------------------------------
-
+  !
   SUBROUTINE logging(text,code)
-
+  !
   !----------------------------------------------------------------------
-
+  !
   !     takes the name of the calling routine (who), notification (text)
   !     and exit code (code, default=0)
   !     terminates the program showing the error message
   !     unless code is 0, then a user info is issued to stdout
-
+  !
   !----------------------------------------------------------------------
     IMPLICIT NONE
     CHARACTER(LEN=*),INTENT(IN):: text
