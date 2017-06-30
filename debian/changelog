@@ -1,3 +1,15 @@
+ec-frame (0.3.10-1) unstable; urgency=low
+
+  * fixed Floating-point exception (default AvgInterval changed from 0 to 1800s)
+  * fixed wrong allocation of sort index if number of fast data files less than slow data files
+  * fixed: trying to allocate already allocated isname
+  * fixed: unquote returnes empty if only one quote in string
+  * fixed: reading RawFast/SlowData from file returns no filenames
+  * fixed: RawFast/SlowData value string truncated after 255 chars (now after 2048)
+  * fixed: no column variable for TCouple
+
+ -- Clemens Drüe <druee@uni-trier.de>  Wed, 30 Jun 2017 18:25:00 +0100
+
 ec-frame (0.3.9-1) unstable; urgency=low
 
   * reorganized code to allow Windows Version to compile
