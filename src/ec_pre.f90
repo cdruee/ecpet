@@ -760,7 +760,7 @@ DO ifil=1,nis
   isidx(ifil)=minloc(istime(1:nis,1),1,srt(1:nis))
   srt(isidx(ifil))=.false.
 END DO
-WRITE (tmpstr,*) ifidx(1:nis)
+WRITE (tmpstr,*) isidx(1:nis)
 CALL log_insane(trim(tmpstr))
 i=0
 DO ifil=1,nis-1
