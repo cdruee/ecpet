@@ -111,7 +111,7 @@ CALL log_info('')
 narg=iargc()
 nif=0
 nis=0
-avi=0
+avi=1800
 dati='1970/01/01'
 datf='1970/01/01'
 dpath=''
