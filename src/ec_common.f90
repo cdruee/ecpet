@@ -9,7 +9,7 @@ module ec_common
   USE ec_default
   IMPLICIT NONE
 
-  CHARACTER (LEN=*), PARAMETER :: version='0.3.9_pre'
+  CHARACTER (LEN=*), PARAMETER :: version='0.3.10_wrapper'
 
 
   ! unit numbers
@@ -61,7 +61,7 @@ module ec_common
   ! turbulence values definitions
   INTEGER, PARAMETER :: nval=7,nec=9
   INTEGER, PARAMETER :: ux=1,uy=2,uz=3,co2=4,h2o=5,ts=6,pres=7,  &
-      diag_csat=8,diag_irga=9
+      diag_csat=8,diag_irga=9,tcoup=10
   CHARACTER (LEN=3),PARAMETER::  &
       val(nval)=(/'ux_','uy_','uz_','co2','h2o','ts_','prs'/)
 
@@ -321,12 +321,14 @@ module ec_common
       ELSE
         qu='"'
       END IF
-      i1=INDEX(full,qu)+1
-      IF (INDEX(full(1:len_trim(full)),qu) > 0) THEN
-        i2=INDEX(full,qu,.true.)-1
-        out=full(i1:i2)
+      i1=INDEX(full,qu)
+      i2=INDEX(full,qu,.true.)
+      IF (i1 >= i2) THEN
+       out=trim(full)
+      ELSE IF ( i2 == i1+1 ) THEN
+        out=""
       ELSE
-        out=trim(full)
+        out=full(i1+1:i2-1)
       END IF
     END IF
     unquote=out
