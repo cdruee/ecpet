@@ -349,6 +349,46 @@ module ec_common
   END FUNCTION upcase
 
   !----------------------------------------------------------------------
+  FUNCTION uncomment(str) RESULT(res)
+  !----------------------------------------------------------------------
+  ! remove comments from line
+  !----------------------------------------------------------------------
+    IMPLICIT NONE
+    CHARACTER (LEN=*), INTENT(IN)  :: str
+    CHARACTER (LEN=:), ALLOCATABLE :: res
+    CHARACTER (LEN=LEN(str))        :: line
+    INTEGER :: kindex
+
+    line=str
+
+    ! strip old-style pre/postprocessor prefix
+    kindex=INDEX(line,'//$')
+    IF (kindex > 1) THEN
+      line(kindex:len_trim(line)-3) =line(kindex+3:len_trim(line))//'   '
+    ELSE IF (kindex == 1) THEN
+      line=line(4:len_trim(line))//'   '
+    END IF
+
+    ! strip comments
+    kindex=INDEX(line,cmtchar)
+    IF (kindex > 1) THEN
+      line=line(:kindex-1)
+    ELSE IF (kindex == 1) THEN
+      line=''
+    END IF
+
+    ! strip old-sytle main-config comments
+    kindex=INDEX(line,'//')
+    IF (kindex > 1) THEN
+      line=line(:kindex-1)
+    ELSE IF (kindex == 1) THEN
+      line=''
+    END IF
+    res=trim(line)
+  END FUNCTION uncomment
+
+
+  !----------------------------------------------------------------------
   INTEGER FUNCTION inarr(na,arr,str,sens)
   !----------------------------------------------------------------------
   !     determine where string is contained in array
@@ -470,7 +510,7 @@ module ec_common
     ok=.TRUE.
     old=stor
     stor=''
-    ! loop until break contition is met (string exhausted)
+    ! loop until break condition is met (string exhausted)
     DO WHILE (ok)
       i=INDEX(old,storchar)
       IF (i > 0) THEN
@@ -593,52 +633,43 @@ module ec_common
     CHARACTER (LEN=:),ALLOCATABLE :: line,line2
     CHARACTER (LEN=lentok) :: tokline
     CHARACTER (LEN=lenstor) :: valline
+    LOGICAL :: more
+
     !     clear arrays
     sometok=''
     somestor=''
     nsome=0
+    lbuf=len_trim(buffer)
 
     !     read the data
-    lbuf=len_trim(buffer)
     ptr=1
     DO WHILE (ptr < lbuf)
       line=''
+      more=.TRUE.
       n=0
       !continuation line = "\" is last character
-      DO WHILE (len_trim(line) == 0 .OR. &
-                 line(len_trim(line):len_trim(line)) == contchar )
+      DO WHILE (more)
         line2=get1line(buffer(ptr:),l)
-!        CALL get1line(buffer(ptr:),l,line2)
-        CALL log_insane('raw:'//trim(line2))
-        line=trim(line)//trim(line2)
         ptr=ptr+l
-        n=n+1
+        CALL log_insane('raw:'//trim(line2))
+        IF (len_trim(line2) == 0) THEN
+          ! ignore empty line
+          CYCLE
+        ELSE
+          n=n+1
+          ! continuation line ?
+          IF (line2(len_trim(line2):len_trim(line2)) == contchar ) THEN
+            ! cut away continuation caharter and trim the rest
+            line2=trim(line2(1:len_trim(line2)-1))
+          ELSE
+            ! stop assembling line
+            more=.FALSE.
+          ENDIF
+          line=trim(line)//trim(line2)
+        ENDIF
       ENDDO
       IF (n>1) CALL log_insane('assembled:'//trim(line))
 
-      ! strip old-style pre/postprocessor prefix
-      kindex=INDEX(line,'//$')
-      IF (kindex > 1) THEN
-        line(kindex:len_trim(line)-3) =line(kindex+3:len_trim(line))//'   '
-      ELSE IF (kindex == 1) THEN
-        line=line(4:len_trim(line))//'   '
-      END IF
-
-      ! strip comments
-      kindex=INDEX(line,cmtchar)
-      IF (kindex > 1) THEN
-        line=line(:kindex-1)
-      ELSE IF (kindex == 1) THEN
-        line=''
-      END IF
-
-      ! strip old-sytle main-config comments
-      kindex=INDEX(line,'//')
-      IF (kindex > 1) THEN
-        line=line(:kindex-1)
-      ELSE IF (kindex == 1) THEN
-        line=''
-      END IF
 
       ! only process non-empty lines
       IF (len_trim(line) > 0) THEN
@@ -685,16 +716,11 @@ module ec_common
     CHARACTER (LEN=*), INTENT(IN) :: sometok(:)
     CHARACTER (LEN=*), INTENT(IN) :: somestor
     CHARACTER, ALLOCATABLE :: res
-    INTEGER :: i,ii
+    INTEGER :: i
 
-    ii=-1
-    DO i = 1,nsome
-      IF (upcase(TRIM(token)) == upcase(TRIM(sometok(i)))) THEN
-        ii=i
-      ENDIF
-    END DO
-    IF ( ii < 0 ) THEN
-      res=field(ii,somestor,storchar,.FALSE.)
+    i=inarr(nsome,sometok,token,.FALSE.)
+    IF ( i > 0 ) THEN
+      res=field(i,somestor,storchar,.FALSE.)
     ELSE
       res=''
       CALL log_critical('requested token '//trim(token)// &
@@ -755,14 +781,24 @@ module ec_common
       IOSTAT=0
       DO WHILE (IOSTAT == 0)
         READ (infid(iinc),'(a)',IOSTAT=IOSTAT) line
-        CALL log_insane('reading line: '//line(1:60)//'...')
         IF (IOSTAT == 0) THEN
-
+          IF (len_trim(line)>60) THEN
+            CALL log_insane('reading line: '//line(1:60)//'...')
+          ELSE
+            CALL log_insane('reading line: '//trim(line))
+          END IF
+    !     remove comments
+          line=uncomment(line)
+          IF (len_trim(line)>60) THEN
+            CALL log_insane('uncommented : '//line(1:60)//'...')
+          ELSE
+            CALL log_insane('uncommented : '//trim(line))
+          END IF
     !     only process non-empty lines
           IF (len_trim(line) > 0) THEN
     !       add line to buffer
             buffer=trim(buffer)//trim(line)//newline
-            CALL log_insane('corrent buffer length: '//str(len_trim(buffer)))
+            CALL log_insane('current buffer length: '//str(len_trim(buffer)))
           END IF
 
     !     remember includes and where the are stored
