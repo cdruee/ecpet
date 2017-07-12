@@ -91,8 +91,8 @@ CALL log_info('')
 
 ! default settings
 
-confbuf=defaultconf
-CALL parsebuf(confbuf,ndefault,defaulttok,defaultval)
+CALL buf2conf(defaultconf,ndefault,defaulttok,defaultstor)
+
 opath='tmp'
 ppath='ec-flux-conf'
 intname='inter-ec.dat'
@@ -173,15 +173,16 @@ IF (cfgfid.NE.5) THEN
   ! close File
   CLOSE (cfgfid)
 ENDIF
-CALL parsebuf(confbuf,nconf,conftok,confval)
-CALL mergeconf(nconf,conftok,confval,ndefault,defaulttok,defaultval)
+CALL log_debug('read '//str(len_trim(confbuf))//' bytes into buffer')
+CALL buf2conf(confbuf,nconf,conftok,confstor) ! => nconf,conftok,confstor
+!CALL mergeconf(nconf,conftok,confval,ndefault,defaulttok,defaultval)
 CALL log_verbose('... done')
 
 
 DO iconf = 1,nconf
 ! interpret data
   token=upcase(trim(conftok(iconf)))
-  string=trim(confval(iconf))
+  string=getconf(token,nconf,conftok,confstor)
 ! paths
   IF (trim(token) == upcase('OutDir')) THEN
     opath=unquote(string)
@@ -283,7 +284,7 @@ END IF
 
 ! get anemometer heigth from configuartion file
 
-CALL getcalconfig(sonname,ppath,sonprefix,'QQZ',z_m)
+CALL getcalconfig(sonname,ppath,nconf,conftok,confstor,sonprefix,'QQZ',z_m)
 WRITE (tmpstr,*) 'anemometer height is ',z_m,'m'
 CALL log_verbose(tmpstr)
 
@@ -1462,8 +1463,8 @@ DO WHILE (IOSTAT == 0)
   ELSE
 ! get one declaration from command buffer
     token=upcase(trim(conftok(iconf)))
-    istr=trim(confval(iconf))
-    READ(confval(iconf),*,IOSTAT=iotmp) value
+    istr=getconf(token,nconf,conftok,confstor)
+    READ(istr,*,IOSTAT=iotmp) value
     IF (INDEX(token,trim(upcase(prefix))) /= 1) THEN
       token=''
       iotmp=1

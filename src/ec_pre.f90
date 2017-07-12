@@ -10,7 +10,6 @@ PROGRAM ec_pre
 use ec_common
 use ec_nan
 use ec_datetime
-use ec_config
 use ec_qcvm
 use ec_qcext
 use netcdf
@@ -110,6 +109,7 @@ CALL log_info('(c) 2010-2016 Clemens Druee, Umweltmeteorologie, Uni Trier')
 CALL log_info('')
 
 CALL buf2conf(defaultconf,ndefault,defaulttok,defaultstor)
+
 ipath=''
 opath='out'
 ppath='ec-flux-conf'
@@ -272,15 +272,14 @@ IF (cfgfid.NE.5) THEN
   CLOSE (cfgfid)
 ENDIF
 CALL log_debug('read '//str(len_trim(confbuf))//' bytes into buffer')
-!CALL parsebuf(confbuf,nconf,conftok,confval)
-CALL buf2conf(confbuf,nconf,conftok,confstor)
+CALL buf2conf(confbuf,nconf,conftok,confstor) ! => nconf,conftok,confstor
 !CALL mergeconf(nconf,conftok,confval,ndefault,defaulttok,defaultval)
 CALL log_verbose('... done')
 
 DO iconf = 1,nconf
 ! interpret data
   token=upcase(trim(conftok(iconf)))
-  string=trim(confval(iconf))
+  string=getconf(token,nconf,conftok,confstor)
 ! paths
   IF (trim(token) == upcase('OutDir')) THEN
     opath=unquote(string)
@@ -653,22 +652,22 @@ allocate(srt(1:MAX(nis,nif)))
 
 ! get sensor positions from calfiles
 
-CALL getcalconfig(sonname,ppath,sonprefix,'QQX',posson(1))
-CALL getcalconfig(sonname,ppath,sonprefix,'QQY',posson(2))
-CALL getcalconfig(sonname,ppath,sonprefix,'QQZ',posson(3))
+CALL getcalconfig(sonname,ppath,nconf,conftok,confstor,sonprefix,'QQX',posson(1))
+CALL getcalconfig(sonname,ppath,nconf,conftok,confstor,sonprefix,'QQY',posson(2))
+CALL getcalconfig(sonname,ppath,nconf,conftok,confstor,sonprefix,'QQZ',posson(3))
 WRITE (tmpstr,'(a,3(x,f8.3))') 'anemometer position:',(posson(i),i=1,3)
 CALL log_verbose(tmpstr)
-CALL getcalconfig(sonname,ppath,sonprefix,'QQYaw',uyaw)
+CALL getcalconfig(sonname,ppath,nconf,conftok,confstor,sonprefix,'QQYaw',uyaw)
 WRITE (tmpstr,'(a,3(x,f8.3))') 'anemometer yaw angl:',uyaw
 CALL log_verbose(tmpstr)
-CALL getcalconfig(hygname,ppath,hygprefix,'QQX',poshyg(1))
-CALL getcalconfig(hygname,ppath,hygprefix,'QQY',poshyg(2))
-CALL getcalconfig(hygname,ppath,hygprefix,'QQZ',poshyg(3))
+CALL getcalconfig(hygname,ppath,nconf,conftok,confstor,hygprefix,'QQX',poshyg(1))
+CALL getcalconfig(hygname,ppath,nconf,conftok,confstor,hygprefix,'QQY',poshyg(2))
+CALL getcalconfig(hygname,ppath,nconf,conftok,confstor,hygprefix,'QQZ',poshyg(3))
 WRITE (tmpstr,'(a,3(x,f8.3))') 'hygrometer position:',(poshyg(i),i=1,3)
 CALL log_verbose(tmpstr)
-CALL getcalconfig(co2name,ppath,co2prefix,'QQX',posco2(1))
-CALL getcalconfig(co2name,ppath,co2prefix,'QQY',posco2(2))
-CALL getcalconfig(co2name,ppath,co2prefix,'QQZ',posco2(3))
+CALL getcalconfig(co2name,ppath,nconf,conftok,confstor,co2prefix,'QQX',posco2(1))
+CALL getcalconfig(co2name,ppath,nconf,conftok,confstor,co2prefix,'QQY',posco2(2))
+CALL getcalconfig(co2name,ppath,nconf,conftok,confstor,co2prefix,'QQZ',posco2(3))
 WRITE (tmpstr,'(a,3(x,f8.3))') 'co2 sensor position:',(posco2(i),i=1,3)
 CALL log_verbose(tmpstr)
 
@@ -2004,7 +2003,8 @@ SUBROUTINE preconfig(qccfile,path,prefix)
     ELSE
   ! get one declaration from command buffer
       token=upcase(trim(conftok(iconf)))
-      READ(confval(iconf),*,IOSTAT=iotmp) value
+      iline=getconf(token,nconf,conftok,confstor)
+      READ(iline,*,IOSTAT=iotmp) value
       IF (INDEX(token,trim(upcase(prefix))) /= 1) THEN
         token=''
         iotmp=1
@@ -2166,6 +2166,227 @@ SUBROUTINE preconfig(qccfile,path,prefix)
     CLOSE(qccfid)
   END IF
   CALL log_verbose('done reading qc configuration values:'//istr(iconf-1))
+END SUBROUTINE
+
+!----------------------------------------------------------------------
+SUBROUTINE fast_columns (fccfile,path,prefix)
+
+  !     parse csi2ncdf fomat description
+
+  IMPLICIT NONE
+  CHARACTER (LEN=*) :: fccfile,path,prefix
+  CHARACTER (LEN=1024) :: iline,filename
+  CHARACTER (LEN=32) :: token
+  CHARACTER (LEN=32) :: vn,vu
+  INTEGER  :: vc,ic,iv,il,ii,iu,iotmp
+  ! reset columns and open file
+  col_f=-1
+  ! select source: buffer or file
+  IF (fccfile == '-') THEN
+    CALL log_verbose('reading fast data format from command buffer')
+    DO ic=1,nconf
+      token=upcase(trim(conftok(ic)))
+      iline=getconf(token,nconf,conftok,confstor)
+  ! inore other prefixes
+      IF (INDEX(token,trim(upcase(prefix))) == 1) THEN
+        token=token(len_trim(prefix)+1:)
+        iotmp=1
+        IF      (trim(token) == upcase('U_col')) THEN
+          READ(iline,*,IOSTAT=iotmp) col_f(ux)
+        ELSE IF (trim(token) == upcase('V_col')) THEN
+          READ(iline,*,IOSTAT=iotmp) col_f(uy)
+        ELSE IF (trim(token) == upcase('W_col')) THEN
+          READ(iline,*,IOSTAT=iotmp) col_f(uz)
+        ELSE IF (trim(token) == upcase('CO2_col')) THEN
+          READ(iline,*,IOSTAT=iotmp) col_f(co2)
+        ELSE IF (trim(token) == upcase('Humidity_col')) THEN
+          READ(iline,*,IOSTAT=iotmp) col_f(h2o)
+        ELSE IF (trim(token) == upcase('Tsonic_col')) THEN
+          READ(iline,*,IOSTAT=iotmp) col_f(ts)
+        ELSE IF (trim(token) == upcase('Press_col')) THEN
+          READ(iline,*,IOSTAT=iotmp) col_f(pres)
+        ELSE IF (trim(token) == upcase('diag_col')) THEN
+          READ(iline,*,IOSTAT=iotmp) col_f(diag_csat)
+        ELSE IF (trim(token) == upcase('agc_col')) THEN
+          READ(iline,*,IOSTAT=iotmp) col_f(diag_irga)
+        ELSE
+          CALL log_warning('unkown token '//trim(token))
+        END IF
+        IF (iotmp /= 0) THEN
+          CALL log_error('non-numeric value assigned to '//  &
+              trim(token)//': '//trim(iline))
+          STOP
+        END IF
+      END IF
+    END DO
+  ! selcted source: file
+  ELSE
+    filename=trim(path)//'/'//trim(fccfile)
+    OPEN (fccfid,FILE=filename,STATUS='old',IOSTAT=IOSTAT)
+  ! if found use file else use defaults
+    IF (IOSTAT == 0) THEN
+      CALL log_verbose('using fast data format file '//trim(fccfile))
+      DO WHILE (IOSTAT == 0)
+        READ (fccfid,'(a)',IOSTAT=IOSTAT) iline
+  ! ignore empty lines
+        IF (iline == ''.OR.IOSTAT < 0) cycle
+  ! remove double spaces
+        DO WHILE (INDEX(trim(iline),'  ') > 0)
+          iline(INDEX(trim(iline),'  '):len_trim(iline))  &
+              =iline(INDEX(trim(iline),'  ')+1:len_trim(iline))//'<'
+        END DO
+  ! remove spaces next to "="
+        DO WHILE (INDEX(trim(iline),'= ') > 0)
+          iline(INDEX(trim(iline),'= ')+1:len_trim(iline))  &
+              =iline(INDEX(trim(iline),'= ')+2:len_trim(iline))//' '
+        END DO
+        DO WHILE (INDEX(trim(iline),' =') > 0)
+          iline(INDEX(trim(iline),' ='):len_trim(iline))  &
+              =iline(INDEX(trim(iline),' =')+1:len_trim(iline))//' '
+        END DO
+        iline=trim(iline)//' EOL'
+  !           CALL log_info(trim(iline))
+  ! read data from linea
+        ic=INDEX(iline,'col_num=')
+        iv=INDEX(iline,'var_name=')
+        iu=INDEX(iline,'units=')
+        IF (MIN(ic,iv,iu) == 0) cycle
+        il=len_trim(iline)
+  !           CALL log_info(iline(ic+8:ic-1+index(iline(ic:il),' ')),'->')
+  !      &           ,iline(iv+9:iv-1+index(iline(iv:il),' '))
+        READ (iline(ic+8:ic-1+INDEX(iline(ic:il),' ')),*)     vc
+        READ (iline(iv+9:iv-1+INDEX(iline(iv:il),' ')),'(a)') vn
+        READ (iline(iu+6:iu-1+INDEX(iline(iu:il),' ')),'(a)') vu
+  ! remove quotes
+        DO WHILE (INDEX(vn,'"') > 0)
+          vn(INDEX(trim(vn),'"'):len_trim(vn))  &
+              =vn(INDEX(trim(vn),'"')+1:len_trim(vn))//' '
+        END DO
+        DO WHILE (INDEX(vu,'"') > 0)
+          vu(INDEX(trim(vu),'"'):len_trim(vu))  &
+              =vu(INDEX(trim(vu),'"')+1:len_trim(vu))//' '
+        END DO
+  ! find columns
+        DO ii=1,9
+          IF (trim(vn) == trim(varnamf(ii))) THEN
+            col_f(ii)=vc-3  ! for compatibilty with csi2ncdf !!
+          END IF
+        END DO
+      END DO
+    ELSE
+      CALL log_error('ERROR: opening fast data column file'//trim(filename))
+      STOP
+    END IF
+  END IF
+  CALL log_debug('fast column order:')
+  DO ii=1,9
+    CALL log_debug(istr(col_f(ii))//' -> '//trim(varnamf(ii)))
+  END DO
+  !       CALL log_debug(col_f)
+  CLOSE(fccfid)
+END SUBROUTINE
+
+
+!----------------------------------------------------------------------
+SUBROUTINE slow_columns (sccfile,path,prefix)
+
+  !     parse csi2ncdf fomat description
+
+  IMPLICIT NONE
+  CHARACTER (LEN=*) :: sccfile,path,prefix
+  CHARACTER (LEN=1024) :: iline,filename
+  CHARACTER (LEN=32) :: vn,vu
+  INTEGER  :: vc,ic,iv,il,ii,iu,iotmp
+  ! reset columns
+  col_s=-1
+  ! select source: buffer or file
+  IF (sccfile == '-') THEN
+    CALL log_verbose('reading slow data format from command buffer')
+    DO ic = 1,nconf
+      token=upcase(trim(conftok(ic)))
+      iline=getconf(token,nconf,conftok,confstor)
+ ! inore other prefixes
+      IF (INDEX(token,trim(upcase(prefix))) == 1) THEN
+        token=token(len_trim(prefix)+1:)
+        iotmp=1
+        IF (trim(token) == upcase('Tref_col')) THEN
+          READ(iline,*,IOSTAT=iotmp) col_s(stc)
+        ELSE IF (trim(token) == upcase('RelHum_col')) THEN
+          READ(iline,*,IOSTAT=iotmp) col_s(srh)
+        ELSE IF (trim(token) == upcase('Pref_col')) THEN
+          READ(iline,*,IOSTAT=iotmp) col_s(spp)
+        ELSE
+          CALL log_warning('unkown token '//trim(conftok(ic)))
+        END IF
+        IF (iotmp /= 0) THEN
+          CALL log_error('in numeric value assigned to '//  &
+              trim(token)//': '//trim(iline))
+          STOP
+        END IF
+      END IF
+    END DO
+  ! selcted source: file
+  ELSE
+    filename=trim(path)//'/'//trim(sccfile)
+    OPEN (sccfid,FILE=trim(filename),STATUS='old',IOSTAT=iotmp)
+  ! if found use file else use defaults
+    IF (iotmp == 0) THEN
+      CALL log_verbose('using slow data conf file '//trim(sccfile))
+      DO WHILE (IOSTAT == 0)
+        READ (sccfid,'(a)',IOSTAT=IOSTAT) iline
+  ! remove double spaces
+        DO WHILE (INDEX(trim(iline),'  ') > 0)
+          iline(INDEX(trim(iline),'  '):len_trim(iline))  &
+              =iline(INDEX(trim(iline),'  ')+1:len_trim(iline))//'<'
+        END DO
+  ! remove spaces next to "="
+        DO WHILE (INDEX(trim(iline),'= ') > 0)
+          iline(INDEX(trim(iline),'= ')+1:len_trim(iline))  &
+              =iline(INDEX(trim(iline),'= ')+2:len_trim(iline))//' '
+        END DO
+        DO WHILE (INDEX(trim(iline),' =') > 0)
+          iline(INDEX(trim(iline),' ='):len_trim(iline))  &
+              =iline(INDEX(trim(iline),' =')+1:len_trim(iline))//' '
+        END DO
+        iline=trim(iline)//' EOL'
+  !           CALL log_debug(trim(iline))
+  ! read data from linea
+        ic=INDEX(iline,'col_num=')
+        iv=INDEX(iline,'var_name=')
+        iu=INDEX(iline,'units=')
+        IF (MIN(ic,iv,iu) == 0) cycle
+        il=len_trim(iline)
+        READ (iline(ic+8:ic-1+INDEX(iline(ic:il),' ')),*)     vc
+        READ (iline(iv+9:iv-1+INDEX(iline(iv:il),' ')),'(a)') vn
+        READ (iline(iu+6:iu-1+INDEX(iline(iu:il),' ')),'(a)') vu
+  ! remove quotes
+        DO WHILE (INDEX(vn,'"') > 0)
+          vn(INDEX(trim(vn),'"'):len_trim(vn))  &
+              =vn(INDEX(trim(vn),'"')+1:len_trim(vn))//' '
+        END DO
+        DO WHILE (INDEX(vu,'"') > 0)
+          vu(INDEX(trim(vu),'"'):len_trim(vu))  &
+              =vu(INDEX(trim(vu),'"')+1:len_trim(vu))//' '
+        END DO
+  ! find columns
+        DO ii=1,3
+          IF (trim(vn) == trim(varnams(ii))) THEN
+            col_s(ii)=vc-3  ! for compatibilty with csi2ncdf !!
+            CALL log_debug(istr(col_s(ii))//' -> '//trim(varnams(ii)))
+          END IF
+        END DO
+      END DO
+    ELSE
+      CALL log_error('ERROR: opening slow data column file'//trim(filename))
+      STOP
+    END IF
+  END IF
+  CALL log_debug('slow column order:')
+  DO ii=1,3
+    CALL log_debug(istr(col_s(ii))//' -> '//trim(varnams(ii)))
+  END DO
+  !       CALL log_debug(col_s)
+  CLOSE(sccfid)
 END SUBROUTINE
 
 !----------------------------------------------------------------------
