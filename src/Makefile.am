@@ -8,12 +8,10 @@ bin_PROGRAMS = ec_pre ec_post
 
 ec_pre_SOURCES = slatec_routines.f90 \
                   ec_default.f90 ec_common.f90 ec_datetime.f90 \
-                  ec_config.f90 \
                   ec_qcvm.f90 ec_qcext.f90  ec_pre.f90
 ec_post_SOURCES = slatec_routines.f90 nswc_routines.f90 \
                   parcnst.f90 \
                   ec_default.f90 ec_common.f90 ec_datetime.f90 \
-                  ec_config.f90 \
                   ec_ecpack.f90 ec_foot.f90 ec_post.f90
 
 ec_pre_FFLAGS = -I/usr/include ${libnetcdf_CFLAGS}
