@@ -7,6 +7,7 @@
 module ec_common
 !----------------------------------------------------------------------
   USE ec_default
+  USE ISO_FORTRAN_ENV,ONLY : IOSTAT_EOR,IOSTAT_END
   IMPLICIT NONE
 
   CHARACTER (LEN=*), PARAMETER :: version='0.3.10_wrapper'
@@ -34,7 +35,7 @@ module ec_common
   ! special characters
   CHARACTER (LEN=1), PARAMETER :: cmtchar='#'
   CHARACTER (LEN=1), PARAMETER :: contchar='\'
-  CHARACTER (LEN=1), PARAMETER :: storchar=':'
+  CHARACTER (LEN=1), PARAMETER :: storchar='%'
 
   ! configuration buffer
   INTEGER, PARAMETER         :: lentok=32
@@ -242,13 +243,13 @@ module ec_common
   END FUNCTION getnf
 
   !----------------------------------------------------------------------
-  FUNCTION field(fnr,line,fs,tst) result(str)
+  FUNCTION field(fnr,line,fs,tst) result(res)
   !----------------------------------------------------------------------
   !  get field number fnr from line, using fs as field separators
   !  (tst=.true.): quitely ignore reading past line end in test mode
   !----------------------------------------------------------------------
     IMPLICIT NONE
-    CHARACTER (:),allocatable             :: str
+    CHARACTER (:),allocatable             :: res
     CHARACTER (LEN=*),INTENT(IN)          :: line
     INTEGER, INTENT(IN)                   :: fnr
     CHARACTER (LEN=1),INTENT(IN),OPTIONAL :: fs
@@ -259,7 +260,7 @@ module ec_common
 
     pos1 = 1
     n = 0
-    str=eot
+    res=eot
     IF(present(fs))THEN
       sep=fs
     ELSE
@@ -281,7 +282,11 @@ module ec_common
         il=pos1
         ir=pos1+pos2-2
       END IF
-      IF (n == fnr) str=line(il:ir)
+!      CALL log_insane('field '//str(n)//' ('//str(il)//'-'//str(ir)//') "'//line(il:ir)//'"')
+      IF (n == fnr) THEN
+        res=line(il:ir)
+!        CALL log_insane('  --> match')
+      ENDIF
       pos1 = ir+2
     END DO
     IF (fnr.gt.n .and. .not. test) THEN
@@ -574,7 +579,7 @@ module ec_common
   INTEGER, INTENT(IN)                   :: nd
   CHARACTER (LEN=lentok), INTENT(INOUT) :: dtok(mconf)
   CHARACTER (LEN=lenstor), INTENT(INOUT) :: dstor
-  CHARACTER, ALLOCATABLE :: fval
+  CHARACTER (LEN=:), ALLOCATABLE :: fval
   INTEGER i,n
 
   ! make sure that the current configuration contains only
@@ -588,6 +593,8 @@ module ec_common
     END IF
   END DO
 
+!  print *,trim(dstor)
+
   ! fill missing tokens in current configuration from default config
   !
   n=nc
@@ -600,9 +607,9 @@ module ec_common
       fval=getconf(dtok(i),nd,dtok,dstor)
       CALL field_append(fval,cstor)
 !      CALL replacefield(nc,fval,cstor,storchar)
-      CALL log_insane(ctok(i)//' from default')
+      CALL log_insane(dtok(i)//' from default ('//trim(fval)//')')
     ELSE
-      CALL log_insane(ctok(i)//' from config file')
+      CALL log_insane(dtok(i)//' from config file')
     END IF
   END DO
 
@@ -717,7 +724,7 @@ module ec_common
     INTEGER, INTENT(IN)            :: nsome
     CHARACTER (LEN=*), INTENT(IN) :: sometok(:)
     CHARACTER (LEN=*), INTENT(IN) :: somestor
-    CHARACTER, ALLOCATABLE :: res
+    CHARACTER (LEN=:), ALLOCATABLE :: res
     INTEGER :: i
 
     i=inarr(nsome,sometok,token,.FALSE.)
@@ -728,6 +735,7 @@ module ec_common
       CALL log_critical('requested token '//trim(token)// &
                 ' not found in configuration')
     ENDIF
+!    CALL log_insane('getconf ('//trim(token)//') got '//str(len(res))//' chars')
   END FUNCTION getconf
 
   !----------------------------------------------------------------------
@@ -746,10 +754,11 @@ module ec_common
 
     INTEGER :: i,iinc,IOSTAT
     INTEGER :: infid(minc)
-    CHARACTER (LEN=1024) :: line
+    CHARACTER (LEN=:), ALLOCATABLE :: line
     CHARACTER (LEN=255) :: parmdir
     CHARACTER (LEN=255) :: incfile(minc)
     CHARACTER (LEN=512) :: dumstring
+    CHARACTER (LEN=1) :: ch
 
     !     clear arrays
     buffer=''
@@ -780,10 +789,18 @@ module ec_common
       END IF
 
     !      process the input
-      IOSTAT=0
-      DO WHILE (IOSTAT == 0)
-        READ (infid(iinc),'(a)',IOSTAT=IOSTAT) line
-        IF (IOSTAT == 0) THEN
+      iostat=0
+      DO WHILE (iostat == 0)
+        ! read line of arbitrary lenght: read single chars
+        ! in non-advancing mode until EOR event occurs
+        ! then reset iostat to 0 (OK) and process line
+        line=''
+        DO WHILE (iostat ==0)
+          READ (infid(iinc),'(a)',ADVANCE='NO',IOSTAT=iostat) ch
+          IF (iostat==0) line=line//ch
+        ENDDO
+        IF (iostat==IOSTAT_EOR) iostat=0
+        IF (iostat == 0) THEN
           IF (len_trim(line)>60) THEN
             CALL log_insane('reading line: '//line(1:60)//'...')
           ELSE

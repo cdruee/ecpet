@@ -175,7 +175,7 @@ IF (cfgfid.NE.5) THEN
 ENDIF
 CALL log_debug('read '//str(len_trim(confbuf))//' bytes into buffer')
 CALL buf2conf(confbuf,nconf,conftok,confstor) ! => nconf,conftok,confstor
-!CALL mergeconf(nconf,conftok,confval,ndefault,defaulttok,defaultval)
+CALL mergeconf(nconf,conftok,confstor,ndefault,defaulttok,defaultstor)
 CALL log_verbose('... done')
 
 

@@ -94,12 +94,13 @@ CHARACTER (LEN=512),allocatable:: ifname(:),isname(:)
 CHARACTER (LEN=512),allocatable:: tmparg(:)
 CHARACTER (LEN=512),allocatable:: ofname(:),ofcopy(:)
 CHARACTER (LEN=512):: oftmp,ofini,flgname,intname
-CHARACTER (LEN=512):: string,cfield
+CHARACTER (LEN=512):: cfield
 CHARACTER (LEN=512):: sonname,coupname,hygname,co2name
 CHARACTER (LEN=512):: qcconf,ecconf,fcconf,scconf,mainconf
 CHARACTER (LEN=512):: prefs(8),files(8)
 CHARACTER (LEN=512):: ipath,dpath,ppath,opath
-CHARACTER (LEN=1024):: line,tail,outstr,tmpstr
+CHARACTER (LEN=1024):: line,outstr,tmpstr
+CHARACTER (LEN=lenstor):: string
 
 ! say hello
 
@@ -273,13 +274,14 @@ IF (cfgfid.NE.5) THEN
 ENDIF
 CALL log_debug('read '//str(len_trim(confbuf))//' bytes into buffer')
 CALL buf2conf(confbuf,nconf,conftok,confstor) ! => nconf,conftok,confstor
-!CALL mergeconf(nconf,conftok,confval,ndefault,defaulttok,defaultval)
+CALL mergeconf(nconf,conftok,confstor,ndefault,defaulttok,defaultstor)
 CALL log_verbose('... done')
 
 DO iconf = 1,nconf
 ! interpret data
   token=upcase(trim(conftok(iconf)))
   string=getconf(token,nconf,conftok,confstor)
+  CALL log_insane(str(iconf)//': '//trim(token)//' -> "'//trim(string)//'"')
 ! paths
   IF (trim(token) == upcase('OutDir')) THEN
     opath=unquote(string)
@@ -358,24 +360,19 @@ DO iconf = 1,nconf
     END IF
     CALL log_info('input path         :'//trim(ipath))
   ELSE IF (trim(token) == upcase('RawFastData')) THEN
-    IF (nif.EQ.0) THEN
-      line=unquote(string)
-  !         two passes 0=count names; 1= read names
-      DO ii=0,1
-        IF (ii == 1) allocate(ifname(nif))
-        tail=line
-        nif=0
-        DO WHILE (len_trim(tail) > 0)
-          IF (tail(1:1) == ' ') THEN
-            tail=tail(2:)
-          ELSE
-            nif=nif+1
-            i=INDEX(tail,' ')
-            IF(ii == 1) ifname(nif)=tail(1:i-1)
-            tail=tail(i+1:)
-          END IF
+    IF(nif.eq.0) THEN
+      print *,trim(string)
+      string=unquote(string)
+      print *,trim(string)
+      nif=getnf(string,' ')
+      if (nif==0) THEN
+        CALL log_critical('no RawFastData (in config file)')
+      ELSE
+        allocate(ifname(nif))
+        DO ii=1,nif
+          ifname(ii)=field(ii,string,' ')
         END DO
-      END DO
+      END IF
       CALL log_verbose('RawFastData from config file :'//str(nif))
    ELSE
       CALL log_verbose('RawFastData from command line '// &
@@ -385,23 +382,16 @@ DO iconf = 1,nconf
     fcconf=unquote(string)
   ELSE IF (trim(token) == upcase('RawSlowData')) THEN
     IF(nis.eq.0) THEN
-      line=unquote(string)
-  !         two passes 0=count names; 1= read names
-      DO ii=0,1
-        IF (ii == 1) allocate(isname(nis))
-        tail=line
-        nis=0
-        DO WHILE (len_trim(tail) > 0)
-          IF (tail(1:1) == ' ') THEN
-            tail=tail(2:)
-          ELSE
-            nis=nis+1
-            i=INDEX(tail,' ')
-            IF(ii == 1) isname(nis)=tail(1:i-1)
-            tail=tail(i+1:)
-          END IF
+      string=unquote(string)
+      nis=getnf(string,' ')
+      if (nis==0) THEN
+        CALL log_critical('no RawSlowData (in config file)')
+      ELSE
+        allocate(isname(nis))
+        DO ii=1,nis
+          isname(ii)=field(ii,string,' ')
         END DO
-      END DO
+      END IF
       CALL log_verbose('RawSlowData from config file :'//str(nis))
     ELSE
       CALL log_verbose('RawSlowData from command line '// &
@@ -502,7 +492,9 @@ DO i=1,size(prefs)
   any_set=.false.
   DO iconf=1,nconf
     token=upcase(trim(conftok(iconf)))
-    IF (token(1:len_trim(prefs(i))) == upcase(prefs(i))) THEN
+!    CALL log_insane('search prefix '//trim(upcase(prefs(i)))//' testing '//token(1:len_trim(prefs(i))))
+    IF (token(1:len_trim(prefs(i))) == trim(upcase(prefs(i)))) THEN
+!      CALL log_insane('   --> match')
       any_set=.true.
     END IF
     IF (token(1:len_trim(prefs(i))) == upcase(prefs(i))  &
