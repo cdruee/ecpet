@@ -168,7 +168,7 @@ def dms2deg(d,m,s):
 #
 def read_conf_file(f):
   logging.debug('parsing config file %s'%f)
-  with open(f) as fid:
+  with open(f,'r') as fid:
     content=fid.readlines()
   cd={} 
   for line in content:
@@ -414,7 +414,7 @@ def conf_complete(defaults,arglist):
   conf=defaults.copy()
   for i in arglist:
     if i in defaults and arglist[i] is not None: 
-      logging.debug('applying option: %s = %s'%(i,arglist[i]))
+      logging.debug('not completing option: %s = %s'%(i,arglist[i]))
       conf[i]=arglist[i]
   return conf
   
@@ -427,7 +427,7 @@ def conf_apply(old,arglist):
   conf=old.copy()
   for i in arglist:
     if arglist[i] is not None: 
-      logging.debug('changing option: %s = %s'%(i,arglist[i]))
+      logging.debug('applying option: %s = %s'%(i,arglist[i]))
       conf[i]=arglist[i]
   return conf
   
@@ -447,9 +447,10 @@ def conf_reduce(defaults,arglist):
   #
   changed=[]
   for i in sorted(defaults): 
-    if defaults[i] != conf[i]: 
-      logging.info('keeping option %s: %s [%s]'%(str(i),conf[i],defaults[i]))
-      changed.append(i)
+    if i in arglist:
+      if defaults[i] != conf[i]: 
+        logging.info('not reducing option %s: %s [%s]'%(str(i),conf[i],defaults[i]))
+        changed.append(i)
   return sub_dict(conf,changed)
   
 # ----------------------------------------------------------------
@@ -846,11 +847,11 @@ class Page_Welcome(wx.wizard.WizardPageSimple):
     elif self.rbx_defs.GetSelection() == 1:
       self.right_sizer.Show(self.bsz_conf_read,recursive=True)
       self.right_sizer.Hide(self.bsz_conf_write,recursive=True)
-      logging.debug('hide')
+      logging.debug('switch to update')
     elif self.rbx_defs.GetSelection() == 2:
       self.right_sizer.Show(self.bsz_conf_read,recursive=True)
       self.right_sizer.Show(self.bsz_conf_write,recursive=True)
-      logging.debug('show')
+      logging.debug('switch to copy/edit')
     self.Layout()
     self.txc_conf_read.Value=self.conf_read
     self.txc_conf_write.Value=self.conf_write
@@ -874,22 +875,28 @@ class Page_Welcome(wx.wizard.WizardPageSimple):
       ok=False
     if ok:
       #
-      # select action
+      # name of config file to write
       #
       if self.rbx_defs.GetSelection() == 1:
-        # modify existing
+        # if modify existing
         self.conf_write=self.conf_read
+      # if make (GetSelection() == 0)
+      # or copy/edit (GetSelection() == 2):
+      #   name has been give by user
       #
       # apply name and path of config to write:
       #
       self.wizard.guilist['ConfName']=os.path.basename(self.conf_write)
       cwd=os.path.dirname(self.conf_write)
       os.chdir(cwd)
+      #
+      # read nod-deeault start values
+      #
       if self.rbx_defs.GetSelection() in[1,2]:
-        # modify existing or
-        # copy and edit
+        # if modify (GetSelection() == 1)::
+        # or copy/edit (GetSelection() == 2):
         oldconf=conf_reduce(self.wizard.defaults,read_conf_file(self.conf_read))
-        self.wizard.guilist=conf_apply(oldconf,self.wizard.guilist)
+        self.wizard.guilist=conf_apply(self.wizard.defaults,oldconf)
       # from here on action is like make
     else:
       event.Veto()
@@ -980,6 +987,7 @@ class Page_Dirs(wx.wizard.WizardPageSimple):
     self.Bind(wx.EVT_BUTTON, self.rawdir_browse, self.rawdir_btn)   
     self.Bind(wx.EVT_BUTTON, self.datir_browse, self.datir_btn)   
     self.Bind(wx.EVT_BUTTON, self.outdir_browse, self.outdir_btn)   
+    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Update)
     
     # fill in initially
     self.Update()
@@ -1008,7 +1016,7 @@ class Page_Dirs(wx.wizard.WizardPageSimple):
     dlg.Destroy()  # best to do this sooner than later
     self.Update()
 
-  def Update(self):
+  def Update(self, event=0):
         self.rawdir_txt.ChangeValue(self.wizard.guilist['RawDir'])
         self.datir_txt.ChangeValue(self.wizard.guilist['DatDir'])
         self.outdir_txt.ChangeValue(self.wizard.guilist['OutDir'])
@@ -2356,7 +2364,14 @@ class Wizard(wx.wizard.Wizard):
     # custom additions
     self.defaults=defs
     self.guilist=pars
-   
+    # catch the events
+    self.Bind(wx.wizard.EVT_WIZARD_CANCEL, self.on_cancel) 
+  
+  def on_cancel(self, evt):
+    # Cancel button has been pressed
+    logging.info('cancelled by user')
+    quit()
+  
 def setup_wizard(defaults,guilist):
   app = wx.App(False)
   wizard = Wizard(None, -1, "EC-Frame Setup Wizard",
@@ -2383,7 +2398,7 @@ def setup_wizard(defaults,guilist):
  
   wizard.RunWizard(page1)
   
-  guilist=guilist
+  guilist=wizard.guilist
   wizard.Destroy()
   app.MainLoop()
   app.Destroy()
@@ -2511,7 +2526,7 @@ def graphical_interface(defaults):
   global gui_image
   gui_image=os.path.join(prefix,'images','gui-image.png')
   arglist=setup_wizard(defaults,guilist)
-  arglist=guilist
+#  arglist=guilist
   return arglist  
     
 # ----------------------------------------------------------------
