@@ -47,7 +47,7 @@ verb=logging.DEBUG
 logging.basicConfig(level=verb)
 cwd= os.getcwd()
 prefix=os.path.dirname(os.path.dirname(os.path.realpath(sys.argv[0])))
-action='make'
+global command
 
 ApCodes=['Not present',
          'CSATSonic','TCouple','CampKrypton','Pt100','Psychro',
@@ -585,7 +585,7 @@ def command_line_parser(defaults):
   #read command line
   parser = argparse.ArgumentParser(description='Run eddy-covariance'+
                        ' processing by ECPACK/EC-FRAME')
-  subparsers = parser.add_subparsers(dest='run_action')
+  subparsers = parser.add_subparsers(dest='run_command')
   parser_r = subparsers.add_parser('run',
                       help='use existing configuration file (as it is)')
   parser_u = subparsers.add_parser('update',
@@ -676,28 +676,30 @@ def command_line_parser(defaults):
   logging.debug('ec-logging level: %i'%verb)
   del(arglist['run_verb'])
 
-  #set action
-  if arglist['run_action'] != None:
-    action=arglist['run_action']
-  del(arglist['run_action'])
+  #set command
+  if arglist['run_command'] != None:
+    command=arglist['run_command']
+  else:
+    command='make'
+  del(arglist['run_command'])
 
   # convert averaging string into seconds
-  if arglist['avgstring'] is not None:
+  if 'avgstring' in arglist:
     logging.debug('got averaging string "%s"'%arglist['avgstring'])
     arglist['AvgInterval']=string_to_interval(arglist['avgstring'])
     logging.debug('converted to AvgInterval=%is'%arglist['AvgInterval'])
+    del(arglist['avgstring'])
   else:
     arglist['AvgInterval']=None    
-  del(arglist['avgstring'])
 
   # convert planarfit interval string into seconds
-  if arglist['plfitstring'] is not None:
+  if 'plfitstring' in arglist:
     logging.debug('got planar-fit interval string "%s"'%arglist['plfitstring'])
     arglist['PlfitInterval']=string_to_interval(arglist['plfitstring'])
     logging.debug('converted to PlfitInterval=%is'%arglist['PlfitInterval'])
+    del(arglist['plfitstring'])
   else:
     arglist['PlfitInterval']=None    
-  del(arglist['plfitstring'])
 
   # make sure all options are there
   for i in all_options:
@@ -706,7 +708,7 @@ def command_line_parser(defaults):
   for k,v in arglist.items():
     logging.debug('arglist: %s = %s'%(k,v))
     
-  return arglist
+  return arglist,command
    
 # ----------------------------------------------------------------
 #
@@ -897,7 +899,7 @@ class Page_Welcome(wx.wizard.WizardPageSimple):
         # or copy/edit (GetSelection() == 2):
         oldconf=conf_reduce(self.wizard.defaults,read_conf_file(self.conf_read))
         self.wizard.guilist=conf_apply(self.wizard.defaults,oldconf)
-      # from here on action is like make
+      # from here on command is like make
     else:
       event.Veto()
 
@@ -1526,7 +1528,7 @@ class Page_Time(wx.wizard.WizardPageSimple):
     self.radio_auto.SetSelection(0)
     self.onRadioBox(0)
 
-  def get_time_info(parent):
+  def get_time_info(self):
     time_range=[dt.datetime.now(pytz.UTC),dt.datetime(1970,01,01,00,00,00,00,pytz.UTC)]
     files=[os.path.join(self.wizard.guilist['RawDir'],x) for x in self.wizard.guilist['RawFastData'].split(' ')]
     for f in files:
@@ -1925,7 +1927,7 @@ class Page_Apparatus(wx.wizard.WizardPageSimple):
     # define the elements
     self.right_sizer = wx.BoxSizer(wx.VERTICAL)
     self.select_sizer = wx.BoxSizer(wx.HORIZONTAL)
-    self.title = wx.StaticText(self, wx.ID_ANY, 'Step5: Select devices')
+    self.title = wx.StaticText(self, wx.ID_ANY, 'Step6: Select devices')
     
     self.box_sonic = wx.StaticBox(self, wx.ID_ANY,label="Anemometer")
     self.bsz_sonic = wx.StaticBoxSizer(self.box_sonic,wx.VERTICAL)
@@ -2038,6 +2040,10 @@ class Page_Apparatus(wx.wizard.WizardPageSimple):
     self.Bind(wx.EVT_CHOICE, self.OnSelection, self.cho_sonic)
     self.Bind(wx.EVT_CHOICE, self.OnSelection, self.cho_thermo)
     self.Bind(wx.EVT_CHOICE, self.OnSelection, self.cho_hygro)
+    for i in range(3):
+      self.Bind(wx.EVT_TEXT, self.OnEdit, self.txc_sonic_pos[i])
+      self.Bind(wx.EVT_TEXT, self.OnEdit, self.txc_thermo_pos[i])
+      self.Bind(wx.EVT_TEXT, self.OnEdit, self.txc_hygro_pos[i])
     
     # fill in initially
 
@@ -2075,7 +2081,7 @@ class Page_Apparatus(wx.wizard.WizardPageSimple):
         v=float(self.wizard.guilist[key])
       except:
         v=0.
-      self.pos_sonic[i]=v
+      self.pos_sonic[i]=str(v)
       logging.debug('%s -> pos_sonic[%i] = %f'%(key,i,v))
     self.pos_thermo=[0,0,0]
     for i in range(3):
@@ -2084,7 +2090,7 @@ class Page_Apparatus(wx.wizard.WizardPageSimple):
         v=float(self.wizard.guilist[key])
       except:
         v=0.
-      self.pos_thermo[i]=v
+      self.pos_thermo[i]=str(v)
       logging.debug('%s -> pos_thermo[%i] = %f'%(key,i,v))
     self.pos_hygro=[0,0,0]
     for i in range(3):
@@ -2093,7 +2099,7 @@ class Page_Apparatus(wx.wizard.WizardPageSimple):
         v=float(self.wizard.guilist[key])
       except:
         v=0.
-      self.pos_hygro[i]=v
+      self.pos_hygro[i]=str(v)
       logging.debug('%s -> pos_hygro[%i] = %f'%(key,i,v))
       
 
@@ -2122,10 +2128,10 @@ class Page_Apparatus(wx.wizard.WizardPageSimple):
       logging.debug('stored '+k+'Cal.QQPath %s'%self.wizard.guilist[k+'Cal.QQPath'])
 
     for i in range(3):
-      self.wizard.guilist['SonCal.'+axname[i]]=str(self.pos_sonic[i])
-      self.wizard.guilist['CoupCal.'+axname[i]]=str(self.pos_thermo[i])
-      self.wizard.guilist['HygCal.'+axname[i]]=str(self.pos_hygro[i])
-      self.wizard.guilist['Co2Cal.'+axname[i]]=str(self.pos_hygro[i])
+      self.wizard.guilist['SonCal.'+axname[i]]=str(float(self.pos_sonic[i]))
+      self.wizard.guilist['CoupCal.'+axname[i]]=str(float(self.pos_thermo[i]))
+      self.wizard.guilist['HygCal.'+axname[i]]=str(float(self.pos_hygro[i]))
+      self.wizard.guilist['Co2Cal.'+axname[i]]=str(float(self.pos_hygro[i]))
       for k in ['Son','Coup','Hyg','Co2']:
         logging.debug('stored '+k+'Cal.'+axname[i]+' %s'%self.wizard.guilist[k+'Cal.'+axname[i]])
     
@@ -2159,10 +2165,10 @@ class Page_Apparatus(wx.wizard.WizardPageSimple):
       self.txc_hygro_path.SetEditable(False)
 
     for i in range(3):
-      self.txc_sonic_pos[i].SetValue(str(self.pos_sonic[i]))
-      self.txc_thermo_pos[i].SetValue(str(self.pos_thermo[i]))
-      self.txc_hygro_pos[i].SetValue(str(self.pos_hygro[i]))
-
+      self.txc_sonic_pos[i].ChangeValue(self.pos_sonic[i])
+      self.txc_thermo_pos[i].ChangeValue(self.pos_thermo[i])
+      self.txc_hygro_pos[i].ChangeValue(self.pos_hygro[i])
+          
   def Enter(self, event):
     self.get_settings()
     self.Update()
@@ -2172,6 +2178,31 @@ class Page_Apparatus(wx.wizard.WizardPageSimple):
     self.code_thermo=self.cho_thermo.GetStringSelection()
     self.code_hygro=self.cho_hygro.GetStringSelection()
     self.Update()
+    
+  def OnEdit(self, event):
+    for i in range(3):
+      logging.debug(self.txc_sonic_pos[i].GetValue())
+      self.pos_sonic[i]=self.txc_sonic_pos[i].GetValue()
+      try:
+        qq=float(self.pos_sonic[i])
+      except:
+        self.txc_sonic_pos[i].SetBackgroundColour(wx.RED)
+      else:
+        self.txc_sonic_pos[i].SetBackgroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
+      self.pos_thermo[i]=self.txc_thermo_pos[i].GetValue()
+      try:
+        qq=float(self.pos_thermo[i])
+      except:
+        self.txc_thermo_pos[i].SetBackgroundColour(wx.RED)
+      else:
+        self.txc_thermo_pos[i].SetBackgroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
+      self.pos_hygro[i]=self.txc_hygro_pos[i].GetValue()
+      try:
+        qq=float(self.pos_hygro[i])
+      except:
+        self.txc_hygro_pos[i].SetBackgroundColour(wx.RED)
+      else:
+        self.txc_hygro_pos[i].SetBackgroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
     
   def Leave(self, event):
     self.store_settings()
@@ -2193,7 +2224,7 @@ class Page_Intervals(wx.wizard.WizardPageSimple):
 
     # define the elements
     self.right_sizer = wx.BoxSizer(wx.VERTICAL)
-    self.title = wx.StaticText(self, wx.ID_ANY, 'Step5: Select intervals')
+    self.title = wx.StaticText(self, wx.ID_ANY, 'Step7: Select intervals')
     
     self.box_averaging = wx.StaticBox(self, wx.ID_ANY,label="Averaging interval")
     self.bsz_averaging = wx.StaticBoxSizer(self.box_averaging,wx.HORIZONTAL)
@@ -2352,10 +2383,80 @@ class Page_Intervals(wx.wizard.WizardPageSimple):
       event.Veto()
 
 #----------------------------------------------------------------------
+class Page_Confirm(wx.wizard.WizardPageSimple):
+
+  #----------------------------------------------------------------------
+  def __init__(self, parent):
+    # call generic constructor
+    wx.wizard.WizardPageSimple.__init__(self, parent)
+    self.wizard=parent    
+
+    # define the elements
+    self.right_sizer = wx.BoxSizer(wx.VERTICAL)
+    self.title = wx.StaticText(self, wx.ID_ANY, 'Step8: Confirm')
+    
+    self.box_ready = wx.StaticBox(self, wx.ID_ANY,label="Ready to go")
+    self.bsz_ready = wx.StaticBoxSizer(self.box_ready,wx.HORIZONTAL)
+    self.txt_ready = wx.StaticText(self, wx.ID_ANY
+    ,''' 
+    Select which action you want to take now.\n
+    If you wish to refine configuration setting before running
+    the actual processing, you should\n
+    1) just save the created settings\n
+    2) edit the settings file manually (plese refer to the manual)\n
+    3) run this program again using the "run" subcommand\n
+    Clicking "Finish" will immediately start the processing.
+    ''')
+    self.rbx_defs=wx.RadioBox(self, wx.ID_ANY, label='Select action',
+                              choices=['exit saving configuration (only non-defeault settings)',
+                                       'exit saving full configuration (all available settings)',
+                                       'start processing now'],
+                              style=wx.RA_VERTICAL)
+    
+    # assemble the page    
+    self.SetSizer(self.right_sizer)
+
+    self.right_sizer.Add(self.title, flag=wx.ALIGN_CENTRE|wx.ALL, border=10)
+    
+    self.right_sizer.Add(self.bsz_ready, flag=wx.EXPAND|wx.ALL, border=5)
+    self.bsz_ready.Add(self.txt_ready, flag=wx.EXPAND|wx.ALL, border=10)
+
+    self.right_sizer.AddSpacer((-1,10))
+    self.right_sizer.Add(self.rbx_defs, 0, wx.EXPAND|wx.ALL, 5)
+    self.right_sizer.AddSpacer((-1,10))
+
+    # set design
+    self.title.SetFont(Font_Title())
+    
+    # event bindings
+    self.Bind(wx.EVT_RADIOBOX, self.Update, self.rbx_defs)
+    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+    
+    
+    # fill in initially
+
+
+  def Enter(self, event):
+    self.rbx_defs.SetSelection(0)
+    
+  def Update(self, event=0):
+    n=self.rbx_defs.GetSelection()
+    actions=['save','savefull','execute']
+    if n in range(len(actions)):
+      self.wizard.action=actions[n]
+    else:
+      raise ValueError('internal error (unknown action)')
+
+  def Leave(self, event):
+    self.Update()      
+
+#----------------------------------------------------------------------
    
 class Wizard(wx.wizard.Wizard):
   defaults=dict()
   gulist=dict()
+  action=None
   def __init__(self, parent, id=wx.ID_ANY, title=wx.EmptyString, 
                bitmap=wx.NullBitmap, pos=wx.DefaultPosition, 
                style=wx.DEFAULT_DIALOG_STYLE, defs={}, pars={}):
@@ -2386,6 +2487,7 @@ def setup_wizard(defaults,guilist):
   page6 = Page_Location(wizard)
   page7 = Page_Apparatus(wizard)
   page8 = Page_Intervals(wizard)
+  page9 = Page_Confirm(wizard)
  
   wx.wizard.WizardPageSimple.Chain(page1, page2)
   wx.wizard.WizardPageSimple.Chain(page2, page3)
@@ -2394,15 +2496,18 @@ def setup_wizard(defaults,guilist):
   wx.wizard.WizardPageSimple.Chain(page5, page6)
   wx.wizard.WizardPageSimple.Chain(page6, page7)
   wx.wizard.WizardPageSimple.Chain(page7, page8)
+  wx.wizard.WizardPageSimple.Chain(page8, page9)
   wizard.FitToPage(page1)
  
   wizard.RunWizard(page1)
   
   guilist=wizard.guilist
+  action=wizard.action
+  logging.debug('setup_wizard: action = %s'%action)
   wizard.Destroy()
   app.MainLoop()
   app.Destroy()
-  return guilist
+  return (guilist,action)
 
 class Run_Window(wx.Frame):
   def __init__(self, parent, id=-1, title=wx.EmptyString, 
@@ -2525,9 +2630,10 @@ def graphical_interface(defaults):
   guilist={ x : defaults[x] for x in set_gui }
   global gui_image
   gui_image=os.path.join(prefix,'images','gui-image.png')
-  arglist=setup_wizard(defaults,guilist)
+  arglist,action=setup_wizard(defaults,guilist)
 #  arglist=guilist
-  return arglist  
+  logging.debug('graphical_interface: action = %s'%action)
+  return (arglist,action)  
     
 # ----------------------------------------------------------------
 #
@@ -2539,50 +2645,61 @@ def user_interface():
   # check number of command line arguments
   # 1 -> only command given
   if len(sys.argv) > 1 :
-    # if command line arguments are present
-    arglist = command_line_parser(defaults)
-  else:
-    # if called without any argument call GUI
-    if (have_wx):
-      arglist=graphical_interface(defaults)
-      logging.debug(str(arglist))
-      action='visual'
+    # if command line arguments are present, get them
+    arglist,command = command_line_parser(defaults)
+    #
+    logging.debug('selected command: %s'%command)
+    # create a complete config with all the user settings
+    if command == 'make':
+      conf = conf_complete(defaults,arglist)
+    elif command == 'update':
+      oldconf = conf_complete(defaults,read_conf_file(arglist['ConfName']))
+      conf = conf_apply(oldconf,arglist)
+    elif command =='run':  
+      conf = conf_complete(defaults,read_conf_file(arglist['ConfName']))
     else:
+      raise ValueError('unknown command "%s"'%command)
+    action='execute'
+  else:
+    # command line arguments are not present, call GUI
+    if not (have_wx):
+     # quit if no graphic environment is available
       logging.critical('text mode wizard not yet impemented')
       quit()
-      
-  logging.debug('selected action: %s'%action)
-      
-  #
-  # create a complete config with all the user settings
-  if action in ['make','visual']:
+    # execute the wizard
+    arglist,action=graphical_interface(defaults)
+    # logging.debug(str(arglist))
+    command='visual'
+    # create a complete config with all the user settings
     conf = conf_complete(defaults,arglist)
-  elif action == 'update':
-    oldconf = conf_complete(defaults,read_conf_file(arglist['ConfName']))
-    conf = conf_apply(oldconf,arglist)
-  elif action =='run':  
-    conf = conf_complete(defaults,read_conf_file(arglist['ConfName']))
-  else:
-    raise ValueError('unknown action "%s"'%action)
+      
+  # after getting user input:      
   #
   # write reduced form of the settings to user-specified location
-  if action != 'run':
-    conf_write(defaults,conf)
-  #
-  # get a temporary filename
-  f=tempfile.NamedTemporaryFile(suffix='conf',delete=False)
-  run_config=f.name
-  f.close()
-  #
-  # store full config in temp file
-  conf_write(defaults,conf,ConfName=run_config,full=True )
+  if command != 'run':
+    if action in ['savefull']:
+      conf_write(defaults,conf,full=True)
+    elif action in ['save','execute']:
+      conf_write(defaults,conf)
+    else:
+      raise ValueError('unknown action "%s"'%action)
+    
+  if action == 'execute':
+    #
+    # get a temporary filename
+    f=tempfile.NamedTemporaryFile(suffix='conf',delete=False)
+    run_config=f.name
+    f.close()
+    #
+    # store full config in temp file
+    conf_write(defaults,conf,ConfName=run_config,full=True )
+    
+    if command == 'visual':
+      graphical_progs(conf,run_config)
+    else:
+      run_progs(conf,run_config)
   
-  if action == 'visual':
-    graphical_progs(conf,run_config)
-  else:
-    run_progs(conf,run_config)
-
-  os.remove(run_config)
+    os.remove(run_config)
   
 #----------------------------------------------------------------
 #
