@@ -44,7 +44,7 @@ CHARACTER (LEN=*), PARAMETER:: defaultconf = &
   'V_var="Uy"'//newline// &
   'W_var="Uz"'//newline// &
   'Tsonic_var="Ts"'//newline// &
-  'Tcouple_var="Tc"'//newline// &
+  'Tcouple_var=""'//newline// &
   'Humidity_var="h2o"'//newline// &
   'CO2_var="co2"'//newline// &
   'Hourmin_var="hour_min"'//newline// &
@@ -207,7 +207,7 @@ CHARACTER (LEN=*), PARAMETER:: defaultconf = &
   'SonCal.QQExt3 = 0.0  '//newline// &
   'SonCal.QQExt4 = 0.1  '//newline// &
   'SonCal.QQExt5 = 0    '//newline// &
-  'CoupCal.QQType = 0   '//newline// &
+  'CoupCal.QQType = 2   '//newline// &
   'CoupCal.QQIdent = 0  '//newline// &
   'CoupCal.QQGain = 1   '//newline// &
   'CoupCal.QQOffset = 0 '//newline// &
@@ -257,7 +257,7 @@ CHARACTER (LEN=*), PARAMETER:: defaultconf = &
   'HygCal.QQTime = 0    '//newline// &
   'HygCal.QQDelay = 0   '//newline// &
   'HygCal.QQExt1 = 0    '//newline// &
-  'HygCal.QQExt2 =      '//newline// &
+  'HygCal.QQExt2 = 0    '//newline// &
   'HygCal.QQExt3 = 0    '//newline// &
   'HygCal.QQExt4 = 0    '//newline// &
   'HygCal.QQExt5 = 0    '//newline// &
