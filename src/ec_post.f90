@@ -230,15 +230,19 @@ DO iconf = 1,nconf
     CALL log_verbose('source area polygon file  :'//trim(polname))
   ELSE IF (trim(token) == upcase('ExcludeSector')) THEN
     line=unquote(string)
-    nex=nex+1
-    READ(line,*) ex(1,nex),ex(2,nex)
-    IF (ex(1,nex) >= ex(2,nex)) THEN
-      CALL log_critical('excluded sector start >= end value')
-      STOP
-    END IF
-    write (tmpstr,*) 'excluded sector #',nex  &
-        ,'(',ex(1,nex),'--',ex(2,nex),')'
-    CALL log_verbose(tmpstr)
+    IF (len_trim(line) > 0) THEN
+      nex=nex+1
+      READ(line,*) ex(1,nex),ex(2,nex)
+      IF (ex(1,nex) >= ex(2,nex)) THEN
+        CALL log_critical('excluded sector start >= end value')
+        STOP
+      END IF
+      write (tmpstr,*) 'excluded sector #',nex  &
+          ,'(',ex(1,nex),'--',ex(2,nex),')'
+      CALL log_verbose(tmpstr)
+    ELSE
+      CALL log_verbose('excluded sector: none')
+    ENDIF
   ELSE IF (trim(token) == upcase('InstLatLon')) THEN
     line=unquote(string)
     DO WHILE (INDEX(line,",") > 0)
