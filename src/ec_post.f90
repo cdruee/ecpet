@@ -14,10 +14,10 @@ PROGRAM ec_post
 !        Spike-Detektion für Flüsse: Tag/Nacht getrennt, 14-tägige Fenster (13 Tage Überlappung), Outlyer-Test, BoxCox-Test, wie Tino Ra
 
 use ec_common
+use ec_default
 use ec_nan
 use ec_datetime
 use ec_ecpack, rhoco2 => co2
-!use ec_foot
 
 IMPLICIT NONE
 
@@ -90,6 +90,8 @@ CALL log_info('(c) 2010-2017 Clemens Druee, Umweltmeteorologie, Uni Trier')
 CALL log_info('')
 
 ! default settings
+
+CALL buf2conf(defaultconf,ndefault,defaulttok,defaultstor)
 
 opath='tmp'
 ppath='ec-flux-conf'
@@ -166,18 +168,21 @@ ELSE
   CALL get_lun(cfgfid)
   OPEN (cfgfid,file=trim(mainconf),status='old')
 ENDIF
-CALL conf2buf(cfgfid) ! => nconf,conftok,confval
+CALL file2buf(cfgfid,confbuf)
 IF (cfgfid.NE.5) THEN
   ! close File
   CLOSE (cfgfid)
 ENDIF
+CALL log_debug('read '//str(len_trim(confbuf))//' bytes into buffer')
+CALL buf2conf(confbuf,nconf,conftok,confstor) ! => nconf,conftok,confstor
+CALL mergeconf(nconf,conftok,confstor,ndefault,defaulttok,defaultstor)
 CALL log_verbose('... done')
 
 
 DO iconf = 1,nconf
 ! interpret data
   token=upcase(trim(conftok(iconf)))
-  string=trim(confval(iconf))
+  string=getconf(token,nconf,conftok,confstor)
 ! paths
   IF (trim(token) == upcase('OutDir')) THEN
     opath=unquote(string)
@@ -225,15 +230,19 @@ DO iconf = 1,nconf
     CALL log_verbose('source area polygon file  :'//trim(polname))
   ELSE IF (trim(token) == upcase('ExcludeSector')) THEN
     line=unquote(string)
-    nex=nex+1
-    READ(line,*) ex(1,nex),ex(2,nex)
-    IF (ex(1,nex) >= ex(2,nex)) THEN
-      CALL log_critical('excluded sector start >= end value')
-      STOP
-    END IF
-    write (tmpstr,*) 'excluded sector #',nex  &
-        ,'(',ex(1,nex),'--',ex(2,nex),')'
-    CALL log_verbose(tmpstr)
+    IF (len_trim(line) > 0) THEN
+      nex=nex+1
+      READ(line,*) ex(1,nex),ex(2,nex)
+      IF (ex(1,nex) >= ex(2,nex)) THEN
+        CALL log_critical('excluded sector start >= end value')
+        STOP
+      END IF
+      write (tmpstr,*) 'excluded sector #',nex  &
+          ,'(',ex(1,nex),'--',ex(2,nex),')'
+      CALL log_verbose(tmpstr)
+    ELSE
+      CALL log_verbose('excluded sector: none')
+    ENDIF
   ELSE IF (trim(token) == upcase('InstLatLon')) THEN
     line=unquote(string)
     DO WHILE (INDEX(line,",") > 0)
@@ -248,12 +257,12 @@ DO iconf = 1,nconf
     READ (line,*) d_0
     write (tmpstr,*) 'diplacement height  :',d_0,'m'
     CALL log_verbose(tmpstr)
-  ELSE IF (trim(token) == upcase('FlagRules')) THEN
+  ELSE IF (token(1:5) == upcase('Flag_')) THEN
     line=unquote(string)
     iflx=-1
     DO i=1,nflx
 !             write (*,*)flx(i),index(trim(line),flx(i))
-      IF (INDEX(line,flx(i)) == 1) THEN
+      IF (INDEX(token,flx(i)) == 1) THEN
         iflx=i
       END IF
     END DO
@@ -279,7 +288,7 @@ END IF
 
 ! get anemometer heigth from configuartion file
 
-CALL getcalconfig(sonname,ppath,sonprefix,'QQZ',z_m)
+CALL getcalconfig(sonname,ppath,nconf,conftok,confstor,sonprefix,'QQZ',z_m)
 WRITE (tmpstr,*) 'anemometer height is ',z_m,'m'
 CALL log_verbose(tmpstr)
 
@@ -1458,8 +1467,8 @@ DO WHILE (IOSTAT == 0)
   ELSE
 ! get one declaration from command buffer
     token=upcase(trim(conftok(iconf)))
-    istr=trim(confval(iconf))
-    READ(confval(iconf),*,IOSTAT=iotmp) value
+    istr=getconf(token,nconf,conftok,confstor)
+    READ(istr,*,IOSTAT=iotmp) value
     IF (INDEX(token,trim(upcase(prefix))) /= 1) THEN
       token=''
       iotmp=1
@@ -1711,9 +1720,13 @@ END DO
 END SUBROUTINE
 !----------------------------------------------------------------------
 SUBROUTINE usage ()
-  WRITE (0,*) 'usage: ec_post '// &
-      '[-v <verbosity level [1]>] '//  &
-      ' <ec-pack main config file>'
+  WRITE (0,*) 'usage: ec_post [-h] [-v LEVEL]'// &
+               ' [CONFIG]'
+  WRITE (0,*) ''
+  WRITE (0,*) 'options:'
+  WRITE (0,*) '         -h        : show this help'
+  WRITE (0,*) '         -v LEVEL  : verbosity level [1]'
+  WRITE (0,*) '         CONFIG    :ec-pack main config file'
   STOP
 END SUBROUTINE
 !----------------------------------------------------------------------

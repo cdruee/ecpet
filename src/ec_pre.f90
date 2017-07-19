@@ -94,13 +94,13 @@ CHARACTER (LEN=512),allocatable:: ifname(:),isname(:)
 CHARACTER (LEN=512),allocatable:: tmparg(:)
 CHARACTER (LEN=512),allocatable:: ofname(:),ofcopy(:)
 CHARACTER (LEN=512):: oftmp,ofini,flgname,intname
-CHARACTER (LEN=512):: string,cfield
+CHARACTER (LEN=512):: cfield
 CHARACTER (LEN=512):: sonname,coupname,hygname,co2name
 CHARACTER (LEN=512):: qcconf,ecconf,fcconf,scconf,mainconf
 CHARACTER (LEN=512):: prefs(8),files(8)
 CHARACTER (LEN=512):: ipath,dpath,ppath,opath
-CHARACTER (LEN=1024):: line,tail,outstr,tmpstr
-
+CHARACTER (LEN=1024):: line,outstr,tmpstr
+CHARACTER (LEN=lenstor):: string
 
 ! say hello
 
@@ -108,6 +108,36 @@ CALL log_info('')
 CALL log_info('EC_PRE: EC-Pack preprocessing, Version '//version)
 CALL log_info('(c) 2010-2016 Clemens Druee, Umweltmeteorologie, Uni Trier')
 CALL log_info('')
+
+CALL buf2conf(defaultconf,ndefault,defaulttok,defaultstor)
+
+ipath=''
+opath='out'
+ppath='ec-flux-conf'
+ofini='ts_despiked'
+intname='inter-ec.dat'
+flgname='flags1-ec.dat'
+ecconf='-'
+qcconf='-'
+sonname='-'
+coupname='-'
+hygname='-'
+co2name='-'
+fcconf='-'
+scconf='-'
+ncout=.true.
+toaout=.false.
+disable=.false.
+despike=spk
+flag_camp_ex=.false.
+flag_camp_none=.false.
+flag_irga_est=.false.
+flag_irga_none=.false.
+bad_remove=.true.
+bad_interpol=.true.
+xyaw=0.
+
+! parse command line
 narg=iargc()
 nif=0
 nis=0
@@ -220,31 +250,8 @@ DATA timevar /'year','doy','hour_min','sec'/
 DATA timeunit /'-','-','-','-'/
 
 ! date format:  "yyyy/mm/dd-hh:mm:ss.ss"
-ipath=''
-opath='out'
-ppath='ec-flux-conf'
-ofini='ts_despiked'
-intname='inter-ec.dat'
-flgname='flags1-ec.dat'
-ecconf='-'
-qcconf='-'
-sonname='-'
-coupname='-'
-hygname='-'
-co2name='-'
-fcconf='-'
-scconf='-'
-ncout=.true.
-toaout=.false.
-disable=.false.
-despike=spk
-flag_camp_ex=.false.
-flag_camp_none=.false.
-flag_irga_est=.false.
-flag_irga_none=.false.
-bad_remove=.true.
-bad_interpol=.true.
-xyaw=0.
+
+
 
 ! read ec-pack main config file
 IF (mainconf == '') THEN
@@ -260,17 +267,21 @@ ELSE
   CALL get_lun(cfgfid)
   OPEN (cfgfid,file=trim(mainconf),status='old')
 ENDIF
-CALL conf2buf(cfgfid) ! => nconf,conftok,confval
+CALL file2buf(cfgfid,confbuf)
 IF (cfgfid.NE.5) THEN
   ! close File
   CLOSE (cfgfid)
 ENDIF
+CALL log_debug('read '//str(len_trim(confbuf))//' bytes into buffer')
+CALL buf2conf(confbuf,nconf,conftok,confstor) ! => nconf,conftok,confstor
+CALL mergeconf(nconf,conftok,confstor,ndefault,defaulttok,defaultstor)
 CALL log_verbose('... done')
 
 DO iconf = 1,nconf
 ! interpret data
   token=upcase(trim(conftok(iconf)))
-  string=trim(confval(iconf))
+  string=getconf(token,nconf,conftok,confstor)
+  CALL log_insane(str(iconf)//': '//trim(token)//' -> "'//trim(string)//'"')
 ! paths
   IF (trim(token) == upcase('OutDir')) THEN
     opath=unquote(string)
@@ -349,26 +360,21 @@ DO iconf = 1,nconf
     END IF
     CALL log_info('input path         :'//trim(ipath))
   ELSE IF (trim(token) == upcase('RawFastData')) THEN
-    IF (nif.EQ.0) THEN
-      line=unquote(string)
-  !         two passes 0=count names; 1= read names
-      DO ii=0,1
-        IF (ii == 1) allocate(ifname(nif))
-        tail=line
-        nif=0
-        DO WHILE (len_trim(tail) > 0)
-          IF (tail(1:1) == ' ') THEN
-            tail=tail(2:)
-          ELSE
-            nif=nif+1
-            i=INDEX(tail,' ')
-            IF(ii == 1) ifname(nif)=tail(1:i-1)
-            tail=tail(i+1:)
-          END IF
+    IF(nif.eq.0) THEN
+      print *,trim(string)
+      string=unquote(string)
+      print *,trim(string)
+      nif=getnf(string,' ')
+      if (nif==0) THEN
+        CALL log_critical('no RawFastData (in config file)')
+      ELSE
+        allocate(ifname(nif))
+        DO ii=1,nif
+          ifname(ii)=field(ii,string,' ')
         END DO
-      END DO
+      END IF
       CALL log_verbose('RawFastData from config file :'//str(nif))
-    ELSE
+   ELSE
       CALL log_verbose('RawFastData from command line '// &
                               'overrides config file')
     ENDIF
@@ -376,23 +382,16 @@ DO iconf = 1,nconf
     fcconf=unquote(string)
   ELSE IF (trim(token) == upcase('RawSlowData')) THEN
     IF(nis.eq.0) THEN
-      line=unquote(string)
-  !         two passes 0=count names; 1= read names
-      DO ii=0,1
-        IF (ii == 1) allocate(isname(nis))
-        tail=line
-        nis=0
-        DO WHILE (len_trim(tail) > 0)
-          IF (tail(1:1) == ' ') THEN
-            tail=tail(2:)
-          ELSE
-            nis=nis+1
-            i=INDEX(tail,' ')
-            IF(ii == 1) isname(nis)=tail(1:i-1)
-            tail=tail(i+1:)
-          END IF
+      string=unquote(string)
+      nis=getnf(string,' ')
+      if (nis==0) THEN
+        CALL log_critical('no RawSlowData (in config file)')
+      ELSE
+        allocate(isname(nis))
+        DO ii=1,nis
+          isname(ii)=field(ii,string,' ')
         END DO
-      END DO
+      END IF
       CALL log_verbose('RawSlowData from config file :'//str(nis))
     ELSE
       CALL log_verbose('RawSlowData from command line '// &
@@ -493,7 +492,9 @@ DO i=1,size(prefs)
   any_set=.false.
   DO iconf=1,nconf
     token=upcase(trim(conftok(iconf)))
-    IF (token(1:len_trim(prefs(i))) == upcase(prefs(i))) THEN
+!    CALL log_insane('search prefix '//trim(upcase(prefs(i)))//' testing '//token(1:len_trim(prefs(i))))
+    IF (token(1:len_trim(prefs(i))) == trim(upcase(prefs(i)))) THEN
+!      CALL log_insane('   --> match')
       any_set=.true.
     END IF
     IF (token(1:len_trim(prefs(i))) == upcase(prefs(i))  &
@@ -602,22 +603,22 @@ allocate(srt(1:MAX(nis,nif)))
 
 ! get sensor positions from calfiles
 
-CALL getcalconfig(sonname,ppath,sonprefix,'QQX',posson(1))
-CALL getcalconfig(sonname,ppath,sonprefix,'QQY',posson(2))
-CALL getcalconfig(sonname,ppath,sonprefix,'QQZ',posson(3))
+CALL getcalconfig(sonname,ppath,nconf,conftok,confstor,sonprefix,'QQX',posson(1))
+CALL getcalconfig(sonname,ppath,nconf,conftok,confstor,sonprefix,'QQY',posson(2))
+CALL getcalconfig(sonname,ppath,nconf,conftok,confstor,sonprefix,'QQZ',posson(3))
 WRITE (tmpstr,'(a,3(x,f8.3))') 'anemometer position:',(posson(i),i=1,3)
 CALL log_verbose(tmpstr)
-CALL getcalconfig(sonname,ppath,sonprefix,'QQYaw',uyaw)
+CALL getcalconfig(sonname,ppath,nconf,conftok,confstor,sonprefix,'QQYaw',uyaw)
 WRITE (tmpstr,'(a,3(x,f8.3))') 'anemometer yaw angl:',uyaw
 CALL log_verbose(tmpstr)
-CALL getcalconfig(hygname,ppath,hygprefix,'QQX',poshyg(1))
-CALL getcalconfig(hygname,ppath,hygprefix,'QQY',poshyg(2))
-CALL getcalconfig(hygname,ppath,hygprefix,'QQZ',poshyg(3))
+CALL getcalconfig(hygname,ppath,nconf,conftok,confstor,hygprefix,'QQX',poshyg(1))
+CALL getcalconfig(hygname,ppath,nconf,conftok,confstor,hygprefix,'QQY',poshyg(2))
+CALL getcalconfig(hygname,ppath,nconf,conftok,confstor,hygprefix,'QQZ',poshyg(3))
 WRITE (tmpstr,'(a,3(x,f8.3))') 'hygrometer position:',(poshyg(i),i=1,3)
 CALL log_verbose(tmpstr)
-CALL getcalconfig(co2name,ppath,co2prefix,'QQX',posco2(1))
-CALL getcalconfig(co2name,ppath,co2prefix,'QQY',posco2(2))
-CALL getcalconfig(co2name,ppath,co2prefix,'QQZ',posco2(3))
+CALL getcalconfig(co2name,ppath,nconf,conftok,confstor,co2prefix,'QQX',posco2(1))
+CALL getcalconfig(co2name,ppath,nconf,conftok,confstor,co2prefix,'QQY',posco2(2))
+CALL getcalconfig(co2name,ppath,nconf,conftok,confstor,co2prefix,'QQZ',posco2(3))
 WRITE (tmpstr,'(a,3(x,f8.3))') 'co2 sensor position:',(posco2(i),i=1,3)
 CALL log_verbose(tmpstr)
 
@@ -1953,7 +1954,8 @@ SUBROUTINE preconfig(qccfile,path,prefix)
     ELSE
   ! get one declaration from command buffer
       token=upcase(trim(conftok(iconf)))
-      READ(confval(iconf),*,IOSTAT=iotmp) value
+      iline=getconf(token,nconf,conftok,confstor)
+      READ(iline,*,IOSTAT=iotmp) value
       IF (INDEX(token,trim(upcase(prefix))) /= 1) THEN
         token=''
         iotmp=1
@@ -2116,6 +2118,7 @@ SUBROUTINE preconfig(qccfile,path,prefix)
   END IF
   CALL log_verbose('done reading qc configuration values:'//istr(iconf-1))
 END SUBROUTINE
+
 !----------------------------------------------------------------------
 SUBROUTINE fast_columns (fccfile,path,prefix)
 
@@ -2124,46 +2127,48 @@ SUBROUTINE fast_columns (fccfile,path,prefix)
   IMPLICIT NONE
   CHARACTER (LEN=*) :: fccfile,path,prefix
   CHARACTER (LEN=1024) :: iline,filename
+  CHARACTER (LEN=32) :: token
   CHARACTER (LEN=32) :: vn,vu
-  INTEGER  :: vc,ic,iv,il,ii,iu
+  INTEGER  :: vc,ic,iv,il,ii,iu,iotmp
   ! reset columns and open file
   col_f=-1
   ! select source: buffer or file
   IF (fccfile == '-') THEN
     CALL log_verbose('reading fast data format from command buffer')
-    DO iconf=1,nconf
-      token=upcase(trim(conftok(iconf)))
+    DO ic=1,nconf
+      token=upcase(trim(conftok(ic)))
+      iline=getconf(token,nconf,conftok,confstor)
   ! inore other prefixes
       IF (INDEX(token,trim(upcase(prefix))) == 1) THEN
         token=token(len_trim(prefix)+1:)
         iotmp=1
         IF      (trim(token) == upcase('U_col')) THEN
-          READ(confval(iconf),*,IOSTAT=iotmp) col_f(ux)
+          READ(iline,*,IOSTAT=iotmp) col_f(ux)
         ELSE IF (trim(token) == upcase('V_col')) THEN
-          READ(confval(iconf),*,IOSTAT=iotmp) col_f(uy)
+          READ(iline,*,IOSTAT=iotmp) col_f(uy)
         ELSE IF (trim(token) == upcase('W_col')) THEN
-          READ(confval(iconf),*,IOSTAT=iotmp) col_f(uz)
+          READ(iline,*,IOSTAT=iotmp) col_f(uz)
         ELSE IF (trim(token) == upcase('CO2_col')) THEN
-          READ(confval(iconf),*,IOSTAT=iotmp) col_f(co2)
+          READ(iline,*,IOSTAT=iotmp) col_f(co2)
         ELSE IF (trim(token) == upcase('Humidity_col')) THEN
-          READ(confval(iconf),*,IOSTAT=iotmp) col_f(h2o)
+          READ(iline,*,IOSTAT=iotmp) col_f(h2o)
         ELSE IF (trim(token) == upcase('Tsonic_col')) THEN
-          READ(confval(iconf),*,IOSTAT=iotmp) col_f(ts)
+          READ(iline,*,IOSTAT=iotmp) col_f(ts)
         ELSE IF (trim(token) == upcase('Press_col')) THEN
-          READ(confval(iconf),*,IOSTAT=iotmp) col_f(pres)
+          READ(iline,*,IOSTAT=iotmp) col_f(pres)
         ELSE IF (trim(token) == upcase('diag_col')) THEN
-          READ(confval(iconf),*,IOSTAT=iotmp) col_f(diag_csat)
+          READ(iline,*,IOSTAT=iotmp) col_f(diag_csat)
         ELSE IF (trim(token) == upcase('agc_col')) THEN
-          READ(confval(iconf),*,IOSTAT=iotmp) col_f(diag_irga)
+          READ(iline,*,IOSTAT=iotmp) col_f(diag_irga)
         ELSE IF (trim(token) == upcase('tcouple_col')) THEN
-          READ(confval(iconf),*,IOSTAT=iotmp) col_f(tcoup)
+          READ(iline,*,IOSTAT=iotmp) col_f(tcoup)
         ELSE
-          CALL log_warning('unkown token '//trim(conftok(iconf)))
+          CALL log_warning('unkown token '//trim(token))
           iotmp=0
         END IF
         IF (iotmp /= 0) THEN
           CALL log_error('non-numeric value assigned to '//  &
-              trim(token)//': '//trim(confval(iconf)))
+              trim(token)//': '//trim(iline))
           STOP
         END IF
       END IF
@@ -2234,6 +2239,8 @@ SUBROUTINE fast_columns (fccfile,path,prefix)
   !       CALL log_debug(col_f)
   CLOSE(fccfid)
 END SUBROUTINE
+
+
 !----------------------------------------------------------------------
 SUBROUTINE slow_columns (sccfile,path,prefix)
 
@@ -2243,30 +2250,31 @@ SUBROUTINE slow_columns (sccfile,path,prefix)
   CHARACTER (LEN=*) :: sccfile,path,prefix
   CHARACTER (LEN=1024) :: iline,filename
   CHARACTER (LEN=32) :: vn,vu
-  INTEGER  :: vc,ic,iv,il,ii,iu
+  INTEGER  :: vc,ic,iv,il,ii,iu,iotmp
   ! reset columns
   col_s=-1
   ! select source: buffer or file
   IF (sccfile == '-') THEN
     CALL log_verbose('reading slow data format from command buffer')
-    DO iconf=1,nconf
-      token=upcase(trim(conftok(iconf)))
-  ! inore other prefixes
+    DO ic = 1,nconf
+      token=upcase(trim(conftok(ic)))
+      iline=getconf(token,nconf,conftok,confstor)
+ ! inore other prefixes
       IF (INDEX(token,trim(upcase(prefix))) == 1) THEN
         token=token(len_trim(prefix)+1:)
         iotmp=1
         IF (trim(token) == upcase('Tref_col')) THEN
-          READ(confval(iconf),*,IOSTAT=iotmp) col_s(stc)
+          READ(iline,*,IOSTAT=iotmp) col_s(stc)
         ELSE IF (trim(token) == upcase('RelHum_col')) THEN
-          READ(confval(iconf),*,IOSTAT=iotmp) col_s(srh)
+          READ(iline,*,IOSTAT=iotmp) col_s(srh)
         ELSE IF (trim(token) == upcase('Pref_col')) THEN
-          READ(confval(iconf),*,IOSTAT=iotmp) col_s(spp)
+          READ(iline,*,IOSTAT=iotmp) col_s(spp)
         ELSE
-          CALL log_warning('unkown token '//trim(conftok(iconf)))
+          CALL log_warning('unkown token '//trim(conftok(ic)))
         END IF
         IF (iotmp /= 0) THEN
           CALL log_error('in numeric value assigned to '//  &
-              trim(token)//': '//trim(confval(iconf)))
+              trim(token)//': '//trim(iline))
           STOP
         END IF
       END IF
@@ -2274,9 +2282,9 @@ SUBROUTINE slow_columns (sccfile,path,prefix)
   ! selcted source: file
   ELSE
     filename=trim(path)//'/'//trim(sccfile)
-    OPEN (sccfid,FILE=trim(filename),STATUS='old',IOSTAT=IOSTAT)
+    OPEN (sccfid,FILE=trim(filename),STATUS='old',IOSTAT=iotmp)
   ! if found use file else use defaults
-    IF (IOSTAT == 0) THEN
+    IF (iotmp == 0) THEN
       CALL log_verbose('using slow data conf file '//trim(sccfile))
       DO WHILE (IOSTAT == 0)
         READ (sccfid,'(a)',IOSTAT=IOSTAT) iline
@@ -2414,18 +2422,31 @@ SUBROUTINE fillnan(mask,values,nbuf,remove,interpol,maxgap,stillbad)
 END SUBROUTINE fillnan
 !----------------------------------------------------------------------
 SUBROUTINE usage ()
-  WRITE (0,*) 'usage: ec_pre '// &
-      '[-v <verbosity level [1]>] '//  &
-      '[-b <begin processing timestamp>] '//  &
-      '[-e <end processing timestamp>] '// &
-      '[-a <averaging interval>] '//  &
-      '[-o <output directory>] '// &
-      '[-s <slow data input files> ]'//  &
-      '[-f <fast data input files> ]'// &
-      ' <ec-pack main config file>'
-  WRITE (0,*) 'command line arguments override settings in '//  &
-      'ec-pack main config file'
-  WRITE (0,*) 'timestamp format: yyyy/mm/dd-hh:mm:ss.ss'
+  WRITE (0,*) 'usage: ec_pre [-h] '// &
+      '[-v LEVEL ] '//  &
+      '[-b TIME ] '//  &
+      '[-e TIME ] '// &
+      '[-a SECS ] '//  &
+      '[-o PATH ] '// &
+      '[-s FILE(s)]'//  &
+      '[-f FILE(s)]'// &
+      ' - CONFIG'
+  WRITE (0,*) ''
+  WRITE (0,*) 'options:'
+  WRITE (0,*) '         -h        : show this help'
+  WRITE (0,*) '         -v LEVEL  : verbosity level [1]'
+  WRITE (0,*) '         -b TIME   : begin processing timestamp'
+  WRITE (0,*) '         -e TIME   : end processing timestamp'
+  WRITE (0,*) '         -a SECS   : averaging interval'
+  WRITE (0,*) '         -o PATH   : output directory'
+  WRITE (0,*) '         -s FILE(s):  one or more slow-data input files'
+  WRITE (0,*) '         -f FILE(s):  one or more slow-data input files'
+  WRITE (0,*) '         CONFIG    :ec-pack main config file'
+  WRITE (0,*) 'note:'
+  WRITE (0,*) '         * command line arguments override settings'// &
+               ' in ec-pack main config file'
+  WRITE (0,*) '         * timestamp format:'// &
+               ' [yyyy[/mm[/dd[-hh[:mm[:ss.ss]]]]]'
   STOP
 END SUBROUTINE
 !----------------------------------------------------------------------
