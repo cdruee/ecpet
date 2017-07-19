@@ -1,3 +1,14 @@
+ec-frame (1.0.0~alpha-1) unstable; urgency=low
+
+  * added: ec-frame-run as wrapper / GUI 
+  * fixed: ec_post expects area file if fkm is activated
+      -> set QCdisable="fkm" in default.conf
+  * fixed: default.conf has illegal CoupCal.QQType (mocked by ec_ncdf)
+  * fixed: default.conf has HygCal.QQExt2 undefined
+  * fixed: ec_post crash if ExcludedSector has empty value
+
+ -- Clemens Drüe <druee@uni-trier.de>  Wed, 30 Jun 2017 18:25:00 +0100
+
 ec-frame (0.3.10-1) unstable; urgency=low
 
   * fixed Floating-point exception (default AvgInterval changed from 0 to 1800s)
