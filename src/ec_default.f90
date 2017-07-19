@@ -52,7 +52,7 @@ CHARACTER (LEN=*), PARAMETER:: defaultconf = &
   'sec_var="sec"'//newline// &
   'diag_var="diag_csat"'//newline// &
   'agc_var="diag_irga"'//newline// &
-  'QCdisable=""'//newline// &
+  'QCdisable="fkm"'//newline// &
   'PreOutFormat="NetCDF"'//newline// &
   'Despiking="mad"'//newline// &
   'Qflags=""'//newline// &

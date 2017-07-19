@@ -208,9 +208,9 @@ def defaultfile():
   home= os.path.expanduser("~")
   name='ec-frame'
   dp=[os.path.join(cwd,'default.conf'),
-      os.path.join(prefix,'etc',name+'.conf'),
       os.path.join(home,'.'+name),
-      os.path.join(cwd,name+'.conf'),
+      os.path.join('/etc',name+'.conf'),
+      os.path.join(prefix,'share',name,'default.conf')
       ]
   df=None
   for p in dp:
