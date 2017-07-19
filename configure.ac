@@ -24,6 +24,11 @@ fi
 #
 AM_CONDITIONAL([HAVE_PDFLATEX], test -n "$PDFLATEX")
 #
+#
+echo "=========== check for Python ==============="
+#
+AM_PATH_PYTHON([2.7])
+
 echo "=========== setup F90+ compiler ==============="
 ## olny works autoconf > 2.69
 #AC_F77_PP_SRCEXT(f)
