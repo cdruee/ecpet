@@ -538,8 +538,46 @@ def conf_write(defaults,conf,ConfName=None,full=False):
   else:
     raise TypeError('parameter "full" must be True or False')
   write_conf_file(ConfName, c)
+
+# ----------------------------------------------------------------
+#
+# calculate and write planar-fit interval file
+#
+def plfit_interval(defaults,conf):
+  #
+  # datetime.datetime
+  logging.debug('DateBegin: %s'%unquote(conf['DateBegin']))
+  DateBegin=dateutil.parser.parse(unquote(conf['DateBegin']))
+  DateEnd=dateutil.parser.parse(unquote(conf['DateEnd']))
+  # days
+  PlfitInterval=float(unquote(conf['PlfitInterval']))
+  plfitdelta=dt.timedelta(days=PlfitInterval)
+  # file name 
+  PlfIntName=unquote(conf['PlfIntName'])
+  Parmdir=unquote(conf['Parmdir'])
+  plfitfile=os.path.join(Parmdir,PlfIntName)  
+  
+  breaks=[]
+  dateptr=DateBegin
+  while dateptr < DateEnd:
+    breaks.append(dateptr)
+    if dateptr+plfitdelta > DateEnd:
+      breaks.append(DateEnd)
+      dateptr=DateEnd
+    else:
+      dateptr += plfitdelta
     
-          
+  # write all values
+  with open(plfitfile,'w') as fid:
+    for i in range(len(breaks)-1):
+#year included      
+#      b1=breaks[i].strftime('%y%j %H %M')
+#      b2=breaks[i+1].strftime('%y%j %H %M')
+# no year included    
+      b1=breaks[i].strftime('  %j %H %M')
+      b2=breaks[i+1].strftime('  %j %H %M')
+      fid.write('%s %s\n'%(b1,b2))
+
 # ################################################################
 #
 # main processing
@@ -1472,8 +1510,7 @@ class Page_Time(wx.wizard.WizardPageSimple):
     self.box_freq = wx.StaticBox(self, wx.ID_ANY,label="Measurement Rate")
     self.bsz_freq = wx.StaticBoxSizer(self.box_freq,wx.HORIZONTAL)
     self.lbl_freq = wx.StaticText(self, wx.ID_ANY,'Frequency (Hz):')
-    self.txt_freq = wx.TextCtrl(self,value=self.wizard.guilist['Par.FREQ'],
-                                size=(120,-1))
+    self.txt_freq = wx.TextCtrl(self,value='0',size=(120,-1))
     self.btn_freq_guess = wx.Button(self, wx.ID_ANY,
                                     label='Guess from fast raw-data files')
     
@@ -1525,8 +1562,8 @@ class Page_Time(wx.wizard.WizardPageSimple):
     self.Bind(wx.EVT_BUTTON,self.freq_guess,self.btn_freq_guess)
     
     # fill in initially
-    self.radio_auto.SetSelection(0)
-    self.onRadioBox(0)
+    #self.radio_auto.SetSelection(0)
+    #self.onRadioBox(0)
 
   def get_time_info(self):
     time_range=[dt.datetime.now(pytz.UTC),dt.datetime(1970,01,01,00,00,00,00,pytz.UTC)]
@@ -1587,10 +1624,60 @@ class Page_Time(wx.wizard.WizardPageSimple):
       self.wizard.guilist['DateBegin'] = ''
       self.wizard.guilist['DateEnd']  = ''
     self.wizard.guilist['Par.FREQ'] = self.txt_freq.GetValue()
-    
+
+    logging.debug('stored DateBegin: %s'%self.wizard.guilist['DateBegin'])
+    logging.debug('stored DateEnd  : %s'%self.wizard.guilist['DateEnd'])
+    logging.debug('stored Par.FREQ : %s'%self.wizard.guilist['Par.FREQ'])
+
   def Enter(self, event):
-    pass
-  
+    nix=wx.DateTime()
+    nix.ParseDateTime('1970-01-01 00:00:00')
+    
+    db=wx.DateTime()
+    if db.ParseDateTime(self.wizard.guilist['DateBegin']) != -1:
+      pass
+    elif db.ParseDate(self.wizard.guilist['DateBegin']) != -1:      
+      pass
+    else:
+      db=nix
+      self.wizard.guilist['DateBegin'] = ''
+      
+    de=wx.DateTime()
+    if de.ParseDateTime(self.wizard.guilist['DateEnd']) != -1:
+      pass
+    elif db.ParseDate(self.wizard.guilist['DateEnd']) != -1:      
+      pass
+    else:
+      de=nix
+      self.wizard.guilist['DateEnd']  = ''
+      
+    logging.debug('found DateBegin: %s'%str(db))
+    logging.debug('found DateEnd  : %s'%str(de))
+
+    # no times specified in config:
+    if db == nix and de == nix :
+      logging.debug('switched to auto')
+      self.radio_auto.SetSelection(0)
+    # start AND end time specified in config:
+    elif db != nix and de != nix :
+      logging.debug('switched manual (both)')
+      self.radio_auto.SetSelection(1)
+      self.timstart.SetValue(db)
+      self.calstart.SetDate(db)
+    # only one date specified  
+    else:
+      logging.debug('switched manual (one)')
+      self.time_guess()
+      if db != nix: 
+        self.calstart.SetDate(db)
+        self.timstart.SetValue(db)
+      if de != nix: 
+        self.calstop.SetDate(de)
+        self.timstop.SetValue(de)
+        
+    self.txt_freq.ChangeValue(self.wizard.guilist['Par.FREQ'])
+    self.onRadioBox(0)
+    
   def onRadioBox(self,event):
     if self.radio_auto.GetSelection() == 0:
       self.box_time.Disable()
@@ -1611,7 +1698,7 @@ class Page_Time(wx.wizard.WizardPageSimple):
       self.spbstop.Enable()
       self.btn_time_guess.Enable()
   
-  def time_guess(self, event):
+  def time_guess(self, event=0):
     sandclock = wx.BusyCursor
     tr = self.get_time_info()
     DateTimestart = dt2wx(tr[0])
@@ -2272,8 +2359,8 @@ class Page_Intervals(wx.wizard.WizardPageSimple):
     # event bindings
     self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Enter)
     self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.Leave)
-    self.Bind(wx.EVT_TEXT_ENTER, self.OnValue, self.txc_averaging)
-    self.Bind(wx.EVT_TEXT_ENTER, self.OnValue, self.txc_planarfit)
+    self.Bind(wx.EVT_TEXT, self.OnEdit, self.txc_averaging)
+    self.Bind(wx.EVT_TEXT, self.OnEdit, self.txc_planarfit)
     self.Bind(wx.EVT_COMBOBOX, self.OnUnit, self.cbx_averaging)
     self.Bind(wx.EVT_COMBOBOX, self.OnUnit, self.cbx_planarfit)
     
@@ -2283,7 +2370,7 @@ class Page_Intervals(wx.wizard.WizardPageSimple):
   def get_settings(self):
     # get value 
     try:
-      i=int(self.wizard.guilist['AvgInterval'])
+      i=int(float(self.wizard.guilist['AvgInterval']))
     except:
       i=0
     self.interval_avg=i
@@ -2299,7 +2386,7 @@ class Page_Intervals(wx.wizard.WizardPageSimple):
       self.unit_avg='s'
     
     try:
-      i=int(self.wizard.guilist['PlfitInterval'])
+      i=int(float(self.wizard.guilist['PlfitInterval']))
     except:
       i=0
     # convert days to seconds
@@ -2327,35 +2414,50 @@ class Page_Intervals(wx.wizard.WizardPageSimple):
     self.cbx_planarfit.SetValue('d')  
     self.OnUnit(0)
 
-    self.wizard.guilist['AvgInterval']=str(int(self.txc_averaging.GetValue()))
-    logging.debug('stored AvgInterval %s'%self.wizard.guilist['AvgInterval'])
+    self.wizard.guilist['AvgInterval']=str(int(float(self.txc_averaging.GetValue())))
+    logging.debug('stored AvgInterval %s s'%self.wizard.guilist['AvgInterval'])
     
-    self.wizard.guilist['PlfitInterval']=str(int(self.txc_planarfit.GetValue()))
-    logging.debug('stored PlfitInterval %s'%self.wizard.guilist['PlfitInterval'])
+    self.wizard.guilist['PlfitInterval']=str(float(self.txc_planarfit.GetValue()))
+    logging.debug('stored PlfitInterval %s d'%self.wizard.guilist['PlfitInterval'])
     
   def Update(self):
-    self.txc_averaging.SetValue(str(self.interval_avg))
+    self.txc_averaging.ChangeValue(str(self.interval_avg))
     self.cbx_averaging.SetValue(self.unit_avg)
-    self.txc_planarfit.SetValue(str(self.interval_plfit))
+    self.txc_planarfit.ChangeValue(str(self.interval_plfit))
     self.cbx_planarfit.SetValue(self.unit_plfit)
 
   def Enter(self, event):
     self.get_settings()
     self.Update()
     
-  def OnValue(self, event):
-    self.interval_avg=float(self.txc_averaging.GetValue())
+  def OnEdit(self, event):
+    try:
+      self.interval_avg=int(self.txc_averaging.GetValue())
+      if self.interval_avg <= 0: raise ValueError
+    except:
+      self.txc_averaging.SetBackgroundColour(wx.RED)
+    else:
+      self.txc_averaging.SetBackgroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
     self.unit_avg=self.cbx_averaging.GetValue()
-    self.interval_plfit=float(self.txc_planarfit.GetValue())
-    self.unit_plfit=self.cbx_planarfit.GetValue()
 
+    try:
+      self.interval_plfit=float(self.txc_planarfit.GetValue())
+      if self.interval_plfit <= 0: raise ValueError
+    except:
+      self.txc_planarfit.SetBackgroundColour(wx.RED)
+    else:
+      self.txc_planarfit.SetBackgroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
+    self.unit_plfit=self.cbx_planarfit.GetValue()
+    
+    
   def OnUnit(self, event):
     mult={'s':1,
           'm':60,
           'h':3600,
           'd':86400,
           'w':604800}
-    # averageing      
+
+    # averaging      
     mult_avg_old=mult[self.unit_avg]
     unit_avg_new=self.cbx_averaging.GetValue()
     mult_avg_new=mult[unit_avg_new]
@@ -2693,6 +2795,10 @@ def user_interface():
     #
     # store full config in temp file
     conf_write(defaults,conf,ConfName=run_config,full=True )
+    
+    #
+    # calculate planar-fit intervals
+    plfit_interval(defaults,conf)
     
     if command == 'visual':
       graphical_progs(conf,run_config)
