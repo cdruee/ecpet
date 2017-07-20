@@ -1,5 +1,11 @@
 ec-frame (1.0.0~alpha-3) unstable; urgency=low
 
+  * fixed: build fails (Rekursive Variable „confdir“)
+
+ -- Clemens Drüe <druee@uni-trier.de>  Wed, 20 Jul 2017 19:46:00 +0100
+
+ec-frame (1.0.0~alpha-3) unstable; urgency=low
+
   * fixed: default.conf missing
 
  -- Clemens Drüe <druee@uni-trier.de>  Wed, 20 Jul 2017 19:46:00 +0100
