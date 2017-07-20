@@ -28,6 +28,7 @@ try:
   import wx.calendar
   from wx.lib.masked import TimeCtrl
   have_wx=True
+  global imagepath
 except:
   have_wx=False  
   
@@ -45,10 +46,12 @@ except:
 
 verb=logging.DEBUG
 logging.basicConfig(level=verb)
+home= os.path.expanduser("~")
+package_name='ec-frame'
 cwd= os.getcwd()
 prefix=os.path.dirname(os.path.dirname(os.path.realpath(sys.argv[0])))
 global command
-
+  
 ApCodes=['Not present',
          'CSATSonic','TCouple','CampKrypton','Pt100','Psychro',
          'Son3Dcal', 'MierijLyma', 'LiCor7500', 'KaijoTR90',
@@ -197,6 +200,30 @@ def write_conf_file(f,cd):
     for k,v in cd.items():
       fid.write('%s = %s\n'%(k,v))
   
+# ----------------------------------------------------------------
+#
+# find GUI images
+#
+#
+def find_imagepath():
+  home= os.path.expanduser("~")
+  pp=[os.path.join(prefix,'share',package_name,'images'),
+      os.path.join(home,package_name,'images'),
+      os.path.join(cwd,'..','images')
+      ]
+  ip=None
+  for p in pp:
+    logging.debug('probing image path %s'%p)
+    if ip is None and os.path.isdir(p):
+      if os.path.isfile(os.path.join(p,'gui-image.png')):
+        logging.debug('probing image %s'%os.path.join(p,'gui-image.png'))
+        logging.debug('images path found')
+        ip=p
+  if ip is None:
+    raise  EnvironmentError
+  else:
+    return ip
+
 
 # ----------------------------------------------------------------
 #
@@ -205,12 +232,10 @@ def write_conf_file(f,cd):
 #
 def defaultfile():
   
-  home= os.path.expanduser("~")
-  name='ec-frame'
   dp=[os.path.join(cwd,'default.conf'),
-      os.path.join(home,'.'+name),
-      os.path.join('/etc',name+'.conf'),
-      os.path.join(prefix,'share',name,'default.conf')
+      os.path.join(home,'.'+package_name),
+      os.path.join('/etc',package_name+'.conf'),
+      os.path.join(prefix,'share',package_name,'default.conf')
       ]
   df=None
   for p in dp:
@@ -2009,7 +2034,7 @@ class Page_Apparatus(wx.wizard.WizardPageSimple):
            ,'GillSolent':'GillSolent.png'
            ,'GenericSonic':'MetekUSA1.png'
            }
-    self.aparatus_bmp={x:wx.Bitmap(os.path.join(prefix,'images',ApImage[x]),wx.BITMAP_TYPE_PNG) for x in ApCodes }
+    self.aparatus_bmp={x:wx.Bitmap(os.path.join(imagepath,ApImage[x]),wx.BITMAP_TYPE_PNG) for x in ApCodes }
 
     # define the elements
     self.right_sizer = wx.BoxSizer(wx.VERTICAL)
@@ -2578,7 +2603,7 @@ class Wizard(wx.wizard.Wizard):
 def setup_wizard(defaults,guilist):
   app = wx.App(False)
   wizard = Wizard(None, -1, "EC-Frame Setup Wizard",
-                  bitmap=wx.Bitmap(os.path.join(prefix,'images','gui-image.png'),
+                  bitmap=wx.Bitmap(os.path.join(imagepath,'gui-image.png'),
                                    wx.BITMAP_TYPE_PNG),
                   defs=defaults,pars=guilist)
   page1 = Page_Welcome(wizard)
@@ -2731,7 +2756,7 @@ def graphical_interface(defaults):
   ]
   guilist={ x : defaults[x] for x in set_gui }
   global gui_image
-  gui_image=os.path.join(prefix,'images','gui-image.png')
+  gui_image=os.path.join(imagepath,'gui-image.png')
   arglist,action=setup_wizard(defaults,guilist)
 #  arglist=guilist
   logging.debug('graphical_interface: action = %s'%action)
@@ -2768,6 +2793,9 @@ def user_interface():
      # quit if no graphic environment is available
       logging.critical('text mode wizard not yet impemented')
       quit()
+    else:
+      global imagepath
+      imagepath=find_imagepath()
     # execute the wizard
     arglist,action=graphical_interface(defaults)
     # logging.debug(str(arglist))

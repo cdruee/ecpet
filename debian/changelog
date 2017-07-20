@@ -1,13 +1,25 @@
+ec-frame (1.0.0~alpha-3) unstable; urgency=low
+
+  * fixed: default.conf missing
+
+ -- Clemens Drüe <druee@uni-trier.de>  Wed, 20 Jul 2017 19:46:00 +0100
+
+ec-frame (1.0.0~alpha-2) unstable; urgency=low
+
+  * fixed: gui images missing after install
+
+ -- Clemens Drüe <druee@uni-trier.de>  Wed, 20 Jul 2017 19:46:00 +0100
+
 ec-frame (1.0.0~alpha-1) unstable; urgency=low
 
-  * added: ec-frame-run as wrapper / GUI 
+  * added: ec-frame-run as wrapper / GUI
   * fixed: ec_post expects area file if fkm is activated
       -> set QCdisable="fkm" in default.conf
   * fixed: default.conf has illegal CoupCal.QQType (mocked by ec_ncdf)
   * fixed: default.conf has HygCal.QQExt2 undefined
   * fixed: ec_post crash if ExcludedSector has empty value
 
- -- Clemens Drüe <druee@uni-trier.de>  Wed, 30 Jun 2017 18:25:00 +0100
+ -- Clemens Drüe <druee@uni-trier.de>  Wed, 19 Jul 2017 22:25:00 +0100
 
 ec-frame (0.3.10-1) unstable; urgency=low
 
