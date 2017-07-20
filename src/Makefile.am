@@ -22,9 +22,9 @@ ec_post_FFLAGS = -I/usr/include ${libnetcdf_CFLAGS}
 ec_pre_LDADD = ${libnetcdf_LIBS} libecnan.a
 ec_post_LDADD = ${libnetcdf_LIBS} libecnan.a
 
-confdir = ${confdir}
-dist_conf_DATA=default.conf
+confdir=${datarootdir}/${PACKAGE}
 
+dist_conf_DATA=default.conf
 
 ec_default.f90: ec_default.awk default.conf
 	awk -f ec_default.awk  default.conf > ec_default.f90
