@@ -22,7 +22,7 @@ ec_post_FFLAGS = -I/usr/include ${libnetcdf_CFLAGS}
 ec_pre_LDADD = ${libnetcdf_LIBS} libecnan.a
 ec_post_LDADD = ${libnetcdf_LIBS} libecnan.a
 
-confdir=${datarootdir}/${PACKAGE}
+confdir = ${confdir}
 dist_conf_DATA=default.conf
 
 

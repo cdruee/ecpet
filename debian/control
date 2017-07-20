@@ -2,12 +2,13 @@ Source: ec-frame
 Section: non-free/science
 Priority: optional
 Maintainer: Clemens Druee <druee@uni-trier.de>
-Build-Depends: debhelper (>= 8.0.0), autotools-dev, pkg-config, gfortran, libnetcdf-dev, libnetcdff5| libnetcdff6, libnetcdfc7 | libnetcdff-dev 
+Build-Depends: debhelper (>= 8.0.0), autotools-dev, pkg-config, gfortran, libnetcdf-dev, libnetcdff5| libnetcdff6, libnetcdfc7 | libnetcdff-dev, python (>= 2.7)
 Standards-Version: 3.9.4
 Homepage: http://klima.uni-trier.de
 
 Package: ec-frame
 Architecture: any
-Depends: ${shlibs:Depends}, ${misc:Depends}, libnetcdfc7| libnetcdf11, libnetcdff5| libnetcdff6, libgfortran3 (>= 4.6), ec-pack (>= 2.5.23.1.7)
+Depends: ${shlibs:Depends}, ${misc:Depends}, libnetcdfc7| libnetcdf11, libnetcdff5| libnetcdff6, libgfortran3 (>= 4.6), ec-pack (>= 2.5.23.1.7), python (>= 2.7)
+Recommends: python-matplotlib, python-mpltoolkits.basemap, python-wxgtk2.8|python-wxgtk3.0
 Description: Quality-control extension for the meteorological eddy-covariance software ec-pack
 
