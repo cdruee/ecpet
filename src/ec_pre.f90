@@ -47,7 +47,6 @@ INTEGER  :: i,j,n,ii,ptr,iv,it ,dimid  &
     ,mader ,narg  &
     ,ncid ,tmparr(7)  &
     ,nif,nis,nof ,ninv  &
-    ,nodat  &
     ,spfill ,spco  &
     ,STATUS ,varid(12)  &
     ,widampres,widdropout,wid
@@ -55,7 +54,7 @@ INTEGER :: v,irat
 INTEGER :: cfgfid,flgfid,inffid,intfid,toafid
 INTEGER, allocatable :: ifidx(:)  &
     ,isidx(:) ,csat(:),irga(:)  &
-    ,irec(:)
+    ,irec(:), nodat(:)
 REAL  ::    agc,agclimit ,bettol,betdet  &
     ,chr_u,chr_w,chr_t,chrh2o,chrco2,chrpres,chrcr ,cotlimit  &
     ,dt ,est,e  &
@@ -111,6 +110,7 @@ CALL log_info('')
 
 CALL buf2conf(defaultconf,ndefault,defaulttok,defaultstor)
 
+mainconf=''
 ipath=''
 opath='out'
 ppath='ec-flux-conf'
@@ -285,14 +285,14 @@ DO iconf = 1,nconf
 ! paths
   IF (trim(token) == upcase('OutDir')) THEN
     opath=unquote(string)
-    IF (opath(len_trim(opath):len_trim(opath)) == '/') THEN
+    IF (index(opath,'/')==1) THEN
       opath=opath(1:len_trim(opath)-1)
     END IF
     CALL log_info('output path        :'//trim(opath))
   ELSE IF (trim(token) == upcase('DatDir')) THEN
     IF (dpath=='') THEN
       dpath=unquote(string)
-      IF (dpath(len_trim(dpath):len_trim(dpath)) == '/') THEN
+      IF (index(dpath,'/')==1) THEN
         dpath=dpath(1:len_trim(dpath)-1)
       END IF
     ELSE
@@ -302,7 +302,7 @@ DO iconf = 1,nconf
     ENDIF
   ELSE IF (trim(token) == upcase('Parmdir')) THEN
     ppath=unquote(string)
-    IF (ppath(len_trim(ppath):len_trim(ppath)) == '/') THEN
+    IF (index(ppath,'/')==1) THEN
       ppath=ppath(1:len_trim(ppath)-1)
     END IF
     CALL log_verbose('param. path        :'//trim(ppath))
@@ -355,7 +355,7 @@ DO iconf = 1,nconf
 ! extensions
   ELSE IF (trim(token) == upcase('RawDir')) THEN
     ipath=unquote(string)
-    IF (ipath(len_trim(ipath):len_trim(ipath)) == '/') THEN
+    IF (index(ipath,'/') == 1 ) THEN
       ipath=ipath(1:len_trim(ipath)-1)
     END IF
     CALL log_info('input path         :'//trim(ipath))
@@ -857,7 +857,7 @@ CALL log_debug('prepare output files')
 !     allocate estimated-size array for output-file names
 allocate (ofidx(1:ninv))
 allocate (ofname(2+(ninv*avi)/86400))
-
+allocate (nodat(sizeof(ofname)))
 
 ! loop intervals
 nof=0
@@ -892,7 +892,7 @@ DO intv = 1,ninv
     ofname(nof)=trim(oftmp)
     ! NetCDF output for despiked data
     IF (ncout) THEN
-      nodat=1
+      nodat(nof)=1
 !             ! create netCDF dataset: enter define mode
       STATUS=nf90_create(trim(dpath)//'/'//trim(ofname(iof))//'.nc' &
                          ,nf90_clobber,ncid)
@@ -1666,34 +1666,35 @@ loop_ifil: DO ifil = 1, nif
         nctime(4,j)=REAL(tmparr(6))+REAL(tmparr(7))/REAL(1000)
       END DO
       STATUS=nf90_put_var(ncid, clid ,clock(1:nbuf)  &
-          ,start=spread(nodat,1,1) ,count=spread(nbuf,1,1))
+          ,start=spread(nodat(ofidx(intv)),1,1) ,count=spread(nbuf,1,1))
       DO icol=1,4
         STATUS=nf90_put_var(ncid, varid(icol) ,nctime(icol,1:nbuf)  &
-            ,start=spread(nodat,1,1) ,count=spread(nbuf,1,1))
+            ,start=spread(nodat(ofidx(intv)),1,1) ,count=spread(nbuf,1,1))
         IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
       END DO
       DO icol=1,6
         STATUS=nf90_put_var(ncid, varid(icol+4) ,ec(icol,1:nbuf)  &
-            ,start=spread(nodat,1,1) ,count=spread(nbuf,1,1))
+            ,start=spread(nodat(ofidx(intv)),1,1) ,count=spread(nbuf,1,1))
         IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
       END DO
       IF (col_f(diag_csat) > 0) THEN
         STATUS=nf90_put_var(ncid, varid(11) ,FLOAT(csat(1:nbuf))  &
-            ,start=spread(nodat,1,1) ,count=spread(nbuf,1,1))
+            ,start=spread(nodat(ofidx(intv)),1,1) ,count=spread(nbuf,1,1))
         IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
       END IF
       IF (col_f(diag_irga) > 0) THEN
         STATUS=nf90_put_var(ncid, varid(12) ,FLOAT(irga(1:nbuf))  &
-            ,start=spread(nodat,1,1) ,count=spread(nbuf,1,1))
+            ,start=spread(nodat(ofidx(intv)),1,1) ,count=spread(nbuf,1,1))
         IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
       END IF
         !   ! close: save new netCDF dataset
       STATUS=nf90_close(ncid)
       IF (STATUS /= nf90_noerr) CALL handle_err(STATUS)
 
+      nodat(ofidx(intv))=nodat(ofidx(intv))+nbuf
+
 !$OMP END CRITICAL
 
-      nodat=nodat+nbuf
     END IF
     IF (toaout) THEN
 

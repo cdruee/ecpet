@@ -231,15 +231,36 @@ DO iconf = 1,nconf
   ELSE IF (trim(token) == upcase('ExcludeSector')) THEN
     line=unquote(string)
     IF (len_trim(line) > 0) THEN
-      nex=nex+1
-      READ(line,*) ex(1,nex),ex(2,nex)
+      i=0
+      line=ADJUSTL(line)
+      DO WHILE (LEN_TRIM(line) > 0)
+        i=i+1
+        READ(line,*) ex(2-mod(i,2),1+int((i-1)/2))
+        CALL log_debug(str(2-mod(i,2))//' '//str(1+int((i-1)/2))// &
+                       ' -> '//str(ex(2-mod(i,2),1+int((i-1)/2))))
+        line=line(index(line,' '):)
+        line=ADJUSTL(line)
+        IF (i>2*mxp) THEN
+          CALL log_critical('too many excluded sector boundaries')
+          STOP
+        END IF
+      END DO
+      nex=i/2
+      IF (mod(i,2)==1) THEN
+        CALL log_critical('odd number of excluded sector boundaries')
+        STOP
+      END IF
       IF (ex(1,nex) >= ex(2,nex)) THEN
         CALL log_critical('excluded sector start >= end value')
         STOP
       END IF
-      write (tmpstr,*) 'excluded sector #',nex  &
-          ,'(',ex(1,nex),'--',ex(2,nex),')'
-      CALL log_verbose(tmpstr)
+      IF ( nex > 0 ) THEN
+        DO i = 1,nex
+          WRITE (tmpstr,*) 'excluded sector #',i  &
+                ,'(',ex(1,i),'--',ex(2,i),')'
+          CALL log_verbose(tmpstr)
+        END DO
+      END IF
     ELSE
       CALL log_verbose('excluded sector: none')
     ENDIF

@@ -10,7 +10,7 @@ module ec_common
   USE ISO_FORTRAN_ENV,ONLY : IOSTAT_EOR,IOSTAT_END
   IMPLICIT NONE
 
-  CHARACTER (LEN=*), PARAMETER :: version='1.0.0_alpha'
+  CHARACTER (LEN=*), PARAMETER :: version='1.0.0_beta2'
 
 
   ! unit numbers
@@ -35,7 +35,7 @@ module ec_common
   ! special characters
   CHARACTER (LEN=1), PARAMETER :: cmtchar='#'
   CHARACTER (LEN=1), PARAMETER :: contchar='\'
-  CHARACTER (LEN=1), PARAMETER :: storchar='%'
+  CHARACTER (LEN=1), PARAMETER :: storchar='#'
 
   ! configuration buffer
   INTEGER, PARAMETER         :: lentok=32
