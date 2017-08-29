@@ -11,6 +11,8 @@ AM_INIT_AUTOMAKE([-Wall -Werror foreign])
 #m4_pattern_allow([AM_PROG_AR])
 AM_PROG_AR
 #
+AC_PROG_LN_S
+#
 echo "=========== check for LaTeX ==============="
 #
 AC_CHECK_PROG(PDFLATEX, pdflatex, pdflatex)
