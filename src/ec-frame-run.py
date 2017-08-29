@@ -215,8 +215,8 @@ def find_imagepath():
   for p in pp:
     logging.debug('probing image path %s'%p)
     if ip is None and os.path.isdir(p):
-      if os.path.isfile(os.path.join(p,'gui-image.png')):
-        logging.debug('probing image %s'%os.path.join(p,'gui-image.png'))
+      if os.path.isfile(os.path.join(p,'gui-image_text.png')):
+        logging.debug('probing image %s'%os.path.join(p,'gui-image_text.png'))
         logging.debug('images path found')
         ip=p
   if ip is None:
@@ -817,7 +817,7 @@ class Page_Welcome(wx.wizard.WizardPageSimple):
  
     # define the elements
     self.right_sizer = wx.BoxSizer(wx.VERTICAL)
-    self.title = wx.StaticText(self, wx.ID_ANY, 'Weclome to EC-Frame')
+    self.title = wx.StaticText(self, wx.ID_ANY, 'Weclome to EC-PeT')
     self.title.SetFont(Font_Title())
     self.info = wx.StaticText(self, wx.ID_ANY, 'This wizard will guide you '+
       'creating a configuration and run it.\n'+
@@ -2602,8 +2602,8 @@ class Wizard(wx.wizard.Wizard):
   
 def setup_wizard(defaults,guilist):
   app = wx.App(False)
-  wizard = Wizard(None, -1, "EC-Frame Setup Wizard",
-                  bitmap=wx.Bitmap(os.path.join(imagepath,'gui-image.png'),
+  wizard = Wizard(None, -1, "EC-PeT Setup Wizard",
+                  bitmap=wx.Bitmap(os.path.join(imagepath,'gui-image_text.png'),
                                    wx.BITMAP_TYPE_PNG),
                   defs=defaults,pars=guilist)
   page1 = Page_Welcome(wizard)
@@ -2685,7 +2685,7 @@ class Run_Window(wx.Frame):
       
 def graphical_progs(conf,run_config):
   app = wx.App()
-  app.window=Run_Window(None,wx.ID_ANY,title="EC-Frame running ...")
+  app.window=Run_Window(None,wx.ID_ANY,title="EC-PeT running ...")
   app.window.Show()
   app.window.console.AppendText('starting ...')
   app.window.Show(True)
@@ -2756,7 +2756,7 @@ def graphical_interface(defaults):
   ]
   guilist={ x : defaults[x] for x in set_gui }
   global gui_image
-  gui_image=os.path.join(imagepath,'gui-image.png')
+  gui_image=os.path.join(imagepath,'gui-image_text.png')
   arglist,action=setup_wizard(defaults,guilist)
 #  arglist=guilist
   logging.debug('graphical_interface: action = %s'%action)
