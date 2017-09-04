@@ -951,7 +951,8 @@ class Page_Welcome(wx.wizard.WizardPageSimple):
       #
       # apply name and path of config to write:
       #
-      self.wizard.guilist['ConfName']=os.path.basename(self.conf_write)
+      self.wizard.guilist['ConfName']=os.path.dirname(self.conf_write)
+      global cwd
       cwd=os.path.dirname(self.conf_write)
       os.chdir(cwd)
       #
@@ -1052,10 +1053,8 @@ class Page_Dirs(wx.wizard.WizardPageSimple):
     self.Bind(wx.EVT_BUTTON, self.rawdir_browse, self.rawdir_btn)   
     self.Bind(wx.EVT_BUTTON, self.datir_browse, self.datir_btn)   
     self.Bind(wx.EVT_BUTTON, self.outdir_browse, self.outdir_btn)   
-    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Update)
+    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Enter)
     
-    # fill in initially
-    self.Update()
 
   def rawdir_browse(self, event):
     dlg = wx.DirDialog(self, message="Choose a directory", \
@@ -1081,10 +1080,15 @@ class Page_Dirs(wx.wizard.WizardPageSimple):
     dlg.Destroy()  # best to do this sooner than later
     self.Update()
 
+  def Enter(self, event=0):
+    logging.debug('Actual working directory:'+str(os.getcwd()))
+    self.curdir_txt.SetLabel(cwd)
+    self.Update()
+    
   def Update(self, event=0):
-        self.rawdir_txt.ChangeValue(self.wizard.guilist['RawDir'])
-        self.datir_txt.ChangeValue(self.wizard.guilist['DatDir'])
-        self.outdir_txt.ChangeValue(self.wizard.guilist['OutDir'])
+    self.rawdir_txt.ChangeValue(self.wizard.guilist['RawDir'])
+    self.datir_txt.ChangeValue(self.wizard.guilist['DatDir'])
+    self.outdir_txt.ChangeValue(self.wizard.guilist['OutDir'])
 
 
 #----------------------------------------------------------------------
