@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=EC-PeT
+Comment=Eddy covariance software powered by ECPACK
+Exec=/usr/bin/ec-frame-run
+Icon=/usr/share/ec-frame/icons/ec-pet.ico
+Type=Application
+Categories=Science;Math;
+
