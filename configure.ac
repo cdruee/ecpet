@@ -6,7 +6,7 @@ AC_PREFIX_DEFAULT(.)
 AC_INIT([ec-frame], [release], [druee@uni-trier.de])
 AC_LANG([Fortran])
 AC_CANONICAL_TARGET
-AM_INIT_AUTOMAKE([-Wall -Werror foreign])
+AM_INIT_AUTOMAKE([-Wall -Wportability foreign])
 # fix for automake 1.14+
 #m4_pattern_allow([AM_PROG_AR])
 AM_PROG_AR
@@ -75,5 +75,5 @@ echo "==> libnetcdf_CFLAGS= $libnetcdf_CFLAGS"
 echo "==> libnetcdf_LIBS= $libnetcdf_LIBS"
 
 echo "=========== finish ==============="
-AC_CONFIG_FILES([Makefile src/Makefile doc/Makefile])
+AC_CONFIG_FILES([Makefile src/Makefile images/Makefile doc/Makefile])
 AC_OUTPUT

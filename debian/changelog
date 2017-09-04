@@ -1,9 +1,29 @@
+ec-frame (1.0.0~beta2-5) unstable; urgency=low
+
+  * fixed: removed conversion of svg to png icons from automatic build
+    to avoid excessive build debendencies
+
+ -- Clemens Drüe <druee@uni-trier.de>  Wed, 31 Aug 2017 10:46:00 +0100
+
+ec-frame (1.0.0~beta2-4) unstable; urgency=low
+
+  * fixed: icons for all resolutions
+
+ -- Clemens Drüe <druee@uni-trier.de>  Wed, 30 Aug 2017 23:46:00 +0100
+
+ec-frame (1.0.0~beta2-3) unstable; urgency=low
+
+  * fixed: desktop icon path
+  * fixed: desktop categories
+
+ -- Clemens Drüe <druee@uni-trier.de>  Tue, 29 Aug 2017 16:46:00 +0100
+
 ec-frame (1.0.0~beta2-2) unstable; urgency=low
 
   * rebranded gui
   * added desktop entry
 
- -- Clemens Drüe <druee@uni-trier.de>  Wed, 29 Aug 2017 16:46:00 +0100
+ -- Clemens Drüe <druee@uni-trier.de>  Tue, 29 Aug 2017 16:46:00 +0100
 
 ec-frame (1.0.0~beta2-1) unstable; urgency=low
 
