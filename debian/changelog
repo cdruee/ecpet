@@ -1,3 +1,10 @@
+ec-frame (1.0.0~beta3-1) unstable; urgency=low
+
+  * fixed: working directory is not changed to directory of config file
+    to avoid excessive build debendencies
+
+ -- Clemens Drüe <druee@uni-trier.de>  Mon, 04 Aug 2017 18:46:00 +0100
+
 ec-frame (1.0.0~beta2-5) unstable; urgency=low
 
   * fixed: removed conversion of svg to png icons from automatic build
