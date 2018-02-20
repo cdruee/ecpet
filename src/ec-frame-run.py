@@ -348,6 +348,20 @@ def toa5_get_times(filename,count=False):
 
 # ----------------------------------------------------------------
 #
+# get time information from a list of files
+#
+#
+def get_time_info(d,fl):
+  time_range=[dt.datetime.now(pytz.UTC),dt.datetime(1970,01,01,00,00,00,00,pytz.UTC)]
+  files=[os.path.join(d,x) for x in fl]
+  for f in files:
+    fs=toa5_get_times(f)
+    ft=[ dateutil.parser.parse(x[0:16]+':00 UTC') for x in fs ]
+    time_range[0]=min(time_range[0],ft[0])
+    time_range[1]=max(time_range[1],ft[1])
+  return time_range
+# ----------------------------------------------------------------
+#
 # convert string to time interval
 #
 def string_to_interval(string):
@@ -1600,16 +1614,6 @@ class Page_Time(wx.wizard.WizardPageSimple):
     #self.radio_auto.SetSelection(0)
     #self.onRadioBox(0)
 
-  def get_time_info(self):
-    time_range=[dt.datetime.now(pytz.UTC),dt.datetime(1970,01,01,00,00,00,00,pytz.UTC)]
-    files=[os.path.join(self.wizard.guilist['RawDir'],x) for x in self.wizard.guilist['RawFastData'].split(' ')]
-    for f in files:
-      fs=toa5_get_times(f)
-      ft=[ dateutil.parser.parse(x[0:16]+':00 UTC') for x in fs ]
-      time_range[0]=min(time_range[0],ft[0])
-      time_range[1]=max(time_range[1],ft[1])
-    return time_range
-
   def time_check(self,event=0):
     ok=None
     DateTimestart = self.calstart.GetDate()
@@ -1735,7 +1739,8 @@ class Page_Time(wx.wizard.WizardPageSimple):
   
   def time_guess(self, event=0):
     sandclock = wx.BusyCursor
-    tr = self.get_time_info()
+    tr = get_time_info(self.wizard.guilist['RawDir'],
+                       self.wizard.guilist['RawFastData'].split(' '))
     DateTimestart = dt2wx(tr[0])
     DateTimestop = dt2wx(tr[1])
     self.calstart.SetDate(DateTimestart)
@@ -2833,6 +2838,22 @@ def user_interface():
     #
     # expand glob patterns in config
     conf=conf_glob(conf)
+    #
+    # add missing times
+    if ( conf['DateBegin'] is None or 
+         unquote(conf['DateBegin']) is '' or
+         conf['DateEnd'] is None or 
+         unquote(conf['DateEnd']) is '' ):
+      ff=conf['RawFastData'].split(' ')
+      fs=conf['RawSlowData'].split(' ')
+      tr=get_time_info(conf['RawDir'],ff+fs)
+      if (conf['DateBegin'] is None or 
+          unquote(conf['DateBegin']) is '' ):
+        conf['DateBegin'] = tr[0].strftime('%Y-%m-%d %H:%M:%S')
+      if (conf['DateEnd'] is None or 
+          unquote(conf['DateEnd']) is '' ):
+        conf['DateEnd']   = tr[1].strftime('%Y-%m-%d %H:%M:%S')
+
     # store full config in temp file
     conf_write(defaults,conf,ConfName=run_config,full=True )
     
