@@ -230,19 +230,21 @@ def find_imagepath():
 # find default settings file
 #
 #
-def defaultfile():
-  
+def conf_default():
+  mydir=os.path.dirname(os.path.realpath(__file__))
   dp=[os.path.join(cwd,'default.conf'),
       os.path.join(home,'.'+package_name),
       os.path.join('/etc',package_name+'.conf'),
-      os.path.join(prefix,'share',package_name,'default.conf')
-      ]
+      os.path.join(prefix,'share',package_name,'default.conf'),
+      os.path.join(mydir,'default.conf')
+     ]
   df=None
   for p in dp:
     logging.debug('probing defaults file %s'%p)
     if df is None and os.path.isfile(p):
       logging.debug('defaults file found')
       df=p
+      break
   if df is None:
     raise  EnvironmentError
   else:
@@ -353,7 +355,7 @@ def string_to_interval(string):
   try:
     interval=float(string)
   except:
-    if len(string) <= 1:
+    if string is None or len(string) <= 1:
       raise ValueError('missing number in time interval string: %s'%string)
     else:
       suffix=string[-1]
@@ -610,14 +612,18 @@ def plfit_interval(defaults,conf):
 def run_progs(conf,conffile,app=None):
   global proc
   p=0
-  ec_progs = [conf[x] for x in ['ec_pre','ec_fit','ec_calc','ec_post']]
+  ec_progs = [unquote(conf[x]) for x in ['ec_pre','ec_fit','ec_calc','ec_post']]
   for ec in ec_progs:  
-    cmdl=ec+' '+conffile
+    cmdl=' '.join([ec,conffile])
     f_conf=open(conffile,'r')
     if app is not None:
-      print 'command line: %s'%cmdl  
+      print 'command line: "%s"'%cmdl
     else:
+      logging.info('#'*60)
+      logging.info('#')
       logging.info('running "%s"'%cmdl)
+      logging.info('#')
+      logging.info('#'*60)
     proc = subprocess.Popen(cmdl,
                         stdin=f_conf,    
                         stdout=subprocess.PIPE,
@@ -747,7 +753,7 @@ def command_line_parser(defaults):
   del(arglist['run_command'])
 
   # convert averaging string into seconds
-  if 'avgstring' in arglist:
+  if 'avgstring' in arglist and arglist['avgstring'] != None:
     logging.debug('got averaging string "%s"'%arglist['avgstring'])
     arglist['AvgInterval']=string_to_interval(arglist['avgstring'])
     logging.debug('converted to AvgInterval=%is'%arglist['AvgInterval'])
@@ -756,7 +762,7 @@ def command_line_parser(defaults):
     arglist['AvgInterval']=None    
 
   # convert planarfit interval string into seconds
-  if 'plfitstring' in arglist:
+  if 'plfitstring' in arglist and arglist['plfitstring'] != None:
     logging.debug('got planar-fit interval string "%s"'%arglist['plfitstring'])
     arglist['PlfitInterval']=string_to_interval(arglist['plfitstring'])
     logging.debug('converted to PlfitInterval=%is'%arglist['PlfitInterval'])
@@ -922,7 +928,7 @@ class Page_Welcome(wx.wizard.WizardPageSimple):
     self.txc_conf_write.Value=self.conf_write
 
   def Enter(self, event):
-    self.conf_read=defaultfile()
+    self.conf_read=conf_default()
     self.conf_write=os.path.join(cwd,self.wizard.defaults['ConfName'])
     self.Update()
     
@@ -2772,7 +2778,7 @@ def graphical_interface(defaults):
 #
 def user_interface():
   logging.debug('working directory: %s'%os.getcwd())
-  defaults=read_conf_file(defaultfile())
+  defaults=read_conf_file(conf_default())
   # check number of command line arguments
   # 1 -> only command given
   if len(sys.argv) > 1 :
@@ -2821,10 +2827,12 @@ def user_interface():
   if action == 'execute':
     #
     # get a temporary filename
-    f=tempfile.NamedTemporaryFile(suffix='conf',delete=False)
+    f=tempfile.NamedTemporaryFile(suffix='.conf',delete=False)
     run_config=f.name
     f.close()
     #
+    # expand glob patterns in config
+    conf=conf_glob(conf)
     # store full config in temp file
     conf_write(defaults,conf,ConfName=run_config,full=True )
     
@@ -2837,7 +2845,7 @@ def user_interface():
     else:
       run_progs(conf,run_config)
   
-    os.remove(run_config)
+    #os.remove(run_config)
   
 #----------------------------------------------------------------
 #
