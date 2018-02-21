@@ -761,8 +761,8 @@ DO ifil=1,nis
   isidx(ifil)=minloc(istime(1:nis,1),1,srt(1:nis))
   srt(isidx(ifil))=.false.
 END DO
-WRITE (tmpstr,*) isidx(1:nis)
-CALL log_insane(trim(tmpstr))
+!WRITE (tmpstr,*) isidx(1:nis)
+!CALL log_insane(trim(tmpstr))
 i=0
 DO ifil=1,nis-1
   IF (istime(isidx(ifil),2) > istime(isidx(ifil+1),1)) THEN
@@ -797,8 +797,8 @@ DO ifil=1,nif
   ifidx(ifil)=minloc(iftime(1:nif,1),1,srt(1:nif))
   srt(ifidx(ifil))=.false.
 END DO
-WRITE (tmpstr,*) ifidx(1:nif)
-CALL log_insane('ifidx: '//trim(tmpstr))
+!WRITE (tmpstr,*) ifidx(1:nif)
+!CALL log_insane('ifidx: '//trim(tmpstr))
 i=0
 DO ifil=1,nif-1
   IF (iftime(ifidx(ifil),2) > iftime(ifidx(ifil+1),1)) THEN
