@@ -14,14 +14,33 @@
 import argparse
 import datetime as dt
 import dateutil.parser
-import pytz
-import io,sys
+import sys
 import re
-import os,glob
-import logging
+import os
 import subprocess
 import tempfile
-
+#
+# improved logging
+#
+import logging
+if not hasattr(logging, 'INSANE'):
+  logging.INSANE=5
+  logging.addLevelName(logging.INSANE,'INSANE')
+  def INSANE(self, message, *args, **kws):
+    self.log(logging.INSANE, message, *args, **kws)
+  logging.Logger.insane=INSANE
+  logging.insane=logging.root.insane
+  #
+if not hasattr(logging, 'NORMAL'):
+  logging.NORMAL=25
+  logging.addLevelName(logging.NORMAL,'NORMAL')
+  def NORMAL(self, message, *args, **kws):
+    self.log(logging.NORMAL, message, *args, **kws)
+  logging.Logger.normal=NORMAL
+  logging.normal=logging.root.normal
+#
+#  optional : GUI framework
+#
 try:
   import wx
   import wx.wizard
@@ -31,7 +50,9 @@ try:
   global imagepath
 except:
   have_wx=False  
-  
+#
+#  optional : maps
+#
 try:
   import matplotlib as mpl
   mpl.use('WXAgg')
@@ -42,14 +63,15 @@ try:
   have_mpl=True
 except:
   have_mpl=False  
+#
+# import common modules
+#
+from ecutils import  unquote,isglob,dms2deg,deg2dms,string_to_interval
+import ecfile
+import ecconfig 
 
-
-verb=logging.DEBUG
+verb=logging.NORMAL
 logging.basicConfig(level=verb)
-home= os.path.expanduser("~")
-package_name='ec-frame'
-cwd= os.getcwd()
-prefix=os.path.dirname(os.path.dirname(os.path.realpath(sys.argv[0])))
 global command
   
 ApCodes=['Not present',
@@ -112,474 +134,6 @@ ApPath={'Not present':0
        ,'GillSolent':0
        ,'GenericSonic':-1
        }
-#
-#
-# utitlity functions
-#
-# ----------------------------------------------------------------
-#
-# remove quotes around a string
-#
-def unquote(string):
-  if string.startswith('"') and string.endswith('"'):
-    string = string[1:-1]
-  elif string.startswith('\'') and string.endswith('\''):
-    string = string[1:-1]
-  return string  
-# ----------------------------------------------------------------
-#
-# remove quotes around a string
-#
-def uncomment(string):
-  for sep in ['#','//']:
-    if sep in string:
-      string=string.split(sep, 1)[0]
-  return string  
-# ----------------------------------------------------------------
-#
-# remove quotes around a string
-#
-def isglob(string):
-  if ( '*' in string or
-       '?' in string or 
-      ( '[' in string and  ']' in string )):
-    return True
-  else:
-    return False
-# ----------------------------------------------------------------
-#
-# get subset of a dict
-# (https://www.safaribooksonline.com/library/view/python-cookbook-2nd/0596007973/ch04s14.html)
-#
-def sub_dict(somedict, somekeys, default=None):
-  return dict([ (k, somedict.get(k, default)) for k in somekeys ])
-# ----------------------------------------------------------------
-#
-# convert between degrees (float) into degree/minutes/seconds
-#
-def deg2dms(deg):
-  m,s = divmod(deg*3600,60)
-  d,m = divmod(m,60)
-  return (d,m,s)
-def dms2deg(d,m,s):
-  deg = float(d) + float(m)/60. + float(s)/3600.
-  return deg
-# ----------------------------------------------------------------
-#
-# read config file that contains no sections
-# (http://stackoverflow.com/questions/2819696/parsing-properties-file-in-python/28563058#28563058)
-#
-def read_conf_file(f):
-  logging.debug('parsing config file %s'%f)
-  with open(f,'r') as fid:
-    content=fid.readlines()
-  cd={} 
-  for line in content:
-    l = uncomment(line.strip())
-    if '=' in l:
-      k,v=l.split('=',2)
-      cd[k.strip()]=v.strip()
-  for i in cd:
-   cd[i]=unquote(cd[i])
-  return cd
-
-# ----------------------------------------------------------------
-#
-# write config file that contains no sections
-#
-def write_conf_file(f,cd):
-  logging.debug('writing config file %s'%f)
-  # put quotes around non-numeric values
-  for i in cd:
-    try:
-      float(cd[i])
-    except ValueError:
-      cd[i]='"'+cd[i]+'"'
- # write all values
-  with open(f,'w') as fid:
-    for k,v in cd.items():
-      fid.write('%s = %s\n'%(k,v))
-  
-# ----------------------------------------------------------------
-#
-# find GUI images
-#
-#
-def find_imagepath():
-  home= os.path.expanduser("~")
-  pp=[os.path.join(prefix,'share',package_name,'images'),
-      os.path.join(home,package_name,'images'),
-      os.path.join(cwd,'..','images')
-      ]
-  ip=None
-  for p in pp:
-    logging.debug('probing image path %s'%p)
-    if ip is None and os.path.isdir(p):
-      if os.path.isfile(os.path.join(p,'gui-image_text.png')):
-        logging.debug('probing image %s'%os.path.join(p,'gui-image_text.png'))
-        logging.debug('images path found')
-        ip=p
-  if ip is None:
-    raise  EnvironmentError
-  else:
-    return ip
-
-
-# ----------------------------------------------------------------
-#
-# find default settings file
-#
-#
-def conf_default():
-  mydir=os.path.dirname(os.path.realpath(__file__))
-  dp=[os.path.join(cwd,'default.conf'),
-      os.path.join(home,'.'+package_name),
-      os.path.join('/etc',package_name+'.conf'),
-      os.path.join(prefix,'share',package_name,'default.conf'),
-      os.path.join(mydir,'default.conf')
-     ]
-  df=None
-  for p in dp:
-    logging.debug('probing defaults file %s'%p)
-    if df is None and os.path.isfile(p):
-      logging.debug('defaults file found')
-      df=p
-      break
-  if df is None:
-    raise  EnvironmentError
-  else:
-    return df  
-    
-# ----------------------------------------------------------------
-#
-# check if a file is in TOA5-format
-#
-def toa5_check_file(filename):
-  try:
-    with io.open(filename, 'r', encoding='latin1') as fid:
-      # read header line 1
-      magic=fid.read()[1:5]
-  except IOError:
-    logging.warning('Error reading file: '+filename)
-    result=False
-  else:
-    if magic != 'TOA5':
-      logging.debug('expected "TOA5", got %s'%unicode(magic))
-      logging.warning('not a TOA5 file: '+filename)
-      result=False
-    else:
-      result=True
-  return result
-  
-# ----------------------------------------------------------------
-#
-# break cvs(TOA5) line into fields
-#
-def getfields(line):
-  #
-  #  split line read from file into fields
-  #
-  line=line.replace('\n', '')
-  fields=line.split(',')
-  for i in range(0, len(fields)):
-      fields[i]=fields[i].replace('"', '')
-  return fields
-  
-# ----------------------------------------------------------------
-#
-# get TOA5-file header information
-#
-def toa5_get_header(filename):
-  header={}
-  with io.open(filename, 'r') as fid:
-    # read header line 1
-    fields=getfields(fid.readline())
-    header['station_name']=fields[1] 
-    header['logger_name']=fields[2]
-    header['logger_serial']=fields[3]
-    header['logger_os']=fields[4]
-    header['logger_prog']=fields[5]
-    header['logger_sig']=fields[6]
-    header['table_name']=fields[7]
-    # read header line 2
-    columns=getfields(fid.readline())
-    columnnames=[]
-    for col in columns:
-        columnnames.append(re.sub('[\(\)]','_',col))
-    header['column_count']=len(columnnames)    
-    header['column_names']=columnnames    
-    # read header line 3
-    header['column_units']=getfields(fid.readline())
-    # read header line 4
-    header['column_sampling']=getfields(fid.readline())
-  return header
-# ----------------------------------------------------------------
-#
-# get TOA5-file time information
-#
-def toa5_get_times(filename,count=False):
-  with io.open(filename, 'rb') as fid:
-    # skip header
-    for i in range(4):
-      fid.readline()
-    first_line=fid.readline()
-    if count:
-      n=1
-      for l in fid.readlines():
-        last_line=l
-        n+=1
-    else:
-      last_line=None
-      offs = -100
-      while last_line is None:
-          fid.seek(offs, os.SEEK_END)
-          lines = fid.readlines()
-          if len(lines)>1:
-              last_line = lines[-1]
-          else:
-            offs *= 2
-    first=getfields(first_line)[0]
-    last=getfields(last_line)[0]
-    if count:
-      info=[first,last,n]
-    else:
-      info=[first,last]
-  return info
-
-# ----------------------------------------------------------------
-#
-# get time information from a list of files
-#
-#
-def get_time_info(d,fl):
-  time_range=[dt.datetime.now(pytz.UTC),dt.datetime(1970,01,01,00,00,00,00,pytz.UTC)]
-  files=[os.path.join(d,x) for x in fl]
-  for f in files:
-    fs=toa5_get_times(f)
-    ft=[ dateutil.parser.parse(x[0:16]+':00 UTC') for x in fs ]
-    time_range[0]=min(time_range[0],ft[0])
-    time_range[1]=max(time_range[1],ft[1])
-  return time_range
-# ----------------------------------------------------------------
-#
-# convert string to time interval
-#
-def string_to_interval(string):
-  suffix=''
-  try:
-    interval=float(string)
-  except:
-    if string is None or len(string) <= 1:
-      raise ValueError('missing number in time interval string: %s'%string)
-    else:
-      suffix=string[-1]
-      number=string[:-1]
-  try:
-    interval=float(number)
-  except:
-      raise ValueError('incomprehensible time interval string: %s'%number)
-  if suffix=='':
-    #seconds (implicit)
-    factor=1
-  elif suffix=='s':
-    #seconds (explicit)
-    factor=1
-  if suffix=='m':
-    #minutes
-    factor=60
-  elif suffix=='h':
-    #hours
-    factor=3600
-  elif suffix=='d':
-    #days
-    factor=86400
-  elif suffix=='w':
-    #weeks
-    factor=7*86400
-  else: 
-    print 's',suffix
-    raise ValueError('unkown time unit "%s" in time interval string: %s'%(suffix,string))
-  return factor*interval
-
-
-# ----------------------------------------------------------------
-#
-# find files from pattern list
-#
-def find_files(path,names):
-  # make names a non-empty list 
-  if names is None: 
-    names=['']
-  elif isinstance(names,str):
-    names=[names]
-  elif len(names) == 0: 
-    names=['']
-  # now iterate names  
-  file_list=[]
-  for name in names:
-    pattern=os.path.join(path,name)
-    logging.debug('searching for "%s"'%pattern)
-    # if filename exists in RawDir   
-    if os.path.exists(pattern):
-      # if it is a file -> use only this one
-      if os.path.isfile(pattern):
-        file_list=file_list+[name]
-        logging.debug('found data file %s'%pattern)
-      # if it is a dir -> use all files in this dir (but no recursion) 
-      elif os.path.isdir(pattern):
-        new_list=os.listdir(pattern)
-        logging.debug('found %i data files in %s'%(len(new_list),pattern))
-        for file in new_list:
-          file_list.append(os.path.join(name,file))
-    # if RawDir/filename does not exist, assume its a glob pattern
-    else:       
-      new_list=[]
-      for file in glob.glob(pattern):
-        if os.path.isfile(file):
-          new_list.append(os.path.relpath(file,path))
-      logging.debug('found %i data files matching %s'%(len(new_list),pattern))
-      file_list=file_list+new_list
-  logging.debug('found %i files in total'%len(file_list))
-  # check if files are in TOA5-format:
-  toa5_list = [x for x in file_list if toa5_check_file(os.path.join(path,x))]
-  logging.debug('found %i files in TOA5 format'%len(toa5_list))
-  return toa5_list
-
-# ----------------------------------------------------------------
-#
-# return a complete parameter list
-# i.e. contains all params from default with all changes from arglist applied
-# note: params in arglist that do not occur in defaults are DISCARDED
-#
-def conf_complete(defaults,arglist):
-  conf=defaults.copy()
-  for i in arglist:
-    if i in defaults and arglist[i] is not None: 
-      logging.debug('not completing option: %s = %s'%(i,arglist[i]))
-      conf[i]=arglist[i]
-  return conf
-  
-# ----------------------------------------------------------------
-#
-# replace all values in old config by values in arglist
-# note: params in arglist that do not occur in old config are APPENDEND
-#
-def conf_apply(old,arglist):
-  conf=old.copy()
-  for i in arglist:
-    if arglist[i] is not None: 
-      logging.debug('applying option: %s = %s'%(i,arglist[i]))
-      conf[i]=arglist[i]
-  return conf
-  
-# ----------------------------------------------------------------
-#
-# return a reduced parameter list
-# i.e. contains only params that have values different from their
-# default values
-# note: params in arglist that do not occur in defaults are DISCARDED
-#
-def conf_reduce(defaults,arglist):
-  #
-  # copy
-  conf=arglist.copy()
-  #
-  # find parameters with non-default values
-  #
-  changed=[]
-  for i in sorted(defaults): 
-    if i in arglist:
-      if defaults[i] != conf[i]: 
-        logging.info('not reducing option %s: %s [%s]'%(str(i),conf[i],defaults[i]))
-        changed.append(i)
-  return sub_dict(conf,changed)
-  
-# ----------------------------------------------------------------
-#
-# replaces glob patterns in configuration by list of filenames
-#
-def conf_glob(parlist):
-  conf=parlist.copy()
-  #
-  # shorthands:
-  RawDir =conf['RawDir']
-  RawFastData=conf['RawFastData']
-  RawSlowData=conf['RawSlowData']
-   
-  #
-  # test if RawDir exists  
-  logging.debug('got RawDir string "%s"'%RawDir)
-  if RawDir == '': 
-    RawDir='.'
-  if not os.path.isdir(RawDir):
-    logging.critical('data directory not found: %s'%RawDir)
-    quit()
-  else:
-    logging.info('data directory found: %s'%RawDir)  
-    
-  #
-  # create fast-data file list (expand patterns)
-  list_fast=find_files(RawDir,RawFastData)
-  # quit if nothing is found
-  if len(list_fast) == 0 :
-    logging.critical('no fast-data files found')
-    quit()
-  else:
-    logging.info('found %i fast-data files'%len(list_fast))
-  conf['RawFastData']=' '.join(list_fast)
-  logging.debug('RawFastData="%s"'%conf['RawFastData'])
-    
-  #  
-  # create slow-data file list (expand patterns)
-  if RawSlowData==['']:
-    list_slow=list_fast
-    logging.info('using fast-data files as slow-data files)')
-  else:
-    list_slow=find_files(RawDir,RawSlowData)
-  # quit if nothing is found
-  if len(list_slow) == 0 :
-    logging.critical('no slow-data files found')
-    quit()
-  else:
-    logging.info('found %i slow data files'%len(list_slow))
-  conf['RawSlowData']=' '.join(list_slow)
-  logging.debug('RawSlowData="%s"'%conf['RawSlowData'])  
-
-  return conf  
-
-# ----------------------------------------------------------------
-#
-# write (minimized) config file
-#
-# if filename is None the file is name named after parameter ConfName
-#                     and is written to the current directory 
-# if full=True all parameters are written
-# if full=False(default) only parameters that are changed 
-#                        from their default values are written 
-#
-def conf_write(defaults,conf,ConfName=None,full=False): 
-  #
-  # file name priority:
-  # 1) function argument
-  # 2) setting in conf
-  # 3) setting in defaults
-  #
-  if ConfName is None:
-    if 'ConfName' in conf.keys():
-      ConfName=conf['ConfName']
-    else:
-      ConfName=defaults['ConfName']
-  #
-  # write full or minimized config ?
-  #    
-  if full == True:
-    c = conf
-  elif full == False:
-    c = conf_reduce(defaults,conf)
-  else:
-    raise TypeError('parameter "full" must be True or False')
-  write_conf_file(ConfName, c)
-
 # ----------------------------------------------------------------
 #
 # calculate and write planar-fit interval file
@@ -824,6 +378,29 @@ def Font_em():
   return font
    
 # ----------------------------------------------------------------
+#
+# find GUI images
+#
+#
+def find_imagepath():
+  pp=[os.path.join(ecconfig.prefix,'share',ecconfig.package_name,'images'),
+      os.path.join(ecconfig.home,ecconfig.package_name,'images'),
+      os.path.join(ecconfig.cwd,'..','images')
+      ]
+  ip=None
+  for p in pp:
+    logging.debug('probing image path %s'%p)
+    if ip is None and os.path.isdir(p):
+      if os.path.isfile(os.path.join(p,'gui-image_text.png')):
+        logging.debug('probing image %s'%os.path.join(p,'gui-image_text.png'))
+        logging.debug('images path found')
+        ip=p
+  if ip is None:
+    raise  EnvironmentError
+  else:
+    return ip
+
+# ----------------------------------------------------------------
 class Page_Welcome(wx.wizard.WizardPageSimple):
 
   conf_read=None
@@ -942,8 +519,8 @@ class Page_Welcome(wx.wizard.WizardPageSimple):
     self.txc_conf_write.Value=self.conf_write
 
   def Enter(self, event):
-    self.conf_read=conf_default()
-    self.conf_write=os.path.join(cwd,self.wizard.defaults['ConfName'])
+    self.conf_read=ecconfig.default()
+    self.conf_write=os.path.join(ecconfig.cwd,self.wizard.defaults['ConfName'])
     self.Update()
     
   def Leave(self, event):
@@ -981,8 +558,8 @@ class Page_Welcome(wx.wizard.WizardPageSimple):
       if self.rbx_defs.GetSelection() in[1,2]:
         # if modify (GetSelection() == 1)::
         # or copy/edit (GetSelection() == 2):
-        oldconf=conf_reduce(self.wizard.defaults,read_conf_file(self.conf_read))
-        self.wizard.guilist=conf_apply(self.wizard.defaults,oldconf)
+        oldconf=ecconfig.reduce(self.wizard.defaults,ecconfig.read_file(self.conf_read))
+        self.wizard.guilist=ecconfig.apply(self.wizard.defaults,oldconf)
       # from here on command is like make
     else:
       event.Veto()
@@ -1005,7 +582,7 @@ class Page_Dirs(wx.wizard.WizardPageSimple):
     self.curdir_bsz = wx.StaticBoxSizer(self.curdir_box,wx.VERTICAL)
     self.curdir_desc = wx.StaticText(self, wx.ID_ANY, 
         'All paths below are relative to this directory.')
-    self.curdir_txt = wx.StaticText(self,wx.ID_ANY,cwd)
+    self.curdir_txt = wx.StaticText(self,wx.ID_ANY,ecconfig.cwd)
 
 
     self.rawdir_box = wx.StaticBox(self, wx.ID_ANY,label="RawDir")
@@ -1180,7 +757,7 @@ class Page_Files(wx.wizard.WizardPageSimple):
   
   def rawfast_find(self):
     sandclock = wx.BusyCursor()
-    files=find_files(self.wizard.guilist['RawDir'],self.wizard.guilist['RawFastData'].split(' '))
+    files=ecfile.find(self.wizard.guilist['RawDir'],self.wizard.guilist['RawFastData'].split(' '))
     self.rawfast_list.DeleteAllItems()
     for i in range(len(files)):
       logging.debug('rawfast_list:'+sorted(files)[i])
@@ -1192,7 +769,7 @@ class Page_Files(wx.wizard.WizardPageSimple):
 
   def rawslow_find(self):
     sandclock = wx.BusyCursor()
-    files=find_files(self.wizard.guilist['RawDir'],self.wizard.guilist['RawSlowData'].split(' '))
+    files=ecfile.find(self.wizard.guilist['RawDir'],self.wizard.guilist['RawSlowData'].split(' '))
     self.rawslow_list.DeleteAllItems()
     for i in range(len(files)):
       logging.debug('rawslow_list:'+sorted(files)[i])
@@ -1374,13 +951,13 @@ class Page_Columns(wx.wizard.WizardPageSimple):
   def get_column_info(self):
     cols={}
     files=self.wizard.guilist['RawFastData'].split(' ')
-    header=toa5_get_header(os.path.join(self.wizard.guilist['RawDir'],files[0]))
+    header=ecfile.toa5_get_header(os.path.join(self.wizard.guilist['RawDir'],files[0]))
     cols['namefast']=header['column_names']
     cols['unitfast']=header['column_units']
     cols['smplfast']=header['column_sampling']
     cols['num_fast']=header['column_count']
     files=self.wizard.guilist['RawSlowData'].split(' ')
-    header=toa5_get_header(os.path.join(self.wizard.guilist['RawDir'],files[0]))
+    header=ecfile.toa5_get_header(os.path.join(self.wizard.guilist['RawDir'],files[0]))
     cols['nameslow']=header['column_names']
     cols['unitslow']=header['column_units']
     cols['smplslow']=header['column_sampling']
@@ -1739,7 +1316,7 @@ class Page_Time(wx.wizard.WizardPageSimple):
   
   def time_guess(self, event=0):
     sandclock = wx.BusyCursor
-    tr = get_time_info(self.wizard.guilist['RawDir'],
+    tr = ecfile.get_time_range(self.wizard.guilist['RawDir'],
                        self.wizard.guilist['RawFastData'].split(' '))
     DateTimestart = dt2wx(tr[0])
     DateTimestop = dt2wx(tr[1])
@@ -1752,7 +1329,7 @@ class Page_Time(wx.wizard.WizardPageSimple):
   def freq_guess(self, event):
     sandclock = wx.BusyCursor
     files=[os.path.join(self.wizard.guilist['RawDir'],x) for x in self.wizard.guilist['RawFastData'].split(' ')]
-    fs=toa5_get_times(files[0],count=True)
+    fs=ecfile.toa5_get_times(files[0],count=True)
     time_first=dateutil.parser.parse(fs[0][0:16]+':00 UTC')
     time_last=dateutil.parser.parse(fs[1][0:16]+':00 UTC')
     f_raw=(fs[2]-1)/(time_last-time_first).total_seconds()
@@ -2783,7 +2360,7 @@ def graphical_interface(defaults):
 #
 def user_interface():
   logging.debug('working directory: %s'%os.getcwd())
-  defaults=read_conf_file(conf_default())
+  defaults=ecconfig.read_file(ecconfig.default())
   # check number of command line arguments
   # 1 -> only command given
   if len(sys.argv) > 1 :
@@ -2793,12 +2370,12 @@ def user_interface():
     logging.debug('selected command: %s'%command)
     # create a complete config with all the user settings
     if command == 'make':
-      conf = conf_complete(defaults,arglist)
+      conf = ecconfig.complete(defaults,arglist)
     elif command == 'update':
-      oldconf = conf_complete(defaults,read_conf_file(arglist['ConfName']))
-      conf = conf_apply(oldconf,arglist)
+      oldconf = ecconfig.complete(defaults,ecconfig.read_file(arglist['ConfName']))
+      conf = ecconfig.apply(oldconf,arglist)
     elif command =='run':  
-      conf = conf_complete(defaults,read_conf_file(arglist['ConfName']))
+      conf = ecconfig.complete(defaults,ecconfig.read_file(arglist['ConfName']))
     else:
       raise ValueError('unknown command "%s"'%command)
     action='execute'
@@ -2816,16 +2393,16 @@ def user_interface():
     # logging.debug(str(arglist))
     command='visual'
     # create a complete config with all the user settings
-    conf = conf_complete(defaults,arglist)
+    conf = ecconfig.complete(defaults,arglist)
       
   # after getting user input:      
   #
   # write reduced form of the settings to user-specified location
   if command != 'run':
     if action in ['savefull']:
-      conf_write(defaults,conf,full=True)
+      ecconfig.write(defaults,conf,full=True)
     elif action in ['save','execute']:
-      conf_write(defaults,conf)
+      ecconfig.write(defaults,conf)
     else:
       raise ValueError('unknown action "%s"'%action)
     
@@ -2837,7 +2414,7 @@ def user_interface():
     f.close()
     #
     # expand glob patterns in config
-    conf=conf_glob(conf)
+    conf=ecconfig.glob(conf)
     #
     # add missing times
     if ( conf['DateBegin'] is None or 
@@ -2846,7 +2423,7 @@ def user_interface():
          unquote(conf['DateEnd']) is '' ):
       ff=conf['RawFastData'].split(' ')
       fs=conf['RawSlowData'].split(' ')
-      tr=get_time_info(conf['RawDir'],ff+fs)
+      tr=ecfile.get_time_range(conf['RawDir'],ff+fs)
       if (conf['DateBegin'] is None or 
           unquote(conf['DateBegin']) is '' ):
         conf['DateBegin'] = tr[0].strftime('%Y-%m-%d %H:%M:%S')
@@ -2855,7 +2432,7 @@ def user_interface():
         conf['DateEnd']   = tr[1].strftime('%Y-%m-%d %H:%M:%S')
 
     # store full config in temp file
-    conf_write(defaults,conf,ConfName=run_config,full=True )
+    ecconfig.write(defaults,conf,ConfName=run_config,full=True )
     
     #
     # calculate planar-fit intervals

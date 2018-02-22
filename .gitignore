@@ -5,6 +5,10 @@
 *.zip
 *.tar.gz
 
+# Python
+
+*.pyc
+
 # Fortran
 
 *.mod
@@ -21,6 +25,8 @@ ar-lib
 autom4te.cache/
 compile
 config.*
+depcomp
+images/.deps
 
 # LaTex
 
@@ -31,3 +37,7 @@ config.*
 *.log
 *.pdf
 
+# executables
+src/ec-frame-run
+src/ec_post
+src/ec_pre
