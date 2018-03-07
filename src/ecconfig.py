@@ -4,6 +4,7 @@ Created on Thu Feb 22 21:28:40 2018
 
 @author: clemens
 """
+import re
 import os
 import sys
 import io
@@ -105,27 +106,49 @@ def default():
   else:
     return df  
     
-# ----------------------------------------------------------------
+
+## ----------------------------------------------------------------
 #
-# check if a file is in TOA5-format
-#
-def toa5_check_file(filename):
-  try:
-    with io.open(filename, 'r', encoding='latin1') as fid:
-      # read header line 1
-      magic=fid.read()[1:5]
-  except IOError:
-    logging.warning('Error reading file: '+filename)
-    result=False
-  else:
-    if magic != 'TOA5':
-      logging.debug('expected "TOA5", got %s'%unicode(magic))
-      logging.warning('not a TOA5 file: '+filename)
-      result=False
-    else:
-      result=True
-  return result
-  
+#  check some basic configuration errors
+#  
+def check_basic(conf):  
+  #
+  # read column numbers into dict
+  col_f={}
+  Obj_f=re.compile('fastfmt\.(.*)_col')
+  for k, v in conf.iteritems():   # iter on both keys and values
+    m=Obj_f.match(k)
+    if m :
+      col_f[m.group(1)]=int(float(v))
+  col_s={}
+  Obj_s=re.compile('slowfmt\.(.*)_col')
+  for k, v in conf.iteritems():   # iter on both keys and values
+    m=Obj_s.match(k)
+    if m :
+      col_s[m.group(1)]=int(float(v))
+  #
+  #
+
+
+  if min(col_f['U'],col_f['V'],col_f['W']) <= 0:
+    logging.error('less than three columns specified for wind')
+    raise ValueError
+  if col_f['CO2'] <= 0:
+    logging.warning('no column specified for CO2')
+  if col_f['Humidity'] <= 0:
+    logging.warning('no column specified for H2O')
+  if max(col_f['Tsonic'],col_f['Tcouple']) <= 0:
+    logging.error('no columns specified for temperature')
+    logging.debug('Tsonic={:d}; Tcouple={:d}'.format(+col_f['Tsonic'],col_f['Tcouple']))
+    raise ValueError
+  if col_f['diag'] <= 0:
+    logging.warning('no column specified for Anemometer diganostics')
+  if col_f['agc'] <= 0:
+    logging.warning('no column specified for IRGA diganostics')
+  if max(col_s['Pref'],col_f['Press']) <= 0:
+    logging.error('no pressure column specified at all')
+    logging.debug('Pref={:d}; Press={:d}'.format(+col_s['Pref'],col_f['Press']))
+    raise ValueError
 
 # ----------------------------------------------------------------
 #

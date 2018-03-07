@@ -7,13 +7,15 @@ Created on Thu Feb 22 18:23:45 2018
 
 import argparse
 #import datetime as dt
-#import dateutil.parser
+import dateutil.parser
 #import pytz
 #import io,sys
 #import re
-#import os,glob
+import os
 #import subprocess
 #import tempfile
+import numpy as np
+import pandas as pd
 #
 # extended logging
 # 
@@ -44,24 +46,111 @@ if not hasattr(logging, 'NORMAL'):
 from ecutils import  unquote,isglob,dms2deg,deg2dms,string_to_interval
 import ecfile
 import ecconfig 
+import ecdb
 
+# ----------------------------------------------------------------
+#
+#  expand start date definitions to interval times
+#  return dataframe
+#  
+def init_intervals(conf):
+  date_begin=dateutil.parser.parse(conf['DateBegin']+':00 UTC')
+  date_end=dateutil.parser.parse(conf['DateEnd']+':00 UTC')
+  date_intv='{:d}s'.format(int(string_to_interval(conf['AvgInterval'])))
+  #
+  begins=pd.date_range(start=date_begin,end=date_end,freq=date_intv,
+                            closed='left')
+  ends=pd.date_range(start=date_begin,end=date_end,freq=date_intv,
+                            closed='right')
+  r=pd.DataFrame({'begin':begins, 'end':ends})
+  return r
 
+# ----------------------------------------------------------------
+#
+#  expand start date definitions to interval times
+#  return dataframe
+#  
+def process_slow(conf,intervals):
+  #
+  nproc=conf['nproc']
+  #
+  # add columns
+  colpar=['slowfmt.Tref_col','slowfmt.RelHum_col','slowfmt.Pref_col']
+  colids=[ conf[x] for x in colpar ]
+  intcol=[ x.split('.')[1].split('_')[0] for x in colpar ]
+  if all( isinstance(x, (int, long, float)) for x in colids):
+    pass
+  else:
+    pass
+  # 
+  for i in range(len(colids)):
+    if colids[i] > 0:
+      intervals[intcol[i]]=np.nan
+  #
+  # get rel Humidity reference data
+  for i,row in intervals.iterrows():
+    d=ecdb.retrieve_df('tmp','slow',tbegin=row.loc['begin'],tend=row.loc['end'])
+    
+     
+     
+# ----------------------------------------------------------------
+#
+#  read the raw data into sqlite database
+#  
+def read_raw_data(conf):
+  nproc=conf['nproc']
+  # default -- toa5
+  if 'RawFormat' not in conf or conf['RawFormat']=='toa5':
+    for ff in [conf['RawFastData'],conf['RawSlowData']]:
+      fn=ff.split()
+      if len(fn) > 0:
+        infiles=[os.path.join(conf['RawDir'],x) for x in fn]
+        ecdb.ingest(infiles,nproc=nproc,station_name='tmp',table_name='fast')
+    infiles=[os.path.join(conf['RawDir'],x) for x in conf['RawSlowData'].split()]
+    nproc=conf['nproc']
+    ecdb.ingest(infiles,nproc=nproc,station_name='tmp',table_name='slow')
+  else:
+    logging.critical('RawFormat "{:s}" not implemented'.format(conf['RawFormat']))
+    raise ValueError
 
+## ----------------------------------------------------------------
+#
+#  main routine
+#  
+def main(conf):
 
+  #
+  # auto-select number of threads
+  conf['nproc']=0
+  
+  read_raw_data(conf)
+ 
+  if conf['DateBegin']=='' or conf['DateEnd']=='':
+    time_range=ecfile.get_time_range(conf['RawDir'],conf['RawFastData'].split())
+    if conf['DateBegin']=='':
+      conf['DateBegin']=time_range[0].strftime('%Y-%m-%d %H:%M')
+    if conf['DateEnd']=='':
+      conf['DateEnd']=time_range[1].strftime('%Y-%m-%d %H:%M')
+    logging.info('auto-detected time range  "{:s}" - "{:s}"'.format(conf['DateBegin'],conf['DateEnd']))
+  else:
+    logging.info('requested data time range "{:s}" - "{:s}"'.format(conf['DateBegin'],conf['DateEnd']))
 
+  intervals=init_intervals(conf)      
 
+  process_slow(conf,intervals)
+  
+  
+   
+ 
+#  ! loop intervals
+#    ! determine if interval requires a new output file:
+#    ! construct create name
 
-
-
-
-
-
-
-
-
-
-def main():
-
+#----------------------------------------------------------------
+#
+# user interface
+#
+def user_interface():
   parser = argparse.ArgumentParser(
     description='EC-PeT Preprocessor')
   parser.add_argument(dest='conf', metavar='FILE',
@@ -80,72 +169,25 @@ def main():
     logging_numeric=min(len(logging_levels)-1, logging_numeric+args.verbose)
   elif args.quiet != None:
     logging_numeric=max(0, logging_numeric-args.quiet)
-  logging.basicConfig(level=logging_levels[logging_numeric])
-
+  logging.root.setLevel(logging_levels[logging_numeric])
+  logging.normal('logging level: {:s}'.format(logging.getLevelName(logging.root.getEffectiveLevel())))
+  #
   logging.normal('')
   logging.normal('EC-PeT Prepropressor')
   logging.normal('(c) 2018- Clemens Druee, Umweltmeteorologie, Uni Trier')
   logging.normal('')
-  
+  logging.normal('logging level: {:s}'.format(logging.getLevelName(logging.root.getEffectiveLevel())))
+  #
   conf_current=ecconfig.read_file(args.conf)
   conf_default=ecconfig.read_file(ecconfig.default())
   conf = ecconfig.complete(conf_default,conf_current)
-
-#  ! check some configuration errors
-#  
-#  IF (MIN(col_f(ux),col_f(uy),col_f(uz)) <= 0) THEN
-#    WRITE (0,*) 'ERROR: less than three columns specified for wind'
-#    STOP
-#  END IF
-#  IF (col_f(co2) <= 0) THEN
-#    WRITE (0,*) 'WARNING: no column specified for CO2'
-#  END IF
-#  IF (col_f(h2o) <= 0) THEN
-#    WRITE (0,*) 'WARNING: no column specified for water vapor'
-#  END IF
-#  IF (col_f(ts) <= 0) THEN
-#    WRITE (0,*) 'WARNING: no column specified for T_sonic'
-#  END IF
-#  IF (col_f(diag_csat) <= 0) THEN
-#    WRITE (0,*) 'WARNING: no column specified for CSAT3 diganostics'
-#    flag_camp_none=.true.
-#  END IF
-#  IF (col_f(diag_irga) <= 0) THEN
-#    WRITE (0,*) 'WARNING: no column specified for irga diganostics'
-#    flag_irga_none=.true.
-#  END IF
-#  IF (col_s(spp) <= 0.AND.col_f(pres) <= 0) THEN
-#    WRITE (0,*) "ERROR: no pressure column specified at all"
-#    STOP
-#  END IF
-  
-#  !     scan slow data input files
-#  !     scan fast data input files
-#  !     sort slow data input files
-#  !     sort fast data input files
-
-#  !     auto-detect processing time range
-#   IF (dati == datf) THEN
-#    timi=iftime(ifidx(1),1)
-#    dati=timestr(timi)
-#    timf=iftime(ifidx(nif),2)
-#    datf=timestr(timf)
-#    CALL log_info('auto-detected time range:'//dati//' to '//datf)
-#  ELSE
-#    CALL log_info('auto-detection of time range declined')
-#    CALL log_info('time range to process:'//dati//' to '//datf)
-#  
-#  END IF
-#  CALL log_info('averaging interval: '//istr(avi)//'s')
-#  CALL log_insane('timi-timf: '//i8str(timi)//'-'//i8str(timf))
-#  ninv=INT((timf-timi)/(1000_8*int8(avi)))
-#  CALL log_info('intervals to process: '//istr(ninv))
- 
-#  ! loop intervals
-#    ! determine if interval requires a new output file:
-#    ! construct create name
-
-  
+  #
+  logging.normal('performing basic check of configuration')
+  ecconfig.check_basic(conf)
+  #
+  # run main routine
+  logging.info('calling main routine')
+  main(conf)
   
 #----------------------------------------------------------------
 #
@@ -154,4 +196,4 @@ def main():
 if __name__ == "__main__":
   #
   #
-  main()
+  user_interface()

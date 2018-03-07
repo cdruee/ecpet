@@ -12,6 +12,7 @@ import re
 import datetime as dt
 import dateutil.parser
 import pytz
+import hashlib
 from ecutils import getfields
 
 
@@ -106,6 +107,19 @@ def toa5_get_header(filename):
     # read header line 4
     header['column_sampling']=getfields(fid.readline())
   return header
+# ----------------------------------------------------------------
+#
+# get checksum of TOA5-file
+#
+def toa5_get_hash(filename):
+  blocksise = 128
+  hasher = hashlib.md5()
+  with open(filename, 'rb') as afile:
+    buf = afile.read(blocksise)
+    while len(buf) > 0:
+      hasher.update(buf)
+      buf = afile.read(blocksise)
+  return hasher.hexdigest()
 # ----------------------------------------------------------------
 #
 # get TOA5-file time information

@@ -84,17 +84,17 @@ def string_to_interval(string):
     else:
       suffix=string[-1]
       number=string[:-1]
-  try:
-    interval=float(number)
-  except:
-      raise ValueError('incomprehensible time interval string: %s'%number)
+    try:
+      interval=float(number)
+    except:
+        raise ValueError('incomprehensible time interval string: %s'%number)
   if suffix=='':
     #seconds (implicit)
     factor=1
   elif suffix=='s':
     #seconds (explicit)
     factor=1
-  if suffix=='m':
+  elif suffix=='m':
     #minutes
     factor=60
   elif suffix=='h':
