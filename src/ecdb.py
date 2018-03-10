@@ -94,7 +94,7 @@ def get_free_index(cur,tab_name,id_name,reserv=[]):
   # get a free index number in table tab_name
   #
   sql='SELECT %s FROM %s;'%(id_name,tab_name)
-  logging.debug('SQL=%s'%sql)
+  logging.insane('SQL=%s'%sql)
   cur.execute(sql)
   response=cur.fetchall()
   logging.insane('response=%s'%response)
@@ -189,13 +189,13 @@ def db_prepare(cur):
 
 def dbtable_name(station,table):
   dbtable=dbsep.join([station,table])
-  logging.debug('dbtable: %s'%dbtable)
+  logging.insane('dbtable: %s'%dbtable)
   return dbtable
          
 def ingest_toa5((infile,dbfile,station_name,table_name,free_id)):
   conn=sqlite3.connect(dbfile, timeout=900)
   cur=conn.cursor()
-  logging.info('Probing file: %s'%infile)
+  logging.debug('Probing file: %s'%infile)
   if ecfile.toa5_check(infile):
     logging.normal('Ingesting file: %s'%infile)
     #
@@ -219,18 +219,24 @@ def ingest_toa5((infile,dbfile,station_name,table_name,free_id)):
     dbtable=dbtable_name(header['station_name'],header['table_name'])
     dbcolumns=[]
     for i in range(header['column_count']):
-        dbcolumn  = header['column_names'][i]
-        if not dbcolumn in ('TIMESTAMP','RECORD'):
-          dbcolumn += dbsep+header['column_units'][i]
-          dbcolumn += dbsep+header['column_sampling'][i]
-        dbcolumns.append(dbcolumn)
-    logging.debug('dbcolumns: %s'%', '.join(dbcolumns))
+#        dbcolumn  = header['column_names'][i]
+#        if not dbcolumn in ('TIMESTAMP','RECORD'):
+#          dbcolumn += dbsep+header['column_units'][i]
+#          dbcolumn += dbsep+header['column_sampling'][i]
+      if not header['column_names'][i] in ('TIMESTAMP','RECORD'):
+        dbcolumn = dbcolumn_name(header['column_names'][i],
+                                 header['column_units'][i],
+                                 header['column_sampling'][i])
+      else:
+        dbcolumn = header['column_names'][i]
+      dbcolumns.append(dbcolumn)
+    logging.insane('dbcolumns: %s'%', '.join(dbcolumns))
     #
     # store file information
     #
     # search if file is already in database 
     sql='SELECT "file_id" FROM "%s" WHERE "file_hash" = "%s";'%(tab_file_name,inhash)
-    logging.debug('SQL=%s'%sql)
+    logging.insane('SQL=%s'%sql)
     cur.execute(sql)
     response=cur.fetchall()
     logging.insane('response=%s'%response)
@@ -265,7 +271,7 @@ def ingest_toa5((infile,dbfile,station_name,table_name,free_id)):
       # store data
       sql='INSERT INTO "%s" (%s) VALUES (%s);' % (tab_file_name,
                         ', '.join(tab_file_cols),', '.join(values))
-      logging.debug('SQL=%s'%sql)
+      logging.insane('SQL=%s'%sql)
       cur.execute(sql)
       response=cur.fetchall()
       logging.insane('response=%s'%response)
@@ -287,7 +293,7 @@ def ingest_toa5((infile,dbfile,station_name,table_name,free_id)):
         elif col == 'header_id':
           pass
       sql='SELECT header_id FROM "%s" WHERE %s ;' % (tab_head_name,' AND '.join(where))
-      logging.debug('SQL=%s'%sql)
+      logging.insane('SQL=%s'%sql)
       cur.execute(sql)
       response=cur.fetchall()
       logging.insane('response=%s'%response)
@@ -315,7 +321,7 @@ def ingest_toa5((infile,dbfile,station_name,table_name,free_id)):
         # store data
         sql='INSERT INTO "%s" (%s) VALUES (%s);' % (tab_head_name,
                           ', '.join(tab_head_cols),', '.join(values))
-        logging.debug('SQL=%s'%sql)
+        logging.insane('SQL=%s'%sql)
         cur.execute(sql)
         response=cur.fetchall()
         logging.insane('response=%s'%response)
@@ -365,7 +371,7 @@ def ingest_toa5((infile,dbfile,station_name,table_name,free_id)):
         colnames='"'+'","'.join(dbcolumns)+'"'
         placeholder=', '.join(['?']*len(dbcolumns))
         sql='INSERT OR REPLACE INTO "%s" (%s) VALUES (%s);' % (dbtable, colnames, placeholder)
-        logging.debug('SQL=%s'%sql)
+        logging.insane('SQL=%s'%sql)
         conn.executemany(sql, to_db)
         rows=cur.fetchall()
         logging.debug('rows=%s'%rows)
@@ -426,6 +432,10 @@ def ingest(infiles,dbfile=dbfile,force=False,nproc=0,station_name=None,table_nam
     pool.map(ingest_toa5,pro_para)
     
   logging.info('done ingesting data ino database')
+
+def dbcolumn_name(n,u,s):
+  dbc=dbsep.join([n,u,s])
+  return dbc
 
 def dbcolumn_split(dbcolumn):
   dbcolumn=dbcolumn+'::'
@@ -524,20 +534,21 @@ def db_get_values(cur,dbtable,columns,time_condition):
   if len(get_header) == 0:
     logging.error('no data in table "%s" for selected time'%(dbtable))
     raise ValueError
-  elif not all(col in dbcolumns for col in columns):
+  elif not all([col in dbcolumns for col in columns]):
     for col in columns:
       if col not in dbcolumns:
         logging.error('no column "%s" data in table "%s"'%(col,dbtable))
     raise ValueError
   else:  
-    logging.debug('selected header l : %s',str(get_header))
-    #
-    # read the data from db
-    #
-    cols=', '.join([ '"'+col+'"' for col in dbcolumns])
-    response=exe_sql(cur,('SELECT %s FROM "%s" '+time_condition
-                       +';')%(str(cols),dbtable))
-    return columns,response
+    logging.insane('selected header l : %s',str(get_header))
+  #
+  # read the data from db
+  #
+  getcols=dbcolumns
+  colstr=', '.join([ '"'+col+'"' for col in dbcolumns])
+  response=exe_sql(cur,('SELECT %s FROM "%s" '+time_condition
+                     +';')%(str(colstr),dbtable))
+  return getcols,response
     
 def retrieve_columns(station_name,table_name):
   #
@@ -552,7 +563,7 @@ def retrieve_columns(station_name,table_name):
   #
   # clean up
   conn.close()
-  return df
+  return columns
 
 def retrieve_df(station_name,table_name,columns=None,tbegin=None,tend=None):
 
@@ -563,20 +574,19 @@ def retrieve_df(station_name,table_name,columns=None,tbegin=None,tend=None):
   time_condition=''
   condition=[]
   if tbegin is not None:
-    print (type(tbegin))
     if isinstance(tbegin,pd.Timestamp):
       tbegin=tbegin.to_pydatetime()
     elif isinstance(tbegin,str):
       tbegin=dt.datetime.strptime(tbegin,"%Y-%m-%d %H:%M:%S.%f")
     begin_str=timestamp_fill(dt.datetime.strftime(tbegin,tfmt))
-    condition.append( '"TIMESTAMP" > "%s" '%(begin_str) )
+    condition.append( '"TIMESTAMP" >= "%s" '%(begin_str) )
   if tend is not None:
     if isinstance(tend,pd.Timestamp):
       tend=tend.to_pydatetime()
     elif isinstance(tend,str):
       tend=dt.datetime.strptime(tend,"%Y-%m-%d %H:%M:%S.%f")
     end_str=timestamp_fill(dt.datetime.strftime(tend,tfmt))
-    condition.append( '"TIMESTAMP" <= "%s" '%(end_str) )
+    condition.append( '"TIMESTAMP" < "%s" '%(end_str) )
   if len(condition) > 0:   
     time_condition='WHERE '+'AND'.join(condition)
   #
@@ -584,13 +594,15 @@ def retrieve_df(station_name,table_name,columns=None,tbegin=None,tend=None):
   dbtable=dbtable_name(station_name,table_name)
   #
   # read database
-  columns,response=db_get_values(cur,dbtable,columns,time_condition)  
+  outcols,response=db_get_values(cur,dbtable,columns,time_condition)  
+  print columns
+  print outcols
   #
   # convert to dataframe
   df = pd.DataFrame(response)
-  df.columns=columns
+  df.columns=outcols
 #  df.columns = response.keys()
-  logging.debug(df.columns)
+  logging.insane(df.columns)
   df['time']=pd.to_datetime(df['TIMESTAMP'])
   #
   # clean up

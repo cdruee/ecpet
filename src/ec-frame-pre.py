@@ -1,9 +1,5 @@
 # -*- coding: utf-8 -*-
-"""
-Created on Thu Feb 22 18:23:45 2018
 
-@author: clemens
-"""
 
 import argparse
 #import datetime as dt
@@ -50,6 +46,86 @@ import ecdb
 
 # ----------------------------------------------------------------
 #
+#  convert column numbers into column names
+#  
+def check_raw_columns(conf):
+  # default -- toa5
+  if 'RawFormat' not in conf or conf['RawFormat']=='toa5':
+    #
+    # test fast and slow data seperatedly
+    #  
+    sf=[
+        ['RawSlowData',
+         ['slowfmt.Tref_col','slowfmt.RelHum_col',
+          'slowfmt.Pref_col'],
+        ],
+        ['RawFastData',
+         ['fastfmt.U_col','fastfmt.V_col','fastfmt.W_col',
+          'fastfmt.Tsonic_col','fastfmt.Tcouple_col',
+          'fastfmt.Humidity_col','fastfmt.CO2_col',
+          'fastfmt.Press_col','fastfmt.diag_col',
+          'fastfmt.agc_col'],
+        ]
+       ]
+    #
+    # for each pass (slow/fast data) get name of the
+    #    config paramters for file list (filepar)
+    #    and column numbers (colpar) from the list above
+    #    
+    for filepar,colpar in sf:
+      h=[]
+      # 
+      # get the header for each file
+      #
+      for ff in [os.path.join(conf['RawDir'],x) for x in conf[filepar].split()]:
+        hh=ecfile.toa5_get_header(ff)
+        hh['dbcolumn']=[ecdb.dbcolumn_name(hh['column_names'][x],
+                                           hh['column_units'][x],
+                                           hh['column_sampling'][x]) 
+                        for x in range(hh['column_count'])]
+        h.append(hh)
+      #
+      #  extract the column numbers  
+      #
+      colnum=[ int(float(conf[x])) for x in colpar ]
+      #
+      #  for each column used (number >0 ) get the 
+      #  corresponding name from each file header 
+      #  and count how many different names we get
+      #
+      colnam=[None]*len(colnum)
+      for i in range(len(colnum)):
+        if colnum[i] > 1:
+          try:
+            colnams=set(hh['dbcolumn'][colnum[i]-1] for hh in h)
+          except:
+            logging.error('column "{:s}" ({:d}) is missing in one or more files'.format(
+              colpar[i],i+1,))
+            raise ValueError
+          if len(colnams)>1 :
+            logging.error('column "{:s}" ({:d}) has different names : {:s}'.format(
+              colpar[i],i+1,', '.join(colnams)))
+            raise ValueError
+          elif len(colnams) != 1:
+            logging.error('column "{:s}" ({:d}) not found in any file'.format(
+                           colpar[i],colnum[i]))
+            raise ValueError
+          #
+          #  if name is unique remember ist
+          #
+          colnam[i]=list(colnams)[0]
+      #
+      #  store column names in cofig
+      #
+      for i in range(len(colnum)):
+        nampar=colpar[i].replace('_col','_nam')
+        conf[nampar]=colnam[i]
+        logging.debug('added to config: {:s} = {:s}'.format(nampar,colnam[i]))
+
+  return conf        
+          
+# ----------------------------------------------------------------
+#
 #  expand start date definitions to interval times
 #  return dataframe
 #  
@@ -72,25 +148,34 @@ def init_intervals(conf):
 #  
 def process_slow(conf,intervals):
   #
-  nproc=conf['nproc']
+  # add columns to intervals frame
   #
-  # add columns
-  colpar=['slowfmt.Tref_col','slowfmt.RelHum_col','slowfmt.Pref_col']
-  colids=[ conf[x] for x in colpar ]
-  intcol=[ x.split('.')[1].split('_')[0] for x in colpar ]
-  if all( isinstance(x, (int, long, float)) for x in colids):
-    pass
-  else:
-    pass
+  parnam=['slowfmt.Tref_nam','slowfmt.RelHum_nam','slowfmt.Pref_nam']
+  colnam=[ conf[x] for x in parnam ]
+  refnam=[ x.split('.')[1].split('_')[0] for x in parnam ]
   # 
-  for i in range(len(colids)):
-    if colids[i] > 0:
-      intervals[intcol[i]]=np.nan
   #
   # get rel Humidity reference data
-  for i,row in intervals.iterrows():
-    d=ecdb.retrieve_df('tmp','slow',tbegin=row.loc['begin'],tend=row.loc['end'])
-    
+  # 
+  columns=filter(lambda x: x is not None, colnam)
+  date_begin=dateutil.parser.parse(conf['DateBegin']+':00 UTC')
+  date_end=dateutil.parser.parse(conf['DateEnd']+':00 UTC')
+  date_intv=pd.DateOffset(string_to_interval(conf['AvgInterval']))
+  #
+  # get slow data and make averages (resample)
+  #
+  di=ecdb.retrieve_df('tmp','slow',columns,date_begin,date_end)
+  di.index=di['time']
+  do=di.resample('1800S',how='mean',closed='left',label='right')  
+  #
+  #
+  #
+  for i in range(len(colnam)):
+    if colnam[i] is not None:
+      logging.debug('we got a refrence column "%s"'%refnam[i])
+      intervals[refnam[i]]=do[colnam[i]]
+
+  return intervals    
      
      
 # ----------------------------------------------------------------
@@ -123,6 +208,8 @@ def main(conf):
   # auto-select number of threads
   conf['nproc']=0
   
+  conf=check_raw_columns(conf)  
+
   read_raw_data(conf)
  
   if conf['DateBegin']=='' or conf['DateEnd']=='':
@@ -134,6 +221,7 @@ def main(conf):
     logging.info('auto-detected time range  "{:s}" - "{:s}"'.format(conf['DateBegin'],conf['DateEnd']))
   else:
     logging.info('requested data time range "{:s}" - "{:s}"'.format(conf['DateBegin'],conf['DateEnd']))
+    
 
   intervals=init_intervals(conf)      
 
