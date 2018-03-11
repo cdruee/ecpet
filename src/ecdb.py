@@ -44,7 +44,8 @@ tab_file_types={'default':'text','file_id':'integer primary key'}
 # db table skeleton for data
 #
 tab_skeleton_meta=['head_id','file_id']
-tab_skeleton_cols=['TIMESTAMP','RECORD']+tab_skeleton_meta
+tab_skeleton_index=['TIMESTAMP','RECORD']
+tab_skeleton_cols=tab_skeleton_index+tab_skeleton_meta
 tab_skeleton_types={'default':'real',
                'TIMESTAMP':'text primary key',
                'RECORD':'integer',
@@ -544,8 +545,8 @@ def db_get_values(cur,dbtable,columns,time_condition):
   #
   # read the data from db
   #
-  getcols=dbcolumns
-  colstr=', '.join([ '"'+col+'"' for col in dbcolumns])
+  getcols=tab_skeleton_index+columns
+  colstr=', '.join([ '"'+col+'"' for col in getcols])
   response=exe_sql(cur,('SELECT %s FROM "%s" '+time_condition
                      +';')%(str(colstr),dbtable))
   return getcols,response
@@ -594,9 +595,9 @@ def retrieve_df(station_name,table_name,columns=None,tbegin=None,tend=None):
   dbtable=dbtable_name(station_name,table_name)
   #
   # read database
+  logging.insane('requested columns:'+str(columns))
   outcols,response=db_get_values(cur,dbtable,columns,time_condition)  
-  print columns
-  print outcols
+  logging.insane('obtained  columns:'+str(outcols))
   #
   # convert to dataframe
   df = pd.DataFrame(response)
