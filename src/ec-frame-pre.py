@@ -12,6 +12,7 @@ import os
 #import tempfile
 import numpy as np
 import pandas as pd
+from multiprocessing import Pool
 #
 # extended logging
 # 
@@ -138,7 +139,7 @@ def init_intervals(conf):
                             closed='left')
   ends=pd.date_range(start=date_begin,end=date_end,freq=date_intv,
                             closed='right')
-  r=pd.DataFrame({'begin':begins, 'end':ends})
+  r=pd.DataFrame(data={'begin':begins, 'end':ends},index=ends)
   return r
 
 # ----------------------------------------------------------------
@@ -160,24 +161,33 @@ def process_slow(conf,intervals):
   columns=filter(lambda x: x is not None, colnam)
   date_begin=dateutil.parser.parse(conf['DateBegin']+':00 UTC')
   date_end=dateutil.parser.parse(conf['DateEnd']+':00 UTC')
-  date_intv=pd.DateOffset(string_to_interval(conf['AvgInterval']))
+  rule='{:.0f}S'.format(string_to_interval(conf['AvgInterval']))
+  logging.debug('resampling rule: {:s}'.format(rule))
   #
   # get slow data and make averages (resample)
   #
   di=ecdb.retrieve_df('tmp','slow',columns,date_begin,date_end)
   di.index=di['time']
-  do=di.resample('1800S',how='mean',closed='left',label='right')  
+  do=di.resample(rule=rule,how='mean',closed='left',label='right')  
   #
-  #
+  # copy values to interval dataframe
   #
   for i in range(len(colnam)):
     if colnam[i] is not None:
       logging.debug('we got a refrence column "%s"'%refnam[i])
-      intervals[refnam[i]]=do[colnam[i]]
+      print refnam[i],colnam[i]
+      intervals[refnam[i]]=do[colnam[i]].values
 
   return intervals    
      
-     
+# ----------------------------------------------------------------
+#
+#  expand start date definitions to interval times
+#  return dataframe
+#  
+def process_interval(p):
+  pass
+
 # ----------------------------------------------------------------
 #
 #  read the raw data into sqlite database
@@ -225,10 +235,17 @@ def main(conf):
 
   intervals=init_intervals(conf)      
 
-  process_slow(conf,intervals)
+  intervals=process_slow(conf,intervals)
   
-  
-   
+  nproc=conf['nproc']
+  logging.info('starting {:d} parallel processes'.format(nproc))
+  if nproc==0:
+    pool = Pool()
+  else:
+    pool = Pool(nproc)
+  args=[tuple(x) for x in intervals.to_records(index=False)]
+  pool.map(process_interval,args)
+    
  
 #  ! loop intervals
 #    ! determine if interval requires a new output file:
