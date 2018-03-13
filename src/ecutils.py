@@ -6,6 +6,67 @@ Created on Thu Feb 22 21:31:22 2018
 """
 
 #
+# globals
+#
+# slow variables
+refvar=['pp','rh','tc']
+# corresponding config name stems
+refstem={'pp':'Tref','rh':'RelHum','tc':'Pref'}
+#
+# fast variables
+var=['ux','uy','uz',
+     'co2','h2o','ts',
+     'pres',
+     'diag_csat','diag_irga',
+     'tcoup']
+# corresponding flag name stems
+val={'ux':'ux_','ux':'uy_','uz':'uz_',
+     'co2':'co2','h2o':'h2o','ts':'ts_',
+     'pres':'prs',
+     'tcoup':'tc_'}
+# corresponding config name stems
+stem={'ux':'U','uy':'V','uz':'W',
+      'co2':'CO2','h2o':'Humidity','ts':'Tsonic',
+      'pres':'Press',
+      'diag_csat':'diag','diag_irga':'agc',
+      'tcoup':'Tcouple'}
+#
+# qc test ids         
+tst=['spk','res','drp','lim','mom','dis','nst','lag',
+     'chr','mad','fws','cot','bet','vst','ftu','srv' ,'cmx']
+# qc test measurer ids         
+qmn=['qmnan','qmspk','qmebi','qmcon','qmskw','qmkrt',
+     'qmtrs','qmvrn','qmred','qmrnu','qmrnv',
+     'qmrns','qmlag','qmcsp','qmrat','qmmsp','qmfwd',
+     'qmtrd','qmbdv','qmbpp','qmbpq','qmbpi','qmbpx',
+     'qmvst','qmftu','qmsrv','qmcmx']
+#
+# config group name prefixes        
+sonprefix= 'soncal.'
+coupprefix='coupcal.'
+hygprefix= 'hygcal.'
+co2prefix= 'co2cal.'
+parprefix= 'par.'
+qc_prefix= 'qcconf.'
+sccprefix= 'slowfmt.'
+fccprefix= 'fastfmt.'
+#
+# physical constants
+cp = 1004.         # specific heat of dry air (J/(kgK))
+g = 9.81           # standard gravity (m/s²)
+kappa = 0.4        # von-Karman constant
+l_v = 2.50E6       # evaporation heat of water (J/kg)
+pnull= 100000.     # potential temperature reference pressure (Pa)
+r_l = 287.         # gas constant of dry air
+omega=7.2921E-5    # earth rotation frequence (1/s)
+pi=3.141592654
+deg2rad=pi/180.
+
+
+
+# ----------------------------------------------------------------
+# ----------------------------------------------------------------
+#
 #
 # utitlity functions
 #
