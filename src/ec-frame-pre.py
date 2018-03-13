@@ -6,7 +6,7 @@ import argparse
 import dateutil.parser
 #import pytz
 #import io,sys
-#import re
+import re
 import os
 #import subprocess
 #import tempfile
@@ -173,20 +173,410 @@ def process_slow(conf,intervals):
   # copy values to interval dataframe
   #
   for i in range(len(colnam)):
-    if colnam[i] is not None:
-      logging.debug('we got a refrence column "%s"'%refnam[i])
-      print refnam[i],colnam[i]
-      intervals[refnam[i]]=do[colnam[i]].values
+#    if colnam[i] is not None:
+    logging.debug('we got a refrence column "%s"'%refnam[i])
+    intervals[refnam[i]]=do[colnam[i]].values
 
   return intervals    
      
+
+#
+#
+#
+def avginterval_init(conf,interval,dat):
+  pass
+#    ch=.false.
+#    ! conversions
+#    DO n=1,nbuf
+#    ! air pressure
+#      IF (notnan(ec(pres,n))) THEN
+#        t_pp=1000.*ec(pres,n)             ! kPa -> Pa
+#        CALL log_insane('using pressure: fast'//rstr(t_pp))
+#      ELSE IF (notnan(s_pp(intv))) THEN
+#        t_pp=s_pp(intv)                   ! in Pa
+#        CALL log_insane('using pressure: slow'//rstr(t_pp))
+#      ELSE
+#        t_pp=nan
+#        CALL log_insane('using pressure: nan'//rstr(t_pp))
+#      END IF
+#    ! dry air density
+#      IF (notnan(s_pp(intv)).AND.notnan(s_tc(intv))) THEN
+#        rho=s_pp(intv)/(287*(273.15+s_tc(intv))) ! p in Pa
+#        CALL log_insane('using temperature: slow'//rstr(rho))
+#      ELSE IF (notnan(s_pp(intv)).AND.notnan(ec(ts,n))) THEN
+#        rho=s_pp(intv)/(287*(273.15+ec(ts,n)))  ! p in Pa
+#        CALL log_insane('using temperature: fast'//rstr(rho))
+#      ELSE
+#        rho=nan
+#        CALL log_insane('using density: nan'//rstr(rho))
+#      END IF
+#
+#    ! specific humidity
+#      IF (notnan(ec(h2o,n)).AND.notnan(rho)) THEN
+#        qec(n)=(ec(h2o,n)*0.001/rho)
+#        CALL log_insane('using h2o: fast'//rstr(qec(n)))
+#      ELSE
+#        qec(n)=nan
+#        CALL log_insane('using h2o: nan'//rstr(qec(n)))
+#      END IF
+#    ! specific co2 concentration
+#      IF (notnan(ec(co2,n)).AND.notnan(ec(ts,n))) THEN
+#        ppm(n)=(ec(co2,n)/44.)*8.314 *(ec(ts,n)+273.15)/(t_pp/1000.)
+#    !             c02/44 in g, pres in kPa (pa/1000)=> ppm in 10^-6 aka umol/mol
+#        CALL log_insane('using co2: fast'//rstr(ppm(n)))
+#      ELSE
+#        ppm(n)=nan
+#        CALL log_insane('using co2: nan'//rstr(ppm(n)))
+#      END IF
+#    END DO
+#    ! treat missing or scrambled diagnostics
+#    ii=0
+#    irat=0
+#    meanratio=0.
+#    DO n=1,nbuf
+#    !       move csat quality bits left
+#      IF (flag_camp_none) THEN
+#    !         pretend everything is normal
+#        csat(n)= 0 + MOD(nbuf,64)
+#      ELSE IF (flag_camp_ex) THEN
+#        IF (csat(n) <= 4096) THEN
+#          csat(n)=csat(n)*4096+MOD(nbuf,64)
+#        ELSE
+#          CALL log_error('CSAT3 flags NOT scrambled by the'//  &
+#              'example program, remove directive to unscramble')
+#          STOP
+#        END IF
+#      END IF
+#      IF (flag_irga_none) THEN
+#    !           pretend everything is normal
+#        irga(n)=249
+#      ELSE IF (flag_irga_est) THEN
+#    !         flag unrealitsic humidities
+#        IF (notnan(s_qf(intv)).AND.notnan(qec(n))) THEN
+#          ratio=qec(n)/s_qf(intv)
+#          meanratio=meanratio+ratio
+#          irat=irat+1
+#        ELSE
+#          ratio=nan
+#        END IF
+#        IF (isnan(ec(h2o,n)).OR.isnan(ec(co2,n)) .OR.(notnan(ratio)  &
+#              .AND.(ratio < 0.75.OR.ratio > 1.5))) THEN
+#    !            CALL log_info(rho,s_qf(k),q,pres(n),s_pp(k))
+#          irga(n)=0
+#          ii=ii+1
+#        ELSE
+#          irga(n)=240
+#        END IF
+#      END IF
+#    END DO
+#    IF (flag_irga_est) THEN
+#      IF (irat > 0) THEN
+#        meanratio=meanratio/REAL(irat)
+#      ELSE
+#        meanratio=0.
+#      END IF
+#      IF (ii > 0) THEN
+#        CALL log_verbose('mean q ratio '//rstr(meanratio)// &
+#                      '   '//istr(ii)//' irga flagged')
+#      END IF
+#    END IF
+
+def avginterval_qc_raw(conf):
+  #
+  disable=conf['QCdisable'].split()
+  # Quality checks:
+  # letter mark tests after Vickers & Mahrt
+  # numbers mark extended tests and corrections
+#
+#    !     time between data points
+#    dt=REAL(ectime(nbuf)-ectime(1))/(1000.*REAL(nbuf))
+  #
+  # d. Absolute limits
+  if not 'lim' in disable:
+    pass
+#      CALL qclimit (ec(ux,:),ec(uy,:),ec(uz,:) ,ec(ts,:),qec,ppm,mxrec,nbuf  &
+#          ,limu,limw,limtl,limth,limql,limqh,limcl,limch ,flag(1:6,lim))
+#    ELSE
+#      flag(:,lim)=0
+#    END IF
+#    !     a. Spikes
+#    IF (.NOT.disable(spk)) THEN
+#      wid=INT(REAL(l1)/dt)
+#      DO v=1,nval
+#        tmpec=ec(v,:)
+#        CALL qcspike(tmpec,mxrec,nbuf,wid,spth,spin,spco,spcr,spfill  &
+#            ,qm(v,qmspk),flag(v,spk))
+#        IF (despike == spk) THEN
+#          DO i=1,nbuf
+#            IF (ec(v,i) /= tmpec(i)) ch(v,i)=.true.
+#          END DO
+#          ec(v,:)=tmpec
+#        END IF
+#      END DO
+#    ELSE
+#      flag(:,spk)=0
+#      qm(:,qmspk)=nan
+#    END IF
+#    !     9. Spikes based on change rate
+#    IF (.NOT.disable(spk)) THEN
+#      mrate(1)=chr_u
+#      mrate(2)=chr_u
+#      mrate(3)=chr_w
+#      mrate(4)=chr_t
+#      mrate(5)=chrh2o
+#      mrate(6)=chrco2
+#      mrate(7)=chrpres
+#      DO v=1,nval
+#        IF (notnan(mrate(v))) THEN
+#          tmpec=ec(v,:)
+#          CALL qcratespike (tmpec,mxrec,nbuf,mrate(v),chrcr,spfill  &
+#              ,qm(v,qmrat),qm(v,qmcsp),flag(v,chr))
+#          IF (despike == chr) THEN
+#            DO i=1,nbuf
+#              IF (ec(v,i) /= tmpec(i)) ch(v,i)=.true.
+#            END DO
+#            ec(v,:)=tmpec
+#          END IF
+#        ELSE
+#          qm(v,qmrat)=0.
+#          qm(v,qmcsp)=0.
+#        ENDIF
+#      END DO
+#    END IF
+#    !     10. Spikes based on median absolute deviation
+#    IF (.NOT.disable(mad)) THEN
+#      DO v=1,nval
+#        tmpec=ec(v,:)
+#        CALL qcmadspike (tmpec,mxrec,nbuf,mader,madth,madcr,spfill  &
+#            ,qm(v,qmmsp),flag(v,mad))
+#        IF (despike == mad) THEN
+#          DO i=1,nbuf
+#            IF (ec(v,i) /= tmpec(i)) ch(v,i)=.true.
+#          END DO
+#          ec(v,:)=tmpec
+#        END IF
+#      END DO
+#    ELSE
+#      flag(:,mad)=0
+#    END IF
+#    !     b. Amplitude Resolution
+#    IF (.NOT.disable(res)) THEN
+#      wid=widampres
+#      DO v=1,6
+#        CALL qcampres(ec(v,:),mxrec,nbuf,wid,mxem ,qm(v,qmebi),flag(v,res))
+#      END DO
+#    ELSE
+#      flag(:,res)=0
+#      qm(:,qmebi)=nan
+#    END IF
+#    !     c. Dropouts
+#    IF (.NOT.disable(drp)) THEN
+#      wid=widdropout
+#      DO v=1,6
+#        CALL qcdropout(ec(v,:),mxrec,nbuf,wid,maxcon1,maxcon2  &
+#            ,qm(v,qmcon),flag(v,drp))
+#      END DO
+#    ELSE
+#      flag(:,drp)=0
+#      qm(:,qmcon)=nan
+#    END IF
+#    !     e. Higher Moments
+#    IF (.NOT.disable(mom)) THEN
+#      DO v=1,6
+#        CALL qchimom(ec(v,:),mxrec,nbuf,maxskew,minkurt,maxkurt  &
+#            ,qm(v,qmskw),qm(v,qmkrt),flag(v,mom))
+#      END DO
+#    ELSE
+#      flag(:,mom)=0
+#      qm(:,qmskw)=nan
+#      qm(:,qmkrt)=nan
+#    END IF
+#    !     13. Higher moments compared to beta distribution
+#    IF (.NOT.disable(bet)) THEN
+#      DO v=1,6
+#        CALL qcbeta(ec(v,:),mxrec,nbuf,bettol,(betdet /= 0)  &
+#            ,qm(v,qmbdv),partmp,flag(v,bet))
+#        qm(v,qmbpp)=partmp(1)
+#        qm(v,qmbpq)=partmp(2)
+#        qm(v,qmbpi)=partmp(3)
+#        qm(v,qmbpx)=partmp(4)
+#      END DO
+#    ELSE
+#      flag(:,bet)=0
+#      qm(:,qmbdv)=nan
+#      qm(:,qmbpp)=nan
+#      qm(:,qmbpq)=nan
+#      qm(:,qmbpi)=nan
+#      qm(:,qmbpx)=nan
+#    END IF
+#    !     h. Lag correlation
+#    IF (.NOT.disable(lag)) THEN
+#      wid=INT(REAL(l2)/dt)
+#      CALL qclagcor (ec(h2o,:),ec(uz,:),mxrec,nbuf,wid ,qm(1,qmlag),flag(1,lag))
+#      flag(2:nval,lag)=flag(1,lag)
+#      qm(2:6,qmlag)=qm(1,qmlag)
+#    ELSE
+#      flag(:,lag)=0
+#      qm(:,qmlag)=nan
+#    END IF
+#    !     i. covariance maximization by lag correction
+#    IF (.NOT.disable(cmx)) THEN
+#      qm(:,qmcmx)=nan
+#      wid=INT(REAL(l2)/(REAL(invtime(2)-invtime(1)) /(1000.*REAL(nbuf))))
+#      CALL dolagcor(ec(ux,:),ec(uy,:),ec(uz,:),posson,poshyg  &
+#          ,uyaw,xyaw,mxrec,nbuf,wid,dt,ec(h2o,:),qm(h2o,qmcmx))
+#      CALL dolagcor(ec(ux,:),ec(uy,:),ec(uz,:),posson,posco2  &
+#          ,uyaw,xyaw,mxrec,nbuf,wid,dt,ec(co2,:),qm(co2,qmcmx))
+#    END IF
+#    !     16. Fraction of surviving data
+#    IF (.NOT.disable(srv)) THEN
+#      DO v=1,6
+#        surv=REAL(nbuf-count(ch(v,1:nbuf)))/REAL(nbuf)
+#        flag(v,srv)=0
+#        IF (surv < msurv1) flag(v,srv)=1
+#        IF (surv < msurv2) flag(v,srv)=2
+#        qm(v,qmsrv)=surv
+#      END DO
+#    ELSE
+#      flag(:,vst)=0
+#      qm(:,qmvst)=nan
+#    END IF
+#    !     f. Discontinuities
+#    IF (.NOT.disable(dis)) THEN
+#      wid=INT(REAL(l1)/dt)
+#      DO v=1,6
+#        CALL qcdisco(ec(v,:),mxrec,nbuf,wid ,qm(v,qmtrs),qm(v,qmvrn),flag(v,dis))
+#      END DO
+#    ELSE
+#      flag(:,dis)=0
+#      qm(:,qmtrs)=nan
+#      qm(:,qmvrn)=nan
+#    END IF
+#    !     g. Nonsationarity
+#    IF (.NOT.disable(nst)) THEN
+#      hdi=90.
+#      CALL qcnonstat (ec(ux,:),ec(uy,:),hdi,mxrec,nbuf,minred,maxrn  &
+#          ,qm(1,qmred),qm(1,qmrnu),qm(1,qmrnv),qm(1,qmrns) ,flag(1,nst))
+#      flag(2:6,nst)=flag(1,nst)
+#      DO v=qmred,qmrns
+#        qm(2:6,v)=qm(1,v)
+#      END DO
+#    ELSE
+#      flag(:,nst)=0
+#      DO v=qmred,qmrns
+#        qm(:,v)=nan
+#      END DO
+#    END IF
+#    !     11. Stationarity following Foken & Wichura
+#    IF (.NOT.disable(fws)) THEN
+#      DO v=1,6
+#        IF (v /= 3) CALL qcfwstat (ec(uz,:),ec(v,:),mxrec,nbuf,fwsub  &
+#            ,fwlim1,fwlim2 ,qm(v,qmfwd),flag(v,fws))
+#      END DO
+#    ELSE
+#      flag(:,fws)=0
+#      qm(:,qmfwd)=nan
+#    END IF
+#    !     12. Stationarity from flux by linear trend
+#    IF (.NOT.disable(cot)) THEN
+#      DO v=4,6
+#        CALL qccotrend (ec(uz,:),ec(v,:),mxrec,nbuf,cotlimit  &
+#            ,qm(v,qmtrd),flag(v,cot))
+#      END DO
+#    ELSE
+#      flag(:,cot)=0
+#      qm(:,qmtrd)=nan
+#    END IF
+#    !     14. Stationarity of variance
+#    IF (.NOT.disable(vst)) THEN
+#      wid=INT(REAL(l1)/dt)
+#      DO v=1,6
+#        CALL qcvarstat (ec(v,:),mxrec,nbuf,wid,vstlim ,qm(v,qmvst),flag(v,vst))
+#      END DO
+#    ELSE
+#      flag(:,vst)=0
+#      qm(:,qmvst)=nan
+#    END IF
+#    !     15. turbulent fraction
+#    IF (.NOT.disable(ftu)) THEN
+#      wid=INT(REAL(lf)/dt)
+#      DO v=1,6
+#        IF (v /= 3) CALL qcfturb (ec(uz,:),ec(v,:),mxrec,nbuf,wid  &
+#            ,ftmin1,ftmin2 ,qm(v,qmftu),flag(v,ftu))
+#      END DO
+#    ELSE
+#      flag(:,ftu)=0
+#      qm(:,qmftu)=nan
+#    END IF
+#
+#!     replace nan by special value, if wanted
+#    IF (.NOT.isnan(outnan)) THEN
+#      DO icol=1,nval
+#        DO j=1,nbuf
+#          IF (isnan(ec(icol,j))) ec(icol,j)=outnan
+#        END DO
+#      END DO
+#      CALL log_verbose('nan replaced by '//rstr(outnan))
+#    END IF
+
 # ----------------------------------------------------------------
 #
-#  expand start date definitions to interval times
-#  return dataframe
-#  
-def process_interval(p):
-  pass
+def process_avginterval(args):
+  #
+  # unpack arguments
+  conf,interval=args
+  #
+  # print interval
+  logging.debug('process {:s} -- {:s}'.format(
+                 str(interval['begin']),str(interval['end'])))
+  #
+  # get columns 
+  var=['U','V','W','Tsonic','Tcouple','Humidity','CO2',
+       'Press','diag','agc']
+  parnam={ x:'fastfmt.'+x+'_nam' for x in var }
+  colnam={ x:conf[parnam[x]] for x in var }
+  #
+  # internal / netcdf variable names
+  varnam={ x:x+'_var' for x in var }
+  timnam=['Hourmin_var','Doy_var','sec_var']
+  #
+  # get the data
+  getcols=[colnam[x] for x in var if not colnam[x] is None]
+  dat=ecdb.retrieve_df('tmp','fast',
+                       columns=getcols,
+                       tbegin=interval['begin'],
+                       tend=interval['end'])
+  logging.debug('got {:d} data'.format(len(dat.index)))
+    
+
+# ----------------------------------------------------------------
+#
+def process_fast(conf,intervals):
+  #
+  # define number of threads
+  #
+  nproc=conf['nproc']
+  logging.info('starting {:d} parallel processes'.format(nproc))
+  if nproc==0:
+    pool = Pool()
+  elif nproc>1:
+    pool = Pool(nproc)
+  #
+  # pack arguments and run thread(s)
+  #  
+  args=[(conf,x) for x in intervals.to_dict(orient='rows')]
+#  print (type(args))
+#  print (type(args[0]))
+#  print (args[0])
+  if nproc == 1:
+    #
+    # execute serial
+    for a in args:
+      process_avginterval(a)
+  else:
+    #
+    # execute parallel
+    pool.map(process_avginterval,args)
 
 # ----------------------------------------------------------------
 #
@@ -216,7 +606,7 @@ def main(conf):
 
   #
   # auto-select number of threads
-  conf['nproc']=0
+  conf['nproc']=1
   
   conf=check_raw_columns(conf)  
 
@@ -237,14 +627,7 @@ def main(conf):
 
   intervals=process_slow(conf,intervals)
   
-  nproc=conf['nproc']
-  logging.info('starting {:d} parallel processes'.format(nproc))
-  if nproc==0:
-    pool = Pool()
-  else:
-    pool = Pool(nproc)
-  args=[tuple(x) for x in intervals.to_records(index=False)]
-  pool.map(process_interval,args)
+  intervals=process_fast(conf,intervals)
     
  
 #  ! loop intervals
