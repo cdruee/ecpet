@@ -279,241 +279,241 @@ def qc_raw_init(conf,interval,dat):
 
 def qc_raw_run(conf,interval,dat,flag):
   return
-#  #
-#  var=['U','V','W','Tsonic','Tcouple','Humidity','CO2',
-#       'Press','diag','agc']
-#  #
-#  disable=conf['QCdisable'].split()
-#  despike=conf['Despiking']
-#  #  
-#  # create data frame of sam dimesion as dat
-#  # to record which values have changed
-#  ch=pd.DataFrame(False,columns=dat.columns,index=dat.index)  
-#  
-#  # Quality checks:
-#  # letter mark tests after Vickers & Mahrt
-#  # numbers mark extended tests and corrections
-#  #
-#  # time between data points
-#  dt=(dat.loc[-1,'time']-dat.loc[0,'time'])/float(len(dat.index))
-#  #
+  #
+  var=['U','V','W','Tsonic','Tcouple','Humidity','CO2',
+       'Press','diag','agc']
+  #
+  disable=conf['QCdisable'].split()
+  despike=conf['Despiking']
+  #  
+  # create data frame of sam dimesion as dat
+  # to record which values have changed
+  ch=pd.DataFrame(False,columns=dat.columns,index=dat.index)  
+  
+  # Quality checks:
+  # letter mark tests after Vickers & Mahrt
+  # numbers mark extended tests and corrections
+  #
+  # time between data points
+  dt=(dat.loc[-1,'time']-dat.loc[0,'time'])/float(len(dat.index))
+  #
+
+  # d. Absolute limits
+  if not 'lim' in disable:
+      qclimit (ec(ux,:),ec(uy,:),ec(uz,:) ,ec(ts,:),qec,ppm,mxrec,nbuf,
+          limu,limw,limtl,limth,limql,limqh,limcl,limch ,flag(1:6,lim))
+    else
+      flag.loc[,'lim']=0        
+
+  # a. Spikes
+  if not 'spk' in disable:
+    wid=int(l1/dt)
+    for v in ['U','V','W','Tsonic','Tcouple','Humidity','CO2','Press']
+      tmpdat=qcspike(ec(v,:),mxrec,nbuf,wid,spth,spin,spco,spcr,spfill  &
+          ,qm(v,qmspk),flag(v,spk))
+      if despike == 'spk':
+        ec.loc[,v]=np.where(dat[v] != tmpdat, dat[v], tmpdat) 
+        dat.loc[,v]=tmpdat
+  else
+    flag.loc[,'spk']=0        
+    qm.loc[,'qmspk']=np.nan
+
+  # 9. Spikes based on change rate
+  if not 'spk' in disable:
+#      mrate(1)=chr_u
+#      mrate(2)=chr_u
+#      mrate(3)=chr_w
+#      mrate(4)=chr_t
+#      mrate(5)=chrh2o
+#      mrate(6)=chrco2
+#      mrate(7)=chrpres
+#      DO v=1,nval
+#        IF (notnan(mrate(v))) THEN
+#          tmpec=ec(v,:)
+#          CALL qcratespike (tmpec,mxrec,nbuf,mrate(v),chrcr,spfill  &
+#              ,qm(v,qmrat),qm(v,qmcsp),flag(v,chr))
+#          IF (despike == chr) THEN
+#            DO i=1,nbuf
+#              IF (ec(v,i) /= tmpec(i)) ch(v,i)=.true.
+#            END DO
+#            ec(v,:)=tmpec
+#          END IF
+#        ELSE
+#          qm(v,qmrat)=0.
+#          qm(v,qmcsp)=0.
+#        ENDIF
+#      END DO
+
+  # 10. Spikes based on median absolute deviation
+  if not 'mad' in disable:
+    for v in var
+      tmpdat=qcmadspike (tmpec,mxrec,nbuf,mader,madth,madcr,spfill  &
+            ,qm(v,qmmsp),flag(v,mad))
+      if despike == 'mad':
+        ec.loc[,v]=np.where(dat[v] != tmpdat, dat[v], tmpdat) 
+        dat.loc[,v]=tmpdat
+  else
+    flag.loc[,'mad']=0        
+
+  # b. Amplitude Resolution
+  if not 'res' in disable:
+#      wid=widampres
+#      DO v=1,6
+        qcampres(ec(v,:),mxrec,nbuf,wid,mxem ,qm(v,qmebi),flag(v,res))
+#      END DO
+    else
+      flag.loc[,'res']=0        
+#      qm(:,qmebi)=nan
+
+  # c. Dropouts
+  if not 'drp' in disable:
+#      wid=widdropout
+#      DO v=1,6
+        qcdropout(ec(v,:),mxrec,nbuf,wid,maxcon1,maxcon2  &
+#            ,qm(v,qmcon),flag(v,drp))
+#      END DO
+    else
+      flag.loc[,'drp']=0        
+#      qm(:,qmcon)=nan
+
+  # e. Higher Moments
+  if not 'mom' in disable:
+#      DO v=1,6
+        qchimom(ec(v,:),mxrec,nbuf,maxskew,minkurt,maxkurt  &
+#            ,qm(v,qmskw),qm(v,qmkrt),flag(v,mom))
+#      END DO
+    else
+      flag.loc[,'mom']=0        
+#      qm(:,qmskw)=nan
+#      qm(:,qmkrt)=nan
+
+  # 13. Higher moments compared to beta distribution
+  if not 'bet' in disable:
+#      DO v=1,6
+        qcbeta(ec(v,:),mxrec,nbuf,bettol,(betdet /= 0)  &
+#            ,qm(v,qmbdv),partmp,flag(v,bet))
+#        qm(v,qmbpp)=partmp(1)
+#        qm(v,qmbpq)=partmp(2)
+#        qm(v,qmbpi)=partmp(3)
+#        qm(v,qmbpx)=partmp(4)
+#      END DO
+    else
+      flag.loc[,'bet']=0        
+#      qm(:,qmbdv)=nan
+#      qm(:,qmbpp)=nan
+#      qm(:,qmbpq)=nan
+#      qm(:,qmbpi)=nan
+#      qm(:,qmbpx)=nan
+
+  # h. Lag correlation
+  if not 'lag' in disable:
+#      wid=INT(REAL(l2)/dt)
+      qclagcor (ec(h2o,:),ec(uz,:),mxrec,nbuf,wid ,qm(1,qmlag),flag(1,lag))
+#      flag(2:nval,lag)=flag(1,lag)
+#      qm(2:6,qmlag)=qm(1,qmlag)
+    else
+      flag.loc[,'lag']=0        
+#      qm(:,qmlag)=nan
+
+  # i. covariance maximization by lag correction
+  if not 'cmx' in disable:
+#      qm(:,qmcmx)=nan
+#      wid=INT(REAL(l2)/(REAL(invtime(2)-invtime(1)) /(1000.*REAL(nbuf))))
+      dolagcor(ec(ux,:),ec(uy,:),ec(uz,:),posson,poshyg  &
+#          ,uyaw,xyaw,mxrec,nbuf,wid,dt,ec(h2o,:),qm(h2o,qmcmx))
+      dolagcor(ec(ux,:),ec(uy,:),ec(uz,:),posson,posco2  &
+#          ,uyaw,xyaw,mxrec,nbuf,wid,dt,ec(co2,:),qm(co2,qmcmx))
+
+  # 16. Fraction of surviving data
+  if not 'srv' in disable:
+#      DO v=1,6
+#        surv=REAL(nbuf-count(ch(v,1:nbuf)))/REAL(nbuf)
+#        flag(v,srv)=0
+#        IF (surv < msurv1) flag(v,srv)=1
+#        IF (surv < msurv2) flag(v,srv)=2
+#        qm(v,qmsrv)=surv
+#      END DO
+    else
+      flag.loc[,'vst']=0        
+#      qm(:,qmvst)=nan
+
+  # f. Discontinuities
+  if not 'dis' in disable:
+#      wid=INT(REAL(l1)/dt)
+#      DO v=1,6
+        qcdisco(ec(v,:),mxrec,nbuf,wid ,qm(v,qmtrs),qm(v,qmvrn),flag(v,dis))
+#      END DO
+    else
+      flag.loc[,'dis']=0        
+#      qm(:,qmtrs)=nan
+#      qm(:,qmvrn)=nan
+
+  # g. Nonsationarity
+  if not 'nst' in disable:
+#      hdi=90.
+      qcnonstat (ec(ux,:),ec(uy,:),hdi,mxrec,nbuf,minred,maxrn  &
+#          ,qm(1,qmred),qm(1,qmrnu),qm(1,qmrnv),qm(1,qmrns) ,flag(1,nst))
+#      flag(2:6,nst)=flag(1,nst)
+#      DO v=qmred,qmrns
+#        qm(2:6,v)=qm(1,v)
+#      END DO
+    else
+      flag.loc[,'nst']=0        
+#      DO v=qmred,qmrns
+#        qm(:,v)=nan
+#      END DO
+
+  # 11. Stationarity following Foken & Wichura
+  if not 'fws' in disable:
+#      DO v=1,6
+#        IF (v /= 3) CALL qcfwstat (ec(uz,:),ec(v,:),mxrec,nbuf,fwsub  &
+#            ,fwlim1,fwlim2 ,qm(v,qmfwd),flag(v,fws))
+#      END DO
+    else
+      flag.loc[,'fws']=0        
+#      qm(:,qmfwd)=nan
+
+  # 12. Stationarity from flux by linear trend
+  if not 'cot' in disable:
+#      DO v=4,6
+        qccotrend (ec(uz,:),ec(v,:),mxrec,nbuf,cotlimit  &
+#            ,qm(v,qmtrd),flag(v,cot))
+#      END DO
+    else
+      flag.loc[,'cot']=0        
+#      qm(:,qmtrd)=nan
+
+  # 14. Stationarity of variance
+  if not 'vst' in disable:
+#      wid=INT(REAL(l1)/dt)
+#      DO v=1,6
+        qcvarstat (ec(v,:),mxrec,nbuf,wid,vstlim ,qm(v,qmvst),flag(v,vst))
+#      END DO
+    else
+      flag.loc[,'vst']=0        
+#      qm(:,qmvst)=nan
+
+  # 15. turbulent fraction
+  if not 'ftu' in disable:
+#      wid=INT(REAL(lf)/dt)
+#      DO v=1,6
+#        IF (v /= 3) CALL qcfturb (ec(uz,:),ec(v,:),mxrec,nbuf,wid  &
+#            ,ftmin1,ftmin2 ,qm(v,qmftu),flag(v,ftu))
+#      END DO
+    else
+      flag.loc[,'ftu']=0        
+#      qm(:,qmftu)=nan
+
 #
-#  # d. Absolute limits
-#  if not 'lim' in disable:
-#      qclimit (ec(ux,:),ec(uy,:),ec(uz,:) ,ec(ts,:),qec,ppm,mxrec,nbuf,
-#          limu,limw,limtl,limth,limql,limqh,limcl,limch ,flag(1:6,lim))
-#    else
-#      flag.loc[,'lim']=0        
-#
-#  # a. Spikes
-#  if not 'spk' in disable:
-#    wid=int(l1/dt)
-#    for v in ['U','V','W','Tsonic','Tcouple','Humidity','CO2','Press']
-#      tmpdat=qcspike(ec(v,:),mxrec,nbuf,wid,spth,spin,spco,spcr,spfill  &
-#          ,qm(v,qmspk),flag(v,spk))
-#      if despike == 'spk':
-#        ec.loc[,v]=np.where(dat[v] != tmpdat, dat[v], tmpdat) 
-#        dat.loc[,v]=tmpdat
-#  else
-#    flag.loc[,'spk']=0        
-#    qm.loc[,'qmspk']=np.nan
-#
-#  # 9. Spikes based on change rate
-#  if not 'spk' in disable:
-##      mrate(1)=chr_u
-##      mrate(2)=chr_u
-##      mrate(3)=chr_w
-##      mrate(4)=chr_t
-##      mrate(5)=chrh2o
-##      mrate(6)=chrco2
-##      mrate(7)=chrpres
-##      DO v=1,nval
-##        IF (notnan(mrate(v))) THEN
-##          tmpec=ec(v,:)
-##          CALL qcratespike (tmpec,mxrec,nbuf,mrate(v),chrcr,spfill  &
-##              ,qm(v,qmrat),qm(v,qmcsp),flag(v,chr))
-##          IF (despike == chr) THEN
-##            DO i=1,nbuf
-##              IF (ec(v,i) /= tmpec(i)) ch(v,i)=.true.
-##            END DO
-##            ec(v,:)=tmpec
-##          END IF
-##        ELSE
-##          qm(v,qmrat)=0.
-##          qm(v,qmcsp)=0.
-##        ENDIF
-##      END DO
-#
-#  # 10. Spikes based on median absolute deviation
-#  if not 'mad' in disable:
-#    for v in var
-#      tmpdat=qcmadspike (tmpec,mxrec,nbuf,mader,madth,madcr,spfill  &
-#            ,qm(v,qmmsp),flag(v,mad))
-#      if despike == 'mad':
-#        ec.loc[,v]=np.where(dat[v] != tmpdat, dat[v], tmpdat) 
-#        dat.loc[,v]=tmpdat
-#  else
-#    flag.loc[,'mad']=0        
-#
-#  # b. Amplitude Resolution
-#  if not 'res' in disable:
-##      wid=widampres
-##      DO v=1,6
-#        qcampres(ec(v,:),mxrec,nbuf,wid,mxem ,qm(v,qmebi),flag(v,res))
-##      END DO
-#    else
-#      flag.loc[,'res']=0        
-##      qm(:,qmebi)=nan
-#
-#  # c. Dropouts
-#  if not 'drp' in disable:
-##      wid=widdropout
-##      DO v=1,6
-#        qcdropout(ec(v,:),mxrec,nbuf,wid,maxcon1,maxcon2  &
-##            ,qm(v,qmcon),flag(v,drp))
-##      END DO
-#    else
-#      flag.loc[,'drp']=0        
-##      qm(:,qmcon)=nan
-#
-#  # e. Higher Moments
-#  if not 'mom' in disable:
-##      DO v=1,6
-#        qchimom(ec(v,:),mxrec,nbuf,maxskew,minkurt,maxkurt  &
-##            ,qm(v,qmskw),qm(v,qmkrt),flag(v,mom))
-##      END DO
-#    else
-#      flag.loc[,'mom']=0        
-##      qm(:,qmskw)=nan
-##      qm(:,qmkrt)=nan
-#
-#  # 13. Higher moments compared to beta distribution
-#  if not 'bet' in disable:
-##      DO v=1,6
-#        qcbeta(ec(v,:),mxrec,nbuf,bettol,(betdet /= 0)  &
-##            ,qm(v,qmbdv),partmp,flag(v,bet))
-##        qm(v,qmbpp)=partmp(1)
-##        qm(v,qmbpq)=partmp(2)
-##        qm(v,qmbpi)=partmp(3)
-##        qm(v,qmbpx)=partmp(4)
-##      END DO
-#    else
-#      flag.loc[,'bet']=0        
-##      qm(:,qmbdv)=nan
-##      qm(:,qmbpp)=nan
-##      qm(:,qmbpq)=nan
-##      qm(:,qmbpi)=nan
-##      qm(:,qmbpx)=nan
-#
-#  # h. Lag correlation
-#  if not 'lag' in disable:
-##      wid=INT(REAL(l2)/dt)
-#      qclagcor (ec(h2o,:),ec(uz,:),mxrec,nbuf,wid ,qm(1,qmlag),flag(1,lag))
-##      flag(2:nval,lag)=flag(1,lag)
-##      qm(2:6,qmlag)=qm(1,qmlag)
-#    else
-#      flag.loc[,'lag']=0        
-##      qm(:,qmlag)=nan
-#
-#  # i. covariance maximization by lag correction
-#  if not 'cmx' in disable:
-##      qm(:,qmcmx)=nan
-##      wid=INT(REAL(l2)/(REAL(invtime(2)-invtime(1)) /(1000.*REAL(nbuf))))
-#      dolagcor(ec(ux,:),ec(uy,:),ec(uz,:),posson,poshyg  &
-##          ,uyaw,xyaw,mxrec,nbuf,wid,dt,ec(h2o,:),qm(h2o,qmcmx))
-#      dolagcor(ec(ux,:),ec(uy,:),ec(uz,:),posson,posco2  &
-##          ,uyaw,xyaw,mxrec,nbuf,wid,dt,ec(co2,:),qm(co2,qmcmx))
-#
-#  # 16. Fraction of surviving data
-#  if not 'srv' in disable:
-##      DO v=1,6
-##        surv=REAL(nbuf-count(ch(v,1:nbuf)))/REAL(nbuf)
-##        flag(v,srv)=0
-##        IF (surv < msurv1) flag(v,srv)=1
-##        IF (surv < msurv2) flag(v,srv)=2
-##        qm(v,qmsrv)=surv
-##      END DO
-#    else
-#      flag.loc[,'vst']=0        
-##      qm(:,qmvst)=nan
-#
-#  # f. Discontinuities
-#  if not 'dis' in disable:
-##      wid=INT(REAL(l1)/dt)
-##      DO v=1,6
-#        qcdisco(ec(v,:),mxrec,nbuf,wid ,qm(v,qmtrs),qm(v,qmvrn),flag(v,dis))
-##      END DO
-#    else
-#      flag.loc[,'dis']=0        
-##      qm(:,qmtrs)=nan
-##      qm(:,qmvrn)=nan
-#
-#  # g. Nonsationarity
-#  if not 'nst' in disable:
-##      hdi=90.
-#      qcnonstat (ec(ux,:),ec(uy,:),hdi,mxrec,nbuf,minred,maxrn  &
-##          ,qm(1,qmred),qm(1,qmrnu),qm(1,qmrnv),qm(1,qmrns) ,flag(1,nst))
-##      flag(2:6,nst)=flag(1,nst)
-##      DO v=qmred,qmrns
-##        qm(2:6,v)=qm(1,v)
-##      END DO
-#    else
-#      flag.loc[,'nst']=0        
-##      DO v=qmred,qmrns
-##        qm(:,v)=nan
-##      END DO
-#
-#  # 11. Stationarity following Foken & Wichura
-#  if not 'fws' in disable:
-##      DO v=1,6
-##        IF (v /= 3) CALL qcfwstat (ec(uz,:),ec(v,:),mxrec,nbuf,fwsub  &
-##            ,fwlim1,fwlim2 ,qm(v,qmfwd),flag(v,fws))
-##      END DO
-#    else
-#      flag.loc[,'fws']=0        
-##      qm(:,qmfwd)=nan
-#
-#  # 12. Stationarity from flux by linear trend
-#  if not 'cot' in disable:
-##      DO v=4,6
-#        qccotrend (ec(uz,:),ec(v,:),mxrec,nbuf,cotlimit  &
-##            ,qm(v,qmtrd),flag(v,cot))
-##      END DO
-#    else
-#      flag.loc[,'cot']=0        
-##      qm(:,qmtrd)=nan
-#
-#  # 14. Stationarity of variance
-#  if not 'vst' in disable:
-##      wid=INT(REAL(l1)/dt)
-##      DO v=1,6
-#        qcvarstat (ec(v,:),mxrec,nbuf,wid,vstlim ,qm(v,qmvst),flag(v,vst))
-##      END DO
-#    else
-#      flag.loc[,'vst']=0        
-##      qm(:,qmvst)=nan
-#
-#  # 15. turbulent fraction
-#  if not 'ftu' in disable:
-##      wid=INT(REAL(lf)/dt)
-##      DO v=1,6
-##        IF (v /= 3) CALL qcfturb (ec(uz,:),ec(v,:),mxrec,nbuf,wid  &
-##            ,ftmin1,ftmin2 ,qm(v,qmftu),flag(v,ftu))
-##      END DO
-#    else
-#      flag.loc[,'ftu']=0        
-##      qm(:,qmftu)=nan
-#
-##
-##!     replace nan by special value, if wanted
-##    IF (.NOT.isnan(outnan)) THEN
-##      DO icol=1,nval
-##        DO j=1,nbuf
-##          IF (isnan(ec(icol,j))) ec(icol,j)=outnan
-##        END DO
-##      END DO
-#      log_verbose('nan replaced by '//rstr(outnan))
-#
+#!     replace nan by special value, if wanted
+#    IF (.NOT.isnan(outnan)) THEN
+#      DO icol=1,nval
+#        DO j=1,nbuf
+#          IF (isnan(ec(icol,j))) ec(icol,j)=outnan
+#        END DO
+#      END DO
+      log_verbose('nan replaced by '//rstr(outnan))
+
 
 # ----------------------------------------------------------------
 #
