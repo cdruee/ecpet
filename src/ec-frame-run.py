@@ -66,7 +66,7 @@ except:
 #
 # import common modules
 #
-from ecutils import  unquote,isglob,dms2deg,deg2dms,string_to_interval
+import ecutils as ec
 import ecfile
 import ecconfig 
 
@@ -141,15 +141,15 @@ ApPath={'Not present':0
 def plfit_interval(defaults,conf):
   #
   # datetime.datetime
-  logging.debug('DateBegin: %s'%unquote(conf['DateBegin']))
-  DateBegin=dateutil.parser.parse(unquote(conf['DateBegin']))
-  DateEnd=dateutil.parser.parse(unquote(conf['DateEnd']))
+  logging.debug('DateBegin: %s'%ec.unquote(conf['DateBegin']))
+  DateBegin=dateutil.parser.parse(ec.unquote(conf['DateBegin']))
+  DateEnd=dateutil.parser.parse(ec.unquote(conf['DateEnd']))
   # days
-  PlfitInterval=float(unquote(conf['PlfitInterval']))
+  PlfitInterval=float(ec.unquote(conf['PlfitInterval']))
   plfitdelta=dt.timedelta(days=PlfitInterval)
   # file name 
-  PlfIntName=unquote(conf['PlfIntName'])
-  Parmdir=unquote(conf['Parmdir'])
+  PlfIntName=ec.unquote(conf['PlfIntName'])
+  Parmdir=ec.unquote(conf['Parmdir'])
   plfitfile=os.path.join(Parmdir,PlfIntName)  
   
   breaks=[]
@@ -180,7 +180,7 @@ def plfit_interval(defaults,conf):
 def run_progs(conf,conffile,app=None):
   global proc
   p=0
-  ec_progs = [unquote(conf[x]) for x in ['ec_pre','ec_fit','ec_calc','ec_post']]
+  ec_progs = [ec.unquote(conf[x]) for x in ['ec_pre','ec_fit','ec_calc','ec_post']]
   for ec in ec_progs:  
     cmdl=' '.join([ec,conffile])
     f_conf=open(conffile,'r')
@@ -323,7 +323,7 @@ def command_line_parser(defaults):
   # convert averaging string into seconds
   if 'avgstring' in arglist and arglist['avgstring'] != None:
     logging.debug('got averaging string "%s"'%arglist['avgstring'])
-    arglist['AvgInterval']=string_to_interval(arglist['avgstring'])
+    arglist['AvgInterval']=ec.string_to_interval(arglist['avgstring'])
     logging.debug('converted to AvgInterval=%is'%arglist['AvgInterval'])
     del(arglist['avgstring'])
   else:
@@ -332,7 +332,7 @@ def command_line_parser(defaults):
   # convert planarfit interval string into seconds
   if 'plfitstring' in arglist and arglist['plfitstring'] != None:
     logging.debug('got planar-fit interval string "%s"'%arglist['plfitstring'])
-    arglist['PlfitInterval']=string_to_interval(arglist['plfitstring'])
+    arglist['PlfitInterval']=ec.string_to_interval(arglist['plfitstring'])
     logging.debug('converted to PlfitInterval=%is'%arglist['PlfitInterval'])
     del(arglist['plfitstring'])
   else:
@@ -811,13 +811,13 @@ class Page_Files(wx.wizard.WizardPageSimple):
 
   def Update(self, event=0):
         logging.debug('RawDir'+str(self.wizard.guilist['RawDir']))
-        if isglob(self.wizard.guilist['RawFastData']):
+        if ec.isglob(self.wizard.guilist['RawFastData']):
           self.patfast_txt.ChangeValue(self.wizard.guilist['RawFastData'])
         elif self.wizard.guilist['RawFastData']=='': 
           self.patfast_txt.ChangeValue('*')
         else:
           self.patslow_txt.ChangeValue('')
-        if isglob(self.wizard.guilist['RawSlowData']):
+        if ec.isglob(self.wizard.guilist['RawSlowData']):
           self.patslow_txt.ChangeValue(self.wizard.guilist['RawSlowData'])
         elif self.wizard.guilist['RawSlowData']=='': 
           self.patslow_txt.ChangeValue('*')
@@ -1561,13 +1561,13 @@ class Page_Location(wx.wizard.WizardPageSimple):
     err=False
     try:
       d,m,s=[ x for x in re.split('[°\']',self.txt_lat_dms.GetValue()) if x ]
-      self.lat=dms2deg(d,m,s)
+      self.lat=ec.dms2deg(d,m,s)
     except:
       self.txt_lat_dms.SetBackgroundColour(wx.RED)
       err=True
     try:
       d,m,s=[ x for x in re.split('[°\']',self.txt_lon_dms.GetValue()) if x ]
-      self.lon=dms2deg(d,m,s)
+      self.lon=ec.dms2deg(d,m,s)
     except:
       self.txt_lon_dms.SetBackgroundColour(wx.RED)
       err=True
@@ -1590,8 +1590,8 @@ class Page_Location(wx.wizard.WizardPageSimple):
     self.txt_lon_float.ChangeValue('%10.5f'%self.lon)
     self.txt_lat_float.SetBackgroundColour(color)
     self.txt_lon_float.SetBackgroundColour(color)
-    self.txt_lat_dms.ChangeValue(u'%4i°%02i\'%5.2f\'\''%deg2dms(self.lat))
-    self.txt_lon_dms.ChangeValue(u'%4i°%02i\'%5.2f\'\''%deg2dms(self.lon))
+    self.txt_lat_dms.ChangeValue(u'%4i°%02i\'%5.2f\'\''%ec.deg2dms(self.lat))
+    self.txt_lon_dms.ChangeValue(u'%4i°%02i\'%5.2f\'\''%ec.deg2dms(self.lon))
     self.txt_lat_dms.SetBackgroundColour(color)
     self.txt_lon_dms.SetBackgroundColour(color)
  
@@ -2418,17 +2418,17 @@ def user_interface():
     #
     # add missing times
     if ( conf['DateBegin'] is None or 
-         unquote(conf['DateBegin']) is '' or
+         ec.unquote(conf['DateBegin']) is '' or
          conf['DateEnd'] is None or 
-         unquote(conf['DateEnd']) is '' ):
+         ec.unquote(conf['DateEnd']) is '' ):
       ff=conf['RawFastData'].split(' ')
       fs=conf['RawSlowData'].split(' ')
       tr=ecfile.get_time_range(conf['RawDir'],ff+fs)
       if (conf['DateBegin'] is None or 
-          unquote(conf['DateBegin']) is '' ):
+          ec.unquote(conf['DateBegin']) is '' ):
         conf['DateBegin'] = tr[0].strftime('%Y-%m-%d %H:%M:%S')
       if (conf['DateEnd'] is None or 
-          unquote(conf['DateEnd']) is '' ):
+          ec.unquote(conf['DateEnd']) is '' ):
         conf['DateEnd']   = tr[1].strftime('%Y-%m-%d %H:%M:%S')
 
     # store full config in temp file
