@@ -14,22 +14,21 @@ refvar=['pp','rh','tc']
 refstem={'pp':'Tref','rh':'RelHum','tc':'Pref'}
 #
 # fast variables
-var=['ux','uy','uz',
-     'co2','h2o','ts',
-     'pres',
-     'diag_csat','diag_irga',
-     'tcoup']
-# corresponding flag name stems
-val={'ux':'ux_','ux':'uy_','uz':'uz_',
+metvar=['ux','uy','uz',
+       'co2','h2o','ts',
+       'pres','tcoup']
+diavar=['diag_csat',
+       'diag_irga']
+var=metvar+diavar
+# corresponding flag name stems (metvar)
+val={'ux':'ux_','uy':'uy_','uz':'uz_',
      'co2':'co2','h2o':'h2o','ts':'ts_',
-     'pres':'prs',
-     'tcoup':'tc_'}
-# corresponding config name stems
+     'pres':'prs','tcoup':'tc_'}
+# corresponding config name stems (var)
 stem={'ux':'U','uy':'V','uz':'W',
       'co2':'CO2','h2o':'Humidity','ts':'Tsonic',
-      'pres':'Press',
-      'diag_csat':'diag','diag_irga':'agc',
-      'tcoup':'Tcouple'}
+      'pres':'Press','tcoup':'Tcouple',
+      'diag_csat':'diag','diag_irga':'agc'}
 #
 # qc test ids         
 tst=['spk','res','drp','lim','mom','dis','nst','lag',
