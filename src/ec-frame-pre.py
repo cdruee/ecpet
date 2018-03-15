@@ -44,6 +44,7 @@ import ecfile
 import ecconfig 
 import ecdb
 import ecutils as ec
+import ecqc as qc
 
 
 # ----------------------------------------------------------------
@@ -173,7 +174,15 @@ def process_slow(conf,intervals):
     if colnam[v] is not None:
       logging.debug('we got a refrence column "%s"'%ec.refstem[v])
       intervals[v]=do[colnam[v]].values
-
+      if v=='pp':
+        intervals['s_pp']=intervals['pp']*100.              # hPa -> Pa
+      elif v=='tc':
+        intervals['s_tc']=intervals['tc']
+      elif v=='rf':
+        est=100.*6.112*np.exp(17.62*intervals['s_tc']/
+                              (243.12 + intervals['s_tc'])) # Pa
+        e=est*intervals['rf']/100                          # % -> Pa
+        intervals['s_qf']=0.622*e/intervals['s_pp']
   return intervals    
      
 
@@ -182,131 +191,97 @@ def process_slow(conf,intervals):
 #
 def qc_raw_init(conf,interval,dat):
   pass
-#    ch=.false.
-#    ! conversions
-#    DO n=1,nbuf
-#    ! air pressure
-#      IF (notnan(ec(pres,n))) THEN
-#        t_pp=1000.*ec(pres,n)             ! kPa -> Pa
-#        log_insane('using pressure: fast'//rstr(t_pp))
-#      ELSE IF (notnan(s_pp(intv))) THEN
-#        t_pp=s_pp(intv)                   ! in Pa
-#        log_insane('using pressure: slow'//rstr(t_pp))
-#      ELSE
-#        t_pp=nan
-#        log_insane('using pressure: nan'//rstr(t_pp))
-#      END IF
-#    ! dry air density
-#      IF (notnan(s_pp(intv)).AND.notnan(s_tc(intv))) THEN
-#        rho=s_pp(intv)/(287*(273.15+s_tc(intv))) ! p in Pa
-#        log_insane('using temperature: slow'//rstr(rho))
-#      ELSE IF (notnan(s_pp(intv)).AND.notnan(ec(ts,n))) THEN
-#        rho=s_pp(intv)/(287*(273.15+ec(ts,n)))  ! p in Pa
-#        log_insane('using temperature: fast'//rstr(rho))
-#      ELSE
-#        rho=nan
-#        log_insane('using density: nan'//rstr(rho))
-#      END IF
-#
-#    ! specific humidity
-#      IF (notnan(ec(h2o,n)).AND.notnan(rho)) THEN
-#        qec(n)=(ec(h2o,n)*0.001/rho)
-#        log_insane('using h2o: fast'//rstr(qec(n)))
-#      ELSE
-#        qec(n)=nan
-#        log_insane('using h2o: nan'//rstr(qec(n)))
-#      END IF
-#    ! specific co2 concentration
-#      IF (notnan(ec(co2,n)).AND.notnan(ec(ts,n))) THEN
-#        ppm(n)=(ec(co2,n)/44.)*8.314 *(ec(ts,n)+273.15)/(t_pp/1000.)
-  #         c02/44 in g, pres in kPa (pa/1000)=> ppm in 10^-6 aka umol/mol
-#        log_insane('using co2: fast'//rstr(ppm(n)))
-#      ELSE
-#        ppm(n)=nan
-#        log_insane('using co2: nan'//rstr(ppm(n)))
-#      END IF
-#    END DO
-#    ! treat missing or scrambled diagnostics
-#    ii=0
-#    irat=0
-#    meanratio=0.
-#    DO n=1,nbuf
-  #   move csat quality bits left
-#      IF (flag_camp_none) THEN
-  #     pretend everything is normal
-#        csat(n)= 0 + MOD(nbuf,64)
-#      ELSE IF (flag_camp_ex) THEN
-#        IF (csat(n) <= 4096) THEN
-#          csat(n)=csat(n)*4096+MOD(nbuf,64)
-#        ELSE
-#          CALL log_error('CSAT3 flags NOT scrambled by the'//  &
-#              'example program, remove directive to unscramble')
-#          STOP
-#        END IF
-#      END IF
-#      IF (flag_irga_none) THEN
-  #       pretend everything is normal
-#        irga(n)=249
-#      ELSE IF (flag_irga_est) THEN
-  #     flag unrealitsic humidities
-#        IF (notnan(s_qf(intv)).AND.notnan(qec(n))) THEN
-#          ratio=qec(n)/s_qf(intv)
-#          meanratio=meanratio+ratio
-#          irat=irat+1
-#        ELSE
-#          ratio=nan
-#        END IF
-#        IF (isnan(ec(h2o,n)).OR.isnan(ec(co2,n)) .OR.(notnan(ratio)  &
-#              .AND.(ratio < 0.75.OR.ratio > 1.5))) THEN
-  #        CALL log_info(rho,s_qf(k),q,pres(n),s_pp(k))
-#          irga(n)=0
-#          ii=ii+1
-#        ELSE
-#          irga(n)=240
-#        END IF
-#      END IF
-#    END DO
-#    IF (flag_irga_est) THEN
-#      IF (irat > 0) THEN
-#        meanratio=meanratio/REAL(irat)
-#      ELSE
-#        meanratio=0.
-#      END IF
-#      IF (ii > 0) THEN
-#        log_verbose('mean q ratio '//rstr(meanratio)// &
-#                      '   '//istr(ii)//' irga flagged')
-#      END IF
+  # conversions
+  #
+  # fill nan values pressure
+  if not dat['pres'].isnull().all():
+    t_pp=dat['pres'].interpolate('linear') * 1000.        # kPa -> Pa
+    logging.insane('using pressure: fast')
+  elif not pd.isnull(interval['pp']):
+    t_pp=pd.Series(interval['pp'],dat.index)            # Pa
+    logging.insane('using pressure: slow')
+  else:
+    t_pp=pd.Series(np.nan,dat.index) 
+    logging.insane('using pressure: nan')
+  #
+  # fill nan values temperature
+  if not dat['tcoup'].isnull().all():
+    t_tc=dat['tcoup'].interpolate('linear')               # C
+    logging.insane('using temperature: fast Thermometer')
+  elif not dat['ts'].isnull().all():
+    t_tc=dat['ts'].interpolate('linear')                  # C
+    logging.insane('using temperature: fast Sonic')
+  elif not pd.isnull(interval['tc']):
+    t_tc=pd.Series(interval['tc'],dat.index)            # Pa
+    logging.insane('using temperature: slow')
+  else:
+    t_tc=pd.Series(np.nan,dat.index) 
+    logging.insane('using temperature: nan')
+  #
+  # dry air density
+  rho=t_pp/(ec.r_l*(ec.Kelvin+t_tc))               # kg/m^3
+  #
+  # specific humidity
+  dat['qec']=dat['h2o']*0.001/rho                  #  mg/m^3   -> g/kg      
+  #
+  # specific co2 concentration
+  dat['ppm']=(dat['co2']/44.)*8.314 *(t_tc+273.15)/(t_pp/1000.)
+  #  c02/44 in g, pres in kPa (pa/1000)=> ppm in 10^-6 aka umol/mol
+
+  #
+  # treat missing or scrambled diagnostics
+  if conf[ec.fccprefix+ec.stem['diag_csat']+'_nam'] is None :
+    #  pretend everything is normal
+    dat['diag_csat']=np.remainder(np.arange(len(dat.index)),64)
+  elif 'Campbell' in conf['Qflags']:
+    logging.info('expect CSAT diag to be scrambled by Campbell')
+    if (dat['diag_csat'] <= 4096).all():
+      #   move csat quality bits left
+      dat['diag_csat']=( dat['diag_csat']*4096 +
+                         np.remainder(np.arange(len(dat.index)),64) )
+    else:
+      logging.critical('CSAT3 flags NOT scrambled by the'+
+              'example program, remove directive to unscramble')
+      raise ValueError
+  if conf[ec.fccprefix+ec.stem['diag_irga']+'_nam'] is None :
+    # pretend everything is normal
+    dat['diag_irga']=249
+  elif 'noirga' in conf['Qflags']:
+    # pretend everything is normal
+    dat['diag_irga']=249
+    # flag unrealitsic humidities
+    ratio=dat['qec']/interval['s_qf']
+    dat.loc[(ratio < 0.75)|(ratio > 1.5),'diag_irga']=0
+    logging.info('mean q ratio {:f}, irga flagged {:f}'.format(
+      np.mean(ratio),(dat.loc[:,'diag_irga']==0).count()))
   return interval
 
 def qc_raw_run(conf,interval,dat):
-  pass
-#  #
-#  var=['U','V','W','Tsonic','Tcouple','Humidity','CO2',
-#       'Press','diag','agc']
-#  #
-#  disable=conf['QCdisable'].split()
-#  despike=conf['Despiking']
-#  #  
-#  # create data frame of sam dimesion as dat
-#  # to record which values have changed
-#  ch=pd.DataFrame(False,columns=dat.columns,index=dat.index)  
-#  
-#  # Quality checks:
-#  # letter mark tests after Vickers & Mahrt
-#  # numbers mark extended tests and corrections
-#  #
-#  # time between data points
-#  dt=(dat.loc[-1,'time']-dat.loc[0,'time'])/float(len(dat.index))
-#  #
-#
-#  # d. Absolute limits
-#  if not 'lim' in disable:
-#    ec.limit (dat['ux'],dat['uy'],dat['uz'],dat['ts'],
-#              dat['q'],dat['ppm'],
-#              limu,limw,limtl,limth,limql,limqh,limcl,limch,
-#              flag['lim'])
-#  else:
-#    flag.loc[:,'lim']=0        
+  #
+  # get config values
+  #
+  disable=conf['QCdisable'].split()
+  despike=conf['Despiking']
+  #  
+  # create data frame of same dimesion as dat
+  # to record which values have changed
+  ch=pd.DataFrame(False,columns=dat.columns,index=dat.index)  
+  
+  # Quality checks:
+  # letter mark tests after Vickers & Mahrt
+  # numbers mark extended tests and corrections
+  #
+  # time between data points
+  dt=(dat['time'].iloc[-1]-dat['time'].iloc[0]).total_seconds()/float(len(dat.index))
+  #
+
+  # d. Absolute limits
+  if not 'lim' in disable:
+    flags=qc.limit (conf,dat)
+    for f in flags:
+      interval[f]=flags[f]
+  else:
+    flag.loc[:,'lim']=0        
 #
 #  # a. Spikes
 #  if not 'spk' in disable:
@@ -516,7 +491,7 @@ def qc_raw_run(conf,interval,dat):
 ##        END DO
 ##      END DO
 #      log_verbose('nan replaced by '//rstr(outnan))
-
+  return interval,dat
 
 # ----------------------------------------------------------------
 #
@@ -545,9 +520,18 @@ def process_avginterval(args):
                        tend=interval['end'])
   logging.debug('got {:d} data'.format(len(dat.index)))
   #
+  # rename columns to ec.var names
+  logging.insane('got columns :'+', '.join(dat.columns))
+  dat.rename(columns={colnam[x]:x for x in ec.var if not colnam[x] is None},
+             inplace=True)
+  for x in ec.var:
+    if colnam[x] is None:
+      dat[x]=np.nan
+  logging.insane('to columns :'+', '.join(dat.columns))
+  #
   # run qc tests
   interval=qc_raw_init(conf,interval,dat)
-  qc_raw_run(conf,interval,dat)
+  interval,dat=qc_raw_run(conf,interval,dat)
   
 
 # ----------------------------------------------------------------
@@ -559,7 +543,7 @@ def process_fast(conf,intervals):
   for v in ec.metvar:
     for t in ec.tst:
       nam='_'.join([ec.val[v],t])
-      intervals[nam]=np.nan
+      intervals[nam]=0
   #
   # add colums for quality measures
   #
