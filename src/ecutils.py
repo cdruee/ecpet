@@ -9,7 +9,7 @@ Created on Thu Feb 22 21:31:22 2018
 # globals
 #
 # slow variables
-refvar=['pp','rh','tc']
+refvar=['pp','tc','rh']
 # corresponding config name stems
 refstem={'pp':'Tref','rh':'RelHum','tc':'Pref'}
 #
@@ -51,6 +51,7 @@ sccprefix= 'slowfmt.'
 fccprefix= 'fastfmt.'
 #
 # physical constants
+Kelvin=273.15      # Kelvin - Celsius offset
 cp = 1004.         # specific heat of dry air (J/(kgK))
 g = 9.81           # standard gravity (m/s²)
 kappa = 0.4        # von-Karman constant
