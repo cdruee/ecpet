@@ -33,16 +33,24 @@ def getconf(conf,par):
 
 # ----------------------------------------------------------------
 #
-# quality check
+# get a configuration value from the QC group and test if it's a number
+#
+def getkeys(code):
+ pass 
+
+# ----------------------------------------------------------------
+#
+# quality check (d) in Vickers & Mahrt (1997)
 # check absolute limits of wind, temperture and gas composition
 #
 def limit(conf,dat):
 
   logging.insane('qc.limit')
+  
+  flags={}
+
   pn=['limu','limw','limtl','limth','limql','limqh','limcl','limch']
   pv={x:getconf(conf,x) for x in pn}
-  
-  flags={ '_'.join([ec.val[x],'lim']):0 for x in ec.metvar }
   
   dat['uh'] = np.sqrt( np.square(dat['ux']) + np.square(dat['uy']) )
   if np.amax(dat['uh']) > pv['limu'] :
@@ -74,13 +82,14 @@ def limit(conf,dat):
   
 # ----------------------------------------------------------------
 #
-# quality check
-# remove spikes from values series, after Vickers & Mahrt (1997)
+# quality check (a) in Vickers & Mahrt (1997)
+# remove spikes from values series
 #
 def vmspike (conf,dat,dt):
   logging.insane('vmspike')
 
   flags={ '_'.join([ec.val[x],'spk']):0 for x in ec.metvar }
+  qms={ '_'.join([ec.val[x],'qmspk']):np.nan for x in ec.metvar }
 
   n=len(dat.index)
   l1=getconf(conf,'L1')
@@ -93,8 +102,10 @@ def vmspike (conf,dat,dt):
 
   for v in ec.metvar:
     logging.debug ('spk: despiking {:s}'.format(v))
-    key='_'.join([ec.val[v],'spk'])
+    fkey='_'.join([ec.val[v],'spk'])
+    qkey='_'.join([ec.val[v],'qmspk'])
     nospike=len(dat.index)
+    total_removed=0
     # max. 10 Iterations
     for it in range(1,11):
       if not (nospike > 0):
@@ -134,33 +145,37 @@ def vmspike (conf,dat,dt):
         dat[v]=dat[v].interpolate(method='linear')
         # restore original nan values
         dat.loc[orgnan,v]=np.nan
-      # count spikes left and removed
-      removed=sum(mask==True)
+      # add up spikes  removed
+      removed = sum(mask==True)
+      total_removed += removed
+      # spikes not removed in this pass
       nospike=sum(spike>0) - removed
       frac=float(removed)/float(n)
       logging.insane('iteration #{:d} spikes removed: {:d}'.format(it,removed))
 
-    if (removed > int(float(n)*crit)):
-      flags[key] = 1
+    qms[qkey]=float(total_removed)/float(n)
+    if (total_removed > int(float(n)*crit)):
+      flags[fkey] = 1
       logging.debug('[vmspike] numerous {:s} spikes : {:f}%'.format(v,round(frac*100.)))
     if (nospike > 0):
-      flags[key] = 2
+      flags[fkey] = 2
       logging.normal('not all {:s} spikes removed'.format(v))
 
-  return flags,dat
+  return flags,qms,dat
 
 
 # ----------------------------------------------------------------
 #
-# quality check
+# quality check 9
 # Spike detection based on change rate
 #       returns despiked data
 #
 def ratespike (conf,dat):
   logging.insane('ratepike')
 
-  flags={ '_'.join([ec.val[x],'chr']):0 for x in ec.metvar }
-
+  flags={}
+  qms={}
+       
   n=len(dat.index)
   fill=getconf(conf,'spfill')
   mrate={}
@@ -182,9 +197,14 @@ def ratespike (conf,dat):
   # for each variable expicitly:
   for v in ec.metvar:
     logging.debug ('chr: despiking {:s}'.format(v))
-    key='_'.join([ec.val[v],'chr'])
+    fkey='_'.join([ec.val[v],'chr'])
+    qmkey='_'.join([ec.val[v],'qmmrat'])
+    qfkey='_'.join([ec.val[v],'qmcsp'])
+    
     # rate = forward difference (dfault axis= alon cloumns)
     rate=dat[v].diff().shift(-1)
+    # store quality measure: max change rate
+    qms[qmkey]=np.max(np.abs(rate))
     # mask : True where mrate is exceeded
     spike=(rate>mrate[v])
     # count values
@@ -209,20 +229,22 @@ def ratespike (conf,dat):
     rate=dat[v].diff().shift(-1)
     remain=sum((rate>mrate[v]))
     frac=float(nspike)/float(n)
+    # store quality measure: fraction of spikes
+    qms[qfkey]=frac
     if (frac > mxfrac):
-      flags[key] = 1
+      flags[fkey] = 1
       logging.debug('[ratespike] numerous {:s} spikes : {:f}%'.format(v,round(frac*100.)))
     else:
       logging.insane('[ratespike] {:s} spikes : {:f}%'.format(v,round(frac*100.)))
     if (remain > 0):
-      flags[key] = 2
+      flags[fkey] = 2
       logging.normal('[ratespike]  not all spikes removed')
 
-  return flags,dat
+  return flags,qms,dat
 
 # ----------------------------------------------------------------
 #
-# quality check
+# quality check 10
 # Spike detection based on MAD (median absolute deviation)
 # based on the whole record (1 stdv approx 1.48 * 1 mad)
 # returns despiked data
@@ -246,21 +268,21 @@ def derive(v,o):
 def madspike(conf,dat):
   logging.insane('madspike')
 
-  flags={ '_'.join([ec.val[x],'chr']):0 for x in ec.metvar }
+  flags={}
+  qms={}
 
   n=len(dat.index)
   fill=getconf(conf,'spfill')
   mader=getconf(conf,'mader')
   madth=getconf(conf,'madth')
   madcr=getconf(conf,'madcr')
-
-
-    
   
   # for each variable expicitly:
   for v in ec.metvar:
     logging.debug ('mad: despiking {:s}'.format(v))
-    key='_'.join([ec.val[v],'mad'])
+    fkey='_'.join([ec.val[v],'mad'])
+    qkey='_'.join([ec.val[v],'qmmsp'])
+
     # derive, if wanted
     der=derive(dat[v],mader)
     # calculate mad (along columns)
@@ -290,13 +312,75 @@ def madspike(conf,dat):
     remain=sum(spike)
     # flag record
     frac=float(nspike)/float(n)
+    # store quality measure: fraction of spikes
+    qms[qkey]=frac
     if (frac > madcr):
-      flags[key] = 1
+      flags[fkey] = 1
       logging.debug('[madspike] numerous {:s} spikes : {:f}%'.format(v,round(frac*100.)))
     else:
       logging.insane('[madspike] {:s} spikes : {:f}%'.format(v,round(frac*100.)))
     if (remain > 0):
-      flags[key] = 2
+      flags[fkey] = 2
       logging.normal('[madspike]  not all spikes removed')
 
-  return flags,dat
+  return flags,qms,dat
+
+
+# ----------------------------------------------------------------
+#
+# quality check (b) in Vickers & Mahrt (1997)
+#
+# Resolution of data sufficient for flux calculations
+#
+def ampres (conf,dat):
+  
+  n=len(dat.index)
+  wid=getconf(conf,'widampres')
+  maxempty=getconf(conf,'mxem')
+  nbin=100
+
+  logging.insane('ampres')
+  flags=[]
+  qms={}
+  
+  if (n < wid):
+    logging.warning('[mpres] not enough data')
+    flags={ '_'.join([ec.val[v],'res']):2 for v in ec.var }
+    qms={ '_'.join([ec.val[v],'qmebi']):0 for v in ec.var }
+  else:
+    for v in ec.metvar:
+      logging.debug ('mad: binning {:s}'.format(v))
+      fkey='_'.join([ec.val[v],'res'])
+      qkey='_'.join([ec.val[v],'qmebi'])
+      empty=[]
+      # half-overlapping windows
+      for i in np.arange(0,n-wid,int(wid/2),int):
+        if sum(dat.loc[i:(i+wid-1),v].notnull()) > 2:
+          # calculate bin range from mean and stdv and range of data
+          stdv = dat.loc[i:(i+wid-1),v].std()
+          mean = dat.loc[i:(i+wid-1),v].mean()
+          rmin = dat.loc[i:(i+wid-1),v].min()
+          rmax = dat.loc[i:(i+wid-1),v].max()
+          if (rmax-rmin > 7.*stdv):
+            rmin = mean - 3.5*stdv
+            rmax = mean + 3.5*stdv
+          bins=np.linspace(rmin,rmax,nbin+1)
+          # classify data
+          cnt=pd.cut(dat.loc[i:(i+wid-1),v],bins)
+          # count empty bins
+          empty.append(sum(cnt==0))
+
+          print i,rmin,rmax,empty[-1]
+          
+      # remebmber maximum value so far
+      maxem = max(empty)
+      # flag window as too low resolution if too many bins empty
+      fracempty=float(maxem)/float(nbin)
+      qms[qkey]=fracempty
+      if (fracempty > maxempty):
+        logging.debug('[ampres] too many empty bins: {:f}%'.format(round(100.*fracempty)))
+        flags[fkey] = 2
+      else:
+        logging.insane('[ampres] fracempty {:f}%'.format((100.*fracempty)))
+
+  return flags,qms

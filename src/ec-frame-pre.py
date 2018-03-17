@@ -278,32 +278,38 @@ def qc_raw_run(conf,interval,dat):
   # d. Absolute limits
   if not 'lim' in disable:
     flags=qc.limit (conf,dat)
-    for f in flags:
-      interval[f]=flags[f]
+    for k in flags:
+      interval[k]=flags[k]
 
   # a. Spikes
   if not 'spk' in disable:
-    flags,dout=qc.vmspike(conf,dat,dt)
-    for f in flags:
-      interval[f]=flags[f]
+    flags,qms,dout=qc.vmspike(conf,dat,dt)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
     if despike == 'spk':
       desp=dout
       del dout
 
   # 9. Spikes based on change rate
   if not 'chr' in disable:
-    flags,dout=qc.ratespike(conf,dat)
-    for f in flags:
-      interval[f]=flags[f]
+    flags,qms,dout=qc.ratespike(conf,dat)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
     if despike == 'chr':
       desp=dout
       del dout
 
   # 10. Spikes based on median absolute deviation
   if not 'mad' in disable:
-    flags,dout=qc.madspike(conf,dat)
-    for f in flags:
-      interval[f]=flags[f]
+    flags,qms,dout=qc.madspike(conf,dat)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
     if despike == 'mad':
       desp=dout
       del dout
@@ -312,15 +318,14 @@ def qc_raw_run(conf,interval,dat):
   if despike in ['spk','chr','mad']:
     dat=desp
 
-#  # b. Amplitude Resolution
-#  if not 'res' in disable:
-##      wid=widampres
-##      DO v=1,6
-#        qcampres(ec(v,:),mxrec,nbuf,wid,mxem ,qm(v,qmebi),flag(v,res))
-##      END DO
-#    else
-#      flag.loc[,'res']=0        
-##      qm(:,qmebi)=nan
+  # b. Amplitude Resolution
+  if not 'res' in disable:
+    flags,qms=qc.ampres(conf,dat)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+
 #
 #  # c. Dropouts
 #  if not 'drp' in disable:
