@@ -7,6 +7,7 @@ Created on Tue Mar 13 19:58:34 2018
 import logging
 import numbers
 import numpy as np
+import pandas as pd
 
 import ecutils as ec
 
@@ -71,183 +72,231 @@ def limit(conf,dat):
 
   return flags
   
-def vmspike (conf,dat):
+# ----------------------------------------------------------------
 #
 # quality check
 # remove spikes from values series, after Vickers & Mahrt (1997)
-
-
-#!     in/out: values series               : real (mxn)
-#!     in: mxn array dim.                : int
-#!         Number of values                : int
-#!         calc stdev over mov L-windows : int
-#!         LIMIT for spikes (in stdevs)  : real
-#!         INCrement LIMIT per iteration : real
-#!         do not remove CONSecutive
-#!            values classified as spikes  : int
-#!         CRIT: flage more than .. spks :real
-#!         Fill (><0) or nan (=0)spikes  : int
-#!     out:FRACtion of spikes removed    : real
-#!         FLAG for left spikes          : int
-#!----------------------------------------------------------------------
 #
-#IMPLICIT NONE
-#INTEGER, PARAMETER :: mxcons=16
-#INTEGER, INTENT(IN) :: mxn,n,l,cons,f
-#INTEGER, INTENT(OUT):: flag
-#REAL, INTENT(INOUT) :: values(mxn)
-#REAL, INTENT(IN)    :: limit,inc,crit
-#REAL, INTENT(OUT)   :: frac
-#INTEGER :: it,i,j,ii,nsum ,il,ir,concnt,nospike  &
-#    ,removed, spike(mxn)
-#REAL :: tresh,mean,stdv,trfac,vl,vr
-#DOUBLE PRECISION :: summ,sumq
-#LOGICAL :: rm(mxn)
-#
-#CALL log_insane('qcspike')
-#rm=.false.
-#flag=0
-#removed=0
-#! reset flags
-#DO j=1,mxn
-#  spike(j)=0
-#END DO
-#! start iteration
-#nospike=mxn
-#it=1
-#DO WHILE (it <= 10.AND.nospike > 0) ! max. 10 Iterations
-#!        print *,'starting iteration #',it
-#  nospike = 0
-#  trfac = (limit+inc*FLOAT(it))
-#! cycle through values, initialize fast variance
-#  summ = 0.
-#  sumq = 0.
-#  nsum=0
-#  DO j=1,l
-#    IF (notnan(values(j))) THEN
-#      summ = summ + DBLE(values(j))
-#      sumq = sumq + DBLE(values(j)*values(j))
-#      nsum=nsum+1
-#    END IF
-#  END DO
-#  DO i=1,n
-#!          if (mod(i,1000).eq.0) print *,'iteration #'//rstr(it)//' point #',i
-#! define mowing window-borders
-#    il = i-l/2
-#    ir = il+l-1
-#    IF (il < 1) THEN
-#    ELSE IF (il == 1) THEN
-#      il = 1
-#      ir = l
-#    ELSE IF (ir > n) THEN
-#      il = n-l+1
-#      ir = n
-#    ELSE
-#      IF (notnan(values(il))) THEN
-#        summ = summ -DBLE(values(il-1))
-#        sumq = sumq -DBLE(values(il-1)*values(il-1))
-#        nsum=nsum-1
-#      END IF
-#      IF (notnan(values(il))) THEN
-#        summ = summ +DBLE(values(ir))
-#        sumq = sumq +DBLE(values(ir)*values(ir))
-#        nsum=nsum+1
-#      END IF
-#    END IF
-#! calculate stddev
-#    IF (nsum > 2) THEN
-#      stdv = SQRT(SNGL(sumq-summ*summ/DBLE(nsum))/FLOAT(nsum-1))
-#      mean = SNGL(summ)/FLOAT(nsum)
-#    ELSE
-#      stdv=nan
-#      mean=nan
-#    END IF
-#! flag value
-#    tresh = trfac*stdv  ! increase thresh. with iteration
-#    IF (notnan(mean).AND.notnan(values(i))) THEN
-#      IF (ABS(values(i)-mean) > tresh) THEN
-#!              print *,'spike detected at',i
-#        spike(i) = 1
-#      ELSE
-#        spike(i) = 0
-#      END IF
-#    ELSE
-#      spike(i) = 0
-#    END IF
-#  END DO
-#! count number of consecutive ouliers
-#  concnt = 0
-#  DO i=1,n
-#    IF (spike(i) > 0) THEN
-#      concnt = concnt+1
-#      spike((i-concnt+1):i)=concnt
-#    ELSE
-#      concnt=0
-#    END IF
-#  END DO
-#! loop values to look for oultiers
-#  i=1
-#  DO WHILE (i <= n)
-#    IF (spike(i) > 0) THEN
-#! remove short sequences of outliers as spikes
-#      IF(spike(i) < cons) THEN
-#        il=i-1
-#        ir=i+spike(i)
-#        IF (il >= 1) THEN
-#          vl=values(il)
-#        ELSE
-#          vl=nan
-#        END IF
-#        IF (ir <= n) THEN
-#          vr=values(ir)
-#        ELSE
-#          vr=nan
-#        END IF
-#        IF (notnan(vl).AND.notnan(vr)) THEN
-#          DO ii=il+1,ir-1
-#            IF (f /= 0) THEN ! interpolate spike
-#              values(ii)=vl+(vr-vl)*REAL(ii-il)/REAL(ir-il)
-#            ELSE            ! set nan spike
-#              values(ii)=nan
-#            END IF
-#          END DO
-#          rm(ii)=.true.
-#        ELSE
-#          DO ii=il+1,ir-1
-#            values(ii)=nan
-#            rm(ii)=.true.
-#          END DO
-#        END IF
-#      ELSE
-#! mark longer sequences of outliers as no-spike
-#        spike(i:(i+spike(i)-1))=0
-#      END IF
-#! advance values position
-#      i=i+spike(i)
-#    ELSE
-#      i=i+1
-#    END IF
-#  END DO
-#! count spikes left and removed
-#  nospike=0
-#  removed=0
-#  DO i=1,n
-#    IF (spike(i) > 0) nospike=nospike+1
-#    IF (rm(i)) removed=removed+1
-#  END DO
-#  it=it+1
-#END DO
-#frac=REAL(removed)/REAL(n)
-#CALL log_debug('iteration #'//istr(it)//' spikes removed:'//istr(removed))
-#IF (removed > INT(FLOAT(n)*crit)) THEN
-#  flag = 1
-#  CALL log_debug('[qcspike] numerous spikes :'//istr(nint(frac*100.))//'%')
-#END IF
-#IF (nospike > 0) THEN
-#  flag = 2
-#  CALL log_warning('[qcspike] not all spikes removed')
-#END IF
-#END SUBROUTINE
+def vmspike (conf,dat,dt):
+  logging.insane('vmspike')
 
-  return flags
+  flags={ '_'.join([ec.val[x],'spk']):0 for x in ec.metvar }
+
+  n=len(dat.index)
+  l1=getconf(conf,'L1')
+  wid=int(l1/dt)
+  limit=getconf(conf,'spth')
+  inc=getconf(conf,'spin')
+  cons=getconf(conf,'spco')
+  crit=getconf(conf,'spcr')
+  fill=getconf(conf,'spfill')
+
+  for v in ec.metvar:
+    logging.debug ('spk: despiking {:s}'.format(v))
+    key='_'.join([ec.val[v],'spk'])
+    nospike=len(dat.index)
+    # max. 10 Iterations
+    for it in range(1,11):
+      if not (nospike > 0):
+        # stop iteration, if no spikes lest
+        break
+      logging.insane ('starting iteration #{:d}'.format(it))
+      # increase thresh. with iteration
+      nospike = 0
+      trfac = (limit+inc*float(it))
+      # cycle through values, initialize fast variance
+      mean=pd.Series(pd.rolling_mean(dat[v],wid,center=True)
+                     ).interpolate(limit=wid/2,limit_direction='both')
+      stdv=pd.Series(pd.rolling_std(dat[v],wid,center=True)
+                     ).interpolate(limit=wid/2,limit_direction='both')
+      # flag values
+      thresh = trfac*stdv
+      spike=(np.abs(dat[v]-mean) > thresh)*1 # True -> 1, False -> 0
+      # count number of consecutive ouliers
+      concnt = 0
+      for i in range(len(spike)):
+        if spike[i] > 0:
+          concnt = concnt+1
+          spike[(i-concnt+1):i+1]=concnt
+        else:
+          concnt=0
   
+      # remove short sequences of outliers as spikes
+      mask=(spike > 0) & (spike < cons)
+      
+      # store original nan values
+      orgnan=dat[v].isnull()
+      # remove spike values
+      dat.loc[mask,v]=np.nan
+      # fill, if desired:
+      if fill != 0:
+        # replace spikes values by nan ant interpolate gaps
+        dat[v]=dat[v].interpolate(method='linear')
+        # restore original nan values
+        dat.loc[orgnan,v]=np.nan
+      # count spikes left and removed
+      removed=sum(mask==True)
+      nospike=sum(spike>0) - removed
+      frac=float(removed)/float(n)
+      logging.insane('iteration #{:d} spikes removed: {:d}'.format(it,removed))
+
+    if (removed > int(float(n)*crit)):
+      flags[key] = 1
+      logging.debug('[vmspike] numerous {:s} spikes : {:f}%'.format(v,round(frac*100.)))
+    if (nospike > 0):
+      flags[key] = 2
+      logging.normal('not all {:s} spikes removed'.format(v))
+
+  return flags,dat
+
+
+# ----------------------------------------------------------------
+#
+# quality check
+# Spike detection based on change rate
+#       returns despiked data
+#
+def ratespike (conf,dat):
+  logging.insane('ratepike')
+
+  flags={ '_'.join([ec.val[x],'chr']):0 for x in ec.metvar }
+
+  n=len(dat.index)
+  fill=getconf(conf,'spfill')
+  mrate={}
+  mrate['ux']=getconf(conf,'chr_u')
+  mrate['uy']=getconf(conf,'chr_u')
+  mrate['uz']=getconf(conf,'chr_w')
+  mrate['ts']=getconf(conf,'chr_t')
+  mrate['tcoup']=getconf(conf,'chr_t')
+  mrate['h2o']=getconf(conf,'chrh2o')
+  mrate['co2']=getconf(conf,'chrco2')
+  mrate['pres']=np.nan
+  mxfrac=getconf(conf,'chrcr')
+
+  #
+  # find spikes
+  # C. Rebmann: only value after jump is spike
+  # -> remove if forward difference too large
+  #
+  # for each variable expicitly:
+  for v in ec.metvar:
+    logging.debug ('chr: despiking {:s}'.format(v))
+    key='_'.join([ec.val[v],'chr'])
+    # rate = forward difference (dfault axis= alon cloumns)
+    rate=dat[v].diff().shift(-1)
+    # mask : True where mrate is exceeded
+    spike=(rate>mrate[v])
+    # count values
+    nspike=sum(spike)
+    logging.insane(('[ratespike] max {:s} rate found: {:f}'+
+                   '(limit: {:f})').format(v,rate.max(),mrate[v]))
+    #
+    # remove spikes
+    #
+    # store original nan values
+    orgnan=dat[v].isnull()
+    # remove spike values
+    dat.loc[spike,v]=np.nan
+    # fill, if desired:
+    if fill != 0:
+      # replace spikes values by nan ant interpolate gaps
+      dat[v]=dat[v].interpolate(method='linear')
+      # restore original nan values
+      dat.loc[orgnan,v]=np.nan
+
+    # count spikes again:
+    rate=dat[v].diff().shift(-1)
+    remain=sum((rate>mrate[v]))
+    frac=float(nspike)/float(n)
+    if (frac > mxfrac):
+      flags[key] = 1
+      logging.debug('[ratespike] numerous {:s} spikes : {:f}%'.format(v,round(frac*100.)))
+    else:
+      logging.insane('[ratespike] {:s} spikes : {:f}%'.format(v,round(frac*100.)))
+    if (remain > 0):
+      flags[key] = 2
+      logging.normal('[ratespike]  not all spikes removed')
+
+  return flags,dat
+
+# ----------------------------------------------------------------
+#
+# quality check
+# Spike detection based on MAD (median absolute deviation)
+# based on the whole record (1 stdv approx 1.48 * 1 mad)
+# returns despiked data
+#
+def derive(v,o):
+  # calculate derivative if desired
+  if o==0:
+    # no derivative
+    d=v
+  elif o==1:
+    # 1st derivative (centered differences)
+    d=v.diff(periods=2).shift(-1)
+  elif o==2:
+    # 2nd derivative (centered differences)
+    d=v.diff(periods=2).shift(-1).diff(periods=2).shift(-1)
+  else:
+    logging.warning('[madspike] illegal derivative {:d}; skipping test'.format(o))
+    d=v*np.nan
+  return d
+  
+def madspike(conf,dat):
+  logging.insane('madspike')
+
+  flags={ '_'.join([ec.val[x],'chr']):0 for x in ec.metvar }
+
+  n=len(dat.index)
+  fill=getconf(conf,'spfill')
+  mader=getconf(conf,'mader')
+  madth=getconf(conf,'madth')
+  madcr=getconf(conf,'madcr')
+
+
+    
+  
+  # for each variable expicitly:
+  for v in ec.metvar:
+    logging.debug ('mad: despiking {:s}'.format(v))
+    key='_'.join([ec.val[v],'mad'])
+    # derive, if wanted
+    der=derive(dat[v],mader)
+    # calculate mad (along columns)
+    med=der.median(skipna=True)
+    mad=der.mad(skipna=True)
+    # find spikes
+    spike=(np.abs(der-med)/mad > madth)
+    nspike=sum(spike)
+    #
+    # remove spikes:
+    # store original nan values
+    orgnan=dat[v].isnull()
+    # remove spike values
+    dat.loc[spike,v]=np.nan
+    # fill, if desired:
+    if fill != 0:
+      # replace spikes values by nan ant interpolate gaps
+      dat[v]=dat[v].interpolate(method='linear')
+      # restore original nan values
+      dat.loc[orgnan,v]=np.nan
+
+    # count spikes again:
+    der=derive(dat[v],mader)
+    med=der.median(skipna=True)
+    mad=der.mad(skipna=True)
+    spike=(np.abs(der-med)/mad > madth)
+    remain=sum(spike)
+    # flag record
+    frac=float(nspike)/float(n)
+    if (frac > madcr):
+      flags[key] = 1
+      logging.debug('[madspike] numerous {:s} spikes : {:f}%'.format(v,round(frac*100.)))
+    else:
+      logging.insane('[madspike] {:s} spikes : {:f}%'.format(v,round(frac*100.)))
+    if (remain > 0):
+      flags[key] = 2
+      logging.normal('[madspike]  not all spikes removed')
+
+  return flags,dat
