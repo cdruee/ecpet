@@ -280,59 +280,38 @@ def qc_raw_run(conf,interval,dat):
     flags=qc.limit (conf,dat)
     for f in flags:
       interval[f]=flags[f]
-  else:
-    flag.loc[:,'lim']=0        
-#
-#  # a. Spikes
-#  if not 'spk' in disable:
-#    wid=int(l1/dt)
-#    for v in ['U','V','W','Tsonic','Tcouple','Humidity','CO2','Press']:
-#      tdat,tqm,tflag=qcspike(dat[v],wid,spth,spin,spco,spcr,spfill)
-#      qm.loc[]    ,qm(v,qmspk),flag(v,spk))
-#      if despike == 'spk':
-#        ec.loc[,v]=np.where(dat[v] != tmpdat, dat[v], tmpdat) 
-#        dat.loc[,v]=tmpdat
-#  else
-#    flag.loc[,'spk']=0        
-#    qm.loc[,'qmspk']=np.nan
-#
-#  # 9. Spikes based on change rate
-#  if not 'spk' in disable:
-##      mrate(1)=chr_u
-##      mrate(2)=chr_u
-##      mrate(3)=chr_w
-##      mrate(4)=chr_t
-##      mrate(5)=chrh2o
-##      mrate(6)=chrco2
-##      mrate(7)=chrpres
-##      DO v=1,nval
-##        IF (notnan(mrate(v))) THEN
-##          tmpec=ec(v,:)
-##          CALL qcratespike (tmpec,mxrec,nbuf,mrate(v),chrcr,spfill  &
-##              ,qm(v,qmrat),qm(v,qmcsp),flag(v,chr))
-##          IF (despike == chr) THEN
-##            DO i=1,nbuf
-##              IF (ec(v,i) /= tmpec(i)) ch(v,i)=.true.
-##            END DO
-##            ec(v,:)=tmpec
-##          END IF
-##        ELSE
-##          qm(v,qmrat)=0.
-##          qm(v,qmcsp)=0.
-##        ENDIF
-##      END DO
-#
-#  # 10. Spikes based on median absolute deviation
-#  if not 'mad' in disable:
-#    for v in var
-#      tmpdat=qcmadspike (tmpec,mxrec,nbuf,mader,madth,madcr,spfill  &
-#            ,qm(v,qmmsp),flag(v,mad))
-#      if despike == 'mad':
-#        ec.loc[,v]=np.where(dat[v] != tmpdat, dat[v], tmpdat) 
-#        dat.loc[,v]=tmpdat
-#  else
-#    flag.loc[,'mad']=0        
-#
+
+  # a. Spikes
+  if not 'spk' in disable:
+    flags,dout=qc.vmspike(conf,dat,dt)
+    for f in flags:
+      interval[f]=flags[f]
+    if despike == 'spk':
+      desp=dout
+      del dout
+
+  # 9. Spikes based on change rate
+  if not 'chr' in disable:
+    flags,dout=qc.ratespike(conf,dat)
+    for f in flags:
+      interval[f]=flags[f]
+    if despike == 'chr':
+      desp=dout
+      del dout
+
+  # 10. Spikes based on median absolute deviation
+  if not 'mad' in disable:
+    flags,dout=qc.madspike(conf,dat)
+    for f in flags:
+      interval[f]=flags[f]
+    if despike == 'mad':
+      desp=dout
+      del dout
+
+  # replace original data by despiked data of choice
+  if despike in ['spk','chr','mad']:
+    dat=desp
+
 #  # b. Amplitude Resolution
 #  if not 'res' in disable:
 ##      wid=widampres
