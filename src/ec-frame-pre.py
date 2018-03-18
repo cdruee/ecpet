@@ -360,17 +360,15 @@ def qc_raw_run(conf,interval,dat):
 ##      qm(:,qmbpq)=nan
 ##      qm(:,qmbpi)=nan
 ##      qm(:,qmbpx)=nan
-#
-#  # h. Lag correlation
-#  if not 'lag' in disable:
-##      wid=INT(REAL(l2)/dt)
-#      qclagcor (ec(h2o,:),ec(uz,:),mxrec,nbuf,wid ,qm(1,qmlag),flag(1,lag))
-##      flag(2:nval,lag)=flag(1,lag)
-##      qm(2:6,qmlag)=qm(1,qmlag)
-#    else
-#      flag.loc[,'lag']=0        
-##      qm(:,qmlag)=nan
-#
+
+  # h. Lag correlation
+  if not 'lag' in disable:
+    flags,qms=qc.lagcor(conf,dat,dt)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+
 #  # i. covariance maximization by lag correction
 #  if not 'cmx' in disable:
 ##      qm(:,qmcmx)=nan
@@ -392,33 +390,23 @@ def qc_raw_run(conf,interval,dat):
 #    else
 #      flag.loc[,'vst']=0        
 ##      qm(:,qmvst)=nan
-#
-#  # f. Discontinuities
-#  if not 'dis' in disable:
-##      wid=INT(REAL(l1)/dt)
-##      DO v=1,6
-#        qcdisco(ec(v,:),mxrec,nbuf,wid ,qm(v,qmtrs),qm(v,qmvrn),flag(v,dis))
-##      END DO
-#    else
-#      flag.loc[,'dis']=0        
-##      qm(:,qmtrs)=nan
-##      qm(:,qmvrn)=nan
-#
+
+  # f. Discontinuities
+  if not 'dis' in disable:
+    flags,qms=qc.disco(conf,dat,dt)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+
 #  # g. Nonsationarity
-#  if not 'nst' in disable:
-##      hdi=90.
-#      qcnonstat (ec(ux,:),ec(uy,:),hdi,mxrec,nbuf,minred,maxrn  &
-##          ,qm(1,qmred),qm(1,qmrnu),qm(1,qmrnv),qm(1,qmrns) ,flag(1,nst))
-##      flag(2:6,nst)=flag(1,nst)
-##      DO v=qmred,qmrns
-##        qm(2:6,v)=qm(1,v)
-##      END DO
-#    else
-#      flag.loc[,'nst']=0        
-##      DO v=qmred,qmrns
-##        qm(:,v)=nan
-##      END DO
-#
+  if not 'nst' in disable:
+    flags,qms=qc.disco(conf,dat,dt)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+
 #  # 11. Stationarity following Foken & Wichura
 #  if not 'fws' in disable:
 ##      DO v=1,6
