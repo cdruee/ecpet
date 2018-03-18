@@ -290,7 +290,7 @@ def qc_raw_run(conf,interval,dat):
       interval[k]=qms[k]
     if despike == 'spk':
       desp=dout
-      del dout
+      del doutmaxcon
 
   # 9. Spikes based on change rate
   if not 'chr' in disable:
@@ -326,29 +326,23 @@ def qc_raw_run(conf,interval,dat):
     for k in qms:
       interval[k]=qms[k]
 
-#
-#  # c. Dropouts
-#  if not 'drp' in disable:
-##      wid=widdropout
-##      DO v=1,6
-#        qcdropout(ec(v,:),mxrec,nbuf,wid,maxcon1,maxcon2  &
-##            ,qm(v,qmcon),flag(v,drp))
-##      END DO
-#    else
-#      flag.loc[,'drp']=0        
-##      qm(:,qmcon)=nan
-#
-#  # e. Higher Moments
-#  if not 'mom' in disable:
-##      DO v=1,6
-#        qchimom(ec(v,:),mxrec,nbuf,maxskew,minkurt,maxkurt  &
-##            ,qm(v,qmskw),qm(v,qmkrt),flag(v,mom))
-##      END DO
-#    else
-#      flag.loc[,'mom']=0        
-##      qm(:,qmskw)=nan
-##      qm(:,qmkrt)=nan
-#
+
+  # c. Dropouts
+  if not 'drp' in disable:
+    flags,qms=qc.dropout(conf,dat)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+
+  # e. Higher Moments
+  if not 'mom' in disable:
+    flags,qms=qc.himom(conf,dat)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+
 #  # 13. Higher moments compared to beta distribution
 #  if not 'bet' in disable:
 ##      DO v=1,6

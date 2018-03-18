@@ -340,42 +340,52 @@ def ampres (conf,dat):
   nbin=100
 
   logging.insane('ampres')
-  flags=[]
+  flags={}
   qms={}
   
   if (n < wid):
-    logging.warning('[mpres] not enough data')
+    logging.warning('[ampres] not enough data')
     flags={ '_'.join([ec.val[v],'res']):2 for v in ec.var }
     qms={ '_'.join([ec.val[v],'qmebi']):0 for v in ec.var }
   else:
     for v in ec.metvar:
-      logging.debug ('mad: binning {:s}'.format(v))
+      logging.debug ('res: binning {:s}'.format(v))
       fkey='_'.join([ec.val[v],'res'])
       qkey='_'.join([ec.val[v],'qmebi'])
-      empty=[]
-      # half-overlapping windows
-      for i in np.arange(0,n-wid,int(wid/2),int):
-        if sum(dat.loc[i:(i+wid-1),v].notnull()) > 2:
-          # calculate bin range from mean and stdv and range of data
-          stdv = dat.loc[i:(i+wid-1),v].std()
-          mean = dat.loc[i:(i+wid-1),v].mean()
-          rmin = dat.loc[i:(i+wid-1),v].min()
-          rmax = dat.loc[i:(i+wid-1),v].max()
-          if (rmax-rmin > 7.*stdv):
-            rmin = mean - 3.5*stdv
-            rmax = mean + 3.5*stdv
-          bins=np.linspace(rmin,rmax,nbin+1)
-          # classify data
-          cnt=pd.cut(dat.loc[i:(i+wid-1),v],bins)
-          # count empty bins
-          empty.append(sum(cnt==0))
+      if v=='pres':
+        # test fails most barometers without consequences
+        # -> never test pres
+        fracempty=0
+      else:  
+        empty=[]
+        # half-overlapping windows
+        for i in np.arange(0,n-wid,int(wid/2),int):
+          if sum(dat.loc[i:(i+wid-1),v].notnull()) > 2:
+            # calculate bin range from mean and stdv and range of data
+            stdv = dat.loc[i:(i+wid-1),v].std()
+            mean = dat.loc[i:(i+wid-1),v].mean()
+            rmin = dat.loc[i:(i+wid-1),v].min()
+            rmax = dat.loc[i:(i+wid-1),v].max()
+            if (rmax-rmin > 7.*stdv):
+              rmin = mean - 3.5*stdv
+              rmax = mean + 3.5*stdv
+            bins=np.linspace(rmin,rmax,nbin+1)
+            # classify data
+            cnt=pd.cut(dat.loc[i:(i+wid-1),v],bins).value_counts()
+            # count empty bins
+            empty.append(sum(cnt==0))
 
-          print i,rmin,rmax,empty[-1]
-          
-      # remebmber maximum value so far
-      maxem = max(empty)
-      # flag window as too low resolution if too many bins empty
-      fracempty=float(maxem)/float(nbin)
+          # print i,rmin,rmax,empty[-1]
+            
+        # do not fail series is emtpy
+        if len(empty) == 0:
+          maxem=0
+        # remebmber maximum value
+        else:
+          maxem = max(empty)
+        # flag window as too low resolution if too many bins empty
+        fracempty=float(maxem)/float(nbin)
+
       qms[qkey]=fracempty
       if (fracempty > maxempty):
         logging.debug('[ampres] too many empty bins: {:f}%'.format(round(100.*fracempty)))
@@ -384,3 +394,129 @@ def ampres (conf,dat):
         logging.insane('[ampres] fracempty {:f}%'.format((100.*fracempty)))
 
   return flags,qms
+  
+# ----------------------------------------------------------------
+#
+# quality check (c) in Vickers & Mahrt (1997)
+#
+# Data do not "stick" to certain values
+#
+def dropout (conf,dat):
+  
+  n=len(dat.index)
+  wid=getconf(conf,'widdropout')
+  con1=getconf(conf,'maxcon1')
+  con2=getconf(conf,'maxcon2')
+  nbin=100
+
+  logging.insane('dropout')
+  flags={}
+  qms={}
+  
+  if (n < wid):
+    logging.warning('[dropout] not enough data')
+    flags={ '_'.join([ec.val[v],'drp']):2 for v in ec.var }
+    qms={ '_'.join([ec.val[v],'qmcon']):0 for v in ec.var }
+  else:
+    for v in ec.metvar:
+      logging.debug ('drp: binning {:s}'.format(v))
+      fkey='_'.join([ec.val[v],'drp'])
+      qkey='_'.join([ec.val[v],'qmcon'])
+      if v=='pres':
+        # test fails most barometers without consequences
+        # -> never test pres
+        fail=False
+        maxcon=0
+      else:  
+        fail=False
+        con=[]
+        # half-overlapping windows
+        for i in np.arange(0,n-wid,int(wid/2),int):
+          if sum(dat.loc[i:(i+wid-1),v].notnull()) > 2:
+            # calculate bin range from mean and stdv and range of data
+            stdv = dat.loc[i:(i+wid-1),v].std()
+            mean = dat.loc[i:(i+wid-1),v].mean()
+            rmin = dat.loc[i:(i+wid-1),v].min()
+            rmax = dat.loc[i:(i+wid-1),v].max()
+            if (rmax-rmin > 7.*stdv):
+              rmin = mean - 3.5*stdv
+              rmax = mean + 3.5*stdv
+            bins=np.linspace(rmin,rmax,nbin+1)
+            # classify data
+            y=pd.cut(dat.loc[i:(i+wid-1),v],bins)
+            # count continuous values
+            # https://stackoverflow.com/a/27626699
+            cc=y.groupby((y != y.shift()).cumsum()).cumcount() + 1
+            # find maximum in each class
+            cb=cc.groupby(y).cummax()
+            # flag window as too low resolution if too many bins empty
+            if (np.max(cb[9:90]) > int(con1*float(wid)) or
+                np.max(cb[89:100]) > int(con2*float(wid)) or
+                np.max(cb[0:10]) > int(con2*float(wid))):
+              fail=True
+            con.append(np.max(cb))
+            
+        # do not fail series is emtpy
+        if len(con) == 0:
+          maxcon=0
+        # remebmber maximum value
+        else:
+          maxcon = max(con)
+        # flag window as too low resolution if too many bins empty
+        mcon=float(maxcon)/float(wid)
+
+      qms[qkey]=mcon
+      if (fail==True):
+        logging.debug('[dropout] too many consecutive values: {:.0f}'.format(maxcon))
+        flags[fkey] = 2
+      else:
+        logging.insane('[dropout] max. consecutive values {:.0f}'.format(maxcon))
+
+  return flags,qms  
+
+# ----------------------------------------------------------------
+#
+# quality check (d) in Vickers & Mahrt (1997)
+#
+# Detect strange higher moments in data
+#
+def  himom(conf,dat):
+  logging.insane('himom')
+  
+  flv=[1,2]
+  maxskew=[getconf(conf,'maxskew_1'),getconf(conf,'maxskew_2')]
+  minkurt=[getconf(conf,'minkurt_1'),getconf(conf,'minkurt_2')]
+  maxkurt=[getconf(conf,'maxkurt_1'),getconf(conf,'maxkurt_2')]
+
+  flags={}
+  qms={}
+  for v in ec.metvar:
+    fkey='_'.join([ec.val[v],'mom'])
+    skey='_'.join([ec.val[v],'qmskw'])
+    kkey='_'.join([ec.val[v],'qmkrt'])
+    
+    skew=dat[v].skew()
+    kurt=dat[v].kurtosis()
+    
+    qms[skey]=skew
+    qms[kkey]=kurt
+
+    flags[fkey]=0
+    # flag skewness
+    for i in range(2):
+      if (np.abs(skew) > maxskew[i]):
+        flags[fkey] = max([flags[fkey],flv[i]])
+    # flag kurtosis
+    for i in range(2):
+      if (kurt > maxkurt[i] or kurt < minkurt[i]):
+        flags[fkey] = max([flags[fkey],flv[i]])
+    
+    if flags[fkey] == 2:
+      logging.debug('[himom] excessive moments: skew: {:F}, kurtosis: {:f}'.
+                    format(skew,kurt))
+    elif flags[fkey] == 1:     
+      logging.insane('[himom] higher moments: skew: {:F}, kurtosis: {:f}'.
+                    format(skew,kurt))
+
+  return flags,qms  
+   
