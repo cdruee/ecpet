@@ -380,7 +380,6 @@ def  disco(conf,dat,dt):
   
   l1=getconf(conf,'L1')
   wid=int((l1/dt)/2) # half window width
-#  l=2*wid            # full window width
   
   flags={}
   qms={}
@@ -466,13 +465,15 @@ def  nonstat(conf,dat,dt):
   uo = dat['ux']*np.sin(rho) - dat['uy']*np.cos(rho)
   vo = dat['ux']*np.sin(rho) - dat['uy']*np.cos(rho)
   
-  #  calculate alongwind relative nonstationarity
+  # calculate alongwind relative nonstationarity
+  # linear regression
   offset,slope=np.polyfit(np.arange(n), uo, deg=1)
   du=float(n)*slope
   # scale with wind speed average
   rnu=du/uq
 
   #  calculate crosswind relative nonstationarity
+  # linear regression
   offset,slope=np.polyfit(np.arange(n), vo, deg=1)
   dv=float(n)*slope
   # scale with wind speed average
@@ -745,433 +746,289 @@ def madspike(conf,dat):
 
   return flags,qms,dat
 
-#!----------------------------------------------------------------------
+# ----------------------------------------------------------------
 #
-#SUBROUTINE qcfwstat (dat1,dat2,mxn,n,nsub,mdif1,mdif2,diff,flag)
+# quality check 11
+# Stationarity Test after Forken & Wichura 1996
 #
-#!----------------------------------------------------------------------
-#!     Stationarity Test after Forken & Wichura 1996:
-#!     in : DAT1 series (w)    : real (mxn)
-#!          DAT2 series (T,q,) : real (mxn)
-#!          MXN array dim.     : int
-#!          Number of data     : int
-#!          MaX Differnece     : real
-#!     out: Difference         : real
-#!          qualtiy FLAG       : int
-#!----------------------------------------------------------------------
+def fwstat(conf,dat):
+  logging.insane('fwstat')
+
+  flags={}
+  qms={}
+
+  n=len(dat.index)
+  nsub=getconf(conf,'fwsub')
+  mdif1=getconf(conf,'fwlim1')
+  mdif2=getconf(conf,'fwlim2')
+  
+  # for each variable expicitly:
+  for v in ec.metvar:
+    logging.insane('mad: despiking {:s}'.format(v))
+    fkey='_'.join([ec.val[v],'fws'])
+    qkey='_'.join([ec.val[v],'qmfwd'])
+    if v in ['uz','pres']:
+      flags[fkey]=0
+      qms[qkey]=0
+    else:
+      # determine the subrecords
+      group = np.arange(n) // int(n/nsub)
+      # caculate subrecord variances
+      df = dat.loc[:,['uz',v]].groupby(group).cov()
+      covi=[df.loc[x,'uz'][v] for x in df.index.levels[0]]
+      # each covi entry is a 2x2 matrix of covariances!
+      # select covaraince uz`v`  as ['uz',v]
+      com = np.mean(covi)
+      # calculate full-record covariance (after F&w 1996, NOT F&etal.2004)
+      coo=dat['uz'].cov(dat[v])
+      # calculate difference
+      diff=np.abs((com-coo)/coo)
+      qms[qkey]=diff
+      # flag if too large differnces
+      if (diff > mdif1):
+        flags[fkey] = 1
+        logging.debug('[fwstat] difference {:s} elevated  :{:f}%'.format(v,100.*diff))
+      elif (diff > mdif2):
+        flags[fkey] = 2
+        logging.normal('[fwstat] difference {:s} too large :{:f}%'.format(v,100.*diff))
+      else:  
+        flags[fkey] = 0
+        logging.insane('[fwstat] difference {:s} normal    :{:f}%'.format(v,100.*diff))
+
+  return flags,qms
+
+# ----------------------------------------------------------------
 #
-#IMPLICIT NONE
-#INTEGER :: mxn,n,nsub
-#REAL    :: dat1(mxn),dat2(mxn),mdif1,mdif2,diff
-#INTEGER :: flag
+# quality check 12
+# Stationarity Test for influence of trends
 #
-#INTEGER :: il(nsub),ir(nsub),nv(nsub) ,i,j
-#REAL    :: x(nsub),y(nsub),xy(nsub) ,covi(nsub),com,coo
-#LOGICAL :: ok(n)
+#     param can be used to estimate the pdf of data:
+#     pdf(x)=G(p)*G(q)/G(p+q)*(x-min)**(p-1)*(max-x)**(q-1)
+#     where
+#     G = the Gamma function,
+#     p = param(1), q = param(2),
+#     min = param(3), max = param(4).
+#     min and max can also be used for comparison with the actual
+#     sample min and max of x, or boundary-layer min & max
+#     Note:
+#     pdf                           r       rootterm
+#     lowest possible kurt          0       >0
+#     beta                          >0      >0
+#     gaussian, border beta/lepto   1/0     1/0
+#     more leptokurtic than beta    <0      nan
+#----------------------------------------------------------------------
 #
-#CALL log_insane('qcfwstat')
-#! determine the subrecords
-#DO i=1,nsub
-#  ir(i)=i*(n/nsub)
-#END DO
-#il(1)=1
-#DO i=2,nsub
-#  il(i)=ir(i-1)+1
-#END DO
-#! find the not-nan values
-#where (.NOT.isnan(dat1(1:n)).AND..NOT.isnan(dat2(1:n)))
-#ok=.true.
-#elsewhere
-#ok=.false.
-#endwhere
-#! caculate subrecord variances
-#x=0.
-#y=0.
-#xy=0.
-#nv=0
-#DO i=1,nsub
-#  DO j=il(i),ir(i)
-#    IF (ok(j)) THEN
-#      x(i) =x(i) +dat1(j)
-#      y(i) =y(i) +dat2(j)
-#      xy(i)=xy(i)+dat1(j)*dat2(j)
-#      nv(i)=nv(i)+1
-#    END IF
-#  END DO
-#  covi(i)=1./REAL(nv(i)-1)*(xy(i)-(x(i)*y(i))/REAL(nv(i)))
-#END DO
-#com=sum(covi)/REAL(nsub)
-#! calculate full-record covariance (after F&w 1996, NOT F&etal.2004)
-#coo=1./REAL(sum(nv)-1)*(sum(xy)-sum(x)*sum(y)/REAL(sum(nv)))
-#diff=ABS((com-coo)/coo)
-#! flag if too large differnces
-#IF (diff > mdif1) THEN
-#  flag = 1
-#CALL log_insane('[qcfwstat] difference elevated  :'//rstr(100.*diff)//'%')
-#END IF
-#IF (diff > mdif2) THEN
-#  flag = 2
-#  CALL log_debug('[qcfwstat] difference too large :'//rstr(100.*diff)//'%')
-#END IF
-#END SUBROUTINE
+def cotrend(conf,dat):
+  logging.insane('cotrend')
+
+  flags={}
+  qms={}
+
+#  n=len(dat.index)
+  mxdiff=getconf(conf,'cotlimit')
+  
+  # for each variable expicitly:
+  for v in ec.metvar:
+    logging.insane('mad: evaluating {:s}'.format(v))
+    fkey='_'.join([ec.val[v],'cot'])
+    qkey='_'.join([ec.val[v],'qmtrd'])
+    # linear regressions
+    try:
+      par,residualsw,rank,sval,rcond=np.polyfit(dat.index, dat['uz'], deg=1,full=True)
+      residualsw=np.polyval(par,dat.index)
+    except:
+      logging.normal('[cotrend]  not enough data: '+v)
+
+    if not v in ['co2','h2o','ts','tcoup']:
+      flags[fkey]=0
+      qms[qkey]=0
+    else:
+      # linear regressions => residuals = detrended data
+      try:
+        par,res,rank,sval,rcond=np.polyfit(dat.index, dat[v],    deg=1,full=True)
+        residualsv=np.polyval(par,dat.index)
+      except:
+        logging.normal('[cotrend]  not enough data: '+v)
+      # calculate covariance detrended
+      cov1=pd.Series(residualsw).cov(pd.Series(residualsv))
+
+      # calculate covariance not detrended
+      cov2=dat['uz'].cov(dat[v])    
+
+      # calculate difference
+      diff = (cov2-cov1)/cov2
+
+      # flag if too many spikes
+      if np.abs(diff) > mxdiff:
+        flags[fkey] = 2
+        logging.normal('[cotrend] difference too large :{:f}'.format(100.*diff))
+      else:
+        flags[fkey] = 0
+        logging.insane('[cotrend] relative difference  :{:f}'.format(100.*diff))
+        
+  return flags,qms
+
+
+# ----------------------------------------------------------------
 #
+# quality check 13
+# Stationarity Test after Forken & Wichura 1996
 #
-#!----------------------------------------------------------------------
+def beta(conf,dat):
+  logging.insane('beta')
+
+  flags={}
+  qms={}
+
+  n=len(dat.index)
+  tol=getconf(conf,'bettol')
+  det=getconf(conf,'betdet')
+  
+  # for each variable expicitly:
+  for v in ec.metvar:
+    logging.insane('bet: evaluating {:s}'.format(v))
+    fkey='_'.join([ec.val[v],'bet'])
+    qkey='_'.join([ec.val[v],'qmbdv']) #dev
+    key1='_'.join([ec.val[v],'qmbpp']) #param1
+    key2='_'.join([ec.val[v],'qmbpq']) #param2
+    key3='_'.join([ec.val[v],'qmbpi']) #param3
+    key4='_'.join([ec.val[v],'qmbpx']) #param4
+
+    if (sum(dat[v].notnull()) <= 5):
+      logging.warning( '[beta] too many nan data in {:s}'.format(v))
+      dev=0
+      param1=0
+      param2=0
+      param3=0
+      param4=0
+      flag=0
+    else:
+      if det == True:
+        #  linear regression of non-nan values to eliminate trend
+        pp,data,r,l,c=np.polyfit(dat.index, dat[v], deg=1,full=True)
+      else:
+        # use data without detrending
+        data=dat[v]
+  
+      # skewness, kurtosis
+      skew=stats.skew(dat[v], bias=True, nan_policy='omit')
+      kurt=stats.kurtosis(dat[v], fisher=False, bias=True, nan_policy='omit')
+  
+      # test criteria
+      # if skew=0, dev indicates kurt deviation from Gaussian
+      # else dev indicates deviation from borderline beta - gamma
+      dev=kurt-(3.+1.5*skew)
+      if (dev>=0):
+        # pdf more leptokurtic than a beta distribution
+        # (limiting case at skew=0: Gaussian)
+        # even more leptokurtic than user-defined tolerance?
+        if (dev>tol):
+          flag = 2
+          logging.normal('[beta] {:s} too leptokurtic : {:f}'.format(v,dev))
+        else:  
+          logging.debug('[beta] {:s} leptokurtic : {:f}'.format(v,dev))
+          flag = 1
+  
+      # calculate parameters of beta distribution, if possible
+      r = 6.*(kurt-np.square(skew)-1.)/(6.+3.*np.square(skew)-2.*kurt)
+      rootterm = np.square(r+2.)*np.square(skew) + 16.*(r+1.)
+      rootterm = (r+2.)*np.sqrt(np.square(skew)/rootterm)
+      helpparam=[np.nan]*2
+      helpparam[0] = r/2.*(1.+rootterm)
+      helpparam[1] = r/2.*(1.-rootterm)
+      if (skew>0):
+        param1 = np.min(helpparam)
+        param2 = np.max(helpparam)
+      else:
+        param1 = np.max(helpparam)
+        param2 = np.min(helpparam)
+      
+      rang=np.sqrt((param1+param2+1.)/(param1*param2))
+      rang=rang*(np.square(data).sum()/float(n))*(param1+param2)
+      param3 = data.mean()-rang*param1/(param1+param2)
+      param4 = param3+rang
+      
+      if flag==2:
+        # already flagged 2
+        pass
+      elif  (param1 < 1. and param2 < 1.):
+        # bimodal (U-shaped) beta distribution
+        # probably indicates jump in timeseries of data
+        flag = 2
+        logging.debug('[beta] bimodal distribution : {:f} {:f}'.format(
+                       param1,param2))
+      if flag==1:
+        # already flagged 1
+        pass
+      elif (param1 < 1. or param2 < 1.):
+      # J-shaped beta distribution:
+      # strongly non-gaussian but still may be ok
+        flag = 1
+      else:#  ELSE
+      # unimodal, similar-to-gaussian beta distribution
+        flag = 0
+
+    # store diagnostic data
+    qms[qkey]=dev
+    qms[key1]=param1
+    qms[key2]=param2
+    qms[key3]=param3
+    qms[key4]=param4
+    flags[fkey]=flag
+
+  return flags,qms
+
+
+# ----------------------------------------------------------------
 #
-#SUBROUTINE qccotrend (dat1,dat2,mxn,n,mxdiff,diff,flag)
+# quality check 14
+# Detect Discontinuities in variance
 #
-#!----------------------------------------------------------------------
-#!     Stationarity Test for influence of trends
-#!     in : DAT1 series (w)    : real (mxn)
-#!          DAT2 series (T,q,) : real (mxn)
-#!          MXN array dim.     : int
-#!          Number of data     : int
-#!          MaX Differnece     : real
-#!     out: Difference         : real
-#!          qualtiy FLAG       : int
-#!----------------------------------------------------------------------
-#
-#IMPLICIT NONE
-#INTEGER :: mxn,n
-#REAL    :: dat1(mxn),dat2(mxn),mxdiff,diff
-#INTEGER :: flag
-#
-#INTEGER :: i,k,l,nv(2),nc
-#REAL    :: dat(2,n),off(2,2),fac(2,2)
-#DOUBLE PRECISION :: x,y,x2,xy
-#DOUBLE PRECISION :: cov(2)
-#
-#CALL log_insane('qccotrend')
-#dat(1,1:n)=dat1(1:n)
-#dat(2,1:n)=dat2(1:n)
-#! linear regressions
-#DO k=1,2
-#  x=0.
-#  y=0.
-#  x2=0.
-#  xy=0.
-#  nv(k)=0
-#  DO i=1,n
-#    IF (.NOT.isnan(dat(k,i))) THEN
-#      x =x +DBLE(i)
-#      x2=x2+DBLE(i)*DBLE(i)
-#      y =y +dat(k,i)
-#      xy=xy+dat(k,i)*DBLE(i)
-#      nv(k)=nv(k)+1
-#    END IF
-#  END DO
-#  IF (nv(k) <= 2)THEN
-#    CALL log_warning('[qccotrend]  not enough data !')
-#    diff=0.
-#    flag=0
-#    RETURN
-#  END IF
-#  x =x /DBLE(nv(k))
-#  x2=x2/DBLE(nv(k))
-#  y =y /DBLE(nv(k))
-#  xy=xy/DBLE(nv(k))
-#  fac(k,1)=REAL((xy-x*y)/(x2-x*x))
-#  off(k,1)=REAL(y-((xy-x*y)/(x2-x*x))*x)
-#  fac(k,2)=0.
-#  off(k,2)=REAL(y)
-#END DO
-#! calculate covariances (1=detrended,2=minus-mean)
-#DO l=1,2
-#  x=0.
-#  y=0.
-#  xy=0.
-#  nc=0
-#  DO i=1,n
-#    IF (.NOT.isnan(dat(1,i)).AND..NOT.isnan(dat(2,i))) THEN
-#      nc=nc+1
-#      x =x +(dat(1,i)-(off(1,l)+fac(1,l)*REAL(i)))
-#      y =y +(dat(2,i)-(off(2,l)+fac(2,l)*REAL(i)))
-#      xy=xy+(dat(1,i)-(off(1,l)+fac(1,l)*REAL(i)))  &
-#          *(dat(2,i)-(off(2,l)+fac(2,l)*REAL(i)))
-#    END IF
-#    cov(l)=1./REAL(nc-1)*(REAL(xy-(x+y))/REAL(nc))
-#  END DO
-#END DO
-#! flag if too many spikes
-#diff = REAL((cov(2)-cov(1))/cov(2))
-#!       print *,diff,cov(1),cov(2)
-#flag = 0
-#IF (ABS(diff) > mxdiff) THEN
-#  flag = 2
-#  CALL log_debug('[qccotrend] difference too large :'//rstr(100.*diff)//'%')
-#END IF
-#END SUBROUTINE
-#
-#!----------------------------------------------------------------------
-#
-#SUBROUTINE qcbeta (DATA,mxn,n,tol,det,dev,param,flag)
-#
-#!----------------------------------------------------------------------
-#!     Check if higher moments are in range
-#!     in : DATA series        : real (mxn)
-#!          MXN array dim.     : int
-#!          Number of data     : int
-#!          tol                : real
-#!          det                : logical
-#!     out: flag  : int
-#!          dev   : real
-#!          param : real(4)
-#!----------------------------------------------------------------------
-#!     param can be used to estimate the pdf of data:
-#!     pdf(x)=G(p)*G(q)/G(p+q)*(x-min)**(p-1)*(max-x)**(q-1)
-#!     where
-#!     G = the Gamma function,
-#!     p = param(1), q = param(2),
-#!     min = param(3), max = param(4).
-#!     min and max can also be used for comparison with the actual
-#!     sample min and max of x, or boundary-layer min & max
-#!     Note:
-#!     pdf                           r       rootterm
-#!     lowest possible kurt          0       >0
-#!     beta                          >0      >0
-#!     gaussian, border beta/lepto   1/0     1/0
-#!     more leptokurtic than beta    <0      nan
-#!----------------------------------------------------------------------
-#!        use ec_nan
-#
-#IMPLICIT NONE
-#INTEGER, intent (in) :: mxn,n
-#REAL, intent (in)    :: tol
-#LOGICAL, intent(in)  :: det
-#REAL, intent (inout) :: DATA(mxn)
-#INTEGER, intent (out):: flag
-#REAL, intent (out)   :: dev
-#REAL, intent (out)   :: param(4)
-#INTEGER  :: i,nv
-#DOUBLE PRECISION  :: sumx,sumy,sumx2,sumxy,d2sum,d3sum,d4sum
-#REAL  :: xq,yq,a,diff,skew,kurt
-#REAL  :: r, rootterm, helpparam(2), range
-#LOGICAL  :: ok(mxn)
-#
-#CALL log_insane('qcbeta')
-#flag=0
-#!  create non-nan mask
-#where (.NOT.isnan(DATA))
-#ok=.true.
-#elsewhere
-#ok=.false.
-#endwhere
-#IF (count(ok) <= 5) THEN
-#CALL log_error( '[qcbeta] too many NAN data')
-#  flag=1
-#  dev=nan
-#  param=(/ nan, nan, nan, nan /)
-#  RETURN
-#END IF
-#!  linear regression of non-nan values to eliminate trend
-#sumx = 0.
-#sumy = 0.
-#sumxy = 0.
-#sumx2 = 0.
-#nv=0
-#DO i= 1,n
-#  IF (ok(i)) THEN
-#    sumx  = sumx + DBLE(i)
-#    sumy  = sumy + DBLE(DATA(i))
-#    sumxy = sumxy+ DBLE(i)*DBLE(DATA(i))
-#    sumx2 = sumx2+ DBLE(i)*DBLE(i)
-#    nv=nv+1
-#  END IF
-#END DO
-#xq = SNGL(sumx)/FLOAT(nv)
-#yq = SNGL(sumy)/FLOAT(nv)
-#a  = SNGL((sumxy-sumx*sumy/DBLE(nv))/(sumx2-sumx*sumx/DBLE(nv)))
-#! Detrending may be disabled since then param might be more meaningful
-#IF (.NOT.(det)) THEN
-#  a = 0.
-#END IF
-#!  calculate difference terms of higher moments
-#d2sum = 0.
-#d3sum = 0.
-#d4sum = 0.
-#DO i= 1,n
-#  IF (ok(i)) THEN
-#    diff  = DATA(i)- ( yq + (FLOAT(i)-xq)*a)
-#    d2sum = d2sum+DBLE(diff*diff)
-#    d3sum = d3sum+DBLE(diff*diff*diff)
-#    d4sum = d4sum+DBLE(diff*diff*diff*diff)
-#  END IF
-#END DO
-#! skewness, kurtosis
-#skew = (SNGL(d3sum)/FLOAT(nv))/(SQRT(SNGL(d2sum)/FLOAT(nv))**3)
-#kurt = (SNGL(d4sum)/FLOAT(nv))/((SNGL(d2sum)/FLOAT(nv))**2)
-#!        write(*,*) skew, kurt !!!
-#! test criteria
-#! if skew=0, dev indicates kurt deviation from Gaussian
-#! else dev indicates deviation from borderline beta - gamma
-#dev=kurt-(3.+1.5*skew)
-#param=(/ nan, nan, nan, nan /)
-#IF (dev>=0) THEN
-#! pdf more leptokurtic than a beta distribution
-#! (limiting case at skew=0: Gaussian)
-#  flag = 1
-#  r = nan
-#  rootterm = nan
-#  helpparam = (/ nan, nan /)
-#! even more leptokurtic than user-defined tolerance?
-#  IF (dev>tol) THEN
-#    flag = 2
-#    CALL log_debug('[qcbeta] too leptokurtic :'//rstr(dev))
-#  END IF
-#ELSE
-#! calculate parameters of beta distribution, if possible
-#  r = 6.*(kurt-skew**2-1.)/(6.+3.*skew**2-2.*kurt)
-#  rootterm = (r+2.)**2*skew**2+16.*(r+1.)
-#  rootterm = (r+2.)*SQRT(skew**2/rootterm)
-#  helpparam(1) = r/2.*(1.+rootterm)
-#  helpparam(2) = r/2.*(1.-rootterm)
-#  IF (skew>0) THEN
-#    param(1) = minval(helpparam)
-#    param(2) = maxval(helpparam)
-#  ELSE
-#    param(1) = maxval(helpparam)
-#    param(2) = minval(helpparam)
-#  END IF
-#  range=SQRT((param(1)+param(2)+1.)/(param(1)*param(2)))
-#  range=range*(SNGL(d2sum)/FLOAT(nv))*(param(1)+param(2))
-#  param(3) = yq-range*param(1)/(param(1)+param(2))
-#  param(4) = param(3)+range
-#  IF ((param(1) < 1.).AND.(param(2) < 1.)) THEN
-#! bimodal (U-shaped) beta distribution
-#! probably indicates jump in timeseries of data
-#    flag = 2
-#    CALL log_debug('[qcbeta] bimodal distribution :'// &
-#                   rstr(param(1))//' '//rstr(param(2)))
-#  ELSE IF ((param(1) < 1.).OR.(param(2) < 1.)) THEN
-#! J-shaped beta distribution:
-#! strongly non-gaussian but still may be ok
-#    flag = 1
-#  ELSE
-#! unimodal, similar-to-gaussian beta distribution
-#    flag = 0
-#  END IF
-#END IF
-#
-#END SUBROUTINE
-#
-#!----------------------------------------------------------------------
-#
-#SUBROUTINE qcvarstat (DATA,mxn,n,l,varlim,varmax,flag)
-#
-#!----------------------------------------------------------------------
-#!     Quality check:
-#!     Detect Discontinuities in varianceblablablablabbkbkjkljgjjlghl
-#!     in : DATA series        : real (mxn)
-#!          MXN array dim.     : int
-#!          Number of data     : int
-#!          L Haar window width: int
-#!          VARiance change LIM: real
-#!     out: VARiance MAX value : real
-#!          Instationarity FLAG: int
-#!----------------------------------------------------------------------
-#IMPLICIT NONE
-#INTEGER :: mxn,n,l
-#REAL :: DATA(mxn),varlim
-#INTEGER :: flag
-#
-#INTEGER :: i,il,ir,j,ln,rn
-#REAL :: stdv
-#REAL :: varl,varr,varrat,varmax
-#DOUBLE PRECISION :: lx,lx2,rx,rx2
-#LOGICAL :: ok(mxn)
-#
-#CALL log_insane('qcvarstat')
-#flag=0
-#varmax=0.
-#!  create non-nan mask
-#where (.NOT.isnan(DATA))
-#ok=.true.
-#elsewhere
-#ok=.false.
-#endwhere
-#IF (count(ok) <= 5) THEN
-#  CALL log_warning( '[qcvarstat]  too many NAN data')
-#  RETURN
-#END IF
-#! calculate mean and stdv and range
-#stdv = stdv_nan(DATA(1:n))
-#! initialize subwindow variance
-#i=l/2
-#il = 1
-#ir = l
-#lx  = 0.
-#lx2 = 0.
-#rx  = 0.
-#rx2 = 0.
-#rn=0
-#ln=0
-#DO j=il,i
-#  IF (ok(j)) THEN
-#    lx = lx + DBLE(DATA(j))
-#    lx2= lx2+ DBLE(DATA(j)*DATA(j))
-#    ln= ln+ 1
-#  END IF
-#END DO
-#DO j=i+1,ir
-#  IF (ok(j)) THEN
-#    rx = rx + DBLE(DATA(j))
-#    rx2= rx2+ DBLE(DATA(j)*DATA(j))
-#    rn= rn+ 1
-#  END IF
-#END DO
-#! loop data
-#DO i=1+l/2,n-l/2
-#  il = i-l/2+1
-#  ir = i+l/2
-#! do quick subwindow variances with nan removal
-#  IF (ok(il-1)) THEN
-#    lx = lx - DBLE(DATA(il-1))
-#    lx2= lx2- DBLE(DATA(il-1)*DATA(il-1))
-#    ln = ln - 1
-#  END IF
-#  IF (ok(i)) THEN
-#    lx = lx + DBLE(DATA(i))
-#    lx2= lx2+ DBLE(DATA(i)*DATA(i))
-#    ln = ln + 1
-#    rx = rx - DBLE(DATA(i))
-#    rx2= rx2- DBLE(DATA(i)*DATA(i))
-#    rn = rn - 1
-#  END IF
-#  IF (ok(ir)) THEN
-#    rx = rx + DBLE(DATA(ir))
-#    rx2= rx2+ DBLE(DATA(ir)*DATA(ir))
-#    rn = rn + 1
-#  END IF
-#  IF (ln > 2) THEN
-#    varl=REAL(lx2/DBLE(ln-1)-(lx**2)/(DBLE(ln)*DBLE(ln-1)))
-#  ELSE
-#    varl=nan
-#  END IF
-#  IF (rn > 2) THEN
-#    varr=REAL(rx2/DBLE(rn-1)-(rx**2)/(DBLE(rn)*DBLE(rn-1)))
-#  ELSE
-#    varr=nan
-#  END IF
-#!         print *,ln,rn,lx,lx2,rx,rx2
-#!      &         ,lx2/dble(ln-1)-(lx**2)/(dble(ln)*dble(ln-1))
-#!      &         ,rx2/dble(rn-1)-(rx**2)/(dble(rn)*dble(rn-1))
-#  IF (notnan(varl).AND.notnan(varr)) THEN
-#    varrat=ABS(varl-varr)/(stdv**2)
-#!           print *,mean,varl,varr,(stdv**2),varrat
-#    varmax=MAX(varmax,varrat)
-#  END IF
-#END DO
-#!  set flags if needed
-#IF (varmax > varlim) THEN
-#  flag = 2
-#  CALL log_debug('[qmvarstat] variance change '//rstr(varmax)//' > '//rstr(varlim))
-#ELSE
-#  flag=0
-#  CALL log_insane('[qcvarstat] max. variance change:'//rstr(varmax))
-#END IF
-#
-#END SUBROUTINE
-#
+def varstat(conf,dat,dt):
+  logging.insane('varstat')
+
+  flags={}
+  qms={}
+
+#  n=len(dat.index)
+  l1=getconf(conf,'L1')
+  wid=int((l1/dt)/2) # half window width
+  varlim=getconf(conf,'vstlim')
+  
+  # for each variable expicitly:
+  for v in ec.metvar:
+    logging.insane('vst: evaluating {:s}'.format(v))
+    fkey='_'.join([ec.val[v],'vst'])
+    qkey='_'.join([ec.val[v],'qmvst']) #dev
+
+    if (sum(dat[v].notnull()) <= 5):
+      logging.warning( '[varstat] too many nan data in {:s}'.format(v))
+      flags[fkey]=0
+      qms[qkey]=0
+    else:
+      stdv = dat[v].std()
+      #
+      # variances in the left ind right half window
+      # By default,the result is set to the right edge of the window.
+      varl=pd.rolling_var(dat[v], wid, center=False)
+      varr=varl.shift(-wid)
+      # ratio variance, rememeber max value
+      varrat=np.abs(varl-varr)/(np.square(stdv))
+      varmax=np.max(varrat)
+
+      qms[qkey]=varmax
+      
+      # flag record      
+      if (varmax > varlim):
+        flags[fkey]= 2
+        logging.normal('[varstat] {:s} excessive variance change {:f}'.format(v,varmax))
+      else:
+        flags[fkey]= 0
+        logging.insane('[disco] {:s}       max. variance change {:f}'.format(v,varmax))
+
+  return flags,qms
+
+
 #!----------------------------------------------------------------------
 #
 #SUBROUTINE qcfturb (dat1,dat2,mxn,n,l,ftmin1,ftmin2,fturb,flag)
@@ -1278,6 +1135,43 @@ def madspike(conf,dat):
 #END IF
 #END SUBROUTINE
 #
+
+
+# ----------------------------------------------------------------
+#
+# quality check 16
+# Fraction of surviving data 
+#
+def survive(conf,dat,ch):
+  logging.insane('survive')
+
+  flags={}
+  qms={}
+
+  n=len(dat.index)
+  msurv1=getconf(conf,'msurv1') # minimum survivinig data (soft flag)
+  msurv2=getconf(conf,'msurv2') # minimum survivinig data (hard flag)
+  
+  # for each variable expicitly:
+  for v in ec.metvar:
+    logging.insane('srv: evaluating {:s}'.format(v))
+    fkey='_'.join([ec.val[v],'srv'])
+    qkey='_'.join([ec.val[v],'qmsrv'])
+
+    surv=float(n-ch[v].sum())/float(n)
+    qms[qkey]=surv
+    if (surv < msurv2):
+      flags[fkey]=2
+      logging.normal('[survive] {:s} too few surviving data ({:f}%)'.format(v,surv*100.))
+    elif (surv < msurv1):
+      flags[fkey]=1
+      logging.debug('[survive] {:s} reduced  surviving data ({:f}%)'.format(v,surv*100.))
+    else:
+      flags[fkey]=0
+      logging.insane('[survive] {:s} nominal  surviving data ({:f}%)'.format(v,surv*100.))
+
+  return flags,qms
+
 #!----------------------------------------------------------------------
 #
 #SUBROUTINE dolagcor (uwnd,vwnd,wwnd,posson,posdat,uyaw,xyaw  &
