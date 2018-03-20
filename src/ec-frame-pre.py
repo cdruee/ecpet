@@ -316,6 +316,7 @@ def qc_raw_run(conf,interval,dat):
 
   # replace original data by despiked data of choice
   if despike in ['spk','chr','mad']:
+    ch=(dat != desp)
     dat=desp
 
   # b. Amplitude Resolution
@@ -343,23 +344,13 @@ def qc_raw_run(conf,interval,dat):
     for k in qms:
       interval[k]=qms[k]
 
-#  # 13. Higher moments compared to beta distribution
-#  if not 'bet' in disable:
-##      DO v=1,6
-#        qcbeta(ec(v,:),mxrec,nbuf,bettol,(betdet /= 0)  &
-##            ,qm(v,qmbdv),partmp,flag(v,bet))
-##        qm(v,qmbpp)=partmp(1)
-##        qm(v,qmbpq)=partmp(2)
-##        qm(v,qmbpi)=partmp(3)
-##        qm(v,qmbpx)=partmp(4)
-##      END DO
-#    else
-#      flag.loc[,'bet']=0        
-##      qm(:,qmbdv)=nan
-##      qm(:,qmbpp)=nan
-##      qm(:,qmbpq)=nan
-##      qm(:,qmbpi)=nan
-##      qm(:,qmbpx)=nan
+  # 13. Higher moments compared to beta distribution
+  if not 'bet' in disable:
+    flags,qms=qc.beta(conf,dat)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
 
   # h. Lag correlation
   if not 'lag' in disable:
@@ -378,18 +369,13 @@ def qc_raw_run(conf,interval,dat):
 #      dolagcor(ec(ux,:),ec(uy,:),ec(uz,:),posson,posco2  &
 ##          ,uyaw,xyaw,mxrec,nbuf,wid,dt,ec(co2,:),qm(co2,qmcmx))
 #
-#  # 16. Fraction of surviving data
-#  if not 'srv' in disable:
-##      DO v=1,6
-##        surv=REAL(nbuf-count(ch(v,1:nbuf)))/REAL(nbuf)
-##        flag(v,srv)=0
-##        IF (surv < msurv1) flag(v,srv)=1
-##        IF (surv < msurv2) flag(v,srv)=2
-##        qm(v,qmsrv)=surv
-##      END DO
-#    else
-#      flag.loc[,'vst']=0        
-##      qm(:,qmvst)=nan
+  # 16. Fraction of surviving data
+  if not 'srv' in disable:
+    flags,qms=qc.survive(conf,dat,ch)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
 
   # f. Discontinuities
   if not 'dis' in disable:
@@ -399,7 +385,7 @@ def qc_raw_run(conf,interval,dat):
     for k in qms:
       interval[k]=qms[k]
 
-#  # g. Nonsationarity
+  # g. Nonsationarity
   if not 'nst' in disable:
     flags,qms=qc.disco(conf,dat,dt)
     for k in flags:
@@ -407,36 +393,30 @@ def qc_raw_run(conf,interval,dat):
     for k in qms:
       interval[k]=qms[k]
 
-#  # 11. Stationarity following Foken & Wichura
-#  if not 'fws' in disable:
-##      DO v=1,6
-##        IF (v /= 3) CALL qcfwstat (ec(uz,:),ec(v,:),mxrec,nbuf,fwsub  &
-##            ,fwlim1,fwlim2 ,qm(v,qmfwd),flag(v,fws))
-##      END DO
-#    else
-#      flag.loc[,'fws']=0        
-##      qm(:,qmfwd)=nan
-#
-#  # 12. Stationarity from flux by linear trend
-#  if not 'cot' in disable:
-##      DO v=4,6
-#        qccotrend (ec(uz,:),ec(v,:),mxrec,nbuf,cotlimit  &
-##            ,qm(v,qmtrd),flag(v,cot))
-##      END DO
-#    else
-#      flag.loc[,'cot']=0        
-##      qm(:,qmtrd)=nan
-#
-#  # 14. Stationarity of variance
-#  if not 'vst' in disable:
-##      wid=INT(REAL(l1)/dt)
-##      DO v=1,6
-#        qcvarstat (ec(v,:),mxrec,nbuf,wid,vstlim ,qm(v,qmvst),flag(v,vst))
-##      END DO
-#    else
-#      flag.loc[,'vst']=0        
-##      qm(:,qmvst)=nan
-#
+  # 11. Stationarity following Foken & Wichura
+  if not 'fws' in disable:
+    flags,qms=qc.fwstat(conf,dat)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+
+  # 12. Stationarity from flux by linear trend
+  if not 'cot' in disable:
+    flags,qms=qc.cotrend(conf,dat)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+
+  # 14. Stationarity of variance
+  if not 'vst' in disable:
+    flags,qms=qc.varstat(conf,dat,dt)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+
 #  # 15. turbulent fraction
 #  if not 'ftu' in disable:
 ##      wid=INT(REAL(lf)/dt)
