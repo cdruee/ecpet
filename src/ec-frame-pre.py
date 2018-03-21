@@ -6,7 +6,7 @@ import argparse
 import dateutil.parser
 #import pytz
 #import io,sys
-import re
+#import re
 import os
 #import subprocess
 #import tempfile
@@ -360,15 +360,16 @@ def qc_raw_run(conf,interval,dat):
     for k in qms:
       interval[k]=qms[k]
 
-#  # i. covariance maximization by lag correction
-#  if not 'cmx' in disable:
-##      qm(:,qmcmx)=nan
-##      wid=INT(REAL(l2)/(REAL(invtime(2)-invtime(1)) /(1000.*REAL(nbuf))))
-#      dolagcor(ec(ux,:),ec(uy,:),ec(uz,:),posson,poshyg  &
-##          ,uyaw,xyaw,mxrec,nbuf,wid,dt,ec(h2o,:),qm(h2o,qmcmx))
-#      dolagcor(ec(ux,:),ec(uy,:),ec(uz,:),posson,posco2  &
-##          ,uyaw,xyaw,mxrec,nbuf,wid,dt,ec(co2,:),qm(co2,qmcmx))
-#
+  # i. covariance maximization by lag correction
+  if not 'cmx' in disable:
+    qms,dat2=qc.docovmax(conf,dat,dt)
+    for k in qms:
+      interval[k]=qms[k]
+    # track values that have changed 
+    ch = ch | (dat != dat2)
+    dat=dat2
+    del dat2
+
   # 16. Fraction of surviving data
   if not 'srv' in disable:
     flags,qms=qc.survive(conf,dat,ch)
