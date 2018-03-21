@@ -286,4 +286,53 @@ def write(defaults,conf,ConfName=None,full=False):
   write_file(ConfName, c)
 
   return True
-  
+  # ----------------------------------------------------------------
+
+
+#
+# get a configuration value by group + name
+#
+def get(conf,name,group='',kind=None):
+  if not isinstance(group,str):
+    logging.error('group name must be type str but is {:s}'.format(type(group)))
+    raise TypeError
+  if not isinstance(name,str):
+    logging.error('parameter name must be type str but is {:s}'.format(type(group)))
+    raise TypeError
+  if not isinstance(conf,dict):
+    logging.error('conf name must be type dict but is {:s}'.format(type(group)))
+    raise TypeError
+  if group.endswith('.'):
+    token=group+name
+  else:
+    token='.'.join([group,name])
+  try:
+    val=conf[token]
+  except KeyError:
+    logging.error('not in configuration: {:s}'.format(token))
+    raise KeyError
+  # split multiple values:  
+  field=val.split()
+  n=len(field)
+  if n > 0:
+    if kind == 'float':
+      try:
+        val=[float(x) for x in field]
+      except:
+        logging.error('value of token {:s} is no float'.format(token))
+        raise ValueError
+    elif kind == 'int':
+      try:
+        val=[int(float(x)) for x in field]
+      except:
+        logging.error('value of token {:s} is no float'.format(token))
+        raise ValueError
+    elif kind=='str' or kind is None:
+      pass
+    #
+    # return single value as scalar, not list    
+    if n==1:
+      val=val[0]
+  else:
+    val=''
+  return val

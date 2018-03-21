@@ -41,10 +41,10 @@ qmn=['qmnan','qmspk','qmebi','qmcon','qmskw','qmkrt',
      'qmvst','qmftu','qmsrv','qmcmx']
 #
 # config group name prefixes        
-sonprefix= 'soncal.'
-coupprefix='coupcal.'
-hygprefix= 'hygcal.'
-co2prefix= 'co2cal.'
+sonprefix= 'SonCal.'
+coupprefix='CoupCal.'
+hygprefix= 'HygCal.'
+co2prefix= 'Co2Cal.'
 parprefix= 'par.'
 qc_prefix= 'qcconf.'
 sccprefix= 'slowfmt.'

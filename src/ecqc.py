@@ -5,12 +5,12 @@ Created on Tue Mar 13 19:58:34 2018
 @author: druee
 """
 import logging
-import numbers
 import numpy as np
 import pandas as pd
 from scipy import stats
 from scipy import signal
 
+import ecconfig
 import ecutils as ec
 
 # ----------------------------------------------------------------
@@ -18,19 +18,7 @@ import ecutils as ec
 # get a configuration value from the QC group and test if it's a number
 #
 def getconf(conf,par):
-  #nam='.'.join([ec.qc_prefix,par])
-  nam=ec.qc_prefix+par
-  try:
-    val=conf[nam]
-  except KeyError:
-    logging.error('missing token in configuration: {:s}'.format(nam))
-    raise KeyError
-  if not isinstance(val, numbers.Number):
-    try:
-      val=float(val)
-    except ValueError:
-      logging.error('non-numeric value of configuration token {:s}'.format(nam))
-      raise ValueError
+  val= ecconfig.get(conf,par,group=ec.qc_prefix,kind='float')
   return val
 
 # ----------------------------------------------------------------
@@ -544,7 +532,7 @@ def  lagcor(conf,dat,dt):
   for v in ec.metvar:
     fkey='_'.join([ec.val[v],'mom'])
     qkey='_'.join([ec.val[v],'qmlag'])
-    if v=='uz':
+    if v in ['uz','pres']:
       qms[qkey]=0.
       flags[fkey] = 0
     else:
@@ -1143,112 +1131,69 @@ def survive(conf,dat,ch):
 
   return flags,qms
 
-#!----------------------------------------------------------------------
+# ----------------------------------------------------------------
 #
-#SUBROUTINE dolagcor (uwnd,vwnd,wwnd,posson,posdat,uyaw,xyaw  &
-#    ,mxn,n,l,dt,DATA,tshift)
+# quality check 17
+#     Do lag correction: (used to be called dolagcor)
+#     find shift for maximum correlation and then
+#     shift data to a lag that corresponds to the eddy-travel time
+#     between anemometer and scalar sensor
 #
-#!----------------------------------------------------------------------
-#!     Do lag correction:
-#!     find shift for maximum correlation and then
-#!     shift data to a lag that corresponds to the eddy-travel time
-#!     between anemometer and scalar sensor
-#!     in : U-WiND series      : real (mxn)
-#!          v-WiND series      : real (mxn)
-#!          W-WiND series      : real (mxn)
-#!          POSition SONic     : real (3)
-#!          POSition DATa sensr: real (3)
-#!          U-wind HeaDinG     : real
-#!          X-coord. HeaDinG   : real
-#!          MXN array dim.     : int
-#!          Number of data     : int
-#!          max. Lag (rec)     : int
-#!          Delta Time of data : real
-#!     i/o: scalar DATA        : real (mxn)
-#!     out: shIft for MAX.cor. : int
-#!          shIft for sepearat.: int
-#!----------------------------------------------------------------------
-#
-#IMPLICIT NONE
-#INTEGER, intent(in)   :: mxn,n,l
-#REAL, intent(in)      :: uwnd(mxn),vwnd(mxn),wwnd(mxn)
-#REAL, intent(in)      :: posson(3),posdat(3),uyaw,xyaw,dt
-#REAL, intent(inout)   :: DATA(mxn)
-#
-#REAL, PARAMETER      :: limit=0.10
-#INTEGER  :: i,j,imax,nn,ip,l1(2),l2(2),l3(2)
-#INTEGER  :: isep,shift
-#DOUBLE PRECISION  :: sumx,sumy,sumxy,sumx2,sumy2,cov,sigx,sigy
-#REAL  :: r,rmax,rnul,rquit
-#REAL  :: umean,vmean,ugeo,vgeo,phi
-#REAL  :: dx,dy,dxgeo,dygeo
-#REAL  :: sep,wsep,tsep,tshift
-#
-#CALL log_insane('dolagcor')
-#rquit=0
-#rmax = 0
-#imax = 0
-#rnul=nan
-#l1=(/0,-1/)
-#l2=(/l,-l/)
-#l3=(/1,-1/)
-#! loop over all lags
-#pass: DO ip=1,2
-#!        print *,'ip',ip,l1(ip),l2(ip),l3(ip)
-#  DO i=l1(ip),l2(ip),l3(ip)
-#    sumx = 0.
-#    sumy = 0.
-#    sumx2= 0.
-#    sumy2= 0.
-#    sumxy= 0.
-#    nn=0
-#! compute each correlation
-#    DO j=l+1,n-l
-#      IF (notnan(DATA(j-i)).AND.notnan(wwnd(j))) THEN
-#        sumx  = sumx  +DBLE(DATA(j-i))
-#        sumx2 = sumx2 +DBLE(DATA(j-i)*DATA(j-i))
-#        sumy  = sumy  +DBLE(wwnd(j))
-#        sumy2 = sumy2 +DBLE(wwnd(j)*wwnd(j))
-#        sumxy = sumxy +DBLE(DATA(j-i)*wwnd(j))
-#        nn=nn+1
-#      END IF
-#    END DO
-#! compute correlations only if data are present
-#    IF (nn > 2) THEN
-#      cov  = (sumxy-sumx*sumy/DBLE(nn))/DBLE(nn)
-#      sigx = SQRT((sumx2-sumx*sumx/DBLE(nn))/DBLE(nn-1))
-#      sigy = SQRT((sumy2-sumy*sumy/DBLE(nn))/DBLE(nn-1))
-#      r = SNGL(cov/(sigx*sigy))
-#      IF (ABS(r) > rmax) THEN
-#        rmax = ABS(r)
-#        imax = i
-#      END IF
-#    ELSE
-#      r=nan
-#      imax=0
-#    END IF
-#!         print *,i,r,(r-rnul)/rnul,rmax
-#! remember zero-lag correlation only if data are present
-#    IF (i == 0) THEN
-#      IF (notnan(r)) THEN
-#        rnul = ABS(r)
-#        rquit=rnul*(1.-limit)
-#        CALL log_insane('[dolagcor] quit below'//rstr(rquit))
-#      ELSE
-#        rnul=nan
-#! quit subroutine if zero-lag correlation is nan
-#        RETURN
-#      END IF
-#    ELSE
-#! quit ip if lag correlation drops off
-#      IF (notnan(r).AND.ABS(r) < rquit) THEN
-#      CALL log_insane('[dolagcor] ip '//istr(ip)//' quit at'// &
-#                      istr(abs(i))//' of '//istr(l) )
-#        cycle pass
-#      END IF
-#    END IF
-#  END DO
-#END DO pass
+def docovmax(conf,dat,dt):
+  logging.insane('docovmax')
+
+  flags={}
+  qms={}
+
+  n=len(dat.index)
+  l2=getconf(conf,'L2')
+  l=int(l2/dt)    # full window width
+  limit=0.10
+
+  # anemometer position
+  pn=['QQX','QQY','QQZ']
+  posson=[ecconfig.get(conf,x,group=ec.sonprefix,kind='float') for x in pn]
+  # gas analyzer position(s)
+  poshyg=[ecconfig.get(conf,x,group=ec.hygprefix,kind='float') for x in pn]
+  posco2=[ecconfig.get(conf,x,group=ec.co2prefix,kind='float') for x in pn]
+  # thermocouple position
+  postco=[ecconfig.get(conf,x,group=ec.coupprefix,kind='float') for x in pn]
+  # anemometer yaw angle (U-wind heading)
+  uyaw=ecconfig.get(conf,'QQYaw',group=ec.sonprefix,kind='float')
+  # x-axis heading
+  xyaw=0.
+  
+  # for each variable expicitly:
+  for v in ec.metvar:
+    logging.insane('srv: evaluating {:s}'.format(v))
+    qkey='_'.join([ec.val[v],'qmcmx'])
+    if v in ['uz','pres']:
+      qms[qkey]=0.
+#      flags[fkey] = 0
+    else:
+      # remember zero-lag correlation
+      rnul=crosscorr(dat[v],dat['uz'],0)
+      imax=0
+      if pd.notnull(rnul):
+        rquit=rnul*(1.-limit)
+        # loop over all lags
+        rmax=0.
+        lags=list(np.arange(1,l,1))+list(np.arange(-1,-l,-1))
+        for i in lags:
+          r=crosscorr(dat[v],dat['uz'],i)
+          rmax=max([rmax,r])
+          imax=i
+          # speed up
+          if r < rquit:
+            break
+      else:
+        rmax=1.
+        rnul=1.
+      # compute index and log
+      lcor = (rmax-rnul)/rnul
+      logging.insane('[lagcor] max response ratio: {:f}'.format(lcor))
+      logging.insane('[lagcor] at shift: {:d} records {:f} s'.format(imax,imax*dt))
+
 #CALL log_debug('[dolagcor] max response ratio: '//rstr((rmax-rnul)/rnul))
 #CALL log_debug('[dolagcor] corresponding shift: '//rstr(imax*dt)// &
 #               ' s or '//istr(imax)//' rec')
@@ -1290,3 +1235,5 @@ def survive(conf,dat,ch):
 #! output
 #tshift=dt*shift
 #END SUBROUTINE
+
+  return qms,dat
