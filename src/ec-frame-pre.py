@@ -417,26 +417,24 @@ def qc_raw_run(conf,interval,dat):
     for k in qms:
       interval[k]=qms[k]
 
-#  # 15. turbulent fraction
-#  if not 'ftu' in disable:
-##      wid=INT(REAL(lf)/dt)
-##      DO v=1,6
-##        IF (v /= 3) CALL qcfturb (ec(uz,:),ec(v,:),mxrec,nbuf,wid  &
-##            ,ftmin1,ftmin2 ,qm(v,qmftu),flag(v,ftu))
-##      END DO
-#    else
-#      flag.loc[,'ftu']=0        
-##      qm(:,qmftu)=nan
-#
-##
-##!     replace nan by special value, if wanted
-##    IF (.NOT.isnan(outnan)) THEN
-##      DO icol=1,nval
-##        DO j=1,nbuf
-##          IF (isnan(ec(icol,j))) ec(icol,j)=outnan
-##        END DO
-##      END DO
-#      log_verbose('nan replaced by '//rstr(outnan))
+  # 15. turbulent fraction
+  if not 'ftu' in disable:
+    flags,qms=qc.fturb(conf,dat,dt)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+
+  # replace nan by special value, if wanted
+  try:
+    outnan=conf[ec.qc_prefix+'outnan']
+    outnan=float(outnan)
+  except:
+    pass
+  else:
+    dat=dat.fillna(value=outnan)
+    logging.info('nan replaced by {:f}'.format(outnan))
+
   return interval,dat
 
 # ----------------------------------------------------------------

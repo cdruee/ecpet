@@ -117,7 +117,7 @@ def vmspike (conf,dat,dt):
       logging.debug('[vmspike] numerous {:s} spikes : {:f}%'.format(v,round(frac*100.)))
     if (nospike > 0):
       flags[fkey] = 2
-      logging.normal('not all {:s} spikes removed'.format(v))
+      logging.info('not all {:s} spikes removed'.format(v))
 
   return flags,qms,dat
 
@@ -659,7 +659,7 @@ def ratespike (conf,dat):
       logging.insane('[ratespike] {:s} spikes : {:f}%'.format(v,round(frac*100.)))
     if (remain > 0):
       flags[fkey] = 2
-      logging.normal('[ratespike]  not all spikes removed')
+      logging.info('[ratespike]  not all spikes removed')
 
   return flags,qms,dat
 
@@ -742,7 +742,7 @@ def madspike(conf,dat):
       logging.insane('[madspike] {:s} spikes : {:f}%'.format(v,round(frac*100.)))
     if (remain > 0):
       flags[fkey] = 2
-      logging.normal('[madspike]  not all spikes removed')
+      logging.info('[madspike]  not all spikes removed')
 
   return flags,qms,dat
 
@@ -790,7 +790,7 @@ def fwstat(conf,dat):
         logging.debug('[fwstat] difference {:s} elevated  :{:f}%'.format(v,100.*diff))
       elif (diff > mdif2):
         flags[fkey] = 2
-        logging.normal('[fwstat] difference {:s} too large :{:f}%'.format(v,100.*diff))
+        logging.info('[fwstat] difference {:s} too large :{:f}%'.format(v,100.*diff))
       else:  
         flags[fkey] = 0
         logging.insane('[fwstat] difference {:s} normal    :{:f}%'.format(v,100.*diff))
@@ -837,7 +837,7 @@ def cotrend(conf,dat):
       par,residualsw,rank,sval,rcond=np.polyfit(dat.index, dat['uz'], deg=1,full=True)
       residualsw=np.polyval(par,dat.index)
     except:
-      logging.normal('[cotrend]  not enough data: '+v)
+      logging.info('[cotrend]  not enough data: '+v)
 
     if not v in ['co2','h2o','ts','tcoup']:
       flags[fkey]=0
@@ -848,7 +848,7 @@ def cotrend(conf,dat):
         par,res,rank,sval,rcond=np.polyfit(dat.index, dat[v],    deg=1,full=True)
         residualsv=np.polyval(par,dat.index)
       except:
-        logging.normal('[cotrend]  not enough data: '+v)
+        logging.info('[cotrend]  not enough data: '+v)
       # calculate covariance detrended
       cov1=pd.Series(residualsw).cov(pd.Series(residualsv))
 
@@ -861,7 +861,7 @@ def cotrend(conf,dat):
       # flag if too many spikes
       if np.abs(diff) > mxdiff:
         flags[fkey] = 2
-        logging.normal('[cotrend] difference too large :{:f}'.format(100.*diff))
+        logging.info('[cotrend] difference too large :{:f}'.format(100.*diff))
       else:
         flags[fkey] = 0
         logging.insane('[cotrend] relative difference  :{:f}'.format(100.*diff))
@@ -924,7 +924,7 @@ def beta(conf,dat):
         # even more leptokurtic than user-defined tolerance?
         if (dev>tol):
           flag = 2
-          logging.normal('[beta] {:s} too leptokurtic : {:f}'.format(v,dev))
+          logging.info('[beta] {:s} too leptokurtic : {:f}'.format(v,dev))
         else:  
           logging.debug('[beta] {:s} leptokurtic : {:f}'.format(v,dev))
           flag = 1
@@ -1021,7 +1021,7 @@ def varstat(conf,dat,dt):
       # flag record      
       if (varmax > varlim):
         flags[fkey]= 2
-        logging.normal('[varstat] {:s} excessive variance change {:f}'.format(v,varmax))
+        logging.info('[varstat] {:s} excessive variance change {:f}'.format(v,varmax))
       else:
         flags[fkey]= 0
         logging.insane('[disco] {:s}       max. variance change {:f}'.format(v,varmax))
@@ -1029,112 +1029,83 @@ def varstat(conf,dat,dt):
   return flags,qms
 
 
-#!----------------------------------------------------------------------
+# ----------------------------------------------------------------
 #
-#SUBROUTINE qcfturb (dat1,dat2,mxn,n,l,ftmin1,ftmin2,fturb,flag)
+# quality check 15
+# Detect turbulent fraction of intermittency
 #
-#!----------------------------------------------------------------------
-#!     Stationarity Test after Forken & Wichura 1996:
-#!     in : DAT1 series (w)    : real (mxn)
-#!          DAT2 series (T,q,) : real (mxn)
-#!          MXN array dim.     : int
-#!          Number of data     : int
-#!          subwindow Length   : real
-#!          F_Turb min. soft fl: real
-#!          F_Turb min. hard fl: real
-#!     out: F_TURB             : real
-#!          qualtiy FLAG       : int
-#!----------------------------------------------------------------------
-#
-#IMPLICIT NONE
-#INTEGER  :: mxn,n,l
-#REAL  :: dat1(mxn),dat2(mxn),ftmin1,ftmin2,fturb
-#INTEGER  :: flag
-#
-#INTEGER  :: il(n),ir(n),nv(n) ,i,j,nsub,need,in
-#REAL  :: x(n),y(n),xy(n) ,covi(n),cova(n)  &
-#    ,covsum,cumsum,ft,flrat
-#LOGICAL  :: ok(n),free(n)
-#
-#CALL log_insane('qcfturb')
-#! fraction of total flux used as threshold
-#flrat=0.90
-#! determine the subrecords
-#IF (l <= 0) THEN
-#  CALL log_warning( '[qcfturb]  subwindow too short')
-#  RETURN
-#END IF
-#nsub=n/l
-#IF (nsub <= 2) THEN
-#  CALL log_warning( '[qcfturb]  not enough data')
-#  RETURN
-#END IF
-#DO i=1,nsub
-#  il(i)=1+(i-1)*l
-#  ir(i)=i*l
-#END DO
-#! find the not-nan values
-#where (.NOT.isnan(dat1(1:n)).AND..NOT.isnan(dat2(1:n)))
-#ok=.true.
-#elsewhere
-#ok=.false.
-#endwhere
-#! caculate subrecord variances and their sum
-#x=0.
-#y=0.
-#xy=0.
-#nv=0
-#covi=0.
-#cova=0.
-#free=.false.
-#DO i=1,nsub
-#  DO j=il(i),ir(i)
-#    IF (ok(j)) THEN
-#      x(i) =x(i) +dat1(j)
-#      y(i) =y(i) +dat2(j)
-#      xy(i)=xy(i)+dat1(j)*dat2(j)
-#      nv(i)=nv(i)+1
-#    END IF
-#  END DO
-#  IF (nv(i) > 1) THEN
-#    covi(i)=1./REAL(nv(i)-1)*(xy(i)-(x(i)*y(i))/REAL(nv(i)))
-#  ELSE
-#    covi(i)=0.
-#  END IF
-#  cova(i)=ABS(covi(i))
-#  free(i)=.true.
-#END DO
-#covsum=sum(covi,free)
-#IF (covsum == 0) THEN
-#  CALL log_warning( '[qcfturb] not enough covariances')
-#  RETURN
-#END IF
-#! sum subrecord covariances, statring with the largest amounts
-#! and remember when 90% of full-record value are reached
-#need=1
-#cumsum=0
-#DO i=1,nsub
-#  in=maxloc(cova,1,free)
-#  in=i
-#  free(in)=.false.
-#  cumsum=cumsum+covi(in)
-#  IF (cumsum/covsum < flrat) THEN
-#    need=i
-#  END IF
-#!         print *,i,cumsum/covsum,need
-#END DO
-#ft=REAL(need)/REAL(nsub)
-#fturb=MIN(1.0,ft/flrat)
-#! flag if too large differnces
-#IF (fturb < ftmin1) THEN
-#  flag = 1
-#END IF
-#IF (fturb < ftmin2) THEN
-#  flag = 2
-#  CALL log_debug('[qcfturb] turbulence too intermittent :'//rstr(100.*fturb)//'%')
-#END IF
-#END SUBROUTINE
-#
+def fturb(conf,dat,dt):
+  logging.insane('fturb')
+
+  flags={}
+  qms={}
+
+  n=len(dat.index)
+  l1=getconf(conf,'Lf')         # subwindow width in s
+  l=int((l1/dt)/2)              # subwindow width in records
+  ftmin1=getconf(conf,'ftmin1') # min turbulent fraction (soft flag)
+  ftmin2=getconf(conf,'ftmin2') # min turbulent fraction (hard flag)
+  flrat=0.90
+  
+  # check the subrecords
+  nsub=n/l
+  if (l <= 0):
+    logging.warning( '[fturb]  subwindow too short')
+    return
+  if (nsub <= 2):
+    logging.warning( '[fturb]  not enough data')
+    return
+
+  # for each variable expicitly:
+  for v in ec.metvar:
+    fkey='_'.join([ec.val[v],'ftu'])
+    qkey='_'.join([ec.val[v],'qmftu'])
+    if v in ['uz','pres']:
+      flags[fkey]=0
+      qms[qkey]=0
+    else:
+      logging.insane('ftu: evaluating {:s}'.format(v))
+
+      #
+      # caculate subrecord variances and their sum
+      #
+      # create two-column data frame an group it into subrecords
+      A = pd.DataFrame({'w':dat['uz'], 'a':dat[v]})
+      B = A.groupby(np.arange(n) // l)
+      # calculate covariance for each group (https://stackoverflow.com/a/39734585)
+      covi=B.apply(lambda x: x['w'].cov(x['a']))
+      covsum=np.sum(covi)
+      if (covsum == 0):
+        logging.warning( '[fturb] not enough covariances: {:s}'.format(v))
+        continue
+      #
+      # sum subrecord covariances, statring with the largest amounts
+      # and remember when 90% of full-record value are reached
+      # 
+      # sort values in descending absolute value order
+      cova=np.abs(covi)
+      covsort= np.argsort(cova)[::-1]
+      # cumulative sum and find first value where 
+      # covcum below threshold
+      covcum=np.cumsum(covi[covsort])
+      need=np.argmax(covcum >= (flrat*covsum)) 
+      #
+      # calculate ratio
+      ft=float(need)/float(nsub)
+      fturb=np.min([1.0,ft/flrat])
+      #
+      # flag if too large differnces
+      if (fturb < ftmin2):
+        flags[fkey] = 2
+        logging.info('[fturb] {:s} turbulence too intermittent : {:.1f}%'.format(v,100.*fturb))
+      elif (fturb < ftmin1):
+        flags[fkey] = 1
+        logging.debug('[fturb] {:s} elevated intermittent turb. : {:.1f}%'.format(v,100.*fturb))
+      else:
+        flags[fkey] = 1
+        logging.insane('[fturb] {:s} nominal intermittent turb. : {:.1f}%'.format(v,100.*fturb))
+
+  return flags,qms
 
 
 # ----------------------------------------------------------------
@@ -1162,7 +1133,7 @@ def survive(conf,dat,ch):
     qms[qkey]=surv
     if (surv < msurv2):
       flags[fkey]=2
-      logging.normal('[survive] {:s} too few surviving data ({:f}%)'.format(v,surv*100.))
+      logging.info('[survive] {:s} too few surviving data ({:f}%)'.format(v,surv*100.))
     elif (surv < msurv1):
       flags[fkey]=1
       logging.debug('[survive] {:s} reduced  surviving data ({:f}%)'.format(v,surv*100.))
