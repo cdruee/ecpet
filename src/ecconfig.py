@@ -302,7 +302,9 @@ def get(conf,name,group='',kind=None):
   if not isinstance(conf,dict):
     logging.error('conf name must be type dict but is {:s}'.format(type(group)))
     raise TypeError
-  if group.endswith('.'):
+  if group=='':
+    token=name
+  elif group.endswith('.'):
     token=group+name
   else:
     token='.'.join([group,name])
@@ -328,7 +330,7 @@ def get(conf,name,group='',kind=None):
         logging.error('value of token {:s} is no float'.format(token))
         raise ValueError
     elif kind=='str' or kind is None:
-      pass
+      val=field
     #
     # return single value as scalar, not list    
     if n==1:

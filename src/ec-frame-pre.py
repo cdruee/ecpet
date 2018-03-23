@@ -190,7 +190,7 @@ def process_slow(conf,intervals):
 #
 #
 def qc_raw_init(conf,interval,dat):
-  pass
+  #
   # conversions
   #
   # fill nan values pressure
@@ -438,6 +438,158 @@ def qc_raw_run(conf,interval,dat):
 
   return interval,dat
 
+def dat_to_netcdf(conf,dat):
+  import netCDF4 as nc
+  #
+  # assemblle variable names and units
+  #
+  # units
+  varunit={'ux':'m/s','uy':'m/s','uz':'m/s',
+      'co2':'mg/m^3','h2o':'g/m^3','ts':'C',
+      'tcoup':'C',
+      'diag_csat':'-','diag_irga':'-'}
+  # build names of config tokens to read
+  varnamkey =  {x:ec.stem[x]+'_var' for x in varunit }
+  # add legacy time variables
+  varunit.update({'hhmm':'-','doy':'-','sec':'-','year':'-'})
+  varnamkey.update({'hhmm':'Hourmin_var', 'doy':'Doy_var', 'sec':'sec_var'})
+  # read netcdf variable names from config
+  varnamf={x:ecconfig.get(conf,y,kind='str') for x,y in varnamkey.items()}
+  # add more legacy time variables
+  varnamf.update({'year':'year'})
+  #
+  # file name
+  ncdfpath=ecconfig.get(conf,'DatDir')
+  timestr=dat.loc[0,'time'].strftime('%Y_%m_%d_%H%M')
+  ncdfbase='ts_despiked_'+timestr+'.nc'
+  ncdfname=os.path.join(ncdfpath,ncdfbase)
+  #
+  # provide new variable values
+  #
+#  ncvar['time']=[(x-x.YearBegin) / pd.Timedelta('1 days') for x in dat['time']]
+#  ncvar['time']=dat['time']
+  dat['year']=[x.year for x in dat['time']]
+  dat['doy']=[x.dayofyear for x in dat['time']]
+  dat['hhmm']=[x.hour * 100 + x.minute for x in dat['time']]
+  dat['sec']=[float(x.second) + float(x.nanosecond) * 1.E-06  for x in dat['time']]
+  #
+  # open netcdf file
+  #
+  logging.debug('opening file {:s}'.format(ncdfname))
+  ncfile = nc.Dataset(ncdfname, 'w')
+  #
+  # create variables
+  #
+  ncfile.createDimension('clock', len(dat.index))
+  ncvar={}
+  for k,v in varnamf.items():
+    logging.insane('adding {:s} as variable "{:s}"'.format(k,v))
+    # define variables: from name, type, dims
+    # datatype 'f4' or 'f' (NC_FLOAT)
+    ncvar[k]=ncfile.createVariable(v,'f',dimensions=('clock'))
+    # assign attribute values
+    ncvar[k].setncattr('units',varunit[k])
+  # additional time variable, datatype 'f8' or 'd' (NC_DOUBLE)
+  ncvar['time']=ncfile.createVariable('clock','d',('clock'))
+  #
+  # put data into variables
+  #
+  for k,v in varnamf.items():
+    logging.insane('adding {:s} data'.format(k))
+#    ncvar[k]=dat[k]
+    ncfile.variables[v][:]=dat[k].values
+  ncfile.variables['clock'][:]=dat['time'].values
+  #
+  # close file
+  #
+  ncfile.close()  
+  
+def dat_to_toa5(conf,dat):
+  pass
+#  #
+#  # collect toa5 header info
+#  #
+#  header=[]
+#  # read header line 1
+#  header['station_name']=''
+#  header['logger_name']=''
+#  header['logger_serial']=''
+#  header['logger_os']=''
+#  header['logger_prog']=''
+#  header['logger_sig']=''
+#  header['table_name']=''
+#  # read header line 2
+#  columnnames = ['TIMESTAMP','RECORD']
+#  columnnames +=[]
+#  for col in columns:
+#      columnnames.append(re.sub('[\(\)]','_',col))
+#  header['column_count']=len(columnnames)    
+#  header['column_names']=columnnames    
+#  # read header line 3
+#  header['column_units']=getfields(fid.readline())
+#  # read header line 4
+#  header['column_sampling']=getfields(fid.readline())
+#
+#
+#
+#  table_timestamp=response[0][dbcolumns.index('TIMESTAMP')]
+#  table_time=d.datetime.strptime(csdb.timestamp_fill(table_timestamp)+'000','%Y-%m-%d %H:%M:%S.%f')
+#  table_date=d.datetime.strftime(table_time,'%Y_%m_%d_%H%M')
+#  table_year=d.datetime.strftime(table_time,'%Y')
+#  #
+#  # open file and write header
+#  #
+#  ofile=('TOA5'+'_'+header['station_name']+'.'+header['table_name']
+#                +'_'+table_date+'.dat')
+#  toa5_put_header(toa5_name,header)
+#  # put data into file
+#  with io.open(toa5_name, 'ab') as fid:
+##          csvwriter = csv.writer(fid, delimiter=',', quotechar='"',
+##                                 escapechar="",
+##                                 quoting=csv.QUOTE_NONNUMERIC)
+#    for row in response:
+#      # actual write
+## why unicode?
+##            csvwriter.writerow([unicode(f) for f in row]) 
+#      # format fields
+#      fields=[cs_style(f) for f in row]
+#      linesep='\r\n'
+#      fid.write(','.join(fields)+linesep)
+
+#
+#!     ! TOA5 output for despiked data
+#      CALL get_lun(toafid)
+#      OPEN(toafid, &
+#           FILE=trim(dpath)//'/'//trim(ofname(ofidx(intv)))//'.toa5', &
+#           STATUS='old', POSITION='append')
+#      DO j=1,nbuf
+#        outstr=','
+#        ptr=len_trim(outstr)+1
+#        WRITE (outstr(ptr:LEN(outstr)),*) irec(j)
+#        DO icol=1,7
+#          ptr=len_trim(outstr)+1
+#          IF (isnan(ec(icol,j))) THEN
+#            WRITE(outstr(ptr:LEN(outstr)),'(a)') ',"NAN"'
+#          ELSE
+#            WRITE(outstr(ptr:LEN(outstr)),'(a1,f16.6)') ',',ec(icol,j)
+#          END IF
+#        END DO
+#        ptr=len_trim(outstr)+1
+#        WRITE (outstr(ptr:LEN(outstr)),*) ',',csat(j)
+#        ptr=len_trim(outstr)+1
+#        WRITE (outstr(ptr:LEN(outstr)),*) ',',irga(j)
+#        ptr=1
+#        DO WHILE (ptr < len_trim(outstr))
+#          IF (outstr(ptr:ptr) == ' ') THEN
+#            outstr(ptr:(len_trim(outstr)))  &
+#                =outstr((ptr+1):len_trim(outstr))//' '
+#          ELSE
+#            ptr=ptr+1
+#          END IF
+#        END DO
+#        WRITE (toafid,'(''"'',A22,''"'',A)') timestr(ectime(j)),trim(outstr)
+#      END DO ! j=1,nbuf
+#      CLOSE (toafid)
 # ----------------------------------------------------------------
 #
 def process_avginterval(args):
@@ -477,7 +629,12 @@ def process_avginterval(args):
   # run qc tests
   interval=qc_raw_init(conf,interval,dat)
   interval,dat=qc_raw_run(conf,interval,dat)
+  #
+  # write dat !!!
+  dat_to_netcdf(conf,dat)
   
+  return interval
+ 
 
 # ----------------------------------------------------------------
 #
@@ -515,13 +672,20 @@ def process_fast(conf,intervals):
   if nproc == 1:
     #
     # execute serial
+    results=[]
     for a in args:
-      process_avginterval(a)
+      result=process_avginterval(a)
+      results.append(result)
   else:
     #
     # execute parallel
-    pool.map(process_avginterval,args)
-
+    results = pool.map(process_avginterval,args)
+  #
+  # convert results into dataframe
+  intervals_out = pd.DataFrame.from_records(results)
+  
+  return intervals_out
+    
 # ----------------------------------------------------------------
 #
 #  read the raw data into sqlite database
@@ -554,6 +718,8 @@ def main(conf):
   
   conf=check_raw_columns(conf)  
 
+  #ecdb.dbfile=os.path.join([ecconfig.get(conf,'DatDir'),'database.sqlite'])
+
   read_raw_data(conf)
  
   if conf['DateBegin']=='' or conf['DateEnd']=='':
@@ -566,17 +732,24 @@ def main(conf):
   else:
     logging.info('requested data time range "{:s}" - "{:s}"'.format(conf['DateBegin'],conf['DateEnd']))
     
+  
 
   intervals=init_intervals(conf)      
 
   intervals=process_slow(conf,intervals)
   
   intervals=process_fast(conf,intervals)
-    
+
+#CALL get_lun(intfid)
+#OPEN(intfid,FILE=trim(ppath)//'/'//trim(intname),STATUS='replace')
+#WRITE (intfid,'(999(x,a))') 'doy1 h1 m1 doy2 h2 m2', 'q p_pa ncfile imedfile'
+#CALL get_lun(flgfid)
+#OPEN(flgfid,FILE=trim(opath)//'/'//trim(flgname),STATUS='replace')
+#WRITE (flgfid,'(999(x,a))') 'doy1 h1 m1 doy2 h2 m2',  &
+#    ((val(iv)//'_'//tst(it),iv=1,nval),it=1,ntst),  &
+#    ((val(iv)//'_'//qmn(it),iv=1,nval),it=1,nqm)
+  
  
-#  ! loop intervals
-#    ! determine if interval requires a new output file:
-#    ! construct create name
 
 #----------------------------------------------------------------
 #

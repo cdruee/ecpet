@@ -432,7 +432,7 @@ def ingest(infiles,dbfile=dbfile,force=False,nproc=0,station_name=None,table_nam
       pool = Pool(nproc)
     pool.map(ingest_toa5,pro_para)
     
-  logging.info('done ingesting data ino database')
+  logging.info('done ingesting data into database')
 
 def dbcolumn_name(n,u,s):
   dbc=dbsep.join([n,u,s])
