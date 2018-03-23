@@ -287,7 +287,7 @@ def limit(conf,dat):
     if (np.amin(np.absolute(dat[tv])) < pv['limtl'] or
         np.amax(np.absolute(dat[tv])) > pv['limth'] ):
       flags[tv]=2
-      logging.debug('[limit] {:s} outside [{:f},{:f}] C'.format(ec.stem[tv],pv['limtl'],pv['limtu']))
+      logging.debug('[limit] {:s} outside [{:f},{:f}] C'.format(ec.stem[tv],pv['limtl'],pv['limth']))
 
   if (np.amin(np.absolute(dat['qec'])) < pv['limql'] or
       np.amax(np.absolute(dat['qec'])) > pv['limqh'] ):
@@ -906,6 +906,7 @@ def beta(conf,dat):
       # if skew=0, dev indicates kurt deviation from Gaussian
       # else dev indicates deviation from borderline beta - gamma
       dev=kurt-(3.+1.5*skew)
+      flag=0
       if (dev>=0):
         # pdf more leptokurtic than a beta distribution
         # (limiting case at skew=0: Gaussian)
@@ -1167,7 +1168,7 @@ def docovmax(conf,dat,dt):
   for v in ec.metvar:
     logging.insane('srv: evaluating {:s}'.format(v))
     qkey='_'.join([ec.val[v],'qmcmx'])
-    if v in ['uz','pres']:
+    if v in ['ux','uy','uz','ts','pres']:
       qms[qkey]=0.
 #      flags[fkey] = 0
     else:
@@ -1194,46 +1195,52 @@ def docovmax(conf,dat,dt):
       logging.insane('[lagcor] max response ratio: {:f}'.format(lcor))
       logging.insane('[lagcor] at shift: {:d} records {:f} s'.format(imax,imax*dt))
 
-#CALL log_debug('[dolagcor] max response ratio: '//rstr((rmax-rnul)/rnul))
-#CALL log_debug('[dolagcor] corresponding shift: '//rstr(imax*dt)// &
-#               ' s or '//istr(imax)//' rec')
-#! compute expected lag due to wind
-#!     mean wind
-#umean=mean_nan(uwnd(1:n))
-#vmean=mean_nan(vwnd(1:n))
-#!     mean wind in geographic corrdinates
-#phi=uyaw+180.
-#ugeo=SIN(phi*deg2rad)*umean-COS(phi*deg2rad)*vmean
-#vgeo=COS(phi*deg2rad)*umean+SIN(phi*deg2rad)*vmean
-#!     sensor separation (anemometer to scalar)
-#dx=posdat(1)-posson(1)
-#dy=posdat(2)-posson(2)
-#!     sensor separation in geographic corrdinates
-#dxgeo=SIN(xyaw*deg2rad)*dx-COS(xyaw*deg2rad)*dy
-#dygeo=COS(xyaw*deg2rad)*dx+SIN(xyaw*deg2rad)*dy
-#!     sensor separation direction unity vector
-#sep=SQRT(dxgeo**2+dygeo**2)
-#dxgeo=dxgeo/sep
-#dygeo=dygeo/sep
-#!     scalar product is wind speed compunent along separation
-#wsep=-ugeo*dxgeo-vgeo*dygeo
-#tsep=sep/wsep
-#isep=nint(tsep/dt)
-#CALL log_debug('[dolagcor] mean wind: '//rstr(SQRT(ugeo**2+vgeo**2))// &
-#    ' m/s from '//istr(nint(MOD(180.+ATAN2(ugeo,vgeo)/deg2rad,360.)))//' deg')
-#CALL log_debug('[dolagcor] mean wind along separation: '//rstr(wsep)//' m/s')
-#CALL log_debug('[dolagcor] corresponding shift: '//rstr(tsep)//' s or '//istr(isep)//' rec')
-#! apply correction
-#!       shift=isep+imax
-#shift=imax-isep
-#CALL log_debug('[dolagcor] shift applied      : '//rstr(shift*dt)//' s or '//istr(shift)//' rec')
-#IF (shift > 0) THEN
-#  DATA(1+shift:n)=DATA(1:n-shift)
-#ELSE IF (shift < 0) THEN
-#  DATA(1:n+shift)=DATA(1-shift:n)
-#END IF
-#! output
-#tshift=dt*shift
-#END SUBROUTINE
+      # compute expected lag due to wind
+      #     mean wind
+      umean=np.mean(dat['ux'])
+      vmean=np.mean(dat['uy'])
+      #     mean wind in geographic corrdinates
+      phi=uyaw+180.
+      ugeo=np.sin(phi*ec.deg2rad)*umean-np.cos(phi*ec.deg2rad)*vmean
+      vgeo=np.cos(phi*ec.deg2rad)*umean+np.sin(phi*ec.deg2rad)*vmean
+      #     sensor separation (anemometer to scalar)
+      if v == 'h2o':
+        posdat=poshyg
+      elif v == 'co2':
+        posdat=posco2
+      elif v == 'tcoup':
+        posdat=postco
+      dx=posdat[0]-posson[0]
+      dy=posdat[1]-posson[1]
+      #     sensor separation in geographic corrdinates
+      dxgeo=np.sin(xyaw*ec.deg2rad)*dx-np.cos(xyaw*ec.deg2rad)*dy
+      dygeo=np.cos(xyaw*ec.deg2rad)*dx+np.sin(xyaw*ec.deg2rad)*dy
+      #     sensor separation direction unity vector
+      sep=np.sqrt(np.square(dxgeo)+np.square(dygeo))
+      if sep != 0. :
+        dxgeo=dxgeo/sep
+        dygeo=dygeo/sep
+      #     scalar product is wind speed compunent along separation
+      wsep=-ugeo*dxgeo-vgeo*dygeo
+      if wsep != 0.: 
+        tsep=sep/wsep
+      else:
+        tsep=0.
+      isep=int(round(tsep/dt))
+      #
+      mgeo=np.sqrt(np.square(ugeo)+np.square(vgeo))
+      dgeo=180.+ np.arctan2(ugeo,vgeo)/ec.deg2rad % 360.
+      logging.insane('[docovmax] mean wind: {:.1f} m/s from {:.1f} deg'.format(mgeo,dgeo))
+      logging.insane('[docovmax] mean wind along separation: {:.1f} m/s'.format(wsep))
+      logging.insane('[docovmax] corresponding shift: {:.3f} s or {:d} rec'.format(tsep,isep))
+      #
+      #  calculate  correction
+      shift=imax-isep
+      tshift=dt*float(shift)
+      qms[qkey]=tshift
+      logging.insane('[docovmax] shift applied      : {:.3f} s or {:d} rec'.format(tshift,shift))
+      #  apply correction
+      if (shift != 0):
+        dat.loc[:,v].shift(shift)
 
   return qms,dat

@@ -13,6 +13,7 @@ import datetime as dt
 import dateutil.parser
 import pytz
 import hashlib
+import csv
 from ecutils import getfields
 
 
@@ -167,3 +168,28 @@ def get_time_range(d,fl):
     time_range[0]=min(time_range[0],ft[0])
     time_range[1]=max(time_range[1],ft[1])
   return time_range
+
+# ----------------------------------------------------------------
+#
+# write TOA5-file header information
+#
+def toa5_put_header(file,header):
+    with io.open(file, 'wb') as fid:
+      csvwriter = csv.writer(fid, delimiter=',', quotechar='"', 
+                         quoting=csv.QUOTE_ALL)
+      # read header line 1
+      fields=['TOA5',
+              header['station_name'], 
+              header['logger_name'],
+              header['logger_serial'],
+              header['logger_os'],
+              header['logger_prog'],
+              header['logger_sig'],
+              header['table_name']]
+      csvwriter.writerow([unicode(f) for f in fields])
+      # read header line 2
+      csvwriter.writerow([unicode(f) for f in header['column_names']])
+      # read header line 3
+      csvwriter.writerow([unicode(f) for f in header['column_units']])
+      # read header line 4
+      csvwriter.writerow([unicode(f) for f in header['column_sampling']])
