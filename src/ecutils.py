@@ -30,6 +30,22 @@ stem={'ux':'U','uy':'V','uz':'W',
       'pres':'Press','tcoup':'Tcouple',
       'diag_csat':'diag','diag_irga':'agc'}
 #
+# internal storage variable names and units
+#
+intvar=['year','doy','hhmm','sec']+var
+# units
+intunit={'year':'-','doy':'-','hhmm':'-','sec':'-',
+    'ux':'m/s','uy':'m/s','uz':'m/s',
+    'co2':'mg/m^3','h2o':'g/m^3','ts':'C',
+    'pres':'Press','tcoup':'C',
+    'diag_csat':'-','diag_irga':'-'}
+intstem=stem.copy()
+intstem.update({'hhmm':'Hourmin', 'doy':'Doy',
+    'sec':'sec','year':'year'})
+# build names of config tokens to read
+intnamkey={x:intstem[x]+'_var' for x in intvar }
+
+#
 # qc test ids         
 tst=['spk','res','drp','lim','mom','dis','nst','lag',
      'chr','mad','fws','cot','bet','vst','ftu','srv' ,'cmx']

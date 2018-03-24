@@ -193,3 +193,34 @@ def toa5_put_header(file,header):
       csvwriter.writerow([unicode(f) for f in header['column_units']])
       # read header line 4
       csvwriter.writerow([unicode(f) for f in header['column_sampling']])
+
+
+# ----------------------------------------------------------------
+#
+# format numbers in Campbell Scientific TOA style
+#
+def cs_style(v):
+  if type(v)==str:
+    s='"'+unicode(v).rstrip('0').rstrip('.')+'"'
+  elif type(v)==unicode:
+    s='"'+v.rstrip('0').rstrip('.')+'"'
+  elif type(v)==float:
+    if (abs(v) < 0.001):
+      s='%15.10f'%v
+    elif (abs(v) < 0.01):
+      s='%15.9f'%v
+    elif (abs(v) < 0.1):
+      s='%15.8f'%v
+    elif (abs(v) < 1.):
+      s='%15.7f'%v
+    else:
+      s='%15.7g'%v
+    if  '.' in s:
+      s=s.rstrip('0').rstrip('.')
+  elif type(v)==int:
+    s='%15i'%v
+  elif v is None:
+    s='"NAN"'
+  else:
+    s=str(v)
+  return s.lstrip()

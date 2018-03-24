@@ -5,7 +5,8 @@ import argparse
 #import datetime as dt
 import dateutil.parser
 #import pytz
-#import io,sys
+import io
+#import sys
 #import re
 import os
 #import subprocess
@@ -440,23 +441,8 @@ def qc_raw_run(conf,interval,dat):
 
 def dat_to_netcdf(conf,dat):
   import netCDF4 as nc
-  #
-  # assemblle variable names and units
-  #
-  # units
-  varunit={'ux':'m/s','uy':'m/s','uz':'m/s',
-      'co2':'mg/m^3','h2o':'g/m^3','ts':'C',
-      'tcoup':'C',
-      'diag_csat':'-','diag_irga':'-'}
-  # build names of config tokens to read
-  varnamkey =  {x:ec.stem[x]+'_var' for x in varunit }
-  # add legacy time variables
-  varunit.update({'hhmm':'-','doy':'-','sec':'-','year':'-'})
-  varnamkey.update({'hhmm':'Hourmin_var', 'doy':'Doy_var', 'sec':'sec_var'})
   # read netcdf variable names from config
-  varnamf={x:ecconfig.get(conf,y,kind='str') for x,y in varnamkey.items()}
-  # add more legacy time variables
-  varnamf.update({'year':'year'})
+  varnamf={x:ecconfig.get(conf,y,kind='str') for x,y in ec.intnamkey.items()}
   #
   # file name
   ncdfpath=ecconfig.get(conf,'DatDir')
@@ -488,7 +474,7 @@ def dat_to_netcdf(conf,dat):
     # datatype 'f4' or 'f' (NC_FLOAT)
     ncvar[k]=ncfile.createVariable(v,'f',dimensions=('clock'))
     # assign attribute values
-    ncvar[k].setncattr('units',varunit[k])
+    ncvar[k].setncattr('units',ec.intunit[k])
   # additional time variable, datatype 'f8' or 'd' (NC_DOUBLE)
   ncvar['time']=ncfile.createVariable('clock','d',('clock'))
   #
@@ -506,90 +492,56 @@ def dat_to_netcdf(conf,dat):
   
 def dat_to_toa5(conf,dat):
   pass
-#  #
-#  # collect toa5 header info
-#  #
-#  header=[]
-#  # read header line 1
-#  header['station_name']=''
-#  header['logger_name']=''
-#  header['logger_serial']=''
-#  header['logger_os']=''
-#  header['logger_prog']=''
-#  header['logger_sig']=''
-#  header['table_name']=''
-#  # read header line 2
-#  columnnames = ['TIMESTAMP','RECORD']
-#  columnnames +=[]
-#  for col in columns:
-#      columnnames.append(re.sub('[\(\)]','_',col))
-#  header['column_count']=len(columnnames)    
-#  header['column_names']=columnnames    
-#  # read header line 3
-#  header['column_units']=getfields(fid.readline())
-#  # read header line 4
-#  header['column_sampling']=getfields(fid.readline())
-#
-#
-#
-#  table_timestamp=response[0][dbcolumns.index('TIMESTAMP')]
-#  table_time=d.datetime.strptime(csdb.timestamp_fill(table_timestamp)+'000','%Y-%m-%d %H:%M:%S.%f')
-#  table_date=d.datetime.strftime(table_time,'%Y_%m_%d_%H%M')
-#  table_year=d.datetime.strftime(table_time,'%Y')
-#  #
-#  # open file and write header
-#  #
-#  ofile=('TOA5'+'_'+header['station_name']+'.'+header['table_name']
-#                +'_'+table_date+'.dat')
-#  toa5_put_header(toa5_name,header)
-#  # put data into file
-#  with io.open(toa5_name, 'ab') as fid:
-##          csvwriter = csv.writer(fid, delimiter=',', quotechar='"',
-##                                 escapechar="",
-##                                 quoting=csv.QUOTE_NONNUMERIC)
-#    for row in response:
-#      # actual write
-## why unicode?
-##            csvwriter.writerow([unicode(f) for f in row]) 
-#      # format fields
-#      fields=[cs_style(f) for f in row]
-#      linesep='\r\n'
-#      fid.write(','.join(fields)+linesep)
+  # read variable names from config
+  varnamf={x:ecconfig.get(conf,y,kind='str') for x,y in ec.intnamkey.items()}
+  #
+  # collect toa5 header info
+  #
+  header={}
+  # read header line 1
+  header['station_name']='ts'
+  header['logger_name']=''
+  header['logger_serial']=''
+  header['logger_os']=''
+  header['logger_prog']=''
+  header['logger_sig']=''
+  header['table_name']='despiked'
+  # read header line 2
+  fields = ['TIMESTAMP','RECORD']+[varnamf[x] for x in ec.var]
+  header['column_count']=len(fields)    
+  header['column_names']=fields    
+  # read header line 3
+  fields = ['TS','RN']+[ec.intunit[x] for x in ec.var]
+  header['column_units']=fields
+  # read header line 4
+  fields = ['','']+['']*len(ec.var)
+  header['column_sampling']=fields
 
-#
-#!     ! TOA5 output for despiked data
-#      CALL get_lun(toafid)
-#      OPEN(toafid, &
-#           FILE=trim(dpath)//'/'//trim(ofname(ofidx(intv)))//'.toa5', &
-#           STATUS='old', POSITION='append')
-#      DO j=1,nbuf
-#        outstr=','
-#        ptr=len_trim(outstr)+1
-#        WRITE (outstr(ptr:LEN(outstr)),*) irec(j)
-#        DO icol=1,7
-#          ptr=len_trim(outstr)+1
-#          IF (isnan(ec(icol,j))) THEN
-#            WRITE(outstr(ptr:LEN(outstr)),'(a)') ',"NAN"'
-#          ELSE
-#            WRITE(outstr(ptr:LEN(outstr)),'(a1,f16.6)') ',',ec(icol,j)
-#          END IF
-#        END DO
-#        ptr=len_trim(outstr)+1
-#        WRITE (outstr(ptr:LEN(outstr)),*) ',',csat(j)
-#        ptr=len_trim(outstr)+1
-#        WRITE (outstr(ptr:LEN(outstr)),*) ',',irga(j)
-#        ptr=1
-#        DO WHILE (ptr < len_trim(outstr))
-#          IF (outstr(ptr:ptr) == ' ') THEN
-#            outstr(ptr:(len_trim(outstr)))  &
-#                =outstr((ptr+1):len_trim(outstr))//' '
-#          ELSE
-#            ptr=ptr+1
-#          END IF
-#        END DO
-#        WRITE (toafid,'(''"'',A22,''"'',A)') timestr(ectime(j)),trim(outstr)
-#      END DO ! j=1,nbuf
-#      CLOSE (toafid)
+
+
+  table_time=dat.loc[0,'time']
+  table_date=table_time.strftime('%Y_%m_%d_%H%M')
+  #
+  # open file and write header
+  #
+  toa5base=('TOA5'+'_'+header['station_name']+'.'+header['table_name']
+                +'_'+table_date+'.dat')
+  toa5path=ecconfig.get(conf,'DatDir')
+  toa5name=os.path.join(toa5path,toa5base)
+  ecfile.toa5_put_header(toa5name,header)
+  # put data into file
+  rn=0
+  with io.open(toa5name, 'ab') as fid:
+    for v in dat.to_dict(orient='rows'):
+      rn+=1
+      # format fixed (first two fields)
+      fields=[ecfile.cs_style(v['time'].strftime('%Y-%m-%d %H:%M:%S.%f')),
+              str(rn)]
+      # format data fields
+      fields+=[ecfile.cs_style(v[x])  for x in ec.var]
+      linesep='\r\n'
+      fid.write(','.join(fields)+linesep)
+
 # ----------------------------------------------------------------
 #
 def process_avginterval(args):
@@ -631,7 +583,17 @@ def process_avginterval(args):
   interval,dat=qc_raw_run(conf,interval,dat)
   #
   # write dat !!!
-  dat_to_netcdf(conf,dat)
+  pof=ecconfig.get(conf,'PreOutFormat')
+  # ???
+  pof='TOA5'
+  # ???
+  if pof=='NetCDF':
+    dat_to_netcdf(conf,dat)
+  elif pof=='TOA5':
+    dat_to_toa5(conf,dat)
+  else:
+    pass
+    #dat_to_db(conf,dat)
   
   return interval
  
@@ -666,9 +628,6 @@ def process_fast(conf,intervals):
   # pack arguments and run thread(s)
   #  
   args=[(conf,x) for x in intervals.to_dict(orient='rows')]
-#  print (type(args))
-#  print (type(args[0]))
-#  print (args[0])
   if nproc == 1:
     #
     # execute serial
@@ -717,9 +676,11 @@ def main(conf):
   conf['nproc']=1
   
   conf=check_raw_columns(conf)  
-
+  
+  # ???
   #ecdb.dbfile=os.path.join([ecconfig.get(conf,'DatDir'),'database.sqlite'])
-
+  # ???
+  
   read_raw_data(conf)
  
   if conf['DateBegin']=='' or conf['DateEnd']=='':
