@@ -171,6 +171,9 @@ def process_slow(conf,intervals):
   #
   # copy values to interval dataframe
   #
+  intervals['s_pp']=np.nan
+  intervals['s_tc']=np.nan
+  intervals['s_qf']=np.nan
   for v in ec.refvar:
     if colnam[v] is not None:
       logging.debug('we got a refrence column "%s"'%ec.refstem[v])
@@ -488,7 +491,9 @@ def dat_to_netcdf(conf,dat):
   #
   # close file
   #
-  ncfile.close()  
+  ncfile.close()
+  
+  return ncdfname
   
 def dat_to_toa5(conf,dat):
   pass
@@ -542,6 +547,8 @@ def dat_to_toa5(conf,dat):
       linesep='\r\n'
       fid.write(','.join(fields)+linesep)
 
+  return toa5name
+  
 # ----------------------------------------------------------------
 #
 def process_avginterval(args):
@@ -556,10 +563,7 @@ def process_avginterval(args):
   # get columns 
   parnam={ x:'fastfmt.'+ec.stem[x]+'_nam' for x in ec.var }
   colnam={ x:conf[parnam[x]] for x in ec.var }
-  #
-  # internal / netcdf variable names
-  #varnam={ x:x+'_var' for x in var }
-  #timnam=['Hourmin_var','Doy_var','sec_var']
+
   #
   # get the data
   getcols=[colnam[x] for x in ec.var if not colnam[x] is None]
@@ -577,24 +581,25 @@ def process_avginterval(args):
     if colnam[x] is None:
       dat[x]=np.nan
   logging.insane('to columns :'+', '.join(dat.columns))
+
   #
   # run qc tests
   interval=qc_raw_init(conf,interval,dat)
   interval,dat=qc_raw_run(conf,interval,dat)
+
   #
-  # write dat !!!
+  # write / store processed raw data
   pof=ecconfig.get(conf,'PreOutFormat')
-  # ???
-  pof='TOA5'
-  # ???
   if pof=='NetCDF':
-    dat_to_netcdf(conf,dat)
+    ncfile=dat_to_netcdf(conf,dat)
   elif pof=='TOA5':
-    dat_to_toa5(conf,dat)
+    ncfile=dat_to_toa5(conf,dat)
   else:
-    pass
+    ncfile=''
+    # ???
     #dat_to_db(conf,dat)
-  
+  interval['ncfile']=ncfile
+
   return interval
  
 
@@ -615,6 +620,10 @@ def process_fast(conf,intervals):
     for q in ec.qmn:
       nam='_'.join([ec.val[v],q])
       intervals[nam]=np.nan
+  #
+  # add colums for quality measures
+  #
+  intervals['ncfile']=''
   #
   # define number of threads
   #
@@ -644,7 +653,83 @@ def process_fast(conf,intervals):
   intervals_out = pd.DataFrame.from_records(results)
   
   return intervals_out
+
+# ----------------------------------------------------------------
+#
+#  write interval file
+#  
+def intervals_to_file(conf,intervals):
+  #
+  # get file name from config
+  #
+  interpath=ecconfig.get(conf,'Parmdir')
+  interbase=ecconfig.get(conf,'InterName')
+  intername=os.path.join(interpath,interbase)
+  #
+  # open file
+  interfile=io.open(intername, 'w+')
+  # write header
+  interfile.write(u' doy1 h1 m1 doy2 h2 m2 q p_pa ncfile imedfile\n')
+  #
+  # 
+  for i in intervals.to_dict(orient='rows'):
+    fmt= '{:5d} {:02d} {:02d} {:5d} {:02d} {:02d} '
+    fmt+='{:10.8f} {:8.1f} {:s} {:s}\n'
+    line=fmt.format( 
+         i['begin'].dayofyear+i['begin'].year*1000,i['begin'].hour,i['begin'].minute,
+         i['end'].dayofyear+i['end'].year*1000,i['end'].hour,i['end'].minute,
+         i['s_qf'],i['s_pp'], 
+         i['ncfile'],i['ncfile'].replace('.nc','.imed')
+         )
+#    WRITE (intfid, '(2(i3.3,x,i2.2,x,i2.2,x)'//  &
+#        ',f10.8,x,f8.1,x,a,x,a)') doy(invarr(1,1),invarr(2,1),invarr(3,1)),  &
+#        invarr(4,1),invarr(5,1), doy(invarr(1,2),invarr(2,2),invarr(3,2)),  &
+#        invarr(4,2),invarr(5,2), s_qf(intv),s_pp(intv),  &
+#        trim(ofname(ofidx(intv)))//'.nc',trim(ofname(ofidx(intv)))//'.imed'
+    interfile.write(unicode(line))
     
+  interfile.close()
+    
+# ----------------------------------------------------------------
+#
+#  write flags1 file
+#  
+def flags1_to_file(conf,intervals):
+  #
+  # get file name from config
+  #
+  flag1path=ecconfig.get(conf,'Parmdir')
+  flag1base=ecconfig.get(conf,'InterName')
+  flag1name=os.path.join(flag1path,flag1base)
+  #
+  flag1file=io.open(flag1name, 'w+b')
+  line=(' doy1 h1 m1 doy2 h2 m2'+
+        ' '.join(['_'.join([ec.val[v],t]) for v in ec.metvar for t in ec.tst])+
+        ' '.join(['_'.join([ec.val[v],q]) for v in ec.metvar for q in ec.qmn])+
+        '\n'
+       ) 
+  flag1file.write(unicode(line))
+  for i in intervals.to_dict(orient='rows'):
+    fmt= '{:5d} {:02d} {:5d} {:03d} {:02d} {:02d}'
+    fmt+=' {:01d}'*(len(ec.metvar)*len(ec.tst))
+    fmt+=' {:11.4g}'*(len(ec.metvar)*len(ec.qmn))
+    fmt+='\n'
+    line=fmt.format( 
+         *[i['begin'].dayofyear+i['begin'].year*1000,i['begin'].hour,i['begin'].minute,
+           i['end'].dayofyear+i['end'].year*1000,i['end'].hour,i['end'].minute]+
+          [ intervals['_'.join([ec.val[v],t])] for v in ec.metvar for t in ec.tst]+
+          [ intervals['_'.join([ec.val[v],q])] for v in ec.metvar for q in ec.qmn]
+         )
+#    WRITE (FMT,'(a,i3.3,a,i3.3,a)') '(2(i3.3,x,i2.2,x,i2.2,x),'  &
+#        ,nval*ntst,'(x,i1),' ,nval*nqm,'(x,g11.4))'
+#      WRITE (flgfid,trim(FMT)) doy(invarr(1,1),invarr(2,1),invarr(3,1)),  &
+#        invarr(4,1),invarr(5,1), doy(invarr(1,2),invarr(2,2),invarr(3,2)),  &
+#        invarr(4,2),invarr(5,2), ((flag(iv,it),iv=1,nval),it=1,ntst),  &
+#        ((qm(iv,it),iv=1,nval),it=1,nqm)
+    flag1file.write(unicode(line))
+
+  flag1file.close()
+
 # ----------------------------------------------------------------
 #
 #  read the raw data into sqlite database
@@ -673,7 +758,9 @@ def main(conf):
 
   #
   # auto-select number of threads
-  conf['nproc']=1
+  conf['nproc']=0
+  # select sequential execution
+  #conf['nproc']=1
   
   conf=check_raw_columns(conf)  
   
@@ -701,14 +788,14 @@ def main(conf):
   
   intervals=process_fast(conf,intervals)
 
-#CALL get_lun(intfid)
-#OPEN(intfid,FILE=trim(ppath)//'/'//trim(intname),STATUS='replace')
-#WRITE (intfid,'(999(x,a))') 'doy1 h1 m1 doy2 h2 m2', 'q p_pa ncfile imedfile'
-#CALL get_lun(flgfid)
-#OPEN(flgfid,FILE=trim(opath)//'/'//trim(flgname),STATUS='replace')
-#WRITE (flgfid,'(999(x,a))') 'doy1 h1 m1 doy2 h2 m2',  &
-#    ((val(iv)//'_'//tst(it),iv=1,nval),it=1,ntst),  &
-#    ((val(iv)//'_'//qmn(it),iv=1,nval),it=1,nqm)
+  pof=ecconfig.get(conf,'PreOutFormat')
+  if pof=='NetCDF' or pof=='TOA5':
+    intervals_to_file(conf,intervals)
+    flags1_to_file(conf, intervals)
+  else:
+    pass
+    # ???
+
   
  
 
