@@ -202,7 +202,7 @@ def qc_raw_init(conf,interval,dat):
     t_pp=dat['pres'].interpolate('linear') * 1000.        # kPa -> Pa
     logging.insane('using pressure: fast')
   elif not pd.isnull(interval['pp']):
-    t_pp=pd.Series(interval['pp'],dat.index)            # Pa
+    t_pp=pd.Series(interval['pp'],dat.index) * 100.       # hPa -> Pa
     logging.insane('using pressure: slow')
   else:
     t_pp=pd.Series(np.nan,dat.index) 
@@ -598,7 +598,7 @@ def process_avginterval(args):
     ncfile=''
     # ???
     #dat_to_db(conf,dat)
-  interval['ncfile']=ncfile
+  interval['ncfile']=os.path.basename(ncfile)
 
   return interval
  
@@ -680,7 +680,7 @@ def intervals_to_file(conf,intervals):
          i['end'].dayofyear+i['end'].year*1000,i['end'].hour,i['end'].minute,
          i['s_qf'],i['s_pp'], 
          i['ncfile'],i['ncfile'].replace('.nc','.imed')
-         )
+         ).replace('nan','NaN')
 #    WRITE (intfid, '(2(i3.3,x,i2.2,x,i2.2,x)'//  &
 #        ',f10.8,x,f8.1,x,a,x,a)') doy(invarr(1,1),invarr(2,1),invarr(3,1)),  &
 #        invarr(4,1),invarr(5,1), doy(invarr(1,2),invarr(2,2),invarr(3,2)),  &
@@ -699,7 +699,7 @@ def flags1_to_file(conf,intervals):
   # get file name from config
   #
   flag1path=ecconfig.get(conf,'Parmdir')
-  flag1base=ecconfig.get(conf,'InterName')
+  flag1base='flags1.dat'
   flag1name=os.path.join(flag1path,flag1base)
   #
   flag1file=io.open(flag1name, 'w+b')
@@ -710,22 +710,23 @@ def flags1_to_file(conf,intervals):
        ) 
   flag1file.write(unicode(line))
   for i in intervals.to_dict(orient='rows'):
-    fmt= '{:5d} {:02d} {:5d} {:03d} {:02d} {:02d}'
+    fmt= '{:5d} {:02d} {:02d} {:5d} {:02d} {:02d}'
     fmt+=' {:01d}'*(len(ec.metvar)*len(ec.tst))
     fmt+=' {:11.4g}'*(len(ec.metvar)*len(ec.qmn))
     fmt+='\n'
+#    for t in ec.tst:
+#      for v in ec.metvar:
+#        print t,v,'_'.join([ec.val[v],t]),i['_'.join([ec.val[v],t])]
+#    for q in ec.qmn:
+#      for v in ec.metvar:
+#        print q,v,'_'.join([ec.val[v],q]),i['_'.join([ec.val[v],q])]
+#    print '==='
     line=fmt.format( 
          *[i['begin'].dayofyear+i['begin'].year*1000,i['begin'].hour,i['begin'].minute,
            i['end'].dayofyear+i['end'].year*1000,i['end'].hour,i['end'].minute]+
-          [ intervals['_'.join([ec.val[v],t])] for v in ec.metvar for t in ec.tst]+
-          [ intervals['_'.join([ec.val[v],q])] for v in ec.metvar for q in ec.qmn]
-         )
-#    WRITE (FMT,'(a,i3.3,a,i3.3,a)') '(2(i3.3,x,i2.2,x,i2.2,x),'  &
-#        ,nval*ntst,'(x,i1),' ,nval*nqm,'(x,g11.4))'
-#      WRITE (flgfid,trim(FMT)) doy(invarr(1,1),invarr(2,1),invarr(3,1)),  &
-#        invarr(4,1),invarr(5,1), doy(invarr(1,2),invarr(2,2),invarr(3,2)),  &
-#        invarr(4,2),invarr(5,2), ((flag(iv,it),iv=1,nval),it=1,ntst),  &
-#        ((qm(iv,it),iv=1,nval),it=1,nqm)
+          [ i['_'.join([ec.val[v],t])] for v in ec.metvar for t in ec.tst]+
+          [ i['_'.join([ec.val[v],q])] for v in ec.metvar for q in ec.qmn]
+         ).replace('nan','NaN')
     flag1file.write(unicode(line))
 
   flag1file.close()
@@ -754,7 +755,7 @@ def read_raw_data(conf):
 #
 #  main routine
 #  
-def main(conf):
+def preprocessor(conf):
 
   #
   # auto-select number of threads
@@ -803,7 +804,7 @@ def main(conf):
 #
 # user interface
 #
-def user_interface():
+def main():
   parser = argparse.ArgumentParser(
     description='EC-PeT Preprocessor')
   parser.add_argument(dest='conf', metavar='FILE',
@@ -839,8 +840,9 @@ def user_interface():
   ecconfig.check_basic(conf)
   #
   # run main routine
-  logging.info('calling main routine')
-  main(conf)
+  logging.info('calling preprocessor')
+  preprocessor(conf)
+  logging.info('finished preprocessor')
   
 #----------------------------------------------------------------
 #
@@ -849,4 +851,4 @@ def user_interface():
 if __name__ == "__main__":
   #
   #
-  user_interface()
+  main()
