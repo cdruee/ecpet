@@ -331,8 +331,17 @@ def  himom(conf,dat):
     # fisher=True -> Fisher’s definition (normal ==> 0.0)
     # fisher=False -> Pearson’s definition is used (normal ==> 3.0).
 
-    skew=stats.skew(dat[v], bias=True, nan_policy='omit')
-    kurt=stats.kurtosis(dat[v], fisher=False, bias=True, nan_policy='omit')
+    res=stats.skew(dat[v], bias=True, nan_policy='omit')
+    if isinstance(res, np.ma.masked_array):
+      skew = np.float(res.data) 
+    else:
+      skew = np.float(res)
+
+    res=stats.kurtosis(dat[v], fisher=False, bias=True, nan_policy='omit')
+    if isinstance(skew, np.ma.masked_array):
+      kurt = np.float(res.data) 
+    else:
+      kurt = np.float(res)
     
     qms[skey]=skew
     qms[kkey]=kurt

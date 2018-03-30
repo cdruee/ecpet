@@ -11,7 +11,7 @@ Created on Thu Feb 22 21:31:22 2018
 # slow variables
 refvar=['pp','tc','rh']
 # corresponding config name stems
-refstem={'pp':'Tref','rh':'RelHum','tc':'Pref'}
+refstem={'pp':'Pref','rh':'RelHum','tc':'Tref'}
 #
 # fast variables
 metvar=['ux','uy','uz',
