@@ -385,6 +385,59 @@ def ingest_toa5((infile,dbfile,station_name,table_name,free_id)):
   else:
     logging.error('error reading data from %s'%infile)
 
+def ingest_df(df,dbfile=dbfile,station_name=None,table_name=None):
+  conn=sqlite3.connect(dbfile, timeout=900)
+  cur=conn.cursor()
+  #
+  # assemble name of db table and columns
+  #
+  # table name
+  dbtable=dbtable_name(station_name,table_name)
+  dbcolumns=df.columns
+  logging.insane('dbcolumns: %s'%', '.join(dbcolumns))
+  #
+  # insert the data
+  #
+  # create db table if it doesnt exist
+  # create columns in db table if then dont exist
+  for col in tab_skeleton_cols:
+    if not col in dbcolumns:
+      dbcolumns.append(col)
+  dbtypes=tab_skeleton_types
+  response=table_prepare(cur, dbtable, dbcolumns, dbtypes)
+  if len(response)>1:
+    logging.critical("ERROR: multiple matching tables. Fix the database.")
+    quit()
+  #
+  # write the whole dataframe
+  #
+  nl=0
+  to_db=[]
+  for row in df.to_dict(orient='rows'):
+    nl += 1
+    row['TIMESTAMP']=timestamp_fill(row['TIMESTAMP'])
+    values=[]
+    for col in dbcolumns:
+      if col == 'head_id':
+        values.append('null')
+      elif col == 'file_id':
+        values.append('null')
+      else:
+        values.append(row[col])
+    to_db.append(tuple(values))
+  colnames='"'+'","'.join(dbcolumns)+'"'
+  placeholder=', '.join(['?']*len(dbcolumns))
+  sql='INSERT OR REPLACE INTO "%s" (%s) VALUES (%s);' % (dbtable, colnames, placeholder)
+  logging.insane('SQL=%s'%sql)
+  conn.executemany(sql, to_db)
+  rows=cur.fetchall()
+  logging.debug('rows=%s'%rows)
+  #
+  conn.commit()
+  logging.info('Procesed data lines: %i'%len(to_db))
+
+  conn.close()
+
 
 def ingest(infiles,dbfile=dbfile,force=False,nproc=0,station_name=None,table_name=None):
   # number of processes
