@@ -596,8 +596,7 @@ def process_avginterval(args):
     ncfile=dat_to_toa5(conf,dat)
   else:
     ncfile=''
-    # ???
-    #dat_to_db(conf,dat)
+    ecdb.ingest_df(dat,station_name='work',table_name='fast')
   interval['ncfile']=os.path.basename(ncfile)
 
   return interval
@@ -794,8 +793,7 @@ def preprocessor(conf):
     intervals_to_file(conf,intervals)
     flags1_to_file(conf, intervals)
   else:
-    pass
-    # ???
+    ecdb.ingest_df(intervals,station_name='work',table_name='intervals')
 
   
  
