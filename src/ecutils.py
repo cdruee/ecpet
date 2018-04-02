@@ -5,6 +5,8 @@ Created on Thu Feb 22 21:31:22 2018
 @author: clemens
 """
 
+import numpy as np
+import logging
 #
 # globals
 #
@@ -187,3 +189,25 @@ def string_to_interval(string):
     print 's',suffix
     raise ValueError('unkown time unit "%s" in time interval string: %s'%(suffix,string))
   return factor*interval
+
+#-----------------------------------------------------------------------
+#
+# calculate amount (length) of a vector
+# input: 
+#   x: 1-dimensional vector (list, tuple, np.array or DataFrame)
+# returns:
+#   amount (np.float)
+#
+def amount(x):
+  # concert argument to array
+  try:
+    x=np.array(x)
+  except:
+    logging.error('argument does not coerce to array')
+    raise TypeError
+  # check if argument is vector
+  if len(x.shape) != 1:
+    logging.error('argument does not coerce to vector')
+    raise TypeError
+  # calculate amount
+  return np.sqrt((x*x).sum())
