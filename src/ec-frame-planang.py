@@ -300,6 +300,13 @@ def planarfit(dowbias,singlerun,umean):
 
 
 #----------------------------------------------------------------
+def process_angles(conf,intervals):
+  pass
+
+def fit_intervals(conf,intervals):
+  plfitint=conf['PlfitInterval']
+  
+  
 
 #----------------------------------------------------------------
 #
@@ -344,12 +351,16 @@ def main():
   #
   # get interval data frame
   #
-  #???
+  intervals=ecdb.retrieve_df(station_name='work',table_name='intervals')
+  #
+  # get intervals to apply planar fit
+  #
+  intervals=fit_intervals(conf,intervals)
   #
   # run main routine
   #
   logging.info('calling planar fit')
-  apf,alpha,beta,gamma,wbias=planarfit(conf)
+  intervals=process_angles(conf,intervals)
   logging.info('finished planar fit')
   
 #----------------------------------------------------------------
