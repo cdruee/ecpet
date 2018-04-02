@@ -982,7 +982,11 @@ def planarfit_calculate(dowbias,singlerun,umean):
   #      CALL EC_M_MMul(Yaw,Apf,Apf)
   apf=yaw.dot(apf)                   
 
-  return apf,alpha,beta,gamma,wbias
+  ad= { 'apf_{:0d}{:0d}'.format(i+1,j+1):apf.to_dict('index')[i][j]
+        for j in range(3) for i in range(3) }
+  res={'alpha':alpha,'beta':beta,'gamma':gamma,'wbias':wbias}.update(ad)
+  
+  return res
 
 # ----------------------------------------------------------------
 #
@@ -991,29 +995,6 @@ def planarfit_calculate(dowbias,singlerun,umean):
 def planarfit_intervals(conf,intervals):
   #
   # get planar fit intervalboundaries
-  breaks=planarfit_intervals(conf)
-  # make dataframe witch columns for start/end of each 
-  # planar fit interval
-  pint=pd.DataFrame(data={'begin':breaks[:-1], 
-                            'end':breaks[1:]})    
-  #
-  # add column
-  intervals['plfitint']=np.nan
-  #
-  # evaluate times
-  for ii,i in intervals.iterrows():
-    for pi,p in pint.iterrows():
-      if ( i['begin'] < p['end'] and i['end'] >= p['begin']  ):
-        intervals.loc[ii,'plfitint']=pi
-        
-  return intervals
-
-
-# ----------------------------------------------------------------
-#
-#  calculate boundaries for planar fit intervals
-#  
-def planarfit_intervals(conf):
   #
   # processing interval
   date_begin=dateutil.parser.parse(conf['DateBegin']+':00 UTC')
@@ -1068,8 +1049,60 @@ def planarfit_intervals(conf):
   # replace last value by end of processing interval
   # https://stackoverflow.com/a/44263575
   breaks=breaks[:-1].union(pd.date_range(date_end,periods=1))
+  #
+  # make dataframe witch columns for start/end of each 
+  # planar fit interval
+  pint=pd.DataFrame(data={'begin':breaks[:-1], 
+                            'end':breaks[1:]})    
+  return pint
+
+# ----------------------------------------------------------------
+#
+#  perform planar fit for the whole period
+#  
+def planarfit(conf,intervals):
+  #
+  # get planarfit intervals
+  pint=planarfit_intervals(conf,intervals)
+  #
+  # apply planarfit intervals as grouping to averaging intervals 
+  #
+  # add column
+  intervals['plfitint']=np.nan
+  pint['plfitint']=pint.index.values
+  # evaluate times
+  for ii,i in intervals.iterrows():
+    for pi,p in pint.iterrows():
+      if ( i['begin'] < p['end'] and i['end'] >= p['begin']  ):
+        intervals.loc[ii,'plfitint']=pi
+  # 
+  # calculate planar fit for each planarfit interval
+  planang=intervals.groupby(['plfitint']).apply( 
+            lambda x: planarfit_calculate(False,False,x) )
+  # covert multi-index single column to multiple columns            
+  planang=planang.unstack()
   
-  return breaks
+  # be verbose
+  logging.info('fitted angles: (alpha,beta,gamma,wbias)')
+  for p in planang.items():
+    logging.info('               ({:.3f}, {:.3f}, {:.3f}, {:.3f})'.format(
+                               p['alpha'],p['beta'],p['gamma'],p['wbias']))
+  #
+  # distribute planar fit results back to each averaging interval
+  #                               
+  intervals=intervals.join(planang, on='plfitint', rsuffix='_plfit')
+  #
+  # write output
+  #
+  pof=ecconfig.get(conf,'PreOutFormat')
+  if pof=='NetCDF' or pof=='TOA5':
+#           Write(PlfFile,100) (StartTime(i),i=1,3),
+#     &           (StopTime(i),i=1,3), Alpha, Beta, Gamma, WBias,
+#     &           ((Apf(i,j),i=1,3),j=1,3)
+# 100       FORMAT(6(I8,1X),1X,13(F20.10,1X))
+    planarfit_to_file(conf,planang)
+  
+  return intervals
 
 ## ----------------------------------------------------------------
 #
@@ -1109,12 +1142,14 @@ def preprocessor(conf):
   
   intervals=process_fast(conf,intervals)
 
+  intervals=planarfit(conf,intervals)
+
   pof=ecconfig.get(conf,'PreOutFormat')
   if pof=='NetCDF' or pof=='TOA5':
     intervals_to_file(conf,intervals)
     flags1_to_file(conf, intervals)
-  else:
-    ecdb.ingest_df(intervals,station_name='work',table_name='intervals')
+  
+  return intervals  
 
   
  
@@ -1160,8 +1195,16 @@ def main():
   #
   # run main routine
   logging.info('calling preprocessor')
-  preprocessor(conf)
-  logging.info('finished preprocessor')
+  intervals=preprocessor(conf)
+  logging.info('calling planar fit')
+  intervals=planarfit(conf,intervals)
+  logging.info('finished planar fit')
+  
+  pof=ecconfig.get(conf,'PreOutFormat')
+  if pof=='NetCDF' or pof=='TOA5':
+    pass
+  else:
+    ecdb.ingest_df(intervals,station_name='work',table_name='intervals')
   
 #----------------------------------------------------------------
 #
