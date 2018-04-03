@@ -1118,23 +1118,21 @@ def preprocessor(conf):
   
   conf=check_raw_columns(conf)  
   
-  # ???
-  #ecdb.dbfile=os.path.join([ecconfig.get(conf,'DatDir'),'database.sqlite'])
-  # ???
+  ecdb.dbfile=os.path.join(ecconfig.get(conf,'DatDir'),'database.sqlite')
   
   read_raw_data(conf)
- 
-  if conf['DateBegin']=='' or conf['DateEnd']=='':
-    time_range=ecfile.get_time_range(conf['RawDir'],conf['RawFastData'].split())
-    if conf['DateBegin']=='':
-      conf['DateBegin']=time_range[0].strftime('%Y-%m-%d %H:%M')
-    if conf['DateEnd']=='':
-      conf['DateEnd']=time_range[1].strftime('%Y-%m-%d %H:%M')
-    logging.info('auto-detected time range  "{:s}" - "{:s}"'.format(conf['DateBegin'],conf['DateEnd']))
-  else:
-    logging.info('requested data time range "{:s}" - "{:s}"'.format(conf['DateBegin'],conf['DateEnd']))
-    
   
+  db = ecconfig.get(conf,'DateBegin')
+  de = ecconfig.get(conf,'DateEnd')
+  if db=='' or de=='':
+    time_range=ecfile.get_time_range(ecconfig.get(conf,'RawDir'),ecconfig.get(conf,'RawFastData'))
+    if db == '' :
+      conf['DateBegin']=time_range[0].strftime('%Y-%m-%d %H:%M')
+    if de == '' :
+      conf['DateEnd']=time_range[1].strftime('%Y-%m-%d %H:%M')
+    logging.info('auto-detected time range  "{:s}" - "{:s}"'.format(ecconfig.get(conf,'DateBegin'),ecconfig.get(conf,'DateEnd')))
+  else:
+    logging.info('requested data time range "{:s}" - "{:s}"'.format(ecconfig.get(conf,'DateBegin'),ecconfig.get(conf,'DateEnd')))
 
   intervals=init_intervals(conf)      
 
@@ -1142,7 +1140,9 @@ def preprocessor(conf):
   
   intervals=process_fast(conf,intervals)
 
-  intervals=planarfit(conf,intervals)
+  dopf = ecconfig.get(conf,'DateBegin')
+  if not (dopf=='F' or dopf == False):
+    intervals=planarfit(conf,intervals)
 
   pof=ecconfig.get(conf,'PreOutFormat')
   if pof=='NetCDF' or pof=='TOA5':
