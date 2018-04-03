@@ -193,7 +193,7 @@ def dbtable_name(station,table):
   logging.insane('dbtable: %s'%dbtable)
   return dbtable
          
-def ingest_toa5((infile,dbfile,station_name,table_name,free_id)):
+def ingest_toa5((infile,station_name,table_name,free_id)):
   conn=sqlite3.connect(dbfile, timeout=900)
   cur=conn.cursor()
   logging.debug('Probing file: %s'%infile)
@@ -385,7 +385,7 @@ def ingest_toa5((infile,dbfile,station_name,table_name,free_id)):
   else:
     logging.error('error reading data from %s'%infile)
 
-def ingest_df(df,dbfile=dbfile,station_name=None,table_name=None):
+def ingest_df(df,station_name=None,table_name=None):
   conn=sqlite3.connect(dbfile, timeout=900)
   cur=conn.cursor()
   #
@@ -439,7 +439,7 @@ def ingest_df(df,dbfile=dbfile,station_name=None,table_name=None):
   conn.close()
 
 
-def ingest(infiles,dbfile=dbfile,force=False,nproc=0,station_name=None,table_name=None):
+def ingest(infiles,force=False,nproc=0,station_name=None,table_name=None):
   # number of processes
   logging.normal('start ingesting data ino database {:s}'.format(dbfile))
   # verbose info
@@ -463,7 +463,7 @@ def ingest(infiles,dbfile=dbfile,force=False,nproc=0,station_name=None,table_nam
   for infile in sorted(infiles):
     free_id=get_free_index(cur,tab_file_name,'file_id',reserved_ids)
     reserved_ids.append(free_id)
-    pro_para.append((infile,dbfile,station_name,table_name,free_id))
+    pro_para.append((infile,station_name,table_name,free_id))
   #
   # close db for now
   #
