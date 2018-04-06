@@ -14,6 +14,7 @@ import os
 import numpy as np
 import pandas as pd
 from multiprocessing import Pool
+import netCDF4 as nc
 #
 # extended logging
 # 
@@ -194,6 +195,12 @@ def process_slow(conf,intervals):
 #
 #
 def qc_raw_init(conf,interval,dat):
+  #
+  # mean values
+  #
+  for v in ec.metvar:
+    akey='_'.join(['f',v])
+    interval[akey]=dat[v].mean(sknina=True)
   #
   # conversions
   #
@@ -443,7 +450,7 @@ def qc_raw_run(conf,interval,dat):
   return interval,dat
 
 def dat_to_netcdf(conf,dat):
-  import netCDF4 as nc
+  logging.insane('start writing to netcdf file')
   # read netcdf variable names from config
   varnamf={x:ecconfig.get(conf,y,kind='str') for x,y in ec.intnamkey.items()}
   #
@@ -493,10 +500,11 @@ def dat_to_netcdf(conf,dat):
   #
   ncfile.close()
   
+  logging.insane('done writing to netcdf file')
   return ncdfname
   
 def dat_to_toa5(conf,dat):
-  pass
+  logging.insane('start writing to toa5 file')
   # read variable names from config
   varnamf={x:ecconfig.get(conf,y,kind='str') for x,y in ec.intnamkey.items()}
   #
@@ -522,8 +530,6 @@ def dat_to_toa5(conf,dat):
   fields = ['','']+['']*len(ec.var)
   header['column_sampling']=fields
 
-
-
   table_time=dat.loc[0,'time']
   table_date=table_time.strftime('%Y_%m_%d_%H%M')
   #
@@ -533,8 +539,12 @@ def dat_to_toa5(conf,dat):
                 +'_'+table_date+'.dat')
   toa5path=ecconfig.get(conf,'DatDir')
   toa5name=os.path.join(toa5path,toa5base)
+
+  logging.insane('writing header to toa5 file: '+toa5name)
   ecfile.toa5_put_header(toa5name,header)
+
   # put data into file
+  logging.insane('writing data   to toa5 file: '+toa5name)
   rn=0
   with io.open(toa5name, 'ab') as fid:
     for v in dat.to_dict(orient='rows'):
@@ -547,6 +557,7 @@ def dat_to_toa5(conf,dat):
       linesep='\r\n'
       fid.write(','.join(fields)+linesep)
 
+  logging.insane('done writing to toa5 file')
   return toa5name
   
 # ----------------------------------------------------------------
@@ -599,12 +610,16 @@ def process_avginterval(args):
     ecdb.ingest_df(dat,station_name='work',table_name='fast')
   interval['ncfile']=os.path.basename(ncfile)
 
+  # print interval
+  logging.debug('done    {:s} -- {:s}'.format(
+                 str(interval['begin']),str(interval['end'])))
   return interval
  
 
 # ----------------------------------------------------------------
 #
 def process_fast(conf,intervals):
+  logging.debug('start processing "fast" data')
   #
   # add colums for test flags
   #
@@ -651,6 +666,7 @@ def process_fast(conf,intervals):
   # convert results into dataframe
   intervals_out = pd.DataFrame.from_records(results)
   
+  logging.debug('done processing "fast" data')
   return intervals_out
 
 # ----------------------------------------------------------------
@@ -792,35 +808,40 @@ def read_raw_data(conf):
 #   wbias: np.float64
 #     The bias in the vertical velocity
 #
-def planarfit_calculate(dowbias,singlerun,umean):
+def planarfit_calculate(dowbias,singlerun,interval):
   #-----------------------------------------------------------------------
-
+  logging.insane('planarfit calculation started')
   #
   # Make all sums of mean velocity components and of products of
   # mean velocity components in relation W.48
-  usum=umean.mean(axis=0)
-  uusum=(umean*umean).mean(axis=0)
+  mu,mv,mw=interval[['f_ux', 'f_uy', 'f_uz']].mean(axis=0)
+  muu=(interval['f_ux']*interval['f_ux']).mean()
+  mvv=(interval['f_uy']*interval['f_uy']).mean()
+  muv=(interval['f_ux']*interval['f_uy']).mean()
+  muw=(interval['f_ux']*interval['f_uz']).mean()
+  mvw=(interval['f_uy']*interval['f_uz']).mean()
 
-  
   if not singlerun:
     # determine rotation for all runs
+    logging.insane('determine rotation for all runs')
     if dowbias:
       # compute bias in mean vertical wind
+      logging.insane('compute bias in mean vertical wind')
       #C
       #C Make matrix in relation W.48
       #C
       #          S(1,1) = 1.D0
-      #          S(1,2) = USum(1)
-      #          S(1,3) = USum(2)
-      #          S(2,1) = USum(1)
-      #          S(2,2) = UUSum(1,1)
-      #          S(2,3) = UUSum(1,2)
-      #          S(3,1) = USum(2)
-      #          S(3,2) = UUSum(1,2)
-      #          S(3,3) = UUSum(2,2)
-      s=pd.DataFrame([[      0.,    usum[0],    usum[1] ],
-                      [ usum[0], uusum[0,0], uusum[0,1] ],
-                      [ usum[1], uusum[0,1], uusum[1,1] ]])
+      #          S(1,2) = umean(1)
+      #          S(1,3) = umean(2)
+      #          S(2,1) = umean(1)
+      #          S(2,2) = uumean(1,1)
+      #          S(2,3) = uumean(1,2)
+      #          S(3,1) = umean(2)
+      #          S(3,2) = uumean(1,2)
+      #          S(3,3) = uumean(2,2)
+      s=pd.DataFrame([[   0.,  mu,  mv ],
+                      [ mu, muu, muv ],
+                      [ mv, muv, mvv ]])
       #C
       #C Invert this matrix
       #C
@@ -829,10 +850,10 @@ def planarfit_calculate(dowbias,singlerun,umean):
       #C
       #C Make RHS of relation W.48
       #C
-      #          x(1) = USum(3)
-      #          x(2) = UUSum(1,3)
-      #          x(3) = UUSum(2,3)
-      x=[ usum[2],uusum[0,2],uusum[1,2] ]
+      #          x(1) = umean(3)
+      #          x(2) = uumean(1,3)
+      #          x(3) = uumean(2,3)
+      x=[ mw, muw, mvw ]
       #C
       #C Calculate coefficients b0, b1 and b2 in relation W.48
       #C
@@ -849,15 +870,16 @@ def planarfit_calculate(dowbias,singlerun,umean):
       #          WBias = b(0)
       wbias=b[0]
     else:
+      logging.insane('do NOT compute bias in mean vertical wind')
       #C
       #C Make the sub-matrix of relation W.48 for a plane through origin
       #C
-      #          SS2(1,1) = UUSum(1,2)
-      #          SS2(1,2) = UUSum(2,2)
-      #          SS2(2,1) = UUSum(1,1)
-      #          SS2(2,2) = UUSum(2,1)
-      ss2=pd.DataFrame(data=[ [uusum[0,1],uusum[1,1] ],
-                              [uusum[0,0],uusum[1,0] ]])
+      #          SS2(1,1) = uumean(1,2)
+      #          SS2(1,2) = uumean(2,2)
+      #          SS2(2,1) = uumean(1,1)
+      #          SS2(2,2) = uumean(2,1)
+      ss2=pd.DataFrame(data=[ [muv, mvv ],
+                              [muu, muv ]])
       #C
       #C Invert this matrix
       #C
@@ -866,9 +888,9 @@ def planarfit_calculate(dowbias,singlerun,umean):
       #C
       #C Make RHS of relation W.48 for this submatrix
       #C
-      #          x(1) = UUSum(2,3)
-      #          x(2) = UUSum(1,3)
-      x=[ uusum[1,2],uusum[0,2] ]
+      #          x(1) = uumean(2,3)
+      #          x(2) = uumean(1,3)
+      x=[ mvw, muw ]
       #C
       #C Calculate coefficients b1 and b2 in relation W.48
       #C
@@ -880,6 +902,7 @@ def planarfit_calculate(dowbias,singlerun,umean):
       #          WBias = 0.D0
       wbias=0.
   else:
+    logging.insane('apply Wilczak et al. (2001) code')
     # Wilczak et al. (2001) Appendix A: Matlab example code
     #    flen=length(u);
     #    su=sum(u);
@@ -890,15 +913,15 @@ def planarfit_calculate(dowbias,singlerun,umean):
     #    svw=sum(v ∗ w 0 );
     #    su2=sum(u ∗ u 0 );
     #    sv2=sum(v ∗ v 0
-    flen=len(umean.index)
-    su=umean['ux'].sum()
-    sv=umean['uy'].sum()
-    sw=umean['uz'].sum()
-    suv=(umean['ux']*umean['uy']).sum()
-    suw=(umean['ux']*umean['uz']).sum()
-    svw=(umean['uy']*umean['uz']).sum()
-    su2=(umean['ux']*umean['ux']).sum()
-    sv2=(umean['uy']*umean['uy']).sum()
+    flen=len(interval.index)
+    su=interval['f_ux'].sum()
+    sv=interval['f_uy'].sum()
+    sw=interval['f_uz'].sum()
+    suv=(interval['f_ux']*interval['f_uy']).sum()
+    suw=(interval['f_ux']*interval['f_uz']).sum()
+    svw=(interval['f_uy']*interval['f_uz']).sum()
+    su2=(interval['f_ux']*interval['f_ux']).sum()
+    sv2=(interval['f_uy']*interval['f_uy']).sum()
     #    H=[flen su sv; su su2 suv; sv suv sv2]
     H=pd.DataFrame([[flen,  su, sv ],
                     [  su, su2, suv],
@@ -907,6 +930,8 @@ def planarfit_calculate(dowbias,singlerun,umean):
     g=[sw, suw, svw]
     #    x=H\g
     b=H.div(g)
+    
+  logging.insane('planar fit coefs b1,b2 : '+str(b[0:2]))
   #C
   #C Construct the factors involved in the planar angles
   #C
@@ -928,8 +953,9 @@ def planarfit_calculate(dowbias,singlerun,umean):
   #
   #      Alpha = 180.D0/Pi*ATAN2(SinAlpha,CosAlpha)
   #      Beta = 180.D0/Pi*ATAN2(SinBeta,CosBeta)
-  alpha = np.atan2(sinalpha,cosalpha)/ec.deg2rad
-  beta  = np.atan2(sinbeta,cosbeta)/ec.deg2rad
+  alpha = np.arctan2(sinalpha,cosalpha)/ec.deg2rad
+  beta  = np.arctan2(sinbeta,cosbeta)/ec.deg2rad
+  logging.insane('planar fit angles al,be : {:g},{:g}'.format(alpha,beta))
   #C
   #C Planar (un-)tilt matrix P from relation W.36
   #C
@@ -950,19 +976,20 @@ def planarfit_calculate(dowbias,singlerun,umean):
   #C Additional yaw-correction to align the first coordinate axis with
   #C the mean velocity over all runs according to relation W.45
   #C
-  #      CALL EC_M_MapVec(Apf,USum,USum)
-  usum=apf.dot(usum)
+  #      CALL EC_M_MapVec(Apf,mu,mu)
+  (mu,mv,mw)=apf.dot((mu,mv,mw))
   #
-  #      UHor = (USum(1)**2+USum(2)**2)**0.5D0
-  #      SinGamma = USum(2)/UHor
-  #      CosGamma = USum(1)/UHor
+  #      UHor = (umean(1)**2+umean(2)**2)**0.5D0
+  #      SinGamma = umean(2)/UHor
+  #      CosGamma = umean(1)/UHor
   #      Gamma = 180.D0*ACOS(CosGamma)/PI
   #      IF (SinGamma.LT.0.D0) Gamma = 360.D0-Gamma
   #      IF (Gamma.GT.180.D0) Gamma = Gamma-360.D0
-  uhor = ec.amount(usum[0:1])
-  singamma = usum[1]/uhor
-  cosgamma = usum[0]/uhor
+  uhor = ec.amount((mu,mv))
+  singamma = mv/uhor
+  cosgamma = mu/uhor
   gamma = np.mod( np.arccos(cosgamma)/ec.deg2rad, 360.)
+  logging.insane('planar fit angles gamma : {:g}'.format(gamma))
 
   #
   #      Yaw(1,1) = CosGamma
@@ -984,8 +1011,11 @@ def planarfit_calculate(dowbias,singlerun,umean):
 
   ad= { 'apf_{:0d}{:0d}'.format(i+1,j+1):apf.to_dict('index')[i][j]
         for j in range(3) for i in range(3) }
-  res={'alpha':alpha,'beta':beta,'gamma':gamma,'wbias':wbias}.update(ad)
-  
+  an={'alpha':alpha,'beta':beta,'gamma':gamma,'wbias':wbias}
+  res=an.copy()
+  res.update(ad)  
+
+  logging.insane('planarfit calculation done')
   return res
 
 # ----------------------------------------------------------------
@@ -1053,14 +1083,63 @@ def planarfit_intervals(conf,intervals):
   # make dataframe witch columns for start/end of each 
   # planar fit interval
   pint=pd.DataFrame(data={'begin':breaks[:-1], 
-                            'end':breaks[1:]})    
+                            'end':breaks[1:]})   
+                            
+  logging.insane('planar fit interval boundaries:')
+  for i in pint.to_dict('records'):
+    logging.insane('{:s} -- {:s}'.format(
+      i['begin'].strftime('%Y-%m-%d %H:%M'),
+      i['end'].strftime('%Y-%m-%d %H:%M')))
   return pint
+
+# ----------------------------------------------------------------
+#
+#  write planar fit file
+#  
+def planarfit_to_file(conf,intervals):
+  #
+  # get file name from config
+  #
+  plfitpath=ecconfig.get(conf,'Parmdir')
+  plfitbase=ecconfig.get(conf,'PlfIntName')
+  plfitname=os.path.join(plfitpath,plfitbase)
+  #
+  # open file
+  plfitfile=io.open(plfitname, 'w+')
+  #
+  # 
+  fmt= '{:8d} '*6+' '+'{:10.10f} '*13
+  bla=['apf_{:0d}{:0d}'.format(i+1,j+1) for j in range(3) for i in range(3)]
+  for i in intervals.to_dict(orient='rows'):
+    print '---'
+    print i['begin'].dayofyear+i['begin'].year*1000,i['begin'].hour,i['begin'].minute
+    print i['end'].dayofyear+i['end'].year*1000,i['end'].hour,i['end'].minute
+    print i['alpha'],i['beta'],i['gamma'],i['wbias']
+    print [x for x in bla]
+    print i[bla[0]]
+    print [i[bla[0]]]
+    print [i[x] for x in bla]
+    print '---'
+    line=fmt.format( 
+         i['begin'].dayofyear+i['begin'].year*1000,i['begin'].hour,i['begin'].minute,
+         i['end'].dayofyear+i['end'].year*1000,i['end'].hour,i['end'].minute,
+         i['alpha'],i['beta'],i['gamma'],i['wbias'],
+         *[i[x] for x in bla]
+         ).replace('nan','NaN')
+#           Write(PlfFile,100) (StartTime(i),i=1,3),
+#     &           (StopTime(i),i=1,3), Alpha, Beta, Gamma, WBias,
+#     &           ((Apf(i,j),i=1,3),j=1,3)
+# 100       FORMAT(6(I8,1X),1X,13(F20.10,1X))
+    plfitfile.write(unicode(line))
+    
+  plfitfile.close()
 
 # ----------------------------------------------------------------
 #
 #  perform planar fit for the whole period
 #  
 def planarfit(conf,intervals):
+  logging.insane('starting planarfit')
   #
   # get planarfit intervals
   pint=planarfit_intervals(conf,intervals)
@@ -1075,16 +1154,23 @@ def planarfit(conf,intervals):
     for pi,p in pint.iterrows():
       if ( i['begin'] < p['end'] and i['end'] >= p['begin']  ):
         intervals.loc[ii,'plfitint']=pi
+    
+  logging.insane('planar fit intervals:')
+  for i in pint.to_dict('records'):
+    logging.insane('{:s} - {:s}: {:d}'.format(
+      i['begin'].strftime('%Y-%m-%d %H:%M'),
+      i['end'].strftime('%Y-%m-%d %H:%M'),
+      i['plfitint']))
   # 
   # calculate planar fit for each planarfit interval
-  planang=intervals.groupby(['plfitint']).apply( 
+  plcalc=intervals.groupby(['plfitint']).apply( 
             lambda x: planarfit_calculate(False,False,x) )
-  # covert multi-index single column to multiple columns            
-  planang=planang.unstack()
+  # covert multi-index single column to multiple columns  
+  planang=pd.DataFrame.from_records(plcalc.values)
   
   # be verbose
   logging.info('fitted angles: (alpha,beta,gamma,wbias)')
-  for p in planang.items():
+  for p in planang.to_dict('records'):
     logging.info('               ({:.3f}, {:.3f}, {:.3f}, {:.3f})'.format(
                                p['alpha'],p['beta'],p['gamma'],p['wbias']))
   #
@@ -1094,6 +1180,7 @@ def planarfit(conf,intervals):
   #
   # write output
   #
+  planang=pd.merge(pint,planang,left_index=True,right_index=True)
   pof=ecconfig.get(conf,'PreOutFormat')
   if pof=='NetCDF' or pof=='TOA5':
 #           Write(PlfFile,100) (StartTime(i),i=1,3),
@@ -1102,6 +1189,7 @@ def planarfit(conf,intervals):
 # 100       FORMAT(6(I8,1X),1X,13(F20.10,1X))
     planarfit_to_file(conf,planang)
   
+  logging.insane('finished planarfit')
   return intervals
 
 ## ----------------------------------------------------------------
@@ -1141,10 +1229,12 @@ def preprocessor(conf):
   intervals=process_fast(conf,intervals)
 
   dopf = ecconfig.get(conf,'DateBegin')
+  logging.insane('dopf: '+str(dopf))
   if not (dopf=='F' or dopf == False):
     intervals=planarfit(conf,intervals)
 
   pof=ecconfig.get(conf,'PreOutFormat')
+  logging.insane('pof: '+str(pof))
   if pof=='NetCDF' or pof=='TOA5':
     intervals_to_file(conf,intervals)
     flags1_to_file(conf, intervals)
