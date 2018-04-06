@@ -1,16 +1,11 @@
+#!/usr/bin/python
 # -*- coding: utf-8 -*-
 
 
 import argparse
-#import datetime as dt
 import dateutil.parser
-#import pytz
 import io
-#import sys
-#import re
 import os
-#import subprocess
-#import tempfile
 import numpy as np
 import pandas as pd
 from multiprocessing import Pool
@@ -38,7 +33,7 @@ if not hasattr(logging, 'NORMAL'):
     self.log(logging.NORMAL, message, *args, **kws)
   logging.Logger.normal=NORMAL
   logging.normal=logging.root.normal
-
+logging.basicConfig(format="%(levelname)s:%(funcName)s:%(message)s")
 #
 # import common modules
 #
@@ -839,7 +834,7 @@ def planarfit_calculate(dowbias,singlerun,interval):
       #          S(3,1) = umean(2)
       #          S(3,2) = uumean(1,2)
       #          S(3,3) = uumean(2,2)
-      s=pd.DataFrame([[   0.,  mu,  mv ],
+      s=pd.DataFrame([[   1.,  mu,  mv ],
                       [ mu, muu, muv ],
                       [ mv, muv, mvv ]])
       #C
@@ -1101,25 +1096,17 @@ def planarfit_to_file(conf,intervals):
   # get file name from config
   #
   plfitpath=ecconfig.get(conf,'Parmdir')
-  plfitbase=ecconfig.get(conf,'PlfIntName')
+  plfitbase=ecconfig.get(conf,'PlfName')
   plfitname=os.path.join(plfitpath,plfitbase)
   #
   # open file
+  logging.debug('writing planarfit output to: {:s}'.format(plfitname))
   plfitfile=io.open(plfitname, 'w+')
   #
   # 
   fmt= '{:8d} '*6+' '+'{:10.10f} '*13
   bla=['apf_{:0d}{:0d}'.format(i+1,j+1) for j in range(3) for i in range(3)]
   for i in intervals.to_dict(orient='rows'):
-    print '---'
-    print i['begin'].dayofyear+i['begin'].year*1000,i['begin'].hour,i['begin'].minute
-    print i['end'].dayofyear+i['end'].year*1000,i['end'].hour,i['end'].minute
-    print i['alpha'],i['beta'],i['gamma'],i['wbias']
-    print [x for x in bla]
-    print i[bla[0]]
-    print [i[bla[0]]]
-    print [i[x] for x in bla]
-    print '---'
     line=fmt.format( 
          i['begin'].dayofyear+i['begin'].year*1000,i['begin'].hour,i['begin'].minute,
          i['end'].dayofyear+i['end'].year*1000,i['end'].hour,i['end'].minute,
