@@ -816,6 +816,11 @@ def planarfit_calculate(dowbias,singlerun,interval):
   muw=(interval['f_ux']*interval['f_uz']).mean()
   mvw=(interval['f_uy']*interval['f_uz']).mean()
 
+  print ('mu,mv,mw',mu,mv,mw)
+  print ('muu,muv,muw',muu,muv,muw)
+  print ('muv,mvv,mvw',muv,mvv,mvw)
+  print ('muw,mvw,mww',muw,mvw,np.nan)
+
   if not singlerun:
     # determine rotation for all runs
     logging.insane('determine rotation for all runs')
@@ -879,18 +884,22 @@ def planarfit_calculate(dowbias,singlerun,interval):
       #C Invert this matrix
       #C
       #          CALL EC_M_InvM2(SS2,SS2inv)
+      print ('ss2',ss2)
       ss2inv=pd.DataFrame(np.linalg.pinv(ss2.values), ss2.columns, ss2.index)
+      print ('ss2inv',ss2inv)
       #C
       #C Make RHS of relation W.48 for this submatrix
       #C
       #          x(1) = uumean(2,3)
       #          x(2) = uumean(1,3)
       x=[ mvw, muw ]
+      print ('x',x)
       #C
       #C Calculate coefficients b1 and b2 in relation W.48
       #C
       #          CALL EC_M_Map2Vec(SS2Inv,x,b(1))
-      b=ss2inv.dot(x)
+      b=[0]+ss2inv.dot(x).tolist()
+      print ('b',b)
       #C
       #C Assume that the calibration of the sonic is ok and has no bias in w
       #C
@@ -917,14 +926,24 @@ def planarfit_calculate(dowbias,singlerun,interval):
     svw=(interval['f_uy']*interval['f_uz']).sum()
     su2=(interval['f_ux']*interval['f_ux']).sum()
     sv2=(interval['f_uy']*interval['f_uy']).sum()
+    print ('su,sv,sw',su,sv,sw)
+    print ('su2,muv,muw',su2,suv,suw)
+    print ('suv,sv2,svw',suv,sv2,svw)
+    print ('suw,svw,sw2',suw,svw,np.nan)
     #    H=[flen su sv; su su2 suv; sv suv sv2]
-    H=pd.DataFrame([[flen,  su, sv ],
-                    [  su, su2, suv],
-                    [  sv, suv, sv2]])
+    H=np.array([[flen,  su, sv ],
+                [  su, su2, suv],
+                [  sv, suv, sv2]])
+                  
+    print ('H',H)
     #    g=[sw suw svw]
-    g=[sw, suw, svw]
+    g=np.array([sw, suw, svw])
+    print ('g',g)
     #    x=H\g
-    b=H.div(g)
+    #b=H.div(g)
+    b=np.linalg.solve(H,g)
+    print ('b',b)
+    wbias=b[0]
     
   logging.insane('planar fit coefs b1,b2 : '+str(b[0:2]))
   #C
@@ -932,8 +951,8 @@ def planarfit_calculate(dowbias,singlerun,interval):
   #C
   #      Sqrt1 = SQRT(b(2)*b(2)+1)
   #      Sqrt2 = SQRT(b(1)*b(1)+b(2)*b(2)+1)
-  sqrt1 = np.sqrt(b[1]*b[1]+1.)
-  sqrt2 = np.sqrt(b[0]*b[0]+b[1]*b[1]+1.)
+  sqrt1 = np.sqrt(b[2]*b[2]+1.)
+  sqrt2 = np.sqrt(b[1]*b[1]+b[2]*b[2]+1.)
   #C
   #C Planar tilt angles alpha and beta in relation W.44
   #C
@@ -941,16 +960,22 @@ def planarfit_calculate(dowbias,singlerun,interval):
   #      CosAlpha = Sqrt1/Sqrt2
   #      SinBeta = b(2)/Sqrt1
   #      CosBeta = 1.D0/Sqrt1
-  sinalpha = -b[0]/sqrt2
+  sinalpha = -b[1]/sqrt2
   cosalpha = sqrt1/sqrt2
-  sinbeta = b[1]/sqrt1
+  sinbeta = b[2]/sqrt1
   cosbeta = 1./sqrt1
+  print ('sinalpha',sinalpha)
+  print ('cosalpha',cosalpha)
+  print ('sinbeta',sinbeta)
+  print ('cosbeta',cosbeta)
+ 
   #
   #      Alpha = 180.D0/Pi*ATAN2(SinAlpha,CosAlpha)
   #      Beta = 180.D0/Pi*ATAN2(SinBeta,CosBeta)
   alpha = np.arctan2(sinalpha,cosalpha)/ec.deg2rad
   beta  = np.arctan2(sinbeta,cosbeta)/ec.deg2rad
-  logging.insane('planar fit angles al,be : {:g},{:g}'.format(alpha,beta))
+  print alpha,beta
+  logging.insane('planar fit angles al,be : {:f},{:f}'.format(alpha,beta))
   #C
   #C Planar (un-)tilt matrix P from relation W.36
   #C
@@ -963,10 +988,10 @@ def planarfit_calculate(dowbias,singlerun,interval):
   #      Apf(3,1) = SinAlpha
   #      Apf(3,2) = -CosAlpha*SinBeta
   #      Apf(3,3) = CosAlpha*CosBeta
-  apf=pd.DataFrame([[cosalpha, sinalpha*sinbeta,-sinalpha*cosbeta],
+  apf=pd.DataFrame.from_records([[cosalpha, sinalpha*sinbeta,-sinalpha*cosbeta],
                     [      0.,          cosbeta,          sinbeta],
-                    [sinalpha,-cosalpha*sinbeta, cosalpha*cosbeta]],
-                   index=range(3),columns=range(3))
+                    [sinalpha,-cosalpha*sinbeta, cosalpha*cosbeta]])
+  print ('apf raw:',apf)
   #C
   #C Additional yaw-correction to align the first coordinate axis with
   #C the mean velocity over all runs according to relation W.45
@@ -981,9 +1006,18 @@ def planarfit_calculate(dowbias,singlerun,interval):
   #      IF (SinGamma.LT.0.D0) Gamma = 360.D0-Gamma
   #      IF (Gamma.GT.180.D0) Gamma = Gamma-360.D0
   uhor = ec.amount((mu,mv))
+  print ('uhor:',uhor)
   singamma = mv/uhor
+  print ('singamma:',singamma)
   cosgamma = mu/uhor
-  gamma = np.mod( np.arccos(cosgamma)/ec.deg2rad, 360.)
+  print ('cosgamma:',cosgamma)
+  gamma = np.arccos(cosgamma)/ec.deg2rad
+  print ('gamma raw:',gamma)
+  if singamma < 0.:
+    gamma = 360.-gamma
+  if gamma > 180:
+    gamma = gamma - 360.
+  print ('gamma raw:',gamma)
   logging.insane('planar fit angles gamma : {:g}'.format(gamma))
 
   #
@@ -1104,7 +1138,7 @@ def planarfit_to_file(conf,intervals):
   plfitfile=io.open(plfitname, 'w+')
   #
   # 
-  fmt= '{:8d} '*6+' '+'{:10.10f} '*13
+  fmt= '{:8d} '*6+' '+'{:20.10f} '*13
   bla=['apf_{:0d}{:0d}'.format(i+1,j+1) for j in range(3) for i in range(3)]
   for i in intervals.to_dict(orient='rows'):
     line=fmt.format( 
