@@ -195,7 +195,7 @@ def qc_raw_init(conf,interval,dat):
   #
   for v in ec.metvar:
     akey='_'.join(['f',v])
-    interval[akey]=dat[v].mean(sknina=True)
+    interval[akey]=dat[v].mean(skipna=True)
   #
   # conversions
   #
@@ -806,6 +806,7 @@ def read_raw_data(conf):
 def planarfit_calculate(dowbias,singlerun,interval):
   #-----------------------------------------------------------------------
   logging.insane('planarfit calculation started')
+  print interval[['f_ux', 'f_uy', 'f_uz']]
   #
   # Make all sums of mean velocity components and of products of
   # mean velocity components in relation W.48

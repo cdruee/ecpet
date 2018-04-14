@@ -76,10 +76,18 @@ kappa = 0.4        # von-Karman constant
 l_v = 2.50E6       # evaporation heat of water (J/kg)
 pnull= 100000.     # potential temperature reference pressure (Pa)
 r_l = 287.         # gas constant of dry air
+r_v = 461.         # gas constant of water vapor
 omega=7.2921E-5    # earth rotation frequence (1/s)
+#
+# mathematical constants
 pi=3.141592654
 deg2rad=pi/180.
-
+#
+# other constants
+GammaR = 403.      # gamma*R Constant in correction of sonic temperature 
+                   # for cross-wind (part of the Schotanus correction)
+                   # m^2 s^-2 K^-1 
+Epsilon = 1.E-30   # Infinitesimal small number
 
 
 # ----------------------------------------------------------------
@@ -211,3 +219,87 @@ def amount(x):
     raise TypeError
   # calculate amount
   return np.sqrt((x*x).sum())
+
+#-----------------------------------------------------------------------
+#
+# Find nearest value in numpy array
+# https://stackoverflow.com/a/2566508
+# 
+def find_nearest(array,value):
+    idx = (np.abs(array-value)).argmin()
+    return array[idx]
+
+
+#-----------------------------------------------------------------------
+#
+# Calculate the specific humidity of wet air
+# Inputs
+#      Rhov : Density of air (kg/m^3)
+#      T    : Temperature (K)
+#      P    : Pressure (Pa)
+# Returns
+#      Specific humidity (kg/kg) 
+def spechum(RhoV,T,P):
+  if not RhoV.isnull():
+    RhoWet = rhowet(RhoV,T,P)  # [kg/m^3]
+    q = RhoV/RhoWet            # [kg/kg]
+  else:
+    q=np.nan
+  return q
+
+
+#-----------------------------------------------------------------------
+#
+# Calculate the specific CO2 concentration of wet air 
+# INPUTS
+#      RhoCO2 : Density of CO2 (kg/m^3)
+#      Rhov : Density of air (kg/m^3)
+#      T    : Temperature (K)
+#      P    : Pressure (Pa)
+# Returns
+#      Specific CO2 (kg/kg)
+def specco2(RhoCO2,RhoV,T,P):
+  if not ( RhoV.isnull() or RhoCO2.isnull() ):
+    RhoWet = rhowet(RhoV,T,P)       # [kg/m^3]
+    qc = RhoCO2/RhoWet              # [kg/kg]
+  else:
+    qc=np.nan
+  return qc
+
+#-----------------------------------------------------------------------
+#
+# Calculate the density of dry air component in wet air
+# Via Dalton's law : Pressure is sum of partial pressures :
+# P = RhoV*Rv*T + RhoD*Rd*T
+# Inputs
+#      Rhov : Density of air (kg/m^3)
+#      T    : Temperature (K)
+#      P    : Pressure (Pa)
+# Returns
+#      Density of dry part of air (kg/m^3)
+def rhodry(RhoV,T,P):
+  if not ( RhoV.isnull() or T.isnull() or P.isnull() ):
+    if P < 10000.:
+      logging.warning('P seems to be not given in Pa')
+    if T < 150.:
+      logging.warning('P seems to be not given in K')
+    r = P/(r_l*T) - RhoV*r_v/r_l	  # [kg m^{-3}]
+  else:
+    r=np.nan
+  return r
+
+#-----------------------------------------------------------------------
+#
+# Calculate the density of wet air
+# Inputs
+#      Rhov : Density of air (kg/m^3)
+#      T    : Temperature (K)
+#      P    : Pressure (Pa)
+# Returns
+#      Density of wet air (kg/m^3)
+def rhowet(RhoV,T,P):
+  if not ( RhoV.isnull() or T.isnull() or P.isnull() ):
+    r = rhodry(RhoV,T,P) + RhoV # [kg m^{-3}]
+  else:
+    r = np.nan
+  return r
