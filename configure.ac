@@ -4,7 +4,7 @@
 define([release],esyscmd([sh -c "dpkg-parsechangelog --show-field Version"]))
 AC_PREFIX_DEFAULT(.)
 AC_INIT([ec-pet], [release], [druee@uni-trier.de])
-AC_LANG([Python])
+#
 AC_CANONICAL_TARGET
 #
 AC_PROG_LN_S
