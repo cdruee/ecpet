@@ -9,13 +9,6 @@
 
 *.pyc
 
-# Fortran
-
-*.mod
-*.a
-*.o
-fort.*
-
 # autotools
 
 Makefile
@@ -39,5 +32,4 @@ images/.deps
 
 # executables
 src/ec-frame-run
-src/ec_post
-src/ec_pre
+
