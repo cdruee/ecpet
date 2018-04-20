@@ -1,15 +1,11 @@
 #
 # $Id$
 #
-define([release],esyscmd([sh -c "grep -E 'release[ ]*=' src/ec_common.f90 | sed 's/.*'\''\(.*\)'\''.*/\1/'| tr -d '\n'"]))
+define([release],esyscmd([sh -c "dpkg-parsechangelog --show-field Version"]))
 AC_PREFIX_DEFAULT(.)
-AC_INIT([ec-frame], [release], [druee@uni-trier.de])
-AC_LANG([Fortran])
+AC_INIT([ec-pet], [release], [druee@uni-trier.de])
+AC_LANG([Python])
 AC_CANONICAL_TARGET
-AM_INIT_AUTOMAKE([-Wall -Wportability foreign])
-# fix for automake 1.14+
-#m4_pattern_allow([AM_PROG_AR])
-AM_PROG_AR
 #
 AC_PROG_LN_S
 #
