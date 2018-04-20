@@ -40,6 +40,7 @@ logging.basicConfig(format="%(levelname)s:%(funcName)s:%(message)s")
 import ecfile
 import ecconfig 
 import ecdb
+import eccalib
 import ecutils as ec
 import ecqc as qc
 
@@ -190,12 +191,6 @@ def process_slow(conf,intervals):
 #
 #
 def qc_raw_init(conf,interval,dat):
-  #
-  # mean values
-  #
-  for v in ec.metvar:
-    akey='_'.join(['f',v])
-    interval[akey]=dat[v].mean(skipna=True)
   #
   # conversions
   #
@@ -604,6 +599,16 @@ def process_avginterval(args):
     ncfile=''
     ecdb.ingest_df(dat,station_name='work',table_name='fast')
   interval['ncfile']=os.path.basename(ncfile)
+
+  #
+  # calibrate and store mean values
+  #
+  dat=eccalib.calibrat(conf,dat,interval['s_pp'],tref=interval['s_tc'])
+  for v in ec.metvar:
+    akey='_'.join(['f',v])
+    interval[akey]=dat[v].mean(skipna=True)
+
+
 
   # print interval
   logging.debug('done    {:s} -- {:s}'.format(
@@ -1222,7 +1227,7 @@ def preprocessor(conf):
 
   #
   # auto-select number of threads
-  conf['nproc']=0
+  #conf['nproc']=0
   # select sequential execution
   #conf['nproc']=1
   
@@ -1273,6 +1278,9 @@ def preprocessor(conf):
 def main():
   parser = argparse.ArgumentParser(
     description='EC-PeT Preprocessor')
+  parser.add_argument('-p','--processes',dest='nproc', metavar='NUM',
+                     nargs='?',default=0,
+                     help='number of parallel processes to run [0=auto]')
   parser.add_argument(dest='conf', metavar='FILE',
                      help='use configuration file FILE')
   verb=parser.add_mutually_exclusive_group()
@@ -1306,6 +1314,9 @@ def main():
   ecconfig.check_basic(conf)
   #
   # run main routine
+  conf['nproc']=int(float(args.nproc))
+  logging.info('using {:d} parallel processes'.format(conf['nproc']))
+  #  
   logging.info('calling preprocessor')
   intervals=preprocessor(conf)
   logging.info('calling planar fit')

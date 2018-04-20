@@ -240,7 +240,7 @@ def find_nearest(array,value):
 # Returns
 #      Specific humidity (kg/kg) 
 def spechum(RhoV,T,P):
-  if not RhoV.isnull():
+  if not np.isnan(RhoV):
     RhoWet = rhowet(RhoV,T,P)  # [kg/m^3]
     q = RhoV/RhoWet            # [kg/kg]
   else:
@@ -259,7 +259,7 @@ def spechum(RhoV,T,P):
 # Returns
 #      Specific CO2 (kg/kg)
 def specco2(RhoCO2,RhoV,T,P):
-  if not ( RhoV.isnull() or RhoCO2.isnull() ):
+  if not ( np.isnan(RhoV) or np.isnan(RhoCO2) ):
     RhoWet = rhowet(RhoV,T,P)       # [kg/m^3]
     qc = RhoCO2/RhoWet              # [kg/kg]
   else:
@@ -278,11 +278,11 @@ def specco2(RhoCO2,RhoV,T,P):
 # Returns
 #      Density of dry part of air (kg/m^3)
 def rhodry(RhoV,T,P):
-  if not ( RhoV.isnull() or T.isnull() or P.isnull() ):
+  if not ( np.isnan(RhoV) or np.isnan(T) or np.isnan(P) ):
     if P < 10000.:
       logging.warning('P seems to be not given in Pa')
     if T < 150.:
-      logging.warning('P seems to be not given in K')
+      logging.warning('T seems to be not given in K')
     r = P/(r_l*T) - RhoV*r_v/r_l	  # [kg m^{-3}]
   else:
     r=np.nan
@@ -298,7 +298,7 @@ def rhodry(RhoV,T,P):
 # Returns
 #      Density of wet air (kg/m^3)
 def rhowet(RhoV,T,P):
-  if not ( RhoV.isnull() or T.isnull() or P.isnull() ):
+  if not ( np.isnan(RhoV) or np.isnan(T) or np.isnan(P) ):
     r = rhodry(RhoV,T,P) + RhoV # [kg m^{-3}]
   else:
     r = np.nan
