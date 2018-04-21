@@ -240,7 +240,7 @@ def find_nearest(array,value):
 # Returns
 #      Specific humidity (kg/kg) 
 def spechum(RhoV,T,P):
-  if not np.isnan(RhoV):
+  if not (np.isnan(RhoV) or np.isnan(T) or np.isnan(P) ):
     RhoWet = rhowet(RhoV,T,P)  # [kg/m^3]
     q = RhoV/RhoWet            # [kg/kg]
   else:
@@ -259,7 +259,7 @@ def spechum(RhoV,T,P):
 # Returns
 #      Specific CO2 (kg/kg)
 def specco2(RhoCO2,RhoV,T,P):
-  if not ( np.isnan(RhoV) or np.isnan(RhoCO2) ):
+  if not ( np.isnan(RhoV) or np.isnan(RhoCO2) or np.isnan(T) or np.isnan(P) ):
     RhoWet = rhowet(RhoV,T,P)       # [kg/m^3]
     qc = RhoCO2/RhoWet              # [kg/kg]
   else:
@@ -280,9 +280,11 @@ def specco2(RhoCO2,RhoV,T,P):
 def rhodry(RhoV,T,P):
   if not ( np.isnan(RhoV) or np.isnan(T) or np.isnan(P) ):
     if P < 10000.:
-      logging.warning('P seems to be not given in Pa')
+      logging.error('P = {:f} seems to be not given in Pa'.format(P))
+      raise ValueError
     if T < 150.:
-      logging.warning('T seems to be not given in K')
+      logging.error('T = {:f} seems to be not given in K'.format(T))
+      raise ValueError
     r = P/(r_l*T) - RhoV*r_v/r_l	  # [kg m^{-3}]
   else:
     r=np.nan

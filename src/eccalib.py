@@ -14,6 +14,52 @@ import ecutils as ec
 
 ## ----------------------------------------------------------------
 #
+#  apply gain and offset given in device calibration (e.g. for unit conversion)
+#C At reading time all channels are corrected by mapping:
+#C                x --> (x/Gain) + Offset
+#  
+def convert(conf,dat):
+  Gain  ={x:1. for x in ec.metvar}
+  Offset={x:0. for x in ec.metvar}
+  
+  #      Gain(QUU)        = CalSonic(QQGain)
+  #      Gain(QUV)        = CalSonic(QQGain)
+  #      Gain(QUW)        = CalSonic(QQGain)
+  #      Gain(QUHumidity) = CalHyg(QQGain)
+  #      Gain(QUTcouple)  = CalTherm(QQGain)
+  #      Gain(QUTsonic)   = CalSonic(QQGain)
+  #      Gain(QUCO2)      = CalCO2(QQGain)
+  #
+  #      Offset(QUU)        = CalSonic(QQOffset)
+  #      Offset(QUV)        = CalSonic(QQOffset)
+  #      Offset(QUW)        = CalSonic(QQOffset)
+  #      Offset(QUHumidity) = CalHyg(QQOffset)
+  #      Offset(QUTcouple)  = CalTherm(QQOffset)
+  #      Offset(QUTsonic)   = CalSonic(QQOffset)
+  #      Offset(QUCO2)      = CalCO2(QQOffset)
+  Gain['ux']    = ecconfig.get(conf,'QQGain',group='SonCal',kind='float')
+  Gain['uy']    = ecconfig.get(conf,'QQGain',group='SonCal',kind='float')
+  Gain['uz']    = ecconfig.get(conf,'QQGain',group='SonCal',kind='float')
+  Gain['ts']    = ecconfig.get(conf,'QQGain',group='SonCal',kind='float')
+  Gain['h2o']   = ecconfig.get(conf,'QQGain',group='HygCal',kind='float')
+  Gain['co2']   = ecconfig.get(conf,'QQGain',group='Co2Cal',kind='float')
+  Gain['tcoup'] = ecconfig.get(conf,'QQGain',group='CoupCal',kind='float')
+
+  Offset['ux']    = ecconfig.get(conf,'QQOffset',group='SonCal',kind='float')
+  Offset['uy']    = ecconfig.get(conf,'QQOffset',group='SonCal',kind='float')
+  Offset['uz']    = ecconfig.get(conf,'QQOffset',group='SonCal',kind='float')
+  Offset['ts']    = ecconfig.get(conf,'QQOffset',group='SonCal',kind='float')
+  Offset['h2o']   = ecconfig.get(conf,'QQOffset',group='HygCal',kind='float')
+  Offset['co2']   = ecconfig.get(conf,'QQOffset',group='Co2Cal',kind='float')
+  Offset['tcoup'] = ecconfig.get(conf,'QQOffset',group='CoupCal',kind='float')
+
+  for c in ec.metvar:
+    dat[c] = dat.apply(lambda x: x[c]/Gain[c] + Offset[c], axis=1 )
+
+  return dat
+
+## ----------------------------------------------------------------
+#
 #  main routine
 #  
 def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.nan):
@@ -38,7 +84,7 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
   #C         SampNum  : Sample number (needed to make fake time column)
   #C OutPut: Sample: Calibrated sample
   # defaults to input values (i.e. no calubration needed)
-  sample=dat.copy()
+  sample=raw.copy()
 
   ## --------------------------------------------------------------
   #  calibrate the sonic anemometer
@@ -221,7 +267,9 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
   elif SonicType != 'ApCSATsonic':
     sample['ts'] = ( raw['ts'] +
                      (sample['ux']**2 + sample['uy']**2)/ec.GammaR )
-
+  else:
+    sample['ts'] = raw['ts']
+  
   sample['ts'] = sample['ts'] + cormean['ts']
   #
   # EC-Pack makes all values invalid, if any wind is invalid  
@@ -373,8 +421,9 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
   if not badtc == True and not np.all(np.isnan(sample['tcoup'])):
     sample['q'] = sample.apply(lambda x,p=pres: ec.spechum(x['h2o'],x['tcoup'],p),axis=1)
   else:
-    TsCorr = schotanus3(sample['ts'],sample['h2o'],pres) 
-    sample['q'] = sample.apply(lambda x,p=pres: ec.spechum(x['h2o'],TsCorr,p),axis=1)
+    sample['TsCorr'] = sample.apply(lambda x: schotanus3(x['ts'],x['h2o'],pres),axis=1) 
+    sample['q'] = sample.apply(lambda x,p=pres: ec.spechum(x['h2o'],x['TsCorr'],p),axis=1)
+    sample=sample.drop(['TsCorr'],axis=1) 
 
   ## --------------------------------------------------------------
   #  Calibrate  CO2 sample
@@ -446,9 +495,9 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
 #    sample['qco2']=ec.specco2(sample['co2'],sample['h2o'],sample['tcoup'],pres)
     sample['qco2']=sample.apply(lambda x: ec.specco2(x['co2'],x['h2o'],x['tcoup'],pres),axis=1)
   else:
-    TsCorr = schotanus3(sample['ts'],sample['h2o'],pres) 
-#    sample['qco2'] = ec.specco2(sample['co2'],sample['h2o'],TsCorr,pres)
-    sample['qco2']=sample.apply(lambda x: ec.specco2(x['co2'],x['h2o'],TsCorr,pres),axis=1)
+    sample['TsCorr'] = sample.apply(lambda x: schotanus3(x['ts'],x['h2o'],pres),axis=1) 
+    sample['qco2']=sample.apply(lambda x: ec.specco2(x['co2'],x['h2o'],x['TsCorr'],pres),axis=1)
+    sample=sample.drop(['TsCorr'],axis=1) 
 
   return sample
 
@@ -656,14 +705,14 @@ def schotanus3(temp,rhov,press):
 #      EC_C_Schot3 = NEWTEMP
 #      RETURN
 #      END
-  if not (np.isnan(temp) or np.isnan(rhov) or np.isna(press)):
-    sphum = ec.spechum(temp,rhov,press)
+  if not (np.isnan(temp) or np.isnan(rhov) or np.isnan(press)):
+    sphum = ec.spechum(rhov,temp,press)
     sphumnew = 1.
     newtemp = temp
     while (np.abs((sphum - sphumnew)/sphum) > 0.0001):
       newtemp = temp/(1.+0.51*sphum)
       sphumnew =  sphum
-      sphum = ec.spechum(newtemp,rhov,press)
+      sphum = ec.spechum(rhov,newtemp,press)
   else:
     newtemp = np.nan
     

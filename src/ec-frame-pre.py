@@ -427,15 +427,6 @@ def qc_raw_run(conf,interval,dat):
     for k in qms:
       interval[k]=qms[k]
 
-  # replace nan by special value, if wanted
-  try:
-    outnan=conf[ec.qc_prefix+'outnan']
-    outnan=float(outnan)
-  except:
-    pass
-  else:
-    dat=dat.fillna(value=outnan)
-    logging.info('nan replaced by {:f}'.format(outnan))
 
   return interval,dat
 
@@ -458,6 +449,18 @@ def dat_to_netcdf(conf,dat):
   dat['doy']=[x.dayofyear for x in dat['time']]
   dat['hhmm']=[x.hour * 100 + x.minute for x in dat['time']]
   dat['sec']=[float(x.second) + float(x.nanosecond) * 1.E-06  for x in dat['time']]
+  dat['clock']=[float(x.hour)*1. + float(x.minute)/100. + 
+                float(x.second)/(100.*60.) + 
+                float(x.nanosecond)/(100.*3600.) for x in dat['time'] ]
+  # replace nan by special value, if wanted
+  try:
+    outnan=conf[ec.qc_prefix+'outnan']
+    outnan=float(outnan)
+  except:
+    pass
+  else:
+    dat=dat.fillna(value=outnan)
+    logging.info('nan replaced by {:f}'.format(outnan))
   #
   # open netcdf file
   #
@@ -484,7 +487,7 @@ def dat_to_netcdf(conf,dat):
     logging.insane('adding {:s} data'.format(k))
 #    ncvar[k]=dat[k]
     ncfile.variables[v][:]=dat[k].values
-  ncfile.variables['clock'][:]=dat['time'].values
+  ncfile.variables['clock'][:]=dat['clock'].values
   #
   # close file
   #
@@ -497,6 +500,15 @@ def dat_to_toa5(conf,dat):
   logging.insane('start writing to toa5 file')
   # read variable names from config
   varnamf={x:ecconfig.get(conf,y,kind='str') for x,y in ec.intnamkey.items()}
+  # replace nan by special value, if wanted
+  try:
+    outnan=conf[ec.qc_prefix+'outnan']
+    outnan=float(outnan)
+  except:
+    pass
+  else:
+    dat=dat.fillna(value=outnan)
+    logging.info('nan replaced by {:f}'.format(outnan))
   #
   # collect toa5 header info
   #
@@ -589,26 +601,38 @@ def process_avginterval(args):
   interval,dat=qc_raw_run(conf,interval,dat)
 
   #
-  # write / store processed raw data
+  # write processed raw data
   pof=ecconfig.get(conf,'PreOutFormat')
   if pof=='NetCDF':
-    ncfile=dat_to_netcdf(conf,dat)
+    ncfile=dat_to_netcdf(conf,dat.copy())
   elif pof=='TOA5':
-    ncfile=dat_to_toa5(conf,dat)
+    ncfile=dat_to_toa5(conf,dat.copy())
   else:
     ncfile=''
-    ecdb.ingest_df(dat,station_name='work',table_name='fast')
   interval['ncfile']=os.path.basename(ncfile)
 
   #
   # calibrate and store mean values
   #
+  #C Apply gain and offset given in calibration file
+  dat=eccalib.convert(conf,dat)
+  #
+  #C Do calibration
+  # i.e. do Devic-specific corrections
   dat=eccalib.calibrat(conf,dat,interval['s_pp'],tref=interval['s_tc'])
+  #
+  # add calibrated averages to intervals dataframe
   for v in ec.metvar:
     akey='_'.join(['f',v])
     interval[akey]=dat[v].mean(skipna=True)
 
-
+  #
+  # store processed & calibrated raw data
+  pof=ecconfig.get(conf,'PreOutFormat')
+  if pof in ['NetCDF','TOA5']:
+    pass
+  else:
+    ecdb.ingest_df(dat,station_name='work',table_name='fast')
 
   # print interval
   logging.debug('done    {:s} -- {:s}'.format(
