@@ -742,9 +742,9 @@ def flags1_to_file(conf,intervals):
   flag1name=os.path.join(flag1path,flag1base)
   #
   flag1file=io.open(flag1name, 'w+b')
-  line=(' doy1 h1 m1 doy2 h2 m2'+
-        ' '.join(['_'.join([ec.val[v],t]) for v in ec.metvar for t in ec.tst])+
-        ' '.join(['_'.join([ec.val[v],q]) for v in ec.metvar for q in ec.qmn])+
+  line=(' doy1 h1 m1 doy2 h2 m2 '+
+        ' '.join(['_'.join([ec.val[v],t]) for t in ec.tst for v in ec.metvar])+
+        ' '.join(['_'.join([ec.val[v],q]) for q in ec.qmn for v in ec.metvar])+
         '\n'
        ) 
   flag1file.write(unicode(line))
@@ -763,8 +763,8 @@ def flags1_to_file(conf,intervals):
     line=fmt.format( 
          *[i['begin'].dayofyear+i['begin'].year*1000,i['begin'].hour,i['begin'].minute,
            i['end'].dayofyear+i['end'].year*1000,i['end'].hour,i['end'].minute]+
-          [ i['_'.join([ec.val[v],t])] for v in ec.metvar for t in ec.tst]+
-          [ i['_'.join([ec.val[v],q])] for v in ec.metvar for q in ec.qmn]
+          [ i['_'.join([ec.val[v],t])] for t in ec.tst for v in ec.metvar]+
+          [ i['_'.join([ec.val[v],q])] for q in ec.qmn for v in ec.metvar]
          ).replace('nan','NaN')
     flag1file.write(unicode(line))
 

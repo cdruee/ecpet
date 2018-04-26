@@ -144,7 +144,7 @@ def ampres (conf,dat):
       else:  
         empty=[]
         # half-overlapping windows
-        for i in np.arange(0,n-wid,int(wid/2),int):
+        for i in np.arange(0,n-wid-1,int(wid/2),int):
           if sum(dat.loc[i:(i+wid-1),v].notnull()) > 2:
             # calculate bin range from mean and stdv and range of data
             stdv = dat.loc[i:(i+wid-1),v].std()
@@ -154,7 +154,7 @@ def ampres (conf,dat):
             if (rmax-rmin > 7.*stdv):
               rmin = mean - 3.5*stdv
               rmax = mean + 3.5*stdv
-            bins=np.linspace(rmin,rmax,nbin+1)
+            bins=np.linspace(rmin,rmax,nbin+1) 
             # classify data
             cnt=pd.cut(dat.loc[i:(i+wid-1),v],bins).value_counts()
             # count empty bins
@@ -216,7 +216,7 @@ def dropout (conf,dat):
         fail=False
         con=[]
         # half-overlapping windows
-        for i in np.arange(0,n-wid,int(wid/2),int):
+        for i in np.arange(0,n-wid-1,int(wid/2),int):
           if sum(dat.loc[i:(i+wid-1),v].notnull()) > 2:
             # calculate bin range from mean and stdv and range of data
             stdv = dat.loc[i:(i+wid-1),v].std()
@@ -226,18 +226,21 @@ def dropout (conf,dat):
             if (rmax-rmin > 7.*stdv):
               rmin = mean - 3.5*stdv
               rmax = mean + 3.5*stdv
-            bins=np.linspace(rmin,rmax,nbin+1)
+            bins=np.linspace(rmin,rmax,nbin+1) 
             # classify data
             y=pd.cut(dat.loc[i:(i+wid-1),v],bins)
             # count continuous values
             # https://stackoverflow.com/a/27626699
             cc=y.groupby((y != y.shift()).cumsum()).cumcount() + 1
             # find maximum in each class
-            cb=cc.groupby(y).cummax()
+            #cb=cc.groupby(y).cummax()
+            cb=cc.groupby(y).max()
             # flag window as too low resolution if too many bins empty
-            if (np.max(cb[9:90]) > int(con1*float(wid)) or
-                np.max(cb[89:100]) > int(con2*float(wid)) or
-                np.max(cb[0:10]) > int(con2*float(wid))):
+            per10=int(0.1*float(nbin))
+            per90=int(0.9*float(nbin))
+            if (np.max(cb[(per10-1):per90]) > int(con1*float(wid)) or
+                np.max(cb[(per90-1):nbin]) > int(con2*float(wid)) or
+                np.max(cb[0:per10]) > int(con2*float(wid))):
               fail=True
             con.append(np.max(cb))
             
@@ -323,25 +326,44 @@ def  himom(conf,dat):
     skey='_'.join([ec.val[v],'qmskw'])
     kkey='_'.join([ec.val[v],'qmkrt'])
     
-    # use scipy funtions because pandas only gives unbiased
-    # skew/kurtosis whereas Vickers & Mahrt do not use
-    # a bias correction and Pearson’s kurtosis definition
-    #
-    # bias=True -> disables bias correction
-    # fisher=True -> Fisher’s definition (normal ==> 0.0)
-    # fisher=False -> Pearson’s definition is used (normal ==> 3.0).
+    #  use linear regression of non-nan values to eliminate trend
+    
+    #data=signal.detrend(dat[v],type='linear')
+    #  does not cope with nan values. 
+    #  workaroud: use linear regresion ans sbstract ist
+    #  https://stackoverflow.com/a/44782130
+    ok = ~np.isnan(dat[v])
+    if any(ok):
+      nr = pd.Series(range(len(dat.index)))
+      m, b, r_val, p_val, std_err = stats.linregress(nr[ok],dat[v][ok])
+      data = dat[v][ok] - (m*nr[ok] + b)
+      
+      # use scipy funtions because pandas only gives unbiased
+      # skew/kurtosis whereas Vickers & Mahrt do not use
+      # a bias correction and Pearson’s kurtosis definition
+      #
+      # bias=True -> disables bias correction
+      # fisher=True -> Fisher’s definition (normal ==> 0.0)
+      # fisher=False -> Pearson’s definition is used (normal ==> 3.0).
 
-    res=stats.skew(dat[v], bias=True, nan_policy='omit')
-    if isinstance(res, np.ma.masked_array):
-      skew = np.float(res.data) 
-    else:
-      skew = np.float(res)
+      # nan_policy='omit'  only scipy >0.17
+  
+      res=stats.skew(data, bias=True)
+      if isinstance(res, np.ma.masked_array):
+        skew = np.float(res.data) 
+      else:
+        skew = np.float(res)
+  
+      res=stats.kurtosis(data, fisher=False, bias=True)
+      if isinstance(res, np.ma.masked_array):
+        kurt = np.float(res.data) 
+      else:
+        kurt = np.float(res)
 
-    res=stats.kurtosis(dat[v], fisher=False, bias=True, nan_policy='omit')
-    if isinstance(skew, np.ma.masked_array):
-      kurt = np.float(res.data) 
     else:
-      kurt = np.float(res)
+      # if all dat ar nan, make moments nan, too
+      skew=np.nan
+      kurt=np.nan
     
     qms[skey]=skew
     qms[kkey]=kurt
