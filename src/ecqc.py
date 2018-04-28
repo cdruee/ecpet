@@ -8,7 +8,7 @@ import logging
 import numpy as np
 import pandas as pd
 from scipy import stats
-from scipy import signal
+#from scipy import signal
 
 import ecconfig
 import ecutils as ec
@@ -414,27 +414,29 @@ def  disco(conf,dat,dt):
       flags[fkey]= 0
     else:
       # statistics and range
-      stdv = dat[v].std()
-#      mean = dat[v].mean()
-      dmin = dat[v].min()
-      dmax = dat[v].max()
+      stdv = np.nanstd(dat[v].values)
+      dmin = np.nanmin(dat[v].values)
+      dmax = np.nanmax(dat[v].values)
       # determine scale
-      scale = np.min([stdv,(dmax-dmin)/4.])
+      scale = min([stdv,(dmax-dmin)/4.])
       
       # intialize quick haar transform
       wav=pd.Series([-1.]*wid+[1.]*wid)
       # do transform
-      ht = signal.convolve(dat[v], wav, mode='same') / (scale*float(2*wid))
+      ht = np.convolve(dat[v], wav, mode='same') / (scale*np.float(wid))
+      # convolve does zero padding at the ends; we dont want that
+      ht[:wid]=np.nan
+      ht[-wid:]=np.nan
       # remember maximum tranform value
-      hmax=np.max(np.abs(ht))
+      hmax=np.nanmax(np.abs(ht))
       #
       # variances in the left ind right half window
       # By default,the result is set to the right edge of the window.
       varl=pd.rolling_var(dat[v], wid, center=False)
       varr=varl.shift(-wid)
       # ratio variance, rememeber max value
-      varrat=np.abs(varl-varr)/(np.square(stdv))
-      varmax=np.max(varrat)
+      varrat=np.abs(varl-varr)/(stdv**2)
+      varmax=np.nanmax(varrat.values)
 
       qms[hkey]=hmax
       qms[vkey]=varmax
@@ -468,38 +470,39 @@ def  nonstat(conf,dat,dt):
   maxrn=getconf(conf,'maxrn')   # max acceptable wind speed change (in 1)
   
   # calculate mean wind vector  (opposite to wind direction!) and direction
-  uxmean = dat['ux'].mean()
-  uymean = dat['uy'].mean()
-  hdmean = np.arctan(uxmean,uymean)/ec.deg2rad
+  uxmean = np.nanmean(dat['ux'].values)
+  uymean = np.nanmean(dat['uy'].values)
+  hdmean = np.arctan2(uxmean,uymean)/ec.deg2rad
 
   # average instantaneous wind
-  vh=np.sqrt(np.square(dat['ux'])+np.square(dat['uy']))
-  uq=vh.mean()
+  vh=np.sqrt( dat['ux']**2 + dat['uy']**2 )
+  uq=np.nanmean(vh.values)
 
-  red = np.sqrt(uxmean^2+uymean^2) / uq
+  red = np.sqrt(uxmean**2+uymean**2) / uq
   #  !       if (red.lt.minred) print *,'Speed reduction:',red
 
   #  calculate alongwind (uo) and crosswind (vo) to mean wind direction
-  rho=hdmean*ec.deg2rad  
+#??? 180?
+  rho=(180.-hdmean)*ec.deg2rad  
   uo = dat['ux']*np.sin(rho) - dat['uy']*np.cos(rho)
-  vo = dat['ux']*np.sin(rho) - dat['uy']*np.cos(rho)
+  vo = dat['ux']*np.cos(rho) + dat['uy']*np.sin(rho)
   
   # calculate alongwind relative nonstationarity
   # linear regression
-  offset,slope=np.polyfit(np.arange(n), uo, deg=1)
-  du=float(n)*slope
+  slope,offset=np.polyfit(np.arange(n), uo, deg=1)
+  du=np.float(n)*slope
   # scale with wind speed average
   rnu=du/uq
 
   #  calculate crosswind relative nonstationarity
   # linear regression
-  offset,slope=np.polyfit(np.arange(n), vo, deg=1)
-  dv=float(n)*slope
+  slope,offset=np.polyfit(np.arange(n), vo, deg=1)
+  dv=np.float(n)*slope
   # scale with wind speed average
   rnv=dv/uq
   
   # vector wind relative nonstationarity
-  rns = np.sqrt(du*du +dv*dv)/uq
+  rns = np.sqrt(du**2 +dv**2)/uq
 
   if (red < minred or rnu > maxrn or
       rnv > maxrn or rns > maxrn):
@@ -512,20 +515,26 @@ def  nonstat(conf,dat,dt):
 
   for v in ec.metvar:
     fkey='_'.join([ec.val[v],'nst'])
-    q1key='_'.join([ec.val[v],'qmred'])
-    q2key='_'.join([ec.val[v],'qmrns'])
+    qrkey='_'.join([ec.val[v],'qmred'])
+    qukey='_'.join([ec.val[v],'qmrnu'])
+    qvkey='_'.join([ec.val[v],'qmrnv'])
+    qskey='_'.join([ec.val[v],'qmrns'])
+    qms[qrkey]=red
+    qms[qukey]=rnu
+    qms[qvkey]=rnv
+    qms[qskey]=rns
     if v == 'ux':
       flags[fkey]=flag
-      qms[q1key]=rnu
-      qms[q2key]=rns
+#      qms[q1key]=rnu
+#      qms[q2key]=rns
     elif v == 'uy':
       flags[fkey]=flag
-      qms[q1key]=rnv
-      qms[q2key]=rns
+#      qms[q1key]=rnv
+#      qms[q2key]=rns
     else:
       flags[fkey]=0
-      qms[q1key]=0.
-      qms[q2key]=0.
+#      qms[q1key]=0.
+#      qms[q2key]=0.
 
   return flags,qms  
 
@@ -561,32 +570,44 @@ def  lagcor(conf,dat,dt):
   flags={}
   qms={}
   for v in ec.metvar:
-    fkey='_'.join([ec.val[v],'mom'])
+    fkey='_'.join([ec.val[v],'lag'])
     qkey='_'.join([ec.val[v],'qmlag'])
     if v in ['uz','pres']:
       qms[qkey]=0.
       flags[fkey] = 0
     else:
       # remember zero-lag correlation
-      rnul=crosscorr(dat[v],dat['uz'],0)
+      rnul=np.abs(crosscorr(dat[v],dat['uz'],0))
       imax=0
-      if pd.notnull(rnul):
+      if not np.isnan(rnul):
         rquit=rnul*(1.-limit)
-        # loop over all lags
-        rmax=0.
-        lags=list(np.arange(1,l,1))+list(np.arange(-1,-l,-1))
+        rmax=rnul
+        #search positive lags
+        lags=list(np.arange(1,l,1))
         for i in lags:
-          r=crosscorr(dat[v],dat['uz'],i)
-          rmax=max([rmax,r])
-          imax=i
+          r=np.abs(crosscorr(dat[v],dat['uz'],int(i)))
+          if not np.isnan(r) and r > rmax:
+            rmax=r
+            imax=i
           # speed up
-          if r < rquit:
+          elif r < rquit:
+            break
+        #search negative lags
+        lags=list(np.arange(-1,-l,-1))
+        for i in lags:
+          r=np.abs(crosscorr(dat[v],dat['uz'],int(i)))
+          if not np.isnan(r) and r > rmax:
+            rmax=r
+            imax=i
+          # speed up
+          elif r < rquit:
             break
       else:
         rmax=1.
         rnul=1.
       # compute index and flag
       lcor = (rmax-rnul)/rnul
+      qms[qkey] = lcor
       if (lcor > 0.10):
         flags[fkey] = 2
         logging.debug('[lagcor] response ratio too large: {:f}'.format(lcor))
@@ -638,13 +659,18 @@ def ratespike (conf,dat):
   for v in ec.metvar:
     logging.debug ('chr: despiking {:s}'.format(v))
     fkey='_'.join([ec.val[v],'chr'])
-    qmkey='_'.join([ec.val[v],'qmmrat'])
+    qmkey='_'.join([ec.val[v],'qmrat'])
     qfkey='_'.join([ec.val[v],'qmcsp'])
     
     # rate = forward difference (dfault axis= alon cloumns)
-    rate=dat[v].diff().shift(-1)
+    #rate=np.abs(dat[v].diff().shift(-1))
+    # C. Rebmann: only value after jump is spike
+    # => shift=0 
+    # i.e. rate stored at i equals change from i-1 -> i
+    rate=np.abs(dat[v].diff().shift(0))
+    
     # store quality measure: max change rate
-    qms[qmkey]=np.max(np.abs(rate))
+    qms[qmkey]=np.nanmax(rate.values)
     # mask : True where mrate is exceeded
     spike=(rate>mrate[v])
     # count values
@@ -664,12 +690,12 @@ def ratespike (conf,dat):
       dat[v]=dat[v].interpolate(method='linear')
       # restore original nan values
       dat.loc[orgnan,v]=np.nan
-
     # count spikes again:
-    rate=dat[v].diff().shift(-1)
+    rate=np.abs(dat[v].diff().shift(-1))
     remain=sum((rate>mrate[v]))
-    frac=float(nspike)/float(n)
+
     # store quality measure: fraction of spikes
+    frac=float(nspike)/float(n)
     qms[qfkey]=frac
     if (frac > mxfrac):
       flags[fkey] = 1
@@ -726,8 +752,11 @@ def madspike(conf,dat):
     # derive, if wanted
     der=derive(dat[v],mader)
     # calculate mad (along columns)
-    med=der.median(skipna=True)
-    mad=der.mad(skipna=True)
+    #med=der.median(skipna=True)
+    med=np.nanmedian(der.values)
+    # pandas method .mad() is NOT MAD, but mean absolute deviation!
+    # mad != der.mad(skipna=True)
+    mad=np.nanmedian(np.abs(dat[v].values-med))
     # find spikes
     spike=(np.abs(der-med)/mad > madth)
     nspike=sum(spike)
@@ -750,6 +779,7 @@ def madspike(conf,dat):
     mad=der.mad(skipna=True)
     spike=(np.abs(der-med)/mad > madth)
     remain=sum(spike)
+    
     # flag record
     frac=float(nspike)/float(n)
     # store quality measure: fraction of spikes
@@ -797,7 +827,7 @@ def fwstat(conf,dat):
       covi=[df.loc[x,'uz'][v] for x in df.index.levels[0]]
       # each covi entry is a 2x2 matrix of covariances!
       # select covaraince uz`v`  as ['uz',v]
-      com = np.mean(covi)
+      com = np.nanmean(covi)
       # calculate full-record covariance (after F&w 1996, NOT F&etal.2004)
       coo=dat['uz'].cov(dat[v])
       # calculate difference
@@ -853,8 +883,9 @@ def cotrend(conf,dat):
     qkey='_'.join([ec.val[v],'qmtrd'])
     # linear regressions
     try:
-      par,residualsw,rank,sval,rcond=np.polyfit(dat.index, dat['uz'], deg=1,full=True)
-      residualsw=np.polyval(par,dat.index)
+      n=len(dat[v])
+      slope,offset=np.polyfit(np.arange(n), dat['uz'], deg=1)
+      residualsw=dat[v] - [slope*x+offset for x in np.arange(n)]
     except:
       logging.info('[cotrend]  not enough data: '+v)
 
@@ -864,8 +895,9 @@ def cotrend(conf,dat):
     else:
       # linear regressions => residuals = detrended data
       try:
-        par,res,rank,sval,rcond=np.polyfit(dat.index, dat[v],    deg=1,full=True)
-        residualsv=np.polyval(par,dat.index)
+        n=len(dat['uz'])
+        slope,offset=np.polyfit(np.arange(n), dat['uz'], deg=1)
+        residualsv=dat['uz'] - [slope*x+offset for x in np.arange(n)]
       except:
         logging.info('[cotrend]  not enough data: '+v)
       # calculate covariance detrended
@@ -876,7 +908,8 @@ def cotrend(conf,dat):
 
       # calculate difference
       diff = (cov2-cov1)/cov2
-
+      qms[qkey]=diff
+      
       # flag if too many spikes
       if np.abs(diff) > mxdiff:
         flags[fkey] = 2
@@ -924,7 +957,8 @@ def beta(conf,dat):
     else:
       if det == True:
         #  linear regression of non-nan values to eliminate trend
-        pp,data,r,l,c=np.polyfit(dat.index, dat[v], deg=1,full=True)
+        slope,offset=np.polyfit(np.arange(n), dat[v], deg=1)
+        data=np.arange(n)*slope + offset
       else:
         # use data without detrending
         data=dat[v]
@@ -1012,7 +1046,8 @@ def varstat(conf,dat,dt):
 
 #  n=len(dat.index)
   l1=getconf(conf,'L1')
-  wid=int((l1/dt)/2) # half window width
+#  wid=int((l1/dt)/2) # half window width
+  wid=int(l1/dt) # window width
   varlim=getconf(conf,'vstlim')
   
   # for each variable expicitly:
@@ -1026,15 +1061,15 @@ def varstat(conf,dat,dt):
       flags[fkey]=0
       qms[qkey]=0
     else:
-      stdv = dat[v].std()
+      stdv = np.nanstd(dat[v].values)
       #
       # variances in the left ind right half window
       # By default,the result is set to the right edge of the window.
       varl=pd.rolling_var(dat[v], wid, center=False)
       varr=varl.shift(-wid)
       # ratio variance, rememeber max value
-      varrat=np.abs(varl-varr)/(np.square(stdv))
-      varmax=np.max(varrat)
+      varrat=np.abs(varl-varr)/(stdv**2)
+      varmax=np.nanmax(varrat)
 
       qms[qkey]=varmax
       
@@ -1174,10 +1209,10 @@ def survive(conf,dat,ch):
 def docovmax(conf,dat,dt):
   logging.insane('docovmax')
 
-  flags={}
+#  flags={}
   qms={}
 
-  n=len(dat.index)
+#  n=len(dat.index)
   l2=getconf(conf,'L2')
   l=int(l2/dt)    # full window width
   limit=0.10
