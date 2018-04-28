@@ -36,8 +36,10 @@ def vmspike (conf,dat,dt):
 
   flags={ '_'.join([ec.val[x],'spk']):0 for x in ec.metvar }
   qms={ '_'.join([ec.val[x],'qmspk']):np.nan for x in ec.metvar }
+  # copy dat to res, so dat remains unchanged
+  res=dat.copy()
 
-  n=len(dat.index)
+  n=len(res.index)
   l1=getconf(conf,'L1')
   wid=int(l1/dt)
   limit=getconf(conf,'spth')
@@ -46,11 +48,12 @@ def vmspike (conf,dat,dt):
   crit=getconf(conf,'spcr')
   fill=getconf(conf,'spfill')
 
+
   for v in ec.metvar:
     logging.debug ('spk: despiking {:s}'.format(v))
     fkey='_'.join([ec.val[v],'spk'])
     qkey='_'.join([ec.val[v],'qmspk'])
-    nospike=len(dat.index)
+    nospike=len(res.index)
     total_removed=0
     # max. 10 Iterations
     for it in range(1,11):
@@ -62,13 +65,13 @@ def vmspike (conf,dat,dt):
       nospike = 0
       trfac = (limit+inc*float(it))
       # cycle through values, initialize fast variance
-      mean=pd.Series(pd.rolling_mean(dat[v],wid,center=True)
+      mean=pd.Series(pd.rolling_mean(res[v],wid,center=True)
                      ).interpolate(limit=wid/2,limit_direction='both')
-      stdv=pd.Series(pd.rolling_std(dat[v],wid,center=True)
+      stdv=pd.Series(pd.rolling_std(res[v],wid,center=True)
                      ).interpolate(limit=wid/2,limit_direction='both')
       # flag values
       thresh = trfac*stdv
-      spike=(np.abs(dat[v]-mean) > thresh)*1 # True -> 1, False -> 0
+      spike=(np.abs(res[v]-mean) > thresh)*1 # True -> 1, False -> 0
       # count number of consecutive ouliers
       concnt = 0
       for i in range(len(spike)):
@@ -82,15 +85,15 @@ def vmspike (conf,dat,dt):
       mask=(spike > 0) & (spike < cons)
       
       # store original nan values
-      orgnan=dat[v].isnull()
+      orgnan=res[v].isnull()
       # remove spike values
-      dat.loc[mask,v]=np.nan
+      res.loc[mask,v]=np.nan
       # fill, if desired:
       if fill != 0:
         # replace spikes values by nan ant interpolate gaps
-        dat[v]=dat[v].interpolate(method='linear')
+        res[v]=res[v].interpolate(method='linear')
         # restore original nan values
-        dat.loc[orgnan,v]=np.nan
+        res.loc[orgnan,v]=np.nan
       # add up spikes  removed
       removed = sum(mask==True)
       total_removed += removed
@@ -107,7 +110,7 @@ def vmspike (conf,dat,dt):
       flags[fkey] = 2
       logging.info('not all {:s} spikes removed'.format(v))
 
-  return flags,qms,dat
+  return flags,qms,res
 
 
 
@@ -269,15 +272,15 @@ def dropout (conf,dat):
 #
 def limit(conf,dat):
 
-  logging.insane('qc.limit')
+  logging.insane('limit')
   
   flags={}
 
   pn=['limu','limw','limtl','limth','limql','limqh','limcl','limch']
   pv={x:getconf(conf,x) for x in pn}
   
-  dat['uh'] = np.sqrt( np.square(dat['ux']) + np.square(dat['uy']) )
-  if np.amax(dat['uh']) > pv['limu'] :
+  uh = np.sqrt( np.square(dat['ux']) + np.square(dat['uy']) )
+  if np.amax(uh) > pv['limu'] :
     flags['ux']=2
     flags['uy']=2
     logging.debug('[limit] |v| > {:f} m/s'.format(pv['limu']))
@@ -332,7 +335,7 @@ def  himom(conf,dat):
     #  does not cope with nan values. 
     #  workaroud: use linear regresion ans sbstract ist
     #  https://stackoverflow.com/a/44782130
-    ok = ~np.isnan(dat[v])
+    ok = np.array( ~ np.isnan(dat[v]) )
     if any(ok):
       nr = pd.Series(range(len(dat.index)))
       m, b, r_val, p_val, std_err = stats.linregress(nr[ok],dat[v][ok])
@@ -636,8 +639,10 @@ def ratespike (conf,dat):
 
   flags={}
   qms={}
+  #copy dat to res, so dat remains untouched
+  res=dat.copy()
        
-  n=len(dat.index)
+  n=len(res.index)
   fill=getconf(conf,'spfill')
   mrate={}
   mrate['ux']=getconf(conf,'chr_u')
@@ -657,17 +662,17 @@ def ratespike (conf,dat):
   #
   # for each variable expicitly:
   for v in ec.metvar:
-    logging.debug ('chr: despiking {:s}'.format(v))
+    logging.debug ('[ratespike] despiking {:s}'.format(v))
     fkey='_'.join([ec.val[v],'chr'])
     qmkey='_'.join([ec.val[v],'qmrat'])
     qfkey='_'.join([ec.val[v],'qmcsp'])
     
     # rate = forward difference (dfault axis= alon cloumns)
-    #rate=np.abs(dat[v].diff().shift(-1))
+    #rate=np.abs(res[v].diff().shift(-1))
     # C. Rebmann: only value after jump is spike
     # => shift=0 
     # i.e. rate stored at i equals change from i-1 -> i
-    rate=np.abs(dat[v].diff().shift(0))
+    rate=np.abs(res[v].diff().shift(0))
     
     # store quality measure: max change rate
     qms[qmkey]=np.nanmax(rate.values)
@@ -681,17 +686,17 @@ def ratespike (conf,dat):
     # remove spikes
     #
     # store original nan values
-    orgnan=dat[v].isnull()
+    orgnan=res[v].isnull()
     # remove spike values
-    dat.loc[spike,v]=np.nan
+    res.loc[spike,v]=np.nan
     # fill, if desired:
     if fill != 0:
       # replace spikes values by nan ant interpolate gaps
-      dat[v]=dat[v].interpolate(method='linear')
+      res[v]=res[v].interpolate(method='linear')
       # restore original nan values
-      dat.loc[orgnan,v]=np.nan
+      res.loc[orgnan,v]=np.nan
     # count spikes again:
-    rate=np.abs(dat[v].diff().shift(-1))
+    rate=np.abs(res[v].diff().shift(-1))
     remain=sum((rate>mrate[v]))
 
     # store quality measure: fraction of spikes
@@ -706,7 +711,7 @@ def ratespike (conf,dat):
       flags[fkey] = 2
       logging.info('[ratespike]  not all spikes removed')
 
-  return flags,qms,dat
+  return flags,qms,res
 
 # ----------------------------------------------------------------
 #
@@ -736,8 +741,10 @@ def madspike(conf,dat):
 
   flags={}
   qms={}
+  #copy dat to res, so dat remains untouched
+  res=dat.copy()
 
-  n=len(dat.index)
+  n=len(res.index)
   fill=getconf(conf,'spfill')
   mader=getconf(conf,'mader')
   madth=getconf(conf,'madth')
@@ -750,31 +757,31 @@ def madspike(conf,dat):
     qkey='_'.join([ec.val[v],'qmmsp'])
 
     # derive, if wanted
-    der=derive(dat[v],mader)
+    der=derive(res[v],mader)
     # calculate mad (along columns)
     #med=der.median(skipna=True)
     med=np.nanmedian(der.values)
     # pandas method .mad() is NOT MAD, but mean absolute deviation!
     # mad != der.mad(skipna=True)
-    mad=np.nanmedian(np.abs(dat[v].values-med))
+    mad=np.nanmedian(np.abs(res[v].values-med))
     # find spikes
     spike=(np.abs(der-med)/mad > madth)
     nspike=sum(spike)
     #
     # remove spikes:
     # store original nan values
-    orgnan=dat[v].isnull()
+    orgnan=res[v].isnull()
     # remove spike values
-    dat.loc[spike,v]=np.nan
+    res.loc[spike,v]=np.nan
     # fill, if desired:
     if fill != 0:
       # replace spikes values by nan ant interpolate gaps
-      dat[v]=dat[v].interpolate(method='linear')
+      res[v]=res[v].interpolate(method='linear')
       # restore original nan values
-      dat.loc[orgnan,v]=np.nan
+      res.loc[orgnan,v]=np.nan
 
     # count spikes again:
-    der=derive(dat[v],mader)
+    der=derive(res[v],mader)
     med=der.median(skipna=True)
     mad=der.mad(skipna=True)
     spike=(np.abs(der-med)/mad > madth)
@@ -793,7 +800,7 @@ def madspike(conf,dat):
       flags[fkey] = 2
       logging.info('[madspike]  not all spikes removed')
 
-  return flags,qms,dat
+  return flags,qms,res
 
 # ----------------------------------------------------------------
 #
@@ -816,7 +823,7 @@ def fwstat(conf,dat):
     logging.insane('mad: despiking {:s}'.format(v))
     fkey='_'.join([ec.val[v],'fws'])
     qkey='_'.join([ec.val[v],'qmfwd'])
-    if v in ['uz','pres']:
+    if v in ['uz','pres'] or all(np.isnan(dat[v])):
       flags[fkey]=0
       qms[qkey]=0
     else:
@@ -946,26 +953,27 @@ def beta(conf,dat):
     key3='_'.join([ec.val[v],'qmbpi']) #param3
     key4='_'.join([ec.val[v],'qmbpx']) #param4
 
-    if (sum(dat[v].notnull()) <= 5):
+    ok = np.array( ~ np.isnan(dat[v]))
+    if (sum(ok) <= 5):
       logging.warning( '[beta] too many nan data in {:s}'.format(v))
-      dev=0
-      param1=0
-      param2=0
-      param3=0
-      param4=0
+      dev=0.
+      param1=0.
+      param2=0.
+      param3=0.
+      param4=0.
       flag=0
     else:
       if det == True:
         #  linear regression of non-nan values to eliminate trend
-        slope,offset=np.polyfit(np.arange(n), dat[v], deg=1)
-        data=np.arange(n)*slope + offset
+        slope,offset=np.polyfit(np.arange(n)[ok], dat.loc[ok,v], deg=1)
+        data=dat.loc[ok,v] - (np.arange(n)[ok]*slope + offset)
       else:
         # use data without detrending
-        data=dat[v]
+        data=dat[ok,v].copy()
   
       # skewness, kurtosis
-      skew=stats.skew(dat[v], bias=True, nan_policy='omit')
-      kurt=stats.kurtosis(dat[v], fisher=False, bias=True, nan_policy='omit')
+      skew=stats.skew(data, bias=True)
+      kurt=stats.kurtosis(data, fisher=False, bias=True)
   
       # test criteria
       # if skew=0, dev indicates kurt deviation from Gaussian
@@ -982,45 +990,57 @@ def beta(conf,dat):
         else:  
           logging.debug('[beta] {:s} leptokurtic : {:f}'.format(v,dev))
           flag = 1
-  
-      # calculate parameters of beta distribution, if possible
-      r = 6.*(kurt-np.square(skew)-1.)/(6.+3.*np.square(skew)-2.*kurt)
-      rootterm = np.square(r+2.)*np.square(skew) + 16.*(r+1.)
-      rootterm = (r+2.)*np.sqrt(np.square(skew)/rootterm)
-      helpparam=[np.nan]*2
-      helpparam[0] = r/2.*(1.+rootterm)
-      helpparam[1] = r/2.*(1.-rootterm)
-      if (skew>0):
-        param1 = np.min(helpparam)
-        param2 = np.max(helpparam)
-      else:
-        param1 = np.max(helpparam)
-        param2 = np.min(helpparam)
-      
-      rang=np.sqrt((param1+param2+1.)/(param1*param2))
-      rang=rang*(np.square(data).sum()/float(n))*(param1+param2)
-      param3 = data.mean()-rang*param1/(param1+param2)
-      param4 = param3+rang
-      
-      if flag==2:
-        # already flagged 2
-        pass
-      elif  (param1 < 1. and param2 < 1.):
-        # bimodal (U-shaped) beta distribution
-        # probably indicates jump in timeseries of data
-        flag = 2
-        logging.debug('[beta] bimodal distribution : {:f} {:f}'.format(
-                       param1,param2))
-      if flag==1:
-        # already flagged 1
-        pass
-      elif (param1 < 1. or param2 < 1.):
-      # J-shaped beta distribution:
-      # strongly non-gaussian but still may be ok
-        flag = 1
-      else:#  ELSE
-      # unimodal, similar-to-gaussian beta distribution
-        flag = 0
+        param1=np.nan
+        param2=np.nan
+        param3=np.nan
+        param4=np.nan
+      else: 
+        # calculate parameters of beta distribution, if possible
+        try:
+          r = 6.*(kurt-skew**2-1.)/(6.+3.*skew**2-2.*kurt)
+          rootterm = (r+2.)**2 * skew**2 + 16.*(r+1.)
+          rootterm = (r+2.)*np.sqrt((skew**2)/rootterm)
+          helpparam=[np.nan]*2
+          helpparam[0] = r/2.*(1.+rootterm)
+          helpparam[1] = r/2.*(1.-rootterm)
+        except ZeroDivisionError:
+          param1=np.nan
+          param2=np.nan
+          param3=np.nan
+          param4=np.nan
+          logging.debug('[beta] {:s} strangely distributed'.format(v))
+        else:
+          if (skew>0):
+            param1 = np.min(helpparam)
+            param2 = np.max(helpparam)
+          else:
+            param1 = np.max(helpparam)
+            param2 = np.min(helpparam)
+          
+          rang=np.sqrt((param1+param2+1.)/(param1*param2))
+          rang=rang*(np.sum(data**2)/np.float(len(data)))*(param1+param2)
+          param3 = np.mean(data)-rang*param1/(param1+param2)
+          param4 = param3+rang
+        
+        if flag==2:
+          # already flagged 2
+          pass
+        elif  (param1 < 1. and param2 < 1.):
+          # bimodal (U-shaped) beta distribution
+          # probably indicates jump in timeseries of data
+          flag = 2
+          logging.debug('[beta] bimodal distribution : {:f} {:f}'.format(
+                         param1,param2))
+        if flag==1:
+          # already flagged 1
+          pass
+        elif (param1 < 1. or param2 < 1.):
+        # J-shaped beta distribution:
+        # strongly non-gaussian but still may be ok
+          flag = 1
+        else:#  ELSE
+        # unimodal, similar-to-gaussian beta distribution
+          flag = 0
 
     # store diagnostic data
     qms[qkey]=dev
@@ -1069,14 +1089,14 @@ def varstat(conf,dat,dt):
       varr=varl.shift(-wid)
       # ratio variance, rememeber max value
       varrat=np.abs(varl-varr)/(stdv**2)
-      varmax=np.nanmax(varrat)
+      varmax=np.nanmax(varrat.values)
 
       qms[qkey]=varmax
       
       # flag record      
       if (varmax > varlim):
         flags[fkey]= 2
-        logging.info('[varstat] {:s} excessive variance change {:f}'.format(v,varmax))
+        logging.info('[disco] {:s} excessive variance change {:f}'.format(v,varmax))
       else:
         flags[fkey]= 0
         logging.insane('[disco] {:s}       max. variance change {:f}'.format(v,varmax))
@@ -1096,8 +1116,8 @@ def fturb(conf,dat,dt):
   qms={}
 
   n=len(dat.index)
-  l1=getconf(conf,'Lf')         # subwindow width in s
-  l=int((l1/dt)/2)              # subwindow width in records
+  lf=getconf(conf,'Lf')         # subwindow width in s
+  l=int(lf/dt)                  # subwindow width in records
   ftmin1=getconf(conf,'ftmin1') # min turbulent fraction (soft flag)
   ftmin2=getconf(conf,'ftmin2') # min turbulent fraction (hard flag)
   flrat=0.90
@@ -1129,7 +1149,7 @@ def fturb(conf,dat,dt):
       B = A.groupby(np.arange(n) // l)
       # calculate covariance for each group (https://stackoverflow.com/a/39734585)
       covi=B.apply(lambda x: x['w'].cov(x['a']))
-      covsum=np.sum(covi)
+      covsum=np.nansum(covi.values)
       if (covsum == 0):
         logging.warning( '[fturb] not enough covariances: {:s}'.format(v))
         continue
@@ -1138,16 +1158,19 @@ def fturb(conf,dat,dt):
       # and remember when 90% of full-record value are reached
       # 
       # sort values in descending absolute value order
-      cova=np.abs(covi)
-      covsort= np.argsort(cova)[::-1]
-      # cumulative sum and find first value where 
-      # covcum below threshold
-      covcum=np.cumsum(covi[covsort])
-      need=np.argmax(covcum >= (flrat*covsum)) 
+      order=np.argsort(np.abs(covi))[::-1]
+      covsort= [covi[x] for x in order]
+      # cumulative sum and find last value where 
+      # cumulative sum is below threshold
+      try:
+        need=1+np.max( np.where(np.cumsum(covsort) < (flrat*covsum)) )
+      except ValueError:
+        need=nsub
       #
       # calculate ratio
       ft=float(need)/float(nsub)
-      fturb=np.min([1.0,ft/flrat])
+      fturb=min([1.0,ft/flrat])
+      qms[qkey]=fturb
       #
       # flag if too large differnces
       if (fturb < ftmin2):
