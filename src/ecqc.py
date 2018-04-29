@@ -1232,10 +1232,10 @@ def survive(conf,dat,ch):
 def docovmax(conf,dat,dt):
   logging.insane('docovmax')
 
-#  flags={}
   qms={}
+  #copy dat to res, so dat remains untouched
+  res=dat.copy()
 
-#  n=len(dat.index)
   l2=getconf(conf,'L2')
   l=int(l2/dt)    # full window width
   limit=0.10
@@ -1251,6 +1251,7 @@ def docovmax(conf,dat,dt):
   # anemometer yaw angle (U-wind heading)
   uyaw=ecconfig.get(conf,'QQYaw',group=ec.sonprefix,kind='float')
   # x-axis heading
+#??? 90?
   xyaw=0.
   
   # for each variable expicitly:
@@ -1259,35 +1260,47 @@ def docovmax(conf,dat,dt):
     qkey='_'.join([ec.val[v],'qmcmx'])
     if v in ['ux','uy','uz','ts','pres']:
       qms[qkey]=0.
-#      flags[fkey] = 0
     else:
       # remember zero-lag correlation
-      rnul=crosscorr(dat[v],dat['uz'],0)
+      rnul=crosscorr(res[v],res['uz'],0)
       imax=0
-      if pd.notnull(rnul):
+      if not np.isnan(rnul):
         rquit=rnul*(1.-limit)
         # loop over all lags
-        rmax=0.
-        lags=list(np.arange(1,l,1))+list(np.arange(-1,-l,-1))
+        rmax=rnul
+        lags=list(np.arange(1,l,1))
         for i in lags:
-          r=crosscorr(dat[v],dat['uz'],i)
-          rmax=max([rmax,r])
-          imax=i
+          r=np.abs(crosscorr(dat[v],dat['uz'],int(i)))
+          if not np.isnan(r) and r > rmax:
+            rmax=r
+            imax=i
           # speed up
-          if r < rquit:
+          elif r < rquit:
+            break
+        #search negative lags
+        lags=list(np.arange(-1,-l,-1))
+        for i in lags:
+          r=np.abs(crosscorr(dat[v],dat['uz'],int(i)))
+          if not np.isnan(r) and r > rmax:
+            rmax=r
+            imax=i
+          # speed up
+          elif r < rquit:
             break
       else:
         rmax=1.
         rnul=1.
       # compute index and log
       lcor = (rmax-rnul)/rnul
+      # imax is opposite sign, compared to FORTRAN code!
+      imax=-imax
       logging.insane('[lagcor] max response ratio: {:f}'.format(lcor))
       logging.insane('[lagcor] at shift: {:d} records {:f} s'.format(imax,imax*dt))
 
       # compute expected lag due to wind
       #     mean wind
-      umean=np.mean(dat['ux'])
-      vmean=np.mean(dat['uy'])
+      umean=np.nanmean(res['ux'])
+      vmean=np.nanmean(res['uy'])
       #     mean wind in geographic corrdinates
       phi=uyaw+180.
       ugeo=np.sin(phi*ec.deg2rad)*umean-np.cos(phi*ec.deg2rad)*vmean
@@ -1304,11 +1317,14 @@ def docovmax(conf,dat,dt):
       #     sensor separation in geographic corrdinates
       dxgeo=np.sin(xyaw*ec.deg2rad)*dx-np.cos(xyaw*ec.deg2rad)*dy
       dygeo=np.cos(xyaw*ec.deg2rad)*dx+np.sin(xyaw*ec.deg2rad)*dy
-      #     sensor separation direction unity vector
-      sep=np.sqrt(np.square(dxgeo)+np.square(dygeo))
+      sep=np.sqrt(dxgeo**2 + dygeo**2)
+      #     sensor separation direction unity vectors
       if sep != 0. :
         dxgeo=dxgeo/sep
         dygeo=dygeo/sep
+      else:
+        dxgeo=0.
+        dygeo=0.
       #     scalar product is wind speed compunent along separation
       wsep=-ugeo*dxgeo-vgeo*dygeo
       if wsep != 0.: 
@@ -1317,7 +1333,7 @@ def docovmax(conf,dat,dt):
         tsep=0.
       isep=int(round(tsep/dt))
       #
-      mgeo=np.sqrt(np.square(ugeo)+np.square(vgeo))
+      mgeo=np.sqrt(ugeo**2 + vgeo**2)
       dgeo=180.+ np.arctan2(ugeo,vgeo)/ec.deg2rad % 360.
       logging.insane('[docovmax] mean wind: {:.1f} m/s from {:.1f} deg'.format(mgeo,dgeo))
       logging.insane('[docovmax] mean wind along separation: {:.1f} m/s'.format(wsep))
@@ -1330,6 +1346,6 @@ def docovmax(conf,dat,dt):
       logging.insane('[docovmax] shift applied      : {:.3f} s or {:d} rec'.format(tshift,shift))
       #  apply correction
       if (shift != 0):
-        dat.loc[:,v].shift(shift)
+        res.loc[:,v].shift(shift)
 
-  return qms,dat
+  return qms,res
