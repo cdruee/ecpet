@@ -7,56 +7,11 @@ Created on Thu Apr 12 16:57:17 2018
 
 import pandas as pd
 import numpy as np
+from scipy import stats
 import logging
 
 import ecconfig 
 import ecutils as ec
-
-## ----------------------------------------------------------------
-#
-#  apply gain and offset given in device calibration (e.g. for unit conversion)
-#C At reading time all channels are corrected by mapping:
-#C                x --> (x/Gain) + Offset
-#  
-def convert(conf,dat):
-  Gain  ={x:1. for x in ec.metvar}
-  Offset={x:0. for x in ec.metvar}
-  
-  #      Gain(QUU)        = CalSonic(QQGain)
-  #      Gain(QUV)        = CalSonic(QQGain)
-  #      Gain(QUW)        = CalSonic(QQGain)
-  #      Gain(QUHumidity) = CalHyg(QQGain)
-  #      Gain(QUTcouple)  = CalTherm(QQGain)
-  #      Gain(QUTsonic)   = CalSonic(QQGain)
-  #      Gain(QUCO2)      = CalCO2(QQGain)
-  #
-  #      Offset(QUU)        = CalSonic(QQOffset)
-  #      Offset(QUV)        = CalSonic(QQOffset)
-  #      Offset(QUW)        = CalSonic(QQOffset)
-  #      Offset(QUHumidity) = CalHyg(QQOffset)
-  #      Offset(QUTcouple)  = CalTherm(QQOffset)
-  #      Offset(QUTsonic)   = CalSonic(QQOffset)
-  #      Offset(QUCO2)      = CalCO2(QQOffset)
-  Gain['ux']    = ecconfig.get(conf,'QQGain',group='SonCal',kind='float')
-  Gain['uy']    = ecconfig.get(conf,'QQGain',group='SonCal',kind='float')
-  Gain['uz']    = ecconfig.get(conf,'QQGain',group='SonCal',kind='float')
-  Gain['ts']    = ecconfig.get(conf,'QQGain',group='SonCal',kind='float')
-  Gain['h2o']   = ecconfig.get(conf,'QQGain',group='HygCal',kind='float')
-  Gain['co2']   = ecconfig.get(conf,'QQGain',group='Co2Cal',kind='float')
-  Gain['tcoup'] = ecconfig.get(conf,'QQGain',group='CoupCal',kind='float')
-
-  Offset['ux']    = ecconfig.get(conf,'QQOffset',group='SonCal',kind='float')
-  Offset['uy']    = ecconfig.get(conf,'QQOffset',group='SonCal',kind='float')
-  Offset['uz']    = ecconfig.get(conf,'QQOffset',group='SonCal',kind='float')
-  Offset['ts']    = ecconfig.get(conf,'QQOffset',group='SonCal',kind='float')
-  Offset['h2o']   = ecconfig.get(conf,'QQOffset',group='HygCal',kind='float')
-  Offset['co2']   = ecconfig.get(conf,'QQOffset',group='Co2Cal',kind='float')
-  Offset['tcoup'] = ecconfig.get(conf,'QQOffset',group='CoupCal',kind='float')
-
-  for c in ec.metvar:
-    dat[c] = dat.apply(lambda x: x[c]/Gain[c] + Offset[c], axis=1 )
-
-  return dat
 
 ## ----------------------------------------------------------------
 #
@@ -501,6 +456,7 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
 
   return sample
 
+
 ## ----------------------------------------------------------------
 #
 # Constants to characterize types of measurement apparatus, all starting
@@ -524,6 +480,115 @@ def code_ap(i):
     i=0
   logging.insane('code Ap {:d}: "{:s}"'.format(i,ap[i]))
   return ap[i]
+
+## ----------------------------------------------------------------
+#
+#  apply gain and offset given in device calibration (e.g. for unit conversion)
+#C At reading time all channels are corrected by mapping:
+#C                x --> (x/Gain) + Offset
+#  
+def convert(conf,dat):
+  Delay ={x:0. for x in ec.metvar}
+  Gain  ={x:1. for x in ec.metvar}
+  Offset={x:0. for x in ec.metvar}
+  
+
+  #      Delay(QUU)        = NINT(CalSonic(QQDelay)*
+  #     &                         0.001D0*ExpVar(QEFreq))
+  #      Delay(QUV)        = NINT(CalSonic(QQDelay)*
+  #     &                         0.001D0*ExpVar(QEFreq))
+  #      Delay(QUW)        = NINT(CalSonic(QQDelay)*
+  #     &                         0.001D0*ExpVar(QEFreq))
+  #      Delay(QUHumidity) = NINT(CalHyg(QQDelay)*
+  #     &                         0.001D0*ExpVar(QEFreq))
+  #      Delay(QUTcouple)  = NINT(CalTherm(QQDelay)*
+  #     &                         0.001D0*ExpVar(QEFreq))
+  #      Delay(QUTsonic)   = NINT(CalSonic(QQDelay)*
+  #     &                         0.001D0*ExpVar(QEFreq))
+  #      Delay(QUCO2)      = NINT(CalCO2(QQDelay)*
+  #     &                         0.001D0*ExpVar(QEFreq))
+  Delay['ux']    = ecconfig.get(conf,'QQDelay',group='SonCal',kind='float')
+  Delay['uy']    = ecconfig.get(conf,'QQDelay',group='SonCal',kind='float')
+  Delay['uz']    = ecconfig.get(conf,'QQDelay',group='SonCal',kind='float')
+  Delay['ts']    = ecconfig.get(conf,'QQDelay',group='SonCal',kind='float')
+  Delay['h2o']   = ecconfig.get(conf,'QQDelay',group='HygCal',kind='float')
+  Delay['co2']   = ecconfig.get(conf,'QQDelay',group='Co2Cal',kind='float')
+  Delay['tcoup'] = ecconfig.get(conf,'QQDelay',group='CoupCal',kind='float')
+  # convert delay from miliseconds to number-of-records
+  QEFreq = ecconfig.get(conf,'PFreq',group='Par',kind='float')
+  Delay={ k:round(v*float(QEFreq)*0.001) for k,v in Delay.items() } 
+
+  #      Gain(QUU)        = CalSonic(QQGain)
+  #      Gain(QUV)        = CalSonic(QQGain)
+  #      Gain(QUW)        = CalSonic(QQGain)
+  #      Gain(QUHumidity) = CalHyg(QQGain)
+  #      Gain(QUTcouple)  = CalTherm(QQGain)
+  #      Gain(QUTsonic)   = CalSonic(QQGain)
+  #      Gain(QUCO2)      = CalCO2(QQGain)
+  #
+  #      Offset(QUU)        = CalSonic(QQOffset)
+  #      Offset(QUV)        = CalSonic(QQOffset)
+  #      Offset(QUW)        = CalSonic(QQOffset)
+  #      Offset(QUHumidity) = CalHyg(QQOffset)
+  #      Offset(QUTcouple)  = CalTherm(QQOffset)
+  #      Offset(QUTsonic)   = CalSonic(QQOffset)
+  #      Offset(QUCO2)      = CalCO2(QQOffset)
+  Gain['ux']    = ecconfig.get(conf,'QQGain',group='SonCal',kind='float')
+  Gain['uy']    = ecconfig.get(conf,'QQGain',group='SonCal',kind='float')
+  Gain['uz']    = ecconfig.get(conf,'QQGain',group='SonCal',kind='float')
+  Gain['ts']    = ecconfig.get(conf,'QQGain',group='SonCal',kind='float')
+  Gain['h2o']   = ecconfig.get(conf,'QQGain',group='HygCal',kind='float')
+  Gain['co2']   = ecconfig.get(conf,'QQGain',group='Co2Cal',kind='float')
+  Gain['tcoup'] = ecconfig.get(conf,'QQGain',group='CoupCal',kind='float')
+
+  Offset['ux']    = ecconfig.get(conf,'QQOffset',group='SonCal',kind='float')
+  Offset['uy']    = ecconfig.get(conf,'QQOffset',group='SonCal',kind='float')
+  Offset['uz']    = ecconfig.get(conf,'QQOffset',group='SonCal',kind='float')
+  Offset['ts']    = ecconfig.get(conf,'QQOffset',group='SonCal',kind='float')
+  Offset['h2o']   = ecconfig.get(conf,'QQOffset',group='HygCal',kind='float')
+  Offset['co2']   = ecconfig.get(conf,'QQOffset',group='Co2Cal',kind='float')
+  Offset['tcoup'] = ecconfig.get(conf,'QQOffset',group='CoupCal',kind='float')
+
+  for c in ec.metvar:
+    dat[c] = dat.apply(lambda x: x[c]/Gain[c] + Offset[c], axis=1 ).shift(Delay[c])
+
+  return dat
+
+#-----------------------------------------------------------------------
+#
+# Construct a linearly detrended dataset from a given dataset
+# but do NOT remove mean (!)
+# Inputs
+#      x    : pandas DataFrame or Series with samples
+# Returns
+#      o    : pandas DataFrame or Series with detrended columns
+def detrend(x):
+  if isinstance(x,pd.DataFrame):
+    # normal input
+    pass
+  elif isinstance(x,pd.Series):
+    # convert Series in one-column DataFrame
+    x=pd.DataFrame(x)
+  else:
+    logging.error('argument must be pandas DataFrame or Series')
+    raise TypeError
+  #  use linear regression of non-nan values to eliminate trend
+  #data=signal.detrend(dat[v],type='linear')
+  #  does not cope with nan values. 
+  #  workaroud: use linear regresion ans sbstract ist
+  #  https://stackoverflow.com/a/44782130
+  o=x.copy()  
+  for c in x.columns:
+    ok = np.array( ~ np.isnan(x[c]) )
+    nr = pd.Series(range(len(x.index)))
+    m, b, r_val, p_val, std_err = stats.linregress(nr[ok],x[c][ok])
+    o[c] = ( x[c] - (m*nr + b) ) + x[c].mean(skipna=True)
+    
+  # if there's only one column, return a Series
+  if len(o.columns)==1:
+    o=o[o.columns[0]]
+    
+  return o
 
 ## ----------------------------------------------------------------
 #
@@ -664,7 +729,7 @@ def scal(conf,raw):
 
   return corr
 
-## ----------------------------------------------------------------
+# ----------------------------------------------------------------
 #
 # Schotanus correction
 #
@@ -718,4 +783,125 @@ def schotanus3(temp,rhov,press):
     
   return newtemp
   
-    
+# ----------------------------------------------------------------
+#C Give matrix for rotation about a KNOWN pitch-angle
+#C around vector (0,1,0).
+#C ECPACK NAME
+#C     EC_C_T08 
+#C INPUTS
+#C     Direction : pitch angle
+#C OUTPUT
+#C     Pitch     : rotation tensor
+#
+def tilt_matrix_pitch(Direction):
+  #
+  #      SinTheta = SIN(PI*Direction/180.D0)
+  #      CosTheta = COS(PI*Direction/180.D0)
+  sintheta = np.sin(Direction*ec.deg2rad)
+  costheta = np.cos(Direction*ec.deg2rad)
+  #
+  #      Pitch(1,1) = CosTheta
+  #      Pitch(1,2) = 0.D0
+  #      Pitch(1,3) = SinTheta
+  #      Pitch(2,1) = 0.D0
+  #      Pitch(2,2) = 1.D0
+  #      Pitch(2,3) = 0.D0
+  #      Pitch(3,1) = -SinTheta
+  #      Pitch(3,2) = 0.D0
+  #      Pitch(3,3) = CosTheta
+  Pitch=pd.DataFrame([[ costheta, 0., sintheta],
+                      [       0., 1.,       0.],
+                      [-sintheta, 0., costheta]],
+                       index=range(3),columns=range(3))
+  return Pitch
+ 
+# ----------------------------------------------------------------
+#C Give matrix for rotation about a KNOWN pitch-angle
+#C around vector (0,1,0).
+#C ECPACK NAME
+#C     EC_C_T10
+#C INPUTS
+#C     Direction : pitch angle
+#C OUTPUT
+#C     Roll      : rotation tensor
+#
+def tilt_matrix_roll(Direction):
+  #
+  #      SinRoll = SIN(PI*Direction/180.D0)
+  #      CosRoll = COS(PI*Direction/180.D0)
+  sinroll = np.sin(Direction*ec.deg2rad)
+  cosroll = np.cos(Direction*ec.deg2rad)
+  #
+  #      Roll(1,1) = 1.D0
+  #      Roll(1,2) = 0.D0
+  #      Roll(1,3) = 0.D0
+  #      Roll(2,1) = 0.D0
+  #      Roll(2,2) = CosRoll
+  #      Roll(2,3) = SinRoll
+  #      Roll(3,1) = 0.D0
+  #      Roll(3,2) = -SinRoll
+  #      Roll(3,3) = CosRoll
+  Roll=pd.DataFrame([[ 1.,      0.,      0.],
+                     [ 0., cosroll, sinroll],
+                     [ 0.,-sinroll, cosroll]],
+                    index=range(3),columns=range(3))
+  return Roll
+
+ 
+# ----------------------------------------------------------------
+#C Give matrix for rotation about a KNOWN pitch-angle
+#C around vector (0,1,0).
+#C ECPACK NAME
+#C     EC_C_T06
+#C INPUTS
+#C     Direction : yaw angle
+#C OUTPUT
+#C     Pitch     : rotation tensor
+#
+def tilt_matrix_yaw(Direction):
+
+  #      SinPhi = SIN(PI*Direction/180.D0)
+  #      CosPhi = COS(PI*Direction/180.D0)
+  singamma = np.sin(Direction*ec.deg2rad)
+  cosgamma = np.cos(Direction*ec.deg2rad)
+  #
+  #      Yaw(1,1) = CosGamma
+  #      Yaw(1,2) = SinGamma
+  #      Yaw(1,3) = 0.D0
+  #      Yaw(2,1) = -SinGamma
+  #      Yaw(2,2) = CosGamma
+  #      Yaw(2,3) = 0.D0
+  #      Yaw(3,1) = 0.D0
+  #      Yaw(3,2) = 0.D0
+  #      Yaw(3,3) = 1.D0
+  Yaw=pd.DataFrame([[ cosgamma, singamma, 0.],
+                    [-singamma, cosgamma, 0.],
+                    [       0.,       0., 1.]],
+                   index=range(3),columns=range(3))
+  return Yaw
+
+# ----------------------------------------------------------------
+#C Give yaw-angle to transform coordinate system such that
+#C v_mean = 0 (no mean lateral horizontal velocity component)
+#C NAME ECPACK
+#C     EC_C_T07
+#C INPUTS
+#C     MeanU     : mean u-velocity
+#C     MeanV     : mean v-velocity
+#C OUTPUT
+#C     Direction : yaw angle (degree)
+def tilt_mean_dir(MeanU, MeanV):
+  #      UHor = (MeanU**2+MeanV**2)**0.5D0
+  #      SinPhi = MeanV/UHor
+  #      CosPhi = MeanU/UHor
+  #      Direction = 180.D0*ACOS(CosPhi)/PI
+  #      IF (SinPhi.LT.0.D0) Direction = 360.D0-Direction
+  UHor=np.sqrt(MeanU**2 + MeanV**2)
+  SinPhi = MeanV/UHor
+  CosPhi = MeanU/UHor
+  Direction = np.arccos(CosPhi)/ec.deg2rad
+  if SinPhi < 0.:
+    Direction = 360. - Direction
+  return Direction  
+  
+  

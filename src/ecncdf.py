@@ -256,29 +256,8 @@ def averag(x):
 #
 def cmain(conf,interval,means,dat):
   pass
-  #      SUBROUTINE EC_C_Main(OutF,
-  #     &  DoPrint,
-  #     &  Mean,NMax,N,TolMean,
-  #     &  Cov,TolCov,
-  #     &  DoCorr, PCorr, ExpVar,
-  #     &  DirYaw, DirPitch, DirRoll,
-  #     &  SonFactr,
-  #     &  O2Factor,
-  #     &  CalSonic,CalTherm,CalHyg,
-  #     &  CalCo2, FrCor,
-  #     &  WebVel,P, Have_Cal,DoIterate,MaxIter)
-  #C     ****f* ec_corr.f/EC_C_Main
   #C NAME
   #C     EC_C_MAIN
-  #C SYNOPSIS
-  #C     CALL EC_C_Main(OutF,
-  #C     DoPrint, Mean,NMax,N,TolMean, Cov,TolCov,
-  #C       DoCorr, PCorr, ExpVar,
-  #C       DirYaw, DirPitch, DirRoll,
-  #C       SonFactr, O2Factor,
-  #C       CalSonic,CalTherm,CalHyg,
-  #C       CalCo2,FrCor,
-  #C       P, Have_Cal,DoIterate)
   #C FUNCTION
   #C     Integrated correction routine applying ALL (user-selected)
   #C     corrections in this library on mean values and covariances.
@@ -657,17 +636,24 @@ def process_flux_interval(args):
                  str(interval['begin']),str(interval['end'])))
   #
   # get the data
-  dat=ecdb.retrieve_df('work','fast',
+  rawsampl=ecdb.retrieve_df('work','uncal',
                        tbegin=interval['begin'],
                        tend=interval['end'])
-  logging.debug('got {:d} data'.format(len(dat.index)))
+  sample=ecdb.retrieve_df('work','cal',
+                       tbegin=interval['begin'],
+                       tend=interval['end'])
+  logging.debug('got {:d} data'.format(len(sample.index)))
   #
   # rename columns to ec.var names
-  logging.insane('got columns :'+', '.join(dat.columns))
+  logging.insane('got uncalibrated columns :'+', '.join(sample.columns))
+  logging.insane('got   calibrated columns :'+', '.join(sample.columns))
   for x in ec.var:
-    if x not in dat.columns:
-      dat[x]=np.nan
-      logging.insane('add empty column : {:s}'.format(x))
+    if x not in rawsampl.columns:
+      rawsampl[x]=np.nan
+      logging.insane('add empty column to uncalibrated data: {:s}'.format(x))
+    if x not in sample.columns:
+      sample[x]=np.nan
+      logging.insane('add empty column to   calibrated data: {:s}'.format(x))
 
   # 
   # If planar fit tilt correction, 
@@ -713,8 +699,7 @@ def process_flux_interval(args):
   #C
   #C Check whether we have the needed calibration info
   #C
-  #  data are already cakibrated
-  sample=dat.copy()
+  #  data are already calibrated
   #C
   #C Calibrate the raw samples for the second time, now correcting mean
   #C quantities of drift-sensitive apparatus using slow signals.
@@ -763,6 +748,8 @@ def process_flux_interval(args):
     cormean_humidity=interval['s_rhov'] - means['h2o'] # kg m^{-3}
     if np.isfinite( cormean_humidity ):
       sample['h2o'] = sample['h2o'] + cormean_humidity
+      # repeat calibration to adjust humidity-dependent corrections
+      sample=eccalc.calibrat(conf,rawsampl,interval['s_pp'],tref=interval['s_tc'])
 
     #C
     #C
@@ -786,18 +773,6 @@ def process_flux_interval(args):
     #      IF (DoCorr(QCMean).AND..NOT. Have_Cal(Humidity)) THEN
     #        Mean(Humidity) = Psychro
     #        MEAN(SpecHum) = EC_Ph_Q(Mean(Humidity), Mean(WhichTemp), P)
-    #      ENDIF
-    #      IF (DoPrint) THEN
-    #           CALL EC_G_ShwHead(OutF,'For raw calibrated data : ')
-    #           CALL EC_M_MinMax(Sample, NMax, N, MMax, M, Flag, MINS, MAXS)
-    #           CALL EC_G_ShwMinMax(OutF, N, Mins, Maxs)
-    #           IF (PIndep) THEN
-    #               CALL EC_G_ShwInd(OutF,MIndep,CIndep,
-    #     &                                 NMax,N,M,ExpVar(QEFreq))
-    #           ENDIF
-    #           IF (PCal) THEN
-    #               CALL EC_G_Show(OutF,Mean,TolMean,Cov,TolCov,NMax,N)
-    #           ENDIF
     #      ENDIF
     means,tolmean,covs,tolcov,mindep,cindep = averag(sample)
     if not np.isfinite(means['h2o']):
@@ -890,25 +865,26 @@ def process_flux_interval(args):
         #C     Calculates the image of "x" under the map "a"; y(i) = a(ij)x(j)
     dumout=apf.dot(speed)
     sample[['ux','uy','uz']]=dumout
-  #      CALL EC_M_Averag(Sample,NMax,N,MMax,M,Flag,
-  #     &                       Mean,TolMean,Cov,TolCov,
-  #     &                 MIndep,CIndep,Mok,Cok)
-  #C mark variables as not present, if they conatain only invalid values
-  #      DO j=1,N
-  #        IF (MOK(j).EQ.0) THEN
-  #          HAVE_CAL(j)=.FALSE.
-  #        ENDIF
-  #      ENDDO
-  #      CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov, 
-  #     &                MIndep,  CIndep)
-  #C replace Mean(Humidity) by Psychro only if user requests DoCrMean = T
-  #      IF (DoCorr(QCMean).AND..NOT. Have_cal(Humidity)) THEN
-  #          Mean(Humidity) = Psychro
-  #          MEAN(SpecHum) = EC_Ph_Q(Mean(Humidity), Mean(WhichTemp), P)
-  #      ENDIF
-  means,tolmean,covs,tolcov,mindep,cindep = averag(sample)
-  if qcmean == True and not np.isfinite(means['h2o']):
-      means['h2o'] = interval['s_rhov']
+    #      CALL EC_M_Averag(Sample,NMax,N,MMax,M,Flag,
+    #     &                       Mean,TolMean,Cov,TolCov,
+    #     &                 MIndep,CIndep,Mok,Cok)
+    #C mark variables as not present, if they conatain only invalid values
+    #      DO j=1,N
+    #        IF (MOK(j).EQ.0) THEN
+    #          HAVE_CAL(j)=.FALSE.
+    #        ENDIF
+    #      ENDDO
+    #      CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov, 
+    #     &                MIndep,  CIndep)
+    #C replace Mean(Humidity) by Psychro only if user requests DoCrMean = T
+    #      IF (DoCorr(QCMean).AND..NOT. Have_cal(Humidity)) THEN
+    #          Mean(Humidity) = Psychro
+    #          MEAN(SpecHum) = EC_Ph_Q(Mean(Humidity), Mean(WhichTemp), P)
+    #      ENDIF
+    means,tolmean,covs,tolcov,mindep,cindep = averag(sample)
+    if qcmean == True and not np.isfinite(means['h2o']):
+        means['h2o'] = interval['s_rhov']
+
   #      
   #C If 'classic' run-based tilt corrections are not done, 
   #C the first call to EC_C_Main is redundant and skipped), else
@@ -940,91 +916,103 @@ def process_flux_interval(args):
   qcroll= ecconfig.get(conf,'DoRoll' ,group='Par',kind='bool')
   AnyTilt = (qctilt or qcyaw or qcpitch or qcroll)
   if (AnyTilt):
+    #      IF (DoCorr(QCYaw)) THEN
+    #        CALL EC_C_T07(Mean(U),Mean(V),DirYaw)
+    DirYaw=eccalc.tilt_mean_dir(means['ux'],means['uy'])
+    #C
+    #C
+    #C Perform classic pitch-correction : Mean(W) --> 0
+    #C
+    #C
+    #      IF (DoCorr(QCPitch)) THEN
+    #        CALL EC_C_T09(Mean(U),Mean(W),DirPitch)
+    #C
+    #C
+    #C Perform classic roll-correction : Cov(W,V) --> 0
+    #C
+    #C
+    #      IF (DoCorr(QCRoll)) THEN
+    #        CALL EC_C_T11(Cov(V,V),Cov(V,W),Cov(W,W),DirRoll)
+
+
+
     
-  #C
-  #C If any transformation of coordinates was required (one of the options
-  #C DoTilt, DoYaw, DoPitch or DoRoll was selected), then the numbers
-  #C of independent samples of the respective quantities has to be
-  #C re-estimated. It is not possible to "tilt the error-bars" on basis of
-  #C the quantities which have been calculated until here.
-  #C Therefore we return to the calibrated time series and
-  #C make the transformations BEFORE averaging. Then averaging and corrections
-  #C are repeated all over again.
-  #C
-  #C Estimate mean values, covariances and tolerances of both
-  #C for the plnar fit untilted series
-  #C
-  #C
-  #      IF (AnyTilt) THEN
-  #        DO i=1,3
-  #          DO j=1,3
-  #            DumCov(i,j) = 0.0D0
-  #          ENDDO
-  #        ENDDO
-  #C
-  #C Tilt ALL samples
-  #C     
-  #        DO i=1,M
-  #          Speed(1) = Sample(U,i)
-  #          Speed(2) = Sample(V,i)
-  #          Speed(3) = Sample(W,i)
-  #
-  #          IF (DoCorr(QCTilt)) THEN
-  #            CALL EC_C_T06(ExpVar(QEPreYaw),Yaw)
-  #            CALL EC_C_T05(Speed,3,3,DumCov,Yaw)
-  #            CALL EC_C_T08(ExpVar(QEPrePitch),Pitch)
-  #            CALL EC_C_T05(Speed,3,3,DumCov,Pitch)
-  #            CALL EC_C_T10(ExpVar(QEPreRoll),Roll)
-  #            CALL EC_C_T05(Speed,3,3,DumCov,Roll)
-  #          ENDIF
-  #
-  #          IF (DoCorr(QCYaw)) THEN
-  #            CALL EC_C_T06(DirYaw,Yaw)
-  #            CALL EC_C_T05(Speed,3,3,DumCov,Yaw)
-  #          ENDIF
-  #          IF (DoCorr(QCPitch)) THEN
-  #            CALL EC_C_T08(DirPitch,Pitch)
-  #            CALL EC_C_T05(Speed,3,3,DumCov,Pitch)
-  #          ENDIF
-  #          IF (DoCorr(QCRoll)) THEN
-  #            CALL EC_C_T10(DirRoll,Roll)
-  #            CALL EC_C_T05(Speed,3,3,DumCov,Roll)
-  #          ENDIF
-  #
-  #          Sample(U,i) = Speed(1)
-  #          Sample(V,i) = Speed(2)
-  #          Sample(W,i) = Speed(3)
-  #
-  #        ENDDO
-  #C
-  #C Reestablish the averages and covariances in the correct frame of reference.
-  #C
-  #        CALL EC_M_Averag(Sample,NMax,N,MMax,M,Flag,
-  #     &                         Mean,TolMean,Cov,TolCov,
-  #     &                   MIndep,CIndep,Mok,Cok)
-  #C mark variables as not present, if they conatain only invalid values
-  #        DO j=1,N
-  #          IF (MOK(j).EQ.0) THEN
-  #            HAVE_CAL(j)=.FALSE.
-  #          ENDIF
-  #        ENDDO
-  #        CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov, 
-  #     &                MIndep,  CIndep)
-  #C replace Mean(Humidity) by Psychro only if user requests DoCrMean = T
-  #        IF (DoCorr(QCMean).AND..NOT. Have_cal(Humidity)) THEN
-  #          Mean(Humidity) = Psychro
-  #          MEAN(SpecHum) = EC_Ph_Q(Mean(Humidity), Mean(WhichTemp), P)
-  #        ENDIF
-  #
-  #        IF (DoPrint) THEN
-  #          CALL EC_G_ShwHead(OutF, 'After untilting raw data : ')
-  #          IF (PIndep) THEN
-  #            CALL EC_G_ShwInd(OutF,MIndep,CIndep,NMax,N,M,ExpVar(QEFreq))
-  #          ENDIF
-  #          CALL EC_G_Show(OutF,Mean,TolMean,Cov,TolCov,NMax,N)
-  #        ENDIF
-  #
-  #      ENDIF
+    #C
+    #C If any transformation of coordinates was required (one of the options
+    #C DoTilt, DoYaw, DoPitch or DoRoll was selected), then the numbers
+    #C of independent samples of the respective quantities has to be
+    #C re-estimated. It is not possible to "tilt the error-bars" on basis of
+    #C the quantities which have been calculated until here.
+    #C Therefore we return to the calibrated time series and
+    #C make the transformations BEFORE averaging. Then averaging and corrections
+    #C are repeated all over again.
+    #C
+    #C Estimate mean values, covariances and tolerances of both
+    #C for the plnar fit untilted series
+    #C
+    #C
+    #      IF (AnyTilt) THEN
+    #        DO i=1,3
+    #          DO j=1,3
+    #            DumCov(i,j) = 0.0D0
+    #          ENDDO
+    #        ENDDO
+    #C
+    #C Tilt ALL samples
+    #C     
+    #        DO i=1,M
+    #          Speed(1) = Sample(U,i)
+    #          Speed(2) = Sample(V,i)
+    #          Speed(3) = Sample(W,i)
+    #
+    #          IF (DoCorr(QCTilt)) THEN
+    #            CALL EC_C_T06(ExpVar(QEPreYaw),Yaw)
+    #            CALL EC_C_T05(Speed,3,3,DumCov,Yaw)
+    #            CALL EC_C_T08(ExpVar(QEPrePitch),Pitch)
+    #            CALL EC_C_T05(Speed,3,3,DumCov,Pitch)
+    #            CALL EC_C_T10(ExpVar(QEPreRoll),Roll)
+    #            CALL EC_C_T05(Speed,3,3,DumCov,Roll)
+    #          ENDIF
+    #
+    #          IF (DoCorr(QCYaw)) THEN
+    #            CALL EC_C_T06(DirYaw,Yaw)
+    #            CALL EC_C_T05(Speed,3,3,DumCov,Yaw)
+    #          ENDIF
+    #          IF (DoCorr(QCPitch)) THEN
+    #            CALL EC_C_T08(DirPitch,Pitch)
+    #            CALL EC_C_T05(Speed,3,3,DumCov,Pitch)
+    #          ENDIF
+    #          IF (DoCorr(QCRoll)) THEN
+    #            CALL EC_C_T10(DirRoll,Roll)
+    #            CALL EC_C_T05(Speed,3,3,DumCov,Roll)
+    #          ENDIF
+    #
+    #          Sample(U,i) = Speed(1)
+    #          Sample(V,i) = Speed(2)
+    #          Sample(W,i) = Speed(3)
+    #
+    #        ENDDO
+    #C
+    #C Reestablish the averages and covariances in the correct frame of reference.
+    #C
+    #        CALL EC_M_Averag(Sample,NMax,N,MMax,M,Flag,
+    #     &                         Mean,TolMean,Cov,TolCov,
+    #     &                   MIndep,CIndep,Mok,Cok)
+    #C mark variables as not present, if they conatain only invalid values
+    #        DO j=1,N
+    #          IF (MOK(j).EQ.0) THEN
+    #            HAVE_CAL(j)=.FALSE.
+    #          ENDIF
+    #        ENDDO
+    #        CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov, 
+    #     &                MIndep,  CIndep)
+    #C replace Mean(Humidity) by Psychro only if user requests DoCrMean = T
+    #        IF (DoCorr(QCMean).AND..NOT. Have_cal(Humidity)) THEN
+    #          Mean(Humidity) = Psychro
+    #          MEAN(SpecHum) = EC_Ph_Q(Mean(Humidity), Mean(WhichTemp), P)
+    #        ENDIF
+    #
+
   #
   #C
   #C Make copy of DoCorr and PCorr, and reset tilt info's
@@ -1055,7 +1043,6 @@ def process_flux_interval(args):
   #     &          CalSonic,CalTherm,CalHyg,CalCO2,FrCor,
   #     &          WebVel, P, Have_cal,
   #     &          DoCorr(QCIterate),MaxIter)
-  means=c_main(conf,interval,means,dat)
   #      CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov, 
   #     &                MIndep,  CIndep)
   #C Re-establish the mean humidity signal if needed

@@ -329,6 +329,12 @@ def get(conf,name,group='',kind=None):
       except:
         logging.error('value of token {:s} is no float'.format(token))
         raise ValueError
+    elif kind == 'bool':
+      try:
+        val=[bool(int(float(x))) for x in field]
+      except:
+        logging.error('value of token {:s} is no bool'.format(token))
+        raise ValueError
     elif kind=='str' or kind is None:
       val=field
     #
