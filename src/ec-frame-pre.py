@@ -40,7 +40,7 @@ logging.basicConfig(format="%(levelname)s:%(funcName)s:%(message)s")
 import ecfile
 import ecconfig 
 import ecdb
-import eccalib
+import eccalc
 import ecutils as ec
 import ecqc as qc
 
@@ -171,19 +171,23 @@ def process_slow(conf,intervals):
   intervals['s_pp']=np.nan
   intervals['s_tc']=np.nan
   intervals['s_qf']=np.nan
+  intervals['s_rhov']=np.nan
   for v in ec.refvar:
     if colnam[v] is not None:
       logging.debug('we got a refrence column "%s"'%ec.refstem[v])
-      intervals[v]=do[colnam[v]].values
       if v=='pp':
-        intervals['s_pp']=intervals['pp']*100.              # hPa -> Pa
+        intervals['s_pp']=do[colnam[v]].values*100.         # hPa -> Pa
       elif v=='tc':
-        intervals['s_tc']=intervals['tc']
+        intervals['s_tc']=do[colnam[v]].values              # °C
       elif v=='rf':
         est=100.*6.112*np.exp(17.62*intervals['s_tc']/
                               (243.12 + intervals['s_tc'])) # Pa
         e=est*intervals['rf']/100                          # % -> Pa
-        intervals['s_qf']=0.622*e/intervals['s_pp']
+        intervals['s_rhov']=e/(ec.r_v*
+                               (ec.Kelvin+intervals['s_tc']))  # Pa -> kg m^{-3}
+        intervals['s_qf']=0.622*e/intervals['s_pp']        # Pa -> kg/kg
+     else:
+       intervals[v]=do[colnam[v]].values
   return intervals    
      
 
@@ -564,7 +568,7 @@ def dat_to_toa5(conf,dat):
   
 # ----------------------------------------------------------------
 #
-def process_avginterval(args):
+def process_fast_interval(args):
   #
   # unpack arguments
   conf,interval=args
@@ -615,11 +619,11 @@ def process_avginterval(args):
   # calibrate and store mean values
   #
   #C Apply gain and offset given in calibration file
-  dat=eccalib.convert(conf,dat)
+  dat=eccalc.convert(conf,dat)
   #
   #C Do calibration
   # i.e. do Devic-specific corrections
-  dat=eccalib.calibrat(conf,dat,interval['s_pp'],tref=interval['s_tc'])
+  dat=eccalc.calibrat(conf,dat,interval['s_pp'],tref=interval['s_tc'])
   #
   # add calibrated averages to intervals dataframe
   for v in ec.metvar:
@@ -680,12 +684,12 @@ def process_fast(conf,intervals):
     # execute serial
     results=[]
     for a in args:
-      result=process_avginterval(a)
+      result=process_fast_interval(a)
       results.append(result)
   else:
     #
     # execute parallel
-    results = pool.map(process_avginterval,args)
+    results = pool.map(process_fast_interval,args)
   #
   # convert results into dataframe
   intervals_out = pd.DataFrame.from_records(results)
@@ -717,7 +721,7 @@ def intervals_to_file(conf,intervals):
     line=fmt.format( 
          i['begin'].dayofyear+i['begin'].year*1000,i['begin'].hour,i['begin'].minute,
          i['end'].dayofyear+i['end'].year*1000,i['end'].hour,i['end'].minute,
-         i['s_qf'],i['s_pp'], 
+         i['s_rhov'],i['s_pp'], 
          i['ncfile'],i['ncfile'].replace('.nc','.imed')
          ).replace('nan','NaN')
 #    WRITE (intfid, '(2(i3.3,x,i2.2,x,i2.2,x)'//  &
@@ -845,7 +849,7 @@ def read_raw_data(conf):
 #   wbias: np.float64
 #     The bias in the vertical velocity
 #
-def planarfit_calculate(dowbias,singlerun,interval):
+def planarfit_interval(dowbias,singlerun,interval):
   #-----------------------------------------------------------------------
   logging.insane('planarfit calculation started')
   print interval[['f_ux', 'f_uy', 'f_uz']]
@@ -1094,7 +1098,7 @@ def planarfit_calculate(dowbias,singlerun,interval):
 #
 #  group averaging intervals into planar fit intervals
 #  
-def planarfit_intervals(conf,intervals):
+def planarfit(conf,intervals):
   #
   # get planar fit intervalboundaries
   #
@@ -1206,7 +1210,7 @@ def planarfit(conf,intervals):
   logging.insane('starting planarfit')
   #
   # get planarfit intervals
-  pint=planarfit_intervals(conf,intervals)
+  pint=planarfit(conf,intervals)
   #
   # apply planarfit intervals as grouping to averaging intervals 
   #
@@ -1228,7 +1232,7 @@ def planarfit(conf,intervals):
   # 
   # calculate planar fit for each planarfit interval
   plcalc=intervals.groupby(['plfitint']).apply( 
-            lambda x: planarfit_calculate(False,False,x) )
+            lambda x: planarfit_interval(False,False,x) )
   # covert multi-index single column to multiple columns  
   planang=pd.DataFrame.from_records(plcalc.values)
   
