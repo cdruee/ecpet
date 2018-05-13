@@ -254,199 +254,43 @@ def averag(x):
 
 # ----------------------------------------------------------------
 #
-def cmain(conf,interval,means,dat):
-  pass
-  #C NAME
+#C     Integrated correction routine applying ALL (user-selected)
+#C     corrections in this library on mean values and covariances.
+#C     All intermediate results can be output to a file.
+#C     Moreover they are returned to the calling routine in
+#C     respective variables.
+def cmain(conf,interval,Means,TolMean,Covs,TolCov):
+  #C NAME ECPACK
   #C     EC_C_MAIN
-  #C FUNCTION
-  #C     Integrated correction routine applying ALL (user-selected)
-  #C     corrections in this library on mean values and covariances.
-  #C     All intermediate results can be output to a file.
-  #C     Moreover they are returned to the calling routine in
-  #C     respective variables.
   #C INPUTS
-  #C     (outputs and combined inputs/outputs are given as well,
-  #C     but also under OUTPUT)
-  #C     OutF    : [INTEGER]
-  #C               Unit number of file for intermediate results
-  #C     DoPrint : [LOGICAL]
-  #C               Print intermediate results ?
-  #C     Mean    : [REAL*8(NMax)] (in/out)
-  #C               Mean values of all calibrated signals
-  #C     NMax    : [INTEGER]
-  #C               Size of arrays with calibrated signals
-  #C     N       : [INTEGER]
-  #C               Actual number of calibrated signals
-  #C     TolMean : [REAL*8(NMax)] (in/out)
-  #C               Tolerances in mean values of all calibrated signals
-  #C     Cov     : [REAL*8(NMax,NMax)] (in/out)
-  #C               Covariances of all calibrated signals
-  #C     TolCov  : [REAL*8(NMax,NMax)] (in/out)
-  #C               Tolerances in covariances of all calibrated signals
-  #C     DoCorr  : [LOGICAL](NMaxCorr)
-  #C               which corrections to do?
-  #C     PCorr   : [LOGICAL](NMaxCorr)
-  #C               intermediate results of which corrections?
-  #C     ExpVar  : [REAL*8](NMaxExp)
-  #C               array with experimental settings
-  #C     DirYaw  : [REAL*8] (out)
-  #C               Yaw angle (degrees)
-  #C     DirPitch: [REAL*8] (out)
-  #C               Pitch angle (degrees)
-  #C     DirRoll : [REAL*8] (out)
-  #C               Roll angle (degrees)
-  #C     SonFactr: [REAL*8(NMax)] (out)
-  #C               Correction factor due to Schotanus correction for
-  #C               covariance of sonic temperature with each calibrated
-  #C               signal.
-  #C     O2Factor: [REAL*8(NMax)] (out)
-  #C               Correction factor due to oxygen correction for
-  #C               covariance of humidity with each calibrated
-  #C     CalSonic: [REAL*8(NQQ)]
-  #C               Calibration info for sonic anemometer
-  #C     CalTherm: [REAL*8(NQQ)]
-  #C               Calibration info for thermocouple
-  #C     CalHyg  : [REAL*8(NQQ)]
-  #C               Calibration info for hygrometer
-  #C     CalCO2  : [REAL*8(NQQ)]
-  #C               Calibration info for CO2 sensor
-  #C     FrCor   : [REAL*8(NMax,NMax)] (out)
-  #C               Correction factors for covariances for frequency
-  #C               response
-  #C     P       : [REAL*8]
-  #C               Atmospheric pressure (Pa)
-  #C     Have_Cal : [LOGICAL(NMax)]
-  #C               Calibrated signal available for given quantity ?
-  #C     DoIterate : [LOGICAL]
-  #C               Perform iteration to account for interedependce of corrections
-  #C     MaxIter  : [INTEGER]
-  #C               Max number of such iterations
+  #      conf    : Configuration dict
+  #      interval: Interval data
+  #C     Mean    : Mean values of all calibrated signals
+  #C     TolMean : Tolerances in mean values of all calibrated signals
+  #C     Cov     : Covariances of all calibrated signals
+  #C     TolCov  : Tolerances in covariances of all calibrated signals
   #C OUTPUT
-  #C     Mean    : [REAL*8(NMax)] (in/out)
-  #C               Mean values of all calibrated signals
-  #C     TolMean : [REAL*8(NMax)] (in/out)
-  #C               Tolerances in mean values of all calibrated signals
-  #C     Cov     : [REAL*8(NMax,NMax)] (in/out)
-  #C               Covariances of all calibrated signals
-  #C     TolCov  : [REAL*8(NMax,NMax)] (in/out)
-  #C               Tolerances in covariances of all calibrated signals
-  #C     DirYaw  : [REAL*8] (out)
-  #C               Yaw angle (degrees)
-  #C     DirPitch: [REAL*8] (out)
-  #C               Pitch angle (degrees)
-  #C     DirRoll : [REAL*8] (out)
-  #C               Roll angle (degrees)
-  #C     SonFactr: [REAL*8(NMax)] (out)
-  #C               Correction factor due to Schotanus correction for
+  #C     Mean    : Mean values of all calibrated signals
+  #C     TolMean : Tolerances in mean values of all calibrated signals
+  #C     Cov     : Covariances of all calibrated signals
+  #C     TolCov  : Tolerances in covariances of all calibrated signals
+  #C     SonFactr: Correction factor due to Schotanus correction for
   #C               covariance of sonic temperature with each calibrated
   #C               signal.
-  #C     O2Factor: [REAL*8(NMax)] (out)
-  #C               Correction factor due to oxygen correction for
+  #C     O2Factor: Correction factor due to oxygen correction for
   #C               covariance of humidity with each calibrated
-  #C     FrCor   : [REAL*8(NMax,NMax)] (out)
-  #C               Correction factors for covariances for frequency
+  #C     FrCor   : Correction factors for covariances for frequency
   #C               response
-  #C     WebVel  : [REAL*8] (out)
-  #C               Webb velocity
+  #C     WebVel  : Webb velocity
 
+  DoIterate=ecconfig.get(conf,'DoIterate',group='Par',kind='bool')
+  MaxIter = ecconfig.get(conf,'MaxIter'  ,group='Par',kind='int')
+  qcsonic = ecconfig.get(conf,'DoSonic'  ,group='Par',kind='bool')
+  qco2 =    ecconfig.get(conf,'DoO2'     ,group='Par',kind='bool')
+  qcfreq =  ecconfig.get(conf,'DoFreq'   ,group='Par',kind='bool')
+  qcwebb =  ecconfig.get(conf,'DoWebb'   ,group='Par',kind='bool')
+ 
 
-  #C A Hack: Just set Qschot to QSonic (name confusion, apparently)
-  #      QSchot = QSonic
-  #C
-  #C
-  #C Perform a tilt-correction of the whole system using KNOWN (!!!!!!) angles.
-  #C Used to compensate for KNOWN miss-alignment!!!!!
-  #C The classic "tilt-corrections", which turn Mean(V), Mean(W) and Cov(W,V)
-  #C to zero, to are carried out later!!!!!!
-  #C If no fixed tilt-angles are known, this subroutine may be skipped.
-  #C
-  #C
-  #      IF (DoCorr(QCTilt)) THEN
-  #        CALL EC_C_T06(ExpVar(QEPreYaw),Yaw)
-  #        CALL EC_C_T05(Mean,NMax,N,Cov,Yaw)
-  #        CALL EC_C_T08(ExpVar(QEPrePitch),Pitch)
-  #        CALL EC_C_T05(Mean,NMax,N,Cov,Pitch)
-  #        CALL EC_C_T10(ExpVar(QEPreRoll),Roll)
-  #        CALL EC_C_T05(Mean,NMax,N,Cov,Roll)
-  #        CALL EC_G_Reset(Have_Cal, Mean, TolMean, Cov, TolCov,
-  #     &                  DumIndep, DumCindep)
-  #
-  #        IF (QTilt) THEN
-  #          CALL EC_G_ShwHead(OutF,
-  #     &    'Averages of data after fixed tilt-correction: ')
-  #          CALL EC_G_Show(OutF,Mean,TolMean,Cov,TolCov,NMax,N)
-  #        ENDIF
-  #      ENDIF
-  #C
-  #C
-  #C Perform classic yaw-correction : Mean(V) --> 0
-  #C
-  #C
-  #      IF (DoCorr(QCYaw)) THEN
-  #        CALL EC_C_T07(Mean(U),Mean(V),DirYaw)
-  #        CALL EC_C_T06(DirYaw,Yaw)
-  #        CALL EC_C_T05(Mean,NMax,N,Cov,Yaw)
-  #
-  #        CALL EC_G_Reset(Have_Cal, Mean, TolMean, Cov, TolCov,
-  #     &                  DumIndep, DumCindep)
-  #
-  #        IF (QYaw) THEN
-  #          WRITE(OutF,*)
-  #          WRITE(OutF,*) 'Yaw angle = ',DirYaw,' degrees'
-  #          CALL EC_G_ShwHead(OutF,
-  #     &             'After yaw-correction (Mean(V) -> 0) : ')
-  #          CALL EC_G_Show(OutF,Mean,TolMean,Cov,TolCov,NMax,N)
-  #        ENDIF
-  #      ENDIF
-  #C
-  #C
-  #C Perform classic pitch-correction : Mean(W) --> 0
-  #C
-  #C
-  #      IF (DoCorr(QCPitch)) THEN
-  #        CALL EC_C_T09(Mean(U),Mean(W),DirPitch)
-  #        IF (ABS(DirPitch).LE. ExpVar(QEPitchLim)) THEN
-  #          CALL EC_C_T08(DirPitch,Pitch)
-  #          CALL EC_C_T05(Mean,NMax,N,Cov,Pitch)
-  #        ENDIF
-  #        CALL EC_G_Reset(Have_Cal, Mean, TolMean, Cov, TolCov,
-  #     &                  DumIndep, DumCindep)
-  #
-  #        IF (QPitch) THEN
-  #          WRITE(OutF,*)
-  #          WRITE(OutF,*) 'Pitch angle = ',DirPitch,' degrees'
-  #          CALL EC_G_ShwHead(OutF,
-  #     &         'After pitch-correction (Mean(W) -> 0) : ')
-  #          CALL EC_G_Show(OutF,Mean,TolMean,Cov,TolCov,NMax,N)
-  #        ENDIF
-  #      ENDIF
-  #C
-  #C
-  #C Perform classic roll-correction : Cov(W,V) --> 0
-  #C
-  #C
-  #      IF (DoCorr(QCRoll)) THEN
-  #        CALL EC_C_T11(Cov(V,V),Cov(V,W),Cov(W,W),DirRoll)
-  #        IF (ABS(DirRoll) .LE. ExpVar(QERollLim)) THEN
-  #          CALL EC_C_T10(DirRoll,Roll)
-  #          CALL EC_C_T05(Mean,NMax,N,Cov,Roll)
-  #        ENDIF
-  #        CALL EC_G_Reset(Have_Cal, Mean, TolMean, Cov, TolCov,
-  #     &                  DumIndep, DumCindep)
-  #
-  #        IF (QRoll) THEN
-  #          WRITE(OutF,*)
-  #          WRITE(OutF,*) 'Roll angle = ',DirRoll,' degrees'
-  #          CALL EC_G_ShwHead(OutF,
-  #     &          'After roll-correction (Cov(V,W) -> 0) : ')
-  #          CALL EC_G_Show(OutF,Mean,TolMean,Cov,TolCov,NMax,N)
-  #        ENDIF
-  #      ENDIF
-  #C
-  #C Reset the coveriances for which no data available
-  #C
-  #      CALL EC_G_Reset(Have_Cal, Mean, TolMean, Cov, TolCov,
-  #     &                  DumIndep, DumCindep)
   #C
   #C Now we need to know if and which temperature we have. Default to
   #C Sonic temperature
@@ -458,6 +302,13 @@ def cmain(conf,interval,means,dat):
   #      ELSE
   #         WhichTemp = -1
   #      ENDIF
+  if np.isfinite(Means['ts']):
+     WhichTemp = 'ts'
+  elif np.isfinite(Means['tcoup']):
+     WhichTemp = 'tcoup'
+  else:
+     WhichTemp = None
+
   #C
   #C The following correction are optionally iterated to
   #C account for their interdependence
@@ -479,113 +330,130 @@ def cmain(conf,interval,means,dat):
   #        TTso=Mean(TSonic)
   #        Cov=ICov ! apply corrections to initial covariance matrix/Temperature
   #        Mean(TSonic)=ITso
-  #C
-  #C Correct sonic temperature and all covariances with sonic temperature
-  #C for humidity. This is half the Schotanus-correction. Side-wind
-  #C correction is done at calibration time directly after reading raw data.
-  #C
-  #        IF (DoCorr(QCSonic)) THEN
-  #         IF (Mean(SpecHum).NE.DUMMY) THEN
-  #           CALL EC_C_Schot1(Mean(SpecHum),TTso,NMax,N,TCov,
-  #     &      SonFactr,TSonFact)
-  #           CALL EC_C_Schot2(SonFactr,TSonFact,Mean(TSonic),NMax,N,Cov)
-  #           CALL EC_G_Reset(Have_Cal, Mean, TolMean, Cov, TolCov,
-  #     &                    DumIndep, DumCindep)
-  #         ELSE
-  #           SonFactr=1.
-  #           TSonFact=1.
-  #         ENDIF
-  #          IF (QSchot) THEN
-  #            WRITE(OutF,*)
-  #              CALL EC_G_ShwHead(OutF,
-  #     &            'Correction factors for H2O-sensitivity of sonic')
-  #            DO i=1,N
-  #                WRITE(OutF,45) QName(i),SonFactr(i)
-  #            ENDDO
-  #   45       FORMAT('For (',a6,',T(son)) : ',F10.5)
-  #            CALL EC_G_ShwHead(OutF,
-  #     &                        'After H2O-correction for sonic : ')
-  #            CALL EC_G_Show(OutF,Mean,TolMean,Cov,TolCov,NMax,N)
-  #          ENDIF
-  #        ENDIF
-  #C
-  #C
-  #C Perform correction for oxygen-sensitivity of hygrometer
-  #C
-  #C
-  #        IF (DoCorr(QCO2)) THEN
-  #          IF (WhichTemp .GT. 0) THEN
-  #            CALL EC_C_Oxygen1(Mean(WhichTemp),NMax,N,TCov,P,
-  #     &        CalHyg(QQType),WhichTemp,O2Factor)
-  #            CALL EC_C_Oxygen2(O2Factor,NMax,N,Cov)
-  #            CALL EC_G_Reset(Have_Cal, Mean, TolMean, Cov, TolCov,
-  #     &                    DumIndep, DumCindep)
-  #
-  #            IF (QO2) THEN
-  #              CALL EC_G_ShwHead(OutF,
-  #     &          'Correction factors for O2-sensitivity of hygrometer')
-  #              DO i=1,N
-  #                WRITE(OutF,46) QName(i),O2Factor(i)
-  #              ENDDO
-  # 46           FORMAT('For (',a6,',RhoV or q) : ',F10.5)
-  #              CALL EC_G_ShwHead(OutF,
-  #     &             'After oxygen-correction for hygrometer : ')
-  #              CALL EC_G_Show(OutF,Mean,TolMean,Cov,TolCov,NMax,N)
-  #            ENDIF
-  #          ELSE
-  #              WRITE(*,*) 'ERROR: can not perform O2 correction without ',
-  #     &                   'a temperature'
-  #          ENDIF
-  #        ENDIF
-  #C
-  #C
-  #C Perform correction for poor frequency response and large paths
-  #C
-  #C
-  #
-  #C
-  #C Constants for integration routine in correction frequency response
-  #C
-  #        NSTA   = -5.0D0    ! [?] start frequency numerical integration
-  #        NEND   = LOG10(0.5*ExpVar(QEFreq)) ! [?] end frequency numerical integration
-  #        NumINT = 39        ! [1] number of intervals
-  #        TAUV   = 0.0D0     ! [?] Low pass filter time constant
-  #        TauD   = 0.0D0     ! [?] interval length for running mean
-  #
-  #        IF (DoCorr(QCFreq)) THEN
-  #          IF (WhichTemp .GT. 0) THEN
-  #            CALL EC_C_F01(Mean,TCov,NMax,N,WhichTemp,
-  #     &           NSta,NEnd,NumInt,ExpVar(QEFreq),TauD,TauV,
-  #     &           CalSonic,CalTherm,CalHyg,
-  #     &           CalCO2, FrCor)
-  #            CALL EC_C_F02(FrCor,NMax,N,ExpVar(QELLimit),
-  #     &                    ExpVar(QEULimit),Cov,TolCov)
-  #
-  #            CALL EC_G_Reset(Have_Cal, Mean, TolMean, Cov, TolCov,
-  #     &                    DumIndep, DumCindep)
-  #            IF (QFreq) THEN
-  #                CALL EC_G_ShwFrq(OutF,FrCor,NMax,N)
-  #              WRITE(OutF,*) 'Factors accepted between ',
-  #     &                       ExpVar(QELLimit),
-  #     &                      ' and ',ExpVar(QEULimit)
-  #              CALL EC_G_ShwHead(OutF, 'After frequency-correction : ')
-  #              CALL EC_G_Show(OutF,Mean,TolMean,Cov,TolCov,NMax,N)
-  #            ENDIF
-  #          ELSE
-  #              WRITE(*,*) 'ERROR: can not perform freq. response ',
-  #     &                   ' correction without a temperature'
-  #          ENDIF
-  #        ENDIF
-  #C
-  #C       Store matrix values without iteration (in case of no convergence)
-  #C
-  #        IF (IITER.EQ.1) THEN
-  #          BCov=Cov
-  #        ENDIF
-  #C
-  #        IterRelChange=maxval(abs(Cov-TCov)/TCov)
-  #        IITER=IITER+1
-  #      ENDDO
+  IterMinChange=1.E-4
+  if (DoIterate):
+    NIter=MaxIter
+  else:
+    NIter=1
+  IIter=1
+  IterRelChange=1.
+  #! save initial covariance matrix and Temperature
+  ICov=Covs
+  ITso=Means['ts']
+  while ( IIter <= NIter and IterRelChange > IterMinChange ):
+    #C
+    #C Correct sonic temperature and all covariances with sonic temperature
+    #C for humidity. This is half the Schotanus-correction. Side-wind
+    #C correction is done at calibration time directly after reading raw data.
+    #C
+    #        IF (DoCorr(QCSonic)) THEN
+    #         IF (Mean(SpecHum).NE.DUMMY) THEN
+    #           CALL EC_C_Schot1(Mean(SpecHum),TTso,NMax,N,TCov,
+    #     &      SonFactr,TSonFact)
+    #           CALL EC_C_Schot2(SonFactr,TSonFact,Mean(TSonic),NMax,N,Cov)
+    #           CALL EC_G_Reset(Have_Cal, Mean, TolMean, Cov, TolCov,
+    #     &                    DumIndep, DumCindep)
+    #         ELSE
+    #           SonFactr=1.
+    #           TSonFact=1.
+    #         ENDIF
+    #          IF (QSchot) THEN
+    #            WRITE(OutF,*)
+    #              CALL EC_G_ShwHead(OutF,
+    #     &            'Correction factors for H2O-sensitivity of sonic')
+    #            DO i=1,N
+    #                WRITE(OutF,45) QName(i),SonFactr(i)
+    #            ENDDO
+    #   45       FORMAT('For (',a6,',T(son)) : ',F10.5)
+    #            CALL EC_G_ShwHead(OutF,
+    #     &                        'After H2O-correction for sonic : ')
+    #            CALL EC_G_Show(OutF,Mean,TolMean,Cov,TolCov,NMax,N)
+    #          ENDIF
+    #        ENDIF
+    if (qcsonic):
+      if np.isfinite(Means['h2o']):
+# ??? spechum
+        ecpack.schot1()
+        ecpack.schot2()
+    #C
+    #C
+    #C Perform correction for oxygen-sensitivity of hygrometer
+    #C
+    #C
+    #        IF (DoCorr(QCO2)) THEN
+    #          IF (WhichTemp .GT. 0) THEN
+    #            CALL EC_C_Oxygen1(Mean(WhichTemp),NMax,N,TCov,P,
+    #     &        CalHyg(QQType),WhichTemp,O2Factor)
+    #            CALL EC_C_Oxygen2(O2Factor,NMax,N,Cov)
+    #            CALL EC_G_Reset(Have_Cal, Mean, TolMean, Cov, TolCov,
+    #     &                    DumIndep, DumCindep)
+    #
+    #            IF (QO2) THEN
+    #              CALL EC_G_ShwHead(OutF,
+    #     &          'Correction factors for O2-sensitivity of hygrometer')
+    #              DO i=1,N
+    #                WRITE(OutF,46) QName(i),O2Factor(i)
+    #              ENDDO
+    # 46           FORMAT('For (',a6,',RhoV or q) : ',F10.5)
+    #              CALL EC_G_ShwHead(OutF,
+    #     &             'After oxygen-correction for hygrometer : ')
+    #              CALL EC_G_Show(OutF,Mean,TolMean,Cov,TolCov,NMax,N)
+    #            ENDIF
+    #          ELSE
+    #              WRITE(*,*) 'ERROR: can not perform O2 correction without ',
+    #     &                   'a temperature'
+    #          ENDIF
+    #        ENDIF
+    #C
+    #C
+    #C Perform correction for poor frequency response and large paths
+    #C
+    #C
+    #
+    #C
+    #C Constants for integration routine in correction frequency response
+    #C
+    #        NSTA   = -5.0D0    ! [?] start frequency numerical integration
+    #        NEND   = LOG10(0.5*ExpVar(QEFreq)) ! [?] end frequency numerical integration
+    #        NumINT = 39        ! [1] number of intervals
+    #        TAUV   = 0.0D0     ! [?] Low pass filter time constant
+    #        TauD   = 0.0D0     ! [?] interval length for running mean
+    #
+    #        IF (DoCorr(QCFreq)) THEN
+    #          IF (WhichTemp .GT. 0) THEN
+    #            CALL EC_C_F01(Mean,TCov,NMax,N,WhichTemp,
+    #     &           NSta,NEnd,NumInt,ExpVar(QEFreq),TauD,TauV,
+    #     &           CalSonic,CalTherm,CalHyg,
+    #     &           CalCO2, FrCor)
+    #            CALL EC_C_F02(FrCor,NMax,N,ExpVar(QELLimit),
+    #     &                    ExpVar(QEULimit),Cov,TolCov)
+    #
+    #            CALL EC_G_Reset(Have_Cal, Mean, TolMean, Cov, TolCov,
+    #     &                    DumIndep, DumCindep)
+    #            IF (QFreq) THEN
+    #                CALL EC_G_ShwFrq(OutF,FrCor,NMax,N)
+    #              WRITE(OutF,*) 'Factors accepted between ',
+    #     &                       ExpVar(QELLimit),
+    #     &                      ' and ',ExpVar(QEULimit)
+    #              CALL EC_G_ShwHead(OutF, 'After frequency-correction : ')
+    #              CALL EC_G_Show(OutF,Mean,TolMean,Cov,TolCov,NMax,N)
+    #            ENDIF
+    #          ELSE
+    #              WRITE(*,*) 'ERROR: can not perform freq. response ',
+    #     &                   ' correction without a temperature'
+    #          ENDIF
+    #        ENDIF
+    #C
+    #C       Store matrix values without iteration (in case of no convergence)
+    #C
+    #        IF (IITER.EQ.1) THEN
+    #          BCov=Cov
+    #        ENDIF
+    #C
+    #        IterRelChange=maxval(abs(Cov-TCov)/TCov)
+    #        IITER=IITER+1
+    #      ENDDO
+
   #C
   #C     in case of no convergence: restore matrix values without iteration
   #C
@@ -622,6 +490,19 @@ def cmain(conf,interval,means,dat):
   #      RETURN
   #      END
   #
+  return Means,TolMean,Covs,TolCov
+  #C     SonFactr: [REAL*8(NMax)] (out)
+  #C               Correction factor due to Schotanus correction for
+  #C               covariance of sonic temperature with each calibrated
+  #C               signal.
+  #C     O2Factor: [REAL*8(NMax)] (out)
+  #C               Correction factor due to oxygen correction for
+  #C               covariance of humidity with each calibrated
+  #C     FrCor   : [REAL*8(NMax,NMax)] (out)
+  #C               Correction factors for covariances for frequency
+  #C               response
+  #C     WebVel  : [REAL*8] (out)
+  #C               Webb velocity
 
 
 # ----------------------------------------------------------------
@@ -1102,7 +983,7 @@ def process_flux_interval(args):
   #     &                MIndep,  CIndep)
   #      ENDIF
   if (qcerrfisi):
-    tolcov=errfisi(conf,means,sample)
+    tolcov=ecpack.errfisi(conf,means,sample)
   #C
   #C
   #C

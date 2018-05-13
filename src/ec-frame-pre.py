@@ -1102,7 +1102,7 @@ def planarfit_interval(dowbias,singlerun,interval):
 #
 #  group averaging intervals into planar fit intervals
 #  
-def planarfit(conf,intervals):
+def planarfit_times(conf,intervals):
   #
   # get planar fit intervalboundaries
   #
@@ -1214,7 +1214,7 @@ def planarfit(conf,intervals):
   logging.insane('starting planarfit')
   #
   # get planarfit intervals
-  pint=planarfit(conf,intervals)
+  pint=planarfit_times(conf,intervals)
   #
   # apply planarfit intervals as grouping to averaging intervals 
   #
