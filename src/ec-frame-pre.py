@@ -40,7 +40,7 @@ logging.basicConfig(format="%(levelname)s:%(funcName)s:%(message)s")
 import ecfile
 import ecconfig 
 import ecdb
-import eccalc
+import ecpack
 import ecutils as ec
 import ecqc as qc
 
@@ -622,11 +622,11 @@ def process_fast_interval(args):
 #     backward consistency
   #
   #C Apply gain and offset given in calibration file
-  dat=eccalc.convert(conf,dat)
+  dat=ecpack.convert(conf,dat)
   #
   #C Do calibration
   # i.e. do Devic-specific corrections
-  cal=eccalc.calibrat(conf,dat,interval['s_pp'],tref=interval['s_tc'])
+  cal=ecpack.calibrat(conf,dat,interval['s_pp'],tref=interval['s_tc'])
   #
   # add calibrated averages to intervals dataframe
   for v in ec.metvar:

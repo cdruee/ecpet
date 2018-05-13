@@ -20,7 +20,7 @@ from multiprocessing import Pool
 
 import ecconfig
 import ecdb
-import eccalc
+import ecpack
 import ecutils as ec
 
 
@@ -631,6 +631,16 @@ def process_flux_interval(args):
   # unpack arguments
   conf,interval=args
   #
+  # get config values
+  qcdetrend=ecconfig.get(conf,'DoDetrend',group='Par',kind='bool')
+  qctilt= ecconfig.get(conf,'DoTilt' ,group='Par',kind='bool')
+  qcyaw=  ecconfig.get(conf,'DoYaw'  ,group='Par',kind='bool')
+  qcpitch=ecconfig.get(conf,'DoPitch',group='Par',kind='bool')
+  qcroll= ecconfig.get(conf,'DoRoll' ,group='Par',kind='bool')
+  qcpf=ecconfig.get(conf,'QCPF',group='Par',kind='bool')
+  qcmean=ecconfig.get(conf,'DoCrMean',group='Par',kind='bool')
+  qcerrfisi= ecconfig.get(conf,'DoErrFiSi' ,group='Par',kind='bool')
+  #
   # print interval
   logging.debug('process {:s} -- {:s}'.format(
                  str(interval['begin']),str(interval['end'])))
@@ -660,7 +670,6 @@ def process_flux_interval(args):
   # try to get rotation matrix
   #
   #      IF (DoCorr(QCPF)) THEN
-  qcpf=ecconfig.get(conf,'QCPF',group='Par',kind='bool')
   if qcpf == True:
     #C Undo Yaw angle of planar fit untilt matrix
     #           CosGamma = COS(GAMMA*pi/180)
@@ -705,7 +714,6 @@ def process_flux_interval(args):
   #C quantities of drift-sensitive apparatus using slow signals.
   #C
   #      IF (DoCorr(QCMean)) THEN
-  qcmean=ecconfig.get(conf,'DoCrMean',group='Par',kind='bool')
   if qcmean == True:
     #C
     #C Find the shift/drift in humidity of the krypton hygrometer
@@ -749,7 +757,7 @@ def process_flux_interval(args):
     if np.isfinite( cormean_humidity ):
       sample['h2o'] = sample['h2o'] + cormean_humidity
       # repeat calibration to adjust humidity-dependent corrections
-      sample=eccalc.calibrat(conf,rawsampl,interval['s_pp'],tref=interval['s_tc'])
+      sample=ecpack.calibrat(conf,rawsampl,interval['s_pp'],tref=interval['s_tc'])
 
     #C
     #C
@@ -799,7 +807,6 @@ def process_flux_interval(args):
   #           CALL EC_M_BlockDet(Sample,NMax,N,MMAx,M,Mean,NBlock, Flag)
   #! always sample - mean + mean -> does nothing
   #        ENDIF
-  qcdetrend=ecconfig.get(conf,'DoDetrend',group='Par',kind='bool')
   if qcdetrend == True:
     sample = ec.detrend(sample)
   #C
@@ -828,8 +835,8 @@ def process_flux_interval(args):
   #C
   #      QPhys(QPMEANW) = MEAN(W)
   #      dQPhys(QPMEANW) = TolMean(W)
-  qphys['meanw']qpmeanw=means['uz']
-  dqphys['meanw']qpmeanw=tolmean['uz']
+#???  qphys['meanw']qpmeanw=means['uz']
+#???  dqphys['meanw']qpmeanw=tolmean['uz']
   #C
   #C Correct mean values and covariances for all thinkable effects, first
   #C time only to get run-based tilt correction (if needed). But 
@@ -863,7 +870,7 @@ def process_flux_interval(args):
         #C     CALL EC_M_MapVec(a,x,y)
         #C FUNCTION
         #C     Calculates the image of "x" under the map "a"; y(i) = a(ij)x(j)
-    dumout=apf.dot(speed)
+    dumout=Apf.dot(speed)
     sample[['ux','uy','uz']]=dumout
     #      CALL EC_M_Averag(Sample,NMax,N,MMax,M,Flag,
     #     &                       Mean,TolMean,Cov,TolCov,
@@ -910,15 +917,40 @@ def process_flux_interval(args):
   #        CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov, 
   #     &                MIndep,  CIndep)
   #      ENDIF
-  qctilt= ecconfig.get(conf,'DoTilt' ,group='Par',kind='bool')
-  qcyaw=  ecconfig.get(conf,'DoYaw'  ,group='Par',kind='bool')
-  qcpitch=ecconfig.get(conf,'DoPitch',group='Par',kind='bool')
-  qcroll= ecconfig.get(conf,'DoRoll' ,group='Par',kind='bool')
   AnyTilt = (qctilt or qcyaw or qcpitch or qcroll)
   if (AnyTilt):
+
+    ## begin ==== EC_C_Main ==== 
+    
+#    speed=sample[['ux','uy','uz']]
+    #      IF (DoCorr(QCTilt)) THEN
+    #        CALL EC_C_T06(ExpVar(QEPreYaw),Yaw)
+    #        CALL EC_C_T05(Mean,NMax,N,Cov,Yaw)
+    #        CALL EC_C_T08(ExpVar(QEPrePitch),Pitch)
+    #        CALL EC_C_T05(Mean,NMax,N,Cov,Pitch)
+    #        CALL EC_C_T10(ExpVar(QEPreRoll),Roll)
+    #        CALL EC_C_T05(Mean,NMax,N,Cov,Roll)
+    if qctilt:
+      PreYaw=ecconfig.get(conf,'PreYaw',group='Par',kind='float')
+      Yaw=ecpack.tilt_matrix_yaw(PreYaw)
+      Means,covs=ecpack.tilt_rot_mean(means,covs,Yaw)
+
+      PrePitch=ecconfig.get(conf,'PrePitch',group='Par',kind='float')
+      Pitch=ecpack.tilt_matrix_pitch(PrePitch)
+      means,covs=ecpack.tilt_rot_mean(means,covs,Pitch)
+
+      PreRoll=ecconfig.get(conf,'PreRoll',group='Par',kind='float')
+      Roll=ecpack.tilt_matrix_roll(PreRoll)
+      means,covs=ecpack.tilt_rot_mean(means,covs,Roll)
+
     #      IF (DoCorr(QCYaw)) THEN
     #        CALL EC_C_T07(Mean(U),Mean(V),DirYaw)
-    DirYaw=eccalc.tilt_mean_dir(means['ux'],means['uy'])
+    #       CALL EC_C_T05(Mean,NMax,N,Cov,Yaw)
+    if qcyaw:
+      DirYaw=ecpack.tilt_mean_dir(means['ux'],means['uy'])
+      Yaw=ecpack.tilt_matrix_yaw(DirYaw)
+      means,covs=ecpack.tilt_rot_mean(means,covs,Yaw)
+      
     #C
     #C
     #C Perform classic pitch-correction : Mean(W) --> 0
@@ -926,6 +958,12 @@ def process_flux_interval(args):
     #C
     #      IF (DoCorr(QCPitch)) THEN
     #        CALL EC_C_T09(Mean(U),Mean(W),DirPitch)
+    #        CALL EC_C_T05(Mean,NMax,N,Cov,Pitch)
+    if qcpitch:
+      DirPitch=ecpack.tilt_vert(means['ux'],means['uw'])
+      Pitch=ecpack.tilt_matrix_pitch(DirPitch)
+      means,covs=ecpack.tilt_rot_mean(means,covs,Pitch)
+      
     #C
     #C
     #C Perform classic roll-correction : Cov(W,V) --> 0
@@ -933,9 +971,15 @@ def process_flux_interval(args):
     #C
     #      IF (DoCorr(QCRoll)) THEN
     #        CALL EC_C_T11(Cov(V,V),Cov(V,W),Cov(W,W),DirRoll)
+    #        CALL EC_C_T05(Mean,NMax,N,Cov,Roll)
+    if qcroll:
+      DirRoll=ecpack.tilt_mean_roll(covs['uy','uy'],
+                                    covs['uy','uz'],
+                                    covs['uz','uz'])
+      Roll=ecpack.tilt_matrix_roll(DirRoll)
+      means,covs=ecpack.tilt_rot_mean(means,covs,Roll)
 
-
-
+    ## end ==== EC_C_Main ==== 
     
     #C
     #C If any transformation of coordinates was required (one of the options
@@ -951,12 +995,6 @@ def process_flux_interval(args):
     #C for the plnar fit untilted series
     #C
     #C
-    #      IF (AnyTilt) THEN
-    #        DO i=1,3
-    #          DO j=1,3
-    #            DumCov(i,j) = 0.0D0
-    #          ENDDO
-    #        ENDDO
     #C
     #C Tilt ALL samples
     #C     
@@ -968,11 +1006,20 @@ def process_flux_interval(args):
     #          IF (DoCorr(QCTilt)) THEN
     #            CALL EC_C_T06(ExpVar(QEPreYaw),Yaw)
     #            CALL EC_C_T05(Speed,3,3,DumCov,Yaw)
+    
     #            CALL EC_C_T08(ExpVar(QEPrePitch),Pitch)
     #            CALL EC_C_T05(Speed,3,3,DumCov,Pitch)
     #            CALL EC_C_T10(ExpVar(QEPreRoll),Roll)
     #            CALL EC_C_T05(Speed,3,3,DumCov,Roll)
-    #          ENDIF
+    if qctilt:
+      Yaw=ecpack.tilt_matrix_yaw(PreYaw)
+      sample=ecpack.tilt_rot_speed(sample,Yaw)
+
+      Pitch=ecpack.tilt_matrix_pitch(PrePitch)
+      sample=ecpack.tilt_rot_speed(sample,Pitch)
+
+      Roll=ecpack.tilt_matrix_roll(PreRoll)
+      sample=ecpack.tilt_rot_speed(sample,Roll)
     #
     #          IF (DoCorr(QCYaw)) THEN
     #            CALL EC_C_T06(DirYaw,Yaw)
@@ -986,12 +1033,15 @@ def process_flux_interval(args):
     #            CALL EC_C_T10(DirRoll,Roll)
     #            CALL EC_C_T05(Speed,3,3,DumCov,Roll)
     #          ENDIF
-    #
-    #          Sample(U,i) = Speed(1)
-    #          Sample(V,i) = Speed(2)
-    #          Sample(W,i) = Speed(3)
-    #
-    #        ENDDO
+    if qcyaw:
+      Yaw=ecpack.tilt_matrix_yaw(DirYaw)
+      sample=ecpack.tilt_rot_speed(sample,Yaw)
+    if qcpitch:
+      Pitch=ecpack.tilt_matrix_pitch(DirPitch)
+      sample=ecpack.tilt_rot_speed(sample,Pitch)
+    if qcroll:
+      Roll=ecpack.tilt_matrix_roll(DirRoll)
+      sample=ecpack.tilt_rot_speed(sample,Roll)
     #C
     #C Reestablish the averages and covariances in the correct frame of reference.
     #C
@@ -1011,21 +1061,10 @@ def process_flux_interval(args):
     #          Mean(Humidity) = Psychro
     #          MEAN(SpecHum) = EC_Ph_Q(Mean(Humidity), Mean(WhichTemp), P)
     #        ENDIF
-    #
+    means,tolmean,covs,tolcov,mindep,cindep = averag(sample)
+    if qcmean == True and not np.isfinite(means['h2o']):
+        means['h2o'] = interval['s_rhov']
 
-  #
-  #C
-  #C Make copy of DoCorr and PCorr, and reset tilt info's
-  #C
-  #      DO I=1,NMaxCorr
-  #         DumCorr(I) = DoCorr(I)
-  #         PDumCorr(I) = PCorr(I)
-  #      ENDDO
-  #      DumCorr(QCTilt)  = (.FALSE.)
-  #      DumCorr(QCYaw) = (.FALSE.)
-  #      DumCorr(QCPitch)   = (.FALSE.)
-  #      DumCorr(QCRoll)  = (.FALSE.)
-  #
   #C
   #C Perform all necessary corrections on the mean values and (co-)variances.
   #C This is the real thing (irrespective of tilt correction)
@@ -1045,12 +1084,15 @@ def process_flux_interval(args):
   #     &          DoCorr(QCIterate),MaxIter)
   #      CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov, 
   #     &                MIndep,  CIndep)
+  means,tolmean,covs,tolcov=cmain(conf,means,tolmean,covs,tolcov)
   #C Re-establish the mean humidity signal if needed
   #C replace Mean(Humidity) by Psychro only if user requests DoCrMean = T
   #      IF (DoCorr(QCMean).AND..NOT. Have_cal(Humidity)) THEN
   #          Mean(Humidity) = Psychro
   #          MEAN(SpecHum) = EC_Ph_Q(Mean(Humidity), Mean(WhichTemp), P)
   #      ENDIF
+  if qcmean == True and not np.isfinite(means['h2o']):
+      means['h2o'] = interval['s_rhov']
   #C      
   #C Calculate alternate error of covariances after Finkestein&Sims
   #      IF (DoCorr(QCErrFiSi)) THEN
@@ -1059,6 +1101,8 @@ def process_flux_interval(args):
   #        CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov, 
   #     &                MIndep,  CIndep)
   #      ENDIF
+  if (qcerrfisi):
+    tolcov=errfisi(conf,means,sample)
   #C
   #C
   #C

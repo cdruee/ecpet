@@ -8,6 +8,7 @@ Created on Thu Apr 12 16:57:17 2018
 import pandas as pd
 import numpy as np
 from scipy import stats
+import itertools
 import logging
 
 import ecconfig 
@@ -592,6 +593,20 @@ def detrend(x):
 
 ## ----------------------------------------------------------------
 #
+#C NAME ECPACK
+#C     EC_M_MapMtx
+#C FUNCTION
+#C     Calculates the image of "b" under the map "a"; y(i) = a(ij)b(j)
+#C INPUTS
+#C     a      : the mapping matrix
+#C     b      : the vector to be mapped
+#C OUTPUT 
+#C     y      : the image of the map
+def mapmtx(a,b):
+   return b.apply(lambda x: np.array(a).dot(x), axis=1,raw=True) 
+  
+## ----------------------------------------------------------------
+#
 #  To calibrate a sonic signal according to wind tunnel
 #  calibration (for the moment this works for apparatus 6,
 #  i.e. a wind tunnel calibrated sonic)
@@ -881,6 +896,7 @@ def tilt_matrix_yaw(Direction):
   return Yaw
 
 # ----------------------------------------------------------------
+#
 #C Give yaw-angle to transform coordinate system such that
 #C v_mean = 0 (no mean lateral horizontal velocity component)
 #C NAME ECPACK
@@ -903,5 +919,145 @@ def tilt_mean_dir(MeanU, MeanV):
   if SinPhi < 0.:
     Direction = 360. - Direction
   return Direction  
+
+# ----------------------------------------------------------------
+#
+#C Give roll angle to transform coordinate system such
+#C that Cov(V,W) = 0  (vertical velocity fluctuations are
+#C independent from horizontal fluctuations)
+#C
+#C NAME ECPACK
+#C     EC_C_T11
+#C INPUTS
+#C     CovVV     : vv-covariance
+#C     CovVW     : vw-covariance
+#C     CovWW     : ww-covariance
+#C OUTPUT
+#C     Direction : roll angle (degree)
+def tilt_mean_roll(CovVV, CovVW, CovWW):
+  #
+  #      Arg1 = 2*CovVW
+  #      Arg2 = -CovVV+CovWW
+  #      IF (Arg2.LT.0.D0) THEN
+  #        RollAngl =  0.5D0*ATAN2(Arg1,-Arg2)
+  #      ELSE
+  #        RollAngl = -0.5D0*ATAN2(Arg1, Arg2)
+  #      ENDIF
+  #      Direction = 180.D0*RollAngl/Pi
+  #
+  Arg1 = 2*CovVW
+  Arg2 = -CovVV+CovWW
+  if Arg2 < 0. :
+    RollAngl =  0.5 * np.atan2(Arg1,-Arg2)
+  else:
+    RollAngl = -0.5 * np.atan2(Arg1, Arg2)
+  Direction = RollAngl/ec.deg2rad
+  return Direction  
+
+
+# ----------------------------------------------------------------
+#
+#C     Give pitch angle to transform coordinate system such
+#c     that w_mean = 0 (no mean vertical velocity component)
+#C NAME ECPACK
+#C     EC_C_T09
+#C INPUTS
+#C     MeanU     : mean u-velocity
+#C     MeanV     : mean W-velocity
+#C OUTPUT
+#C     Direction : pitch angle (degree)
+def tilt_mean_vert(MeanU,MeanW):
+  #
+  #      UTot = (MeanU**2+MeanW**2)**0.5D0
+  #      SinTheta = MeanW/UTot
+  #      Direction = 180.D0*ASIN(SinTheta)/PI
+  UTot = np.sqrt(MeanU**2+MeanW**2)
+  SinTheta = MeanW/UTot
+  Direction = np.arcin(SinTheta)/ec.dec2rad
+
+  return Direction
+
+# ----------------------------------------------------------------
+#C     Routine to change coordinate system according to tensor "Map".
+#C     This routine is called by all tilt-correction procedures.
+#C     Both the mean velocity and the Reynoldsstresses and the
+#C     covariances of all velocity components with other quantities
+#C     are rotated.
+#C NAME ECPACK
+#C     EC_C_T05
+#C     EC_C_T03
+#C     EC_C_T04
+#C INPUTS
+#C     Meani   : means of all variables
+#C     Covi    : covariances of all variables
+#C     Map     : rotation tensor
+#C OUTPUT
+#C     Meano   : means of all variables
+#C     Covo    : covariances of all variables
+def tilt_rot_mean(Meani, Covi, Map):
+  #
+  #      CALL EC_C_T03(Mean,NMax,N,Cov,Speed,Stress,DumVecs,NNMax)
+    #      DO i = U,W
+    #        Speed(i) = Mean(i)
+    #        DO j = U,W
+    #          Stress(i,j) = Cov(i,j)
+    #        ENDDO
+    #        DO j = 4,N
+    #          DumVecs(i,j) = Cov(i,j)
+    #        ENDDO
+    #      ENDDO
+  xyz=['ux','uy','uz']
+  oth=[x not in xyz for x in ec.metvar]
+  Speed=Meani[xyz]
+  Stress=pd.DataFrame([[Covi.loc[i,j] for j in xyz] for i in xyz],
+                      index=xyz,columns=xyz)
+  DumVec=pd.DataFrame([[Covi.loc[i,j] for j in oth] for i in xyz],
+                      index=oth,columns=xyz)
+  #      CALL EC_M_MapVec(Map,Speed,Speed)
+  Speed=Map.dot(Speed)
+  #      CALL EC_M_MapMtx(Map,Stress,Stress)
+  Stress=mapmtx(Map,Stress)
+  #      DO j = 4,N
+  #        CALL EC_M_MapVec(Map,DumVecs(1,j),DumVecs(1,j))
+  for i in oth:
+    [DumVec.loc[x,i] for x in xyz]=Map.dot([DumVec.loc[x,i] for x in xyz])
+  #      ENDDO
+  #      CALL EC_C_T04(Speed,Stress,DumVecs,NNMax,Mean,NMax,N,Cov)
+    #      DO i = U,W
+    #        Mean(i) = Speed(i)
+    #        DO j = U,W
+    #          Cov(i,j) = Stress(i,j)
+    #        ENDDO
+    #        DO j = 4,N
+    #          Cov(i,j) = DumVecs(i,j)
+    #          Cov(j,i) = Cov(i,j)
+    #        ENDDO
+    #      ENDDO
+  Meano=Meani.copy()
+  Meano[xyz]=Speed
+  Covo=Covi.copy()
+  [[Covo.loc[i,j] for j in xyz] for i in xyz]=[[Stress.loc[i,j] for j in xyz] for i in xyz]
+  [[Covo.loc[i,j] for j in oth] for i in xyz]=[[DumVec.loc[i,j] for j in oth] for i in xyz]
+  [[Covo.loc[j,i] for j in oth] for i in xyz]=[[Covo.loc[i,j] for j in oth] for i in xyz]
+  #
+  #      RETURN
+  #      END
+  return Meano,Covo
   
-  
+# ----------------------------------------------------------------
+#C     Routine to change coordinate system according to tensor "Map".
+#C     This routine is called by all tilt-correction procedures.
+#C     Only the raw velocity is rotated.
+#C INPUTS
+#C     Sample   : samples of all variables
+#C     Map     : rotation tensor
+#C OUTPUT
+#C     Rotated : samples of all variables
+def tilt_rot_speed(Sample, Map):
+  xyz=['ux','uy','uz']
+  Speed=Sample[xyz]
+  Speed=Map.dot(Speed)
+  Rotated=Sample.copy()
+  Rotated[xyz]=Speed
+
+  return Rotated
