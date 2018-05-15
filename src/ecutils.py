@@ -22,6 +22,8 @@ metvar=['ux','uy','uz',
 diavar=['diag_csat',
        'diag_irga']
 var=metvar+diavar
+specvar=['q','qco2']
+ecvar=metvar+specvar
 # corresponding flag name stems (metvar)
 val={'ux':'ux_','uy':'uy_','uz':'uz_',
      'co2':'co2','h2o':'h2o','ts':'ts_',
