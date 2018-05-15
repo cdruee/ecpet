@@ -744,6 +744,55 @@ def scal(conf,raw):
 
   return corr
 
+
+#-----------------------------------------------------------------------
+#
+#C     Compute correction factor for partial Schotanus et al. 
+#C     Apply correction factor for humidity of sonic temperature, 
+#C     and of all covariances with sonic temperature.
+#C     Sidewind-correction has already been applied in the
+#C     routine where the sonic signal is calibrated.
+#C NAME ECPACK
+#C     EC_C_Schot1
+#C     EC_C_Schot2
+#C INPUTS
+#C     MeanQ    : mean specific humidity  (kg/kg)
+#C     MeanTSon : mean sonic temperature (Kelvin)
+#C     Cov      : covariance matrix of calibrated signals
+#C OUTPUT
+#C     Cov      : [REAL*8(NMax,NMax)] (in/out)
+#C                covariance matrix of calibrated signals
+def schotanus1(MeanQ,MeanTSon,Covs):
+  #      DO i = 1,N
+  #        Factor(i) = 1.D0 - 0.51D0*MeanQ
+  #     &      -0.51D0*MeanTSon*Cov(i,SpecHum)/Cov(i,TSonic)
+  #        IF (i.EQ.TSonic) Factor(i) = Factor(i)**2.D0
+  #      ENDDO
+  #
+  #      TSonFact = 1.D0/(1.D0+0.51D0*MeanQ)
+  factor={}
+  for v in ec.ecvar:
+    factor[v] = ( 1. -0.51*MeanQ 
+                 -0.51*MeanTSon*Covs.loc[v,'q']/Covs.loc[v,'ts'] )
+    if v=='ts':
+      factor[v] =  factor[v]**2.            
+  TSonFact = 1./(1. + 0.51 * MeanQ)   
+  
+  #      DO i = 1,N
+  #         Cov(i,TSonic) = Factor(i)*Cov(i,TSonic)
+  #         Cov(TSonic,i) = Cov(i,TSonic)
+  #      ENDDO
+  #
+  #      MeanTSon = MeanTSon*TSonFact
+  for v in ec.ecvar:
+    Covs.loc[v,'ts'] = factor[v]*Covs.loc[v,'ts']
+    Covs.loc['ts',v] = Covs.loc[v,'ts']
+    
+  MeanTSon = MeanTSon*TSonFact
+  
+  return cov,MeanTSon
+
+
 # ----------------------------------------------------------------
 #
 # Schotanus correction
@@ -1007,7 +1056,7 @@ def tilt_rot_mean(Meani, Covi, Map):
     #        ENDDO
     #      ENDDO
   xyz=['ux','uy','uz']
-  oth=[x not in xyz for x in ec.metvar]
+  oth=[x not in xyz for x in ec.ecvar]
   Speed=Meani[xyz]
   Stress=pd.DataFrame([[Covi.loc[i,j] for j in xyz] for i in xyz],
                       index=xyz,columns=xyz)

@@ -629,7 +629,7 @@ def process_fast_interval(args):
   cal=ecpack.calibrat(conf,dat,interval['s_pp'],tref=interval['s_tc'])
   #
   # add calibrated averages to intervals dataframe
-  for v in ec.metvar:
+  for v in dat.columns:
     akey='_'.join(['f',v])
     interval[akey]=cal[v].mean(skipna=True)
 

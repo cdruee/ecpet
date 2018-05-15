@@ -24,49 +24,33 @@ import ecpack
 import ecutils as ec
 
 
+# ----------------------------------------------------------------
+#
+#C From large time-series we extract mean quantities and co-variances.
+#C For both mean values and for covariances the tolerances are estimated.
+#C NAME ECPACk
+#C     EC_M_Averag
+#C INPUTS
+#C     x      : Array with calibrated samples.
+#C               First index counts quantities; second counter
+#C               counts samples. Only the first N quantities
+#C               and the first M samples are used.
+#C OUTPUTS
+#C     Mean   : The average value array x. Only samples with Flag = 0 
+#C              are used.
+#C     TolMean: tolerance of Mean, defined as 2 * sigma / sqrt(NIndep)
+#C              where sigma is the standarddeviation of the quantities
+#C              and where the number of independent samples is estimated
+#C              as twice the number of sign-changes of the fluctuations
+#C              of the respective quantities around their means.
+#C     Cov    : covariances
+#C     TolCov : tolerances of Cov, estimated in same way as tolerances 
+#C              of mean.
+#C     MIndep : Number of independent samples in time series from
+#C              which means are calculated
+#C     CIndep : Number of independent samples in time series from 
+#C              which covariances are calculated
 def averag(x):
-  pass
-  #C
-  #C From large time-series we extract mean quantities and co-variances.
-  #C For both mean values and for covariances the tolerances are estimated.
-  #C
-  #C NAME
-  #C     EC_M_Averag
-  #C INPUTS
-  #C     x      : [REAL*8(NMax,MMax)]
-  #C              Array with calibrated samples.
-  #C               First index counts quantities; second counter
-  #C               counts samples. Only the first N quantities
-  #C               and the first M samples are used.
-  #C     Flag   : [LOGICAL(NMax, MMax)]
-  #C               If flag(j,i) is true, then quantity j in sample
-  #C              i is not ok.
-  #C OUTPUTS
-  #C     Mean   : The average value array x. Only samples with Flag = 0 
-  #C              are used.
-  #C     TolMean: tolerance of Mean, defined as 2 * sigma / sqrt(NIndep)
-  #C              where sigma is the standarddeviation of the quantities
-  #C              and where the number of independent samples is estimated
-  #C              as twice the number of sign-changes of the fluctuations
-  #C              of the respective quantities around their means.
-  #C     Cov    : [REAL*8(NMax,NMax)]  
-  #C              covariances
-  #C     TolCov : [REAL*8(NMax,NMax)]
-  #C              tolerances of Cov, estimated in same way as tolerances 
-  #C              of mean.
-  #C     MIndep : [INTEGER(NMAx)] 
-  #C              Number of independent samples in time series from
-  #C              which means are calculated
-  #C     CIndep : [INTEGER(NMAx,NMAx)]  
-  #C              Number of independent samples in time series from 
-  #C              which covariances are calculated
-  #C     Mok    : [INTEGER(NMax)]
-  #C              number of valid samples for each quantity
-  #C     Cok    : [INTEGER(NMax,NMax)]
-  #C              number of valid samples for each combination of 
-  #C              two quantities
-
-
   #C
   #C Initialise the arrays
   #C
@@ -338,7 +322,7 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
   IIter=1
   IterRelChange=1.
   #! save initial covariance matrix and Temperature
-  ICov=Covs
+  ICov=Covs.copy()
   ITso=Means['ts']
   while ( IIter <= NIter and IterRelChange > IterMinChange ):
     #C
@@ -353,28 +337,10 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
     #           CALL EC_C_Schot2(SonFactr,TSonFact,Mean(TSonic),NMax,N,Cov)
     #           CALL EC_G_Reset(Have_Cal, Mean, TolMean, Cov, TolCov,
     #     &                    DumIndep, DumCindep)
-    #         ELSE
-    #           SonFactr=1.
-    #           TSonFact=1.
-    #         ENDIF
-    #          IF (QSchot) THEN
-    #            WRITE(OutF,*)
-    #              CALL EC_G_ShwHead(OutF,
-    #     &            'Correction factors for H2O-sensitivity of sonic')
-    #            DO i=1,N
-    #                WRITE(OutF,45) QName(i),SonFactr(i)
-    #            ENDDO
-    #   45       FORMAT('For (',a6,',T(son)) : ',F10.5)
-    #            CALL EC_G_ShwHead(OutF,
-    #     &                        'After H2O-correction for sonic : ')
-    #            CALL EC_G_Show(OutF,Mean,TolMean,Cov,TolCov,NMax,N)
-    #          ENDIF
-    #        ENDIF
     if (qcsonic):
-      if np.isfinite(Means['h2o']):
-# ??? spechum
-        ecpack.schot1()
-        ecpack.schot2()
+      if np.isfinite(Means['q']):
+        Covs,Means[WhichTemp]=ecpack.schotanus1(Means['q'],Means[WhichTemp],Covs)
+
     #C
     #C
     #C Perform correction for oxygen-sensitivity of hygrometer
@@ -388,22 +354,13 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
     #            CALL EC_G_Reset(Have_Cal, Mean, TolMean, Cov, TolCov,
     #     &                    DumIndep, DumCindep)
     #
-    #            IF (QO2) THEN
-    #              CALL EC_G_ShwHead(OutF,
-    #     &          'Correction factors for O2-sensitivity of hygrometer')
-    #              DO i=1,N
-    #                WRITE(OutF,46) QName(i),O2Factor(i)
-    #              ENDDO
-    # 46           FORMAT('For (',a6,',RhoV or q) : ',F10.5)
-    #              CALL EC_G_ShwHead(OutF,
-    #     &             'After oxygen-correction for hygrometer : ')
-    #              CALL EC_G_Show(OutF,Mean,TolMean,Cov,TolCov,NMax,N)
-    #            ENDIF
     #          ELSE
     #              WRITE(*,*) 'ERROR: can not perform O2 correction without ',
     #     &                   'a temperature'
-    #          ENDIF
-    #        ENDIF
+    if (qco2):
+      if (WhichTemp is not None):
+        ??? Covs=ecpack.oxygen(Means['q'],Means[WhichTemp],Covs)
+
     #C
     #C
     #C Perform correction for poor frequency response and large paths
@@ -590,6 +547,13 @@ def process_flux_interval(args):
   #C Check whether we have the needed calibration info
   #C
   #  data are already calibrated
+  #
+  if any(np.isfinite(sample['ts'])):
+     WhichTemp = 'ts'
+  elif any(np.isfinite(sample['tcoup'])):
+     WhichTemp = 'tcoup'
+  else:
+     WhichTemp = None
   #C
   #C Calibrate the raw samples for the second time, now correcting mean
   #C quantities of drift-sensitive apparatus using slow signals.
@@ -666,6 +630,7 @@ def process_flux_interval(args):
     means,tolmean,covs,tolcov,mindep,cindep = averag(sample)
     if not np.isfinite(means['h2o']):
       means['h2o'] = interval['s_rhov']
+      means['q'] = ec.spechum(interval['s_rhov'],means[WhichTemp],means['s_pp'])
 
   #
   #C
@@ -690,26 +655,27 @@ def process_flux_interval(args):
   #        ENDIF
   if qcdetrend == True:
     sample = ec.detrend(sample)
-  #C
-  #C
-  #C Estimate mean values, covariances and tolerances of both
-  #C for the detrended dataset
-  #C
-  #C
-  #        CALL EC_M_Averag(Sample,NMax,N,MMax,M,Flag,
-  #     &                         Mean,TolMean,Cov,TolCov,
-  #     &                   MIndep,CIndep,Mok,Cok)
-  #C replace Mean(Humidity) by Psychro only if user requests DoCrMean = T
-  #        IF (DoCorr(QCMean).AND..NOT. Have_cal(Humidity)) THEN
-  #          Mean(Humidity) = Psychro
-  #          MEAN(SpecHum) = EC_Ph_Q(Mean(Humidity), Mean(WhichTemp), P)
-  #        ENDIF
-  #        CALL EC_M_MinMax(Sample, NMax, N, MMax, M, Flag, MINS, MAXS)
-  #  #
-  #      ENDIF
-  means,tolmean,covs,tolcov,mindep,cindep = averag(sample)
-  if qcmean == True and not np.isfinite(means['h2o']):
-      means['h2o'] = interval['s_rhov']
+    #C
+    #C
+    #C Estimate mean values, covariances and tolerances of both
+    #C for the detrended dataset
+    #C
+    #C
+    #        CALL EC_M_Averag(Sample,NMax,N,MMax,M,Flag,
+    #     &                         Mean,TolMean,Cov,TolCov,
+    #     &                   MIndep,CIndep,Mok,Cok)
+    #C replace Mean(Humidity) by Psychro only if user requests DoCrMean = T
+    #        IF (DoCorr(QCMean).AND..NOT. Have_cal(Humidity)) THEN
+    #          Mean(Humidity) = Psychro
+    #          MEAN(SpecHum) = EC_Ph_Q(Mean(Humidity), Mean(WhichTemp), P)
+    #        ENDIF
+    #        CALL EC_M_MinMax(Sample, NMax, N, MMax, M, Flag, MINS, MAXS)
+    #  #
+    #      ENDIF
+    means,tolmean,covs,tolcov,mindep,cindep = averag(sample)
+    if qcmean == True and not np.isfinite(means['h2o']):
+        means['h2o'] = interval['s_rhov']
+        means['q'] = ec.spechum(interval['s_rhov'],means[WhichTemp],means['s_pp'])
   #
   #C
   #C Get the mean W before we do tilt correction
@@ -772,6 +738,7 @@ def process_flux_interval(args):
     means,tolmean,covs,tolcov,mindep,cindep = averag(sample)
     if qcmean == True and not np.isfinite(means['h2o']):
         means['h2o'] = interval['s_rhov']
+        means['q'] = ec.spechum(interval['s_rhov'],means[WhichTemp],means['s_pp'])
 
   #      
   #C If 'classic' run-based tilt corrections are not done, 
@@ -945,6 +912,7 @@ def process_flux_interval(args):
     means,tolmean,covs,tolcov,mindep,cindep = averag(sample)
     if qcmean == True and not np.isfinite(means['h2o']):
         means['h2o'] = interval['s_rhov']
+        means['q'] = ec.spechum(interval['s_rhov'],means[WhichTemp],means['s_pp'])
 
   #C
   #C Perform all necessary corrections on the mean values and (co-)variances.
@@ -989,6 +957,9 @@ def process_flux_interval(args):
   #C
   #C Calculate fluxes from processed mean values and covariances.
   #C
+
+#??? todo    
+    
   #C
   #C The 180 degrees is to trick ec_Ph_Flux
   #C
@@ -1025,7 +996,7 @@ def process_flux(conf,intervals):
   #
   # add colums for quality measures
   #
-#  for v in ec.metvar:
+#  for v in ec.ecvar:
 #    for q in ec.qmn:
 #      nam='_'.join([ec.val[v],q])
 #      intervals[nam]=np.nan
