@@ -79,7 +79,13 @@ l_v = 2.50E6       # evaporation heat of water (J/kg)
 pnull= 100000.     # potential temperature reference pressure (Pa)
 r_l = 287.         # gas constant of dry air
 r_v = 461.         # gas constant of water vapor
-omega=7.2921E-5    # earth rotation frequence (1/s)
+r_gas = 8314.      # Universal gas constant (J/kmol.K)
+omega = 7.2921E-5  # earth rotation frequence (1/s)
+FracO2 = 0.21      # fraction of O2 molecules in air (1)
+M_O2 = 32.         # molecular weight of oxygen (g/mol)
+M_air = 28.966     # molecular weight of dry air (g/mol)
+M_vapour = 18.016  # molecular weight of water vapour (g/mol)
+
 #
 # mathematical constants
 pi=3.141592654
@@ -91,6 +97,29 @@ GammaR = 403.      # gamma*R Constant in correction of sonic temperature
                    # m^2 s^-2 K^-1 
 Epsilon = 1.E-30   # Infinitesimal small number
 
+## ----------------------------------------------------------------
+#
+# Constants to characterize types of measurement apparatus, all starting
+# with ''Ap''
+#
+def code_ap(i):
+  ap=['Undefined',
+      'ApCSATSonic',   # 1
+      'ApTCouple',
+      'ApCampKrypton',
+      'ApPt100',
+      'ApPsychro',
+      'ApSon3Dcal',
+      'ApMierijLyma',
+      'ApLiCor7500',
+      'ApKaijoTR90',
+      'ApKaijoTR61',
+      'ApGillSolent',
+      'ApGenericSonic']
+  if not i in range(len(ap)):
+    i=0
+  logging.insane('code Ap {:d}: "{:s}"'.format(i,ap[i]))
+  return ap[i]
 
 # ----------------------------------------------------------------
 # ----------------------------------------------------------------

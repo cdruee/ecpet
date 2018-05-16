@@ -359,8 +359,8 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
     #     &                   'a temperature'
     if (qco2):
       if (WhichTemp is not None):
-        ??? Covs=ecpack.oxygen(Means['q'],Means[WhichTemp],Covs)
-
+        HygType=ec.code_ap(ecconfig.get(conf,'QQType',group='HygCal',kind='int'))
+        Covs=ecpack.oxygen(Means[WhichTemp],Covs,interval['s_pp'],HygType,WhichTemp)
     #C
     #C
     #C Perform correction for poor frequency response and large paths

@@ -458,29 +458,6 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
   return sample
 
 
-## ----------------------------------------------------------------
-#
-# Constants to characterize types of measurement apparatus, all starting
-# with ''Ap''
-#
-def code_ap(i):
-  ap=['Undefined',
-      'ApCSATSonic',   # 1
-      'ApTCouple',
-      'ApCampKrypton',
-      'ApPt100',
-      'ApPsychro',
-      'ApSon3Dcal',
-      'ApMierijLyma',
-      'ApLiCor7500',
-      'ApKaijoTR90',
-      'ApKaijoTR61',
-      'ApGillSolent',
-      'ApGenericSonic']
-  if not i in range(len(ap)):
-    i=0
-  logging.insane('code Ap {:d}: "{:s}"'.format(i,ap[i]))
-  return ap[i]
 
 ## ----------------------------------------------------------------
 #
@@ -591,6 +568,566 @@ def detrend(x):
     
   return o
 
+  #      SUBROUTINE EC_C_F01(Mean,Cov,NMax,NSize,WhichTemp,
+  #     &  NSta,NEnd,NumInt,NS,TauD,TauV,CalSonic,CalTherm,CalHyg,
+  #     &  CalCO2,WXT)
+  #C     ****f* ec_corr.f/EC_C_F01
+  #C NAME
+  #C     EC_C_F01
+  #C SYNOPSIS
+  #C     CALL EC_C_F01(Mean, Cov, NMax, NSize, WhichTemp,
+  #C                   NSta, NEnd, NumInt, NS, TauD, TauV, CalSonic,
+  #C                   CalTherm, CalHyg, CalCO2,WXT)
+  #C FUNCTION
+  #C     Calculate frequency response corrections for sensor response, path
+  #C     length averaging, sensor separation, signal processing and dampening
+  #C     of fluctuations in a tube. Based on publications in SEE ALSO.
+  #C
+  #C INPUTS
+  #C     Mean   : [REAL*8(NMax)]
+  #C              Array of mean values of the quantities in
+  #C              this experiment (only the first N quantities are used).
+  #C     Cov    : [REAL*8(NMax,NMax)]
+  #C               covariances of the fluctuations.
+  #C     NMax   : [INTEGER]
+  #C              Physical dimension of array Mean
+  #C     NSize  : [INTEGER]
+  #C              Number of quantities actually involved in this
+  #C              experiment.
+  #C     WhichTemp: [INTEGER]
+  #C              Which temperature to use: thermocouple (Tcouple)
+  #C              or sonic (TSOnic): see parcnst.inc
+  #C     NSta   : [REAL*8]
+  #C              Start frequency numerical integration.
+  #C              Popular value: -5.D0 [unit?].
+  #C     NEND   : [REAL*8]
+  #C              End frequency numerical integration.
+  #C              Popular value: LOG(5) = 0.69897D0 [unit?].
+  #C     NumINT : [INTEGER]
+  #C              Number of intervals in integration.
+  #C              Popular value: 19.
+  #C     NS     : [INTEGER]
+  #C     TauD   : [REAL*8]
+  #C              Interval length for running mean.
+  #C              Popular value: 0.D0 [unit?].
+  #C     TAUV   : [REAL*8]
+  #C              Low pass filter time constant.
+  #C              Popular value: 0.D0 [unit?]
+  #C     CalSonic : [REAL*8(NQQ)]
+  #C              Calibration specification array of
+  #C              sonic anemometer.
+  #C     CalTherm : [REAL*8(NQQ)]
+  #C              Calibration specification array of
+  #C              thermometer.
+  #C     CalHyg : [REAL*8(NQQ)]
+  #C              Calibration specification array of
+  #C              hygrometer.
+  #C     CalCO2 : [REAL*8(NQQ)]
+  #C              Calibration specification array of
+  #C              CO2 sensor.
+  #C
+  #C OUTPUT
+  #C     WXT    : [REAL*8(NMax,NMax)]
+  #C              Correction factors for covariances.
+  #C BUGS
+  #C     In the present configuration, only correction factors are computed
+  #C     for the variances and for the covariances involving the vertical
+  #C     velocity. Other covariances get a factor of 1.
+  #C AUTHOR
+  #C     Arjan van Dijk
+  #C
+  #C SEE ALSO
+  #C Moore, C.J. (1986): 'Frequency Response Corrections for Eddy
+  #C Correlation Systems'. Boundary Layer Met. 37: 17-35.
+  #C
+  #C Philip, J.R. (1963): 'The Damping of Fluctuating Concentration
+  #C by Continuous Sampling Through a tube' Aust. J. Phys. 16: 454-463.
+  #C
+  #C Leuning, R. and K.M. King (1991): 'Comparison of Eddy-Covariance
+  #C Measurements of CO2 Fluxes by open- and closed-path CO2 analysers'
+  #C (unpublished)
+  #C HISTORY
+  #C       28-05-2001: added info on which temperature should be used
+  #C                   in corrections (Sonic or thermocouple)
+  #C       19-09-2002: added CalCO2 in interface
+  #C       27-01-2003: replaced Nint by NumInt
+  #C     $Name: not supported by cvs2svn $
+  #C     $Id: ec_corr.f,v 1.4 2013-03-27 00:42:09 clemens Exp $
+  #C USES
+  #C     Pi
+  #C     EC_Ph_Obukhov
+  #C     ***
+  #      IMPLICIT NONE
+  #      INCLUDE 'physcnst.inc'
+  #      INCLUDE 'parcnst.inc'
+  #
+  #      INTEGER I1,I2,I3,I4,I,J,NumINT,NMax,NSize, WhichTemp
+  #      REAL*8 CalSonic(NQQ),CalTherm(NQQ),CalHyg(NQQ),CALCO2(NQQ),
+  #     &  GAIND,GAINV,GAINT1,GAINT2,GAINUV,GAINW,GAINQ1, GAINCO21,
+  #     & TRANA,TRANQ1,TRANUV,TRANW,TRANT1,TRANT2,TRANWT1,TRANWT2,TRANWQ1,
+  #     & TRANWUV,ATT,AWW,AUU,AWT,AUW,BTT,BWW,BUU,BWT,BUW,TAUD,TAUV,TAUT,
+  #     &  TRANCO21, TRANWCO21,
+  #     & XI,ZETA,CW,CU,WT,UW,TT,UU,WW,F,NS,C,NSTA,NEND,N,LF,X,ZL,
+  #     & INTTS(NNMax,NNMAX),G(NNMAX,NNMAX),
+  #     &  WXT(NMax,NMax),Mean(NMax),Cov(NMax,NMax),Ustar, Tstar, Qstar,
+  #     &  SEP
+  #
+  #
+  #      REAL*8 EC_Ph_Obukhov
+  #      EXTERNAL EC_Ph_Obukhov
+  #
+  #C
+  #C-- Declarations of constants ----------------------------------------
+  #C
+  #      TAUT = CalTherm(QQTime)/
+  #     &  (1.D0+4.9D0*(CalTherm(QQTime)**0.5D0*Mean(U))**0.45D0)
+  #      LF   = (NEND-NSTA)/DBLE(NumINT-1)    ! Interval width num. integr.
+  #      C    = 1.D0/(LOG(10.D0)*LF/3.D0)     ! Constant of integration, eq.1
+  #      LF   = 10.D0**LF
+  #      N    = 10.D0**NSTA
+  #      DO I=1,NNMAX
+  #         DO J=1,NNMAX
+  #            INTTS(I,J)=0.D0
+  #         ENDDO
+  #      ENDDO
+  #
+  #C Make scales for Obukhov length calculation
+  #      Ustar = (Cov(U,W)**2.D0 + Cov(V,W)**2.D0)**0.25D0
+  #      Tstar = -Cov(W, WhichTemp)/Ustar
+  #C Take care of situation when we don't have a hygrometer
+  #      IF (INT(CalHyg(QQType)) .NE. INT(DUMMY)) THEN
+  #         Qstar = -Cov(W, SpecHum)/Ustar
+  #      ELSE
+  #         Qstar = 0
+  #      ENDIF
+  #      ZL = CalSonic(QQZ)/EC_Ph_Obukhov(Ustar, Tstar, Qstar,
+  #     &                                 Mean(WhichTemp))
+  #
+  #C Initialize ATT etc
+  #      ATT=0.0961D0
+  #      AWW=0.838D0
+  #      AUU=0.2D0*AWW
+  #      AWT=0.284D0
+  #      AUW=0.124D0
+  #      BTT=3.124D0/ATT**0.667D0
+  #      BWW=3.124D0/AWW**0.667D0
+  #      BUU=3.124D0/AUU**0.667D0
+  #      BWT=2.34D0/AWT**1.1D0
+  #      BUW=2.34D0/AUW**1.1D0
+  #      XI   = 0.0D0
+  #      ZETA = (0.001D0*CalSonic(QQZ))**1.667D0
+  #      CW   = 0.7285D0+1.4115D0*XI
+  #      CU   = 9.546D0+1.235D0*XI/(ZETA**0.4D0)
+  #
+  #      IF(ZL.GE.0.D0) THEN
+  #C
+  #C-- Stable spectral and co-spectral function factors, eq. 20b, 21b
+  #C
+  #        ATT=0.0961D0+0.644D0*ZL**0.6D0
+  #        AWW=0.838D0+1.172D0*ZL
+  #        AUU=0.2D0*AWW
+  #        AWT=0.284D0*(1.D0+6.4D0*ZL)**0.75D0
+  #        AUW=0.124D0*(1.D0+7.9D0*ZL)**0.75D0
+  #        BTT=3.124D0/ATT**0.667D0
+  #        BWW=3.124D0/AWW**0.667D0
+  #        BUU=3.124D0/AUU**0.667D0
+  #        BWT=2.34D0/AWT**1.1D0
+  #        BUW=2.34D0/AUW**1.1D0
+  #      ELSE
+  #C
+  #C-- Unstable spectral and co-spectral function factors, eq. 23 -----
+  #C
+  #        XI   = (-ZL)**0.667D0
+  #        ZETA = (0.001D0*CalSonic(QQZ))**1.667D0
+  #        CW   = 0.7285D0+1.4115D0*XI
+  #        CU   = 9.546D0+1.235D0*XI/(ZETA**0.4D0)
+  #      END IF
+  #C
+  #C-- Start Simpson's rule numerical integration -----------------------
+  #C     From -5 to log(5) in NumInt steps
+  #C
+  #      I3=0
+  #      DO I1=1,INT(0.5*(NumInt+1))
+  #        DO I2=2,4,2
+  #          I3=I3+1
+  #          IF (I3.GT.NumInt) GOTO 200
+  #          I4=I2
+  #          IF (I3.EQ.1)  I4=I4-1
+  #          IF (I3.EQ.NumInt) I4=I4-1
+  #C
+  #C-- Skip integration if frequency exceeds Nyquist frequency ------
+  #C
+  #          IF (N.GT.(0.5D0*NS)) GOTO 999
+  #
+  #C
+  #C-- ELECTRONIC / DIGITAL FILTERS !!
+  #C-- Auto Regressive Moving Average filter response gain, eq. 19 --
+  #C   Does nothing if TauD is set to zero (as above)
+  #C
+  #          GAIND=1.0D0
+  #          X=2.0D0*PI*N*TAUD
+  #          IF (X.LT.6.D0 .AND. X.GT.0.0D0) GAIND=X*X/(1.0D0+X*X)
+  #C
+  #C-- Butterworth filter frequency response gain, eq. 5 ------------
+  #C   Does nothing if TauV is set to zero (as above)
+  #C
+  #          GAINV = 1.0D0
+  #          GAINV=(2.0D0*PI*N*TAUV)**2.0D0
+  #          GAINV=1.0D0+GAINV*GAINV
+  #C
+  #C-- Data aquisition co-spectral transfer function, eq. 15 (b=3) --
+  #C   The documentation claims that this is not needed if one is
+  #C   interested in spectrally integrated quantities
+  #C         TRANA=1.0D0+(N/(NS-N))**3.0D0
+  #          TRANA=1.0D0
+  #
+  #C
+  #C-- LUW THERMOCOUPLE TEMPERATURE !!
+  #C-- Thermocouple frequency response gain, eq. 2 ------------------
+  #C
+  #          GAINT1=1.0D0+(2.0D0*PI*N*TAUT)**2.0D0
+  #C
+  #C-- Thermocouple spatial averaging transfer function, eq. 7 ------
+  #C
+  #          TRANT1=1.0D0       !spatial averaging negligible
+  #C
+  #C-- W-T lateral separation transfer function, eq. 11 -------------
+  #C
+  #          TRANWT1=1.0D0
+  #          SEP = SQRT((CalTherm(QQX)-CalSonic(QQX))**2 +
+  #     &               (CalTherm(QQY)-CalSonic(QQY))**2 +
+  #     &               (CalTherm(QQZ)-CalSonic(QQZ))**2)
+  #          X=N/Mean(U)*SEP
+  #          IF (X.GT.0.01D0) TRANWT1=EXP(-9.9D0*X**1.5D0)
+  #C
+  #C-- SOLENT SONIC TEMPERATURE !!
+  #C-- Sonic temperature frequency response gain, eq. 2 -------------
+  #C
+  #          GAINT2=1.0D0       !sonic temperature gain negligible
+  #C
+  #C-- Sonic temperature spatial averaging transfer function, eq.7 --
+  #C
+  #          TRANT2=1.0D0
+  #          X=2.0D0*PI*N/Mean(U)*CalSonic(QQExt4)
+  #          IF (X.GT.0.02D0)
+  #     &        TRANT2=(3.0D0+EXP(-X)-4.0D0*(1.0D0-EXP(-X))/X)/X
+  #C
+  #C-- W-T lateral separation transfer function, eq. 11 -------------
+  #C
+  #          TRANWT2=1.0D0       !there is no lateral separation
+  #
+  #C
+  #C-- SOLENT SONIC HORIZONTAL WINDSPEED !!
+  #C-- UV-sensor frequency response gain, eq. 2 ---------------------
+  #C
+  #          GAINUV=1.0D0       !sonic UV windspeed gain negligible
+  #C
+  #C-- UV-sensor spatial averaging transfer function, eq. 7 ---------
+  #C
+  #          TRANUV=1.0D0
+  #          X=2.0D0*PI*N/Mean(U)*CalSonic(QQPath)
+  #          IF (X.GT.0.02D0)
+  #     &          TRANUV=(3.0D0+EXP(-X)-4.0D0*(1.0D0-EXP(-X))/X)/X
+  #C
+  #C-- W-UV lateral separation transfer function, eq. 11 ------------
+  #C
+  #          TRANWUV=1.0D0
+  #          X = N/Mean(U)*CalSonic(QQExt3)
+  #          IF (X .GT.0.01D0) TRANWUV = EXP(-9.9D0*X**1.5D0)
+  #
+  #C
+  #C-- SOLENT SONIC VERTICAL WINDSPEED !!
+  #C-- W-sensor frequency response gain, eq. 2 ----------------------
+  #C
+  #          GAINW=1.0D0        !sonic W windspeed gain neglectible
+  #C
+  #C-- W-sensor spatial averaging transfer function, eq. 9 ----------
+  #C
+  #          TRANW=1.0D0
+  #          X=2.0D0*PI*N/Mean(U)*CalSonic(QQPath)
+  #          IF (X.GT.0.04D0)
+  #     &       TRANW=(1.0D0+(EXP(-X)-3.D0*(1.0D0-EXP(-X))/X)/2.0D0)*4.0D0/X
+  #
+  #C
+  #C-- LYMANN-ALPHA OPEN PATH HYGROMETER !!
+  #C-- hygrometer frequency response gain, eq. 2 ------------
+  #C
+  #          GAINQ1=1.0D0        !hygrometer gain neglectible
+  #C
+  #C-- lymann-alpha spatial averaging transfer function, eq.7 ------------
+  #C
+  #          TRANQ1=1.0D0
+  #          X=2.0D0*PI*N/Mean(U)*CalHyg(QQPath)
+  #          IF (X.GT.0.02D0)
+  #     &           TRANQ1=(3.0D0+EXP(-X)-4.0D0*(1.0D0-EXP(-X))/X)/X
+  #C
+  #C-- W-Q lateral separation transfer function, eq. 11 -------------
+  #C
+  #          TRANWQ1=1.0D0
+  #          SEP = SQRT((CalHyg(QQX)-CalSonic(QQX))**2 +
+  #     &               (CalHyg(QQY)-CalSonic(QQY))**2 +
+  #     &               (CalHyg(QQZ)-CalSonic(QQZ))**2)
+  #          X=N/Mean(U)*SEP
+  #          IF (X.GT.0.01D0) TRANWQ1=EXP(-9.9D0*X**1.5D0)
+  #C
+  #C-- CO2 sensor !!
+  #C-- CO2 sensor frequency response gain, eq. 2 ------------
+  #C
+  #          GAINCO21=1.0D0         !CO2 sensor gain neglectible
+  #C
+  #C-- CO2 sensor spatial averaging transfer function, eq.7 ------------
+  #C
+  #          TRANCO21=1.0D0
+  #          X=2.D0*PI*N/Mean(U)*CalCO2(QQPath)
+  #          IF (X.GT.0.02D0) THEN
+  #            TRANCO21=(3.0D0+EXP(-X)-4.0D0*(1.0D0-EXP(-X))/X)/X
+  #          ENDIF
+  #C
+  #C-- W-CO2 lateral separation transfer function, eq. 11 -------------
+  #C
+  #          TRANWCO21=1.0D0
+  #          SEP = SQRT((CalCO2(QQX)-CalSonic(QQX))**2 +
+  #     &               (CalCO2(QQY)-CalSonic(QQY))**2 +
+  #     &               (CalCO2(QQZ)-CalSonic(QQZ))**2)
+  #          X=N/Mean(U)*SEP
+  #          IF (X.GT.0.01D0) TRANWCO21=EXP(-9.9D0*X**1.5D0)
+  #C
+  #C-- Composite transfer functions, eq. 28 -------------------------
+  #C
+  #          DO I=1,NNMAX
+  #             DO J=1,NNMAX
+  #                  G(I,J) = 0.0D0
+  #             ENDDO
+  #          ENDDO
+  #
+  #          G(U,U)= TRANUV / GAINUV    !UU
+  #          G(V,V)= TRANUV / GAINUV    !VV
+  #          G(W,W)= TRANW  / GAINW    !WW
+  #          G(TCouple, Tcouple) = TRANT1 / GAINT1    !TTth
+  #          G(TSonic,TSonic)= TRANT2 / GAINT2    !TTso
+  #          G(SpecHum,SpecHum)= TRANQ1 / GAINQ1    !QQ
+  #          G(Humidity,Humidity)= TRANQ1 / GAINQ1    !rhov rhov
+  #          G(CO2,CO2)= TRANCO21 / GAINCO21    !CO2
+  #          G(SpecCO2,SpecCO2)= TRANCO21 / GAINCO21    !CO2
+  #          G(U,W) = TRANWUV * SQRT (G(U,U) * G(W,W))    !WU
+  #          G(W,U) = G(U,W)
+  #          G(V,W) = TRANWUV * SQRT (G(V,V) * G(W,W))    !WV
+  #          G(W,V) = G(V,W)
+  #          G(W,TCouple) = TRANWT1 *
+  #     &                   SQRT (G(W,W) * G(TCouple,TCouple))      !WTth
+  #          G(TCouple,W) = G(W,TCouple)
+  #          G(W,TSonic) = TRANWT2 * SQRT (G(W,W) * G(TSonic,TSonic))    !WTso
+  #          G(TSonic,W) = G(W,TSonic)
+  #          G(W,Humidity) = TRANWQ1 *
+  #     &                   SQRT (G(W,W) * G(Humidity,Humidity))         !WQkr
+  #          G(Humidity,W) = G(W,Humidity)
+  #          G(W,SpecHum) = TRANWQ1 *
+  #     &                   SQRT (G(W,W) * G(Humidity,Humidity))         !WQkr
+  #          G(SpecHum,W) = G(W,SpecHum)
+  #          G(W,CO2) = TRANWCO21 *
+  #     &                   SQRT (G(W,W) * G(CO2,CO2))                   !WCO2
+  #          G(CO2,W) = G(W,CO2)
+  #          G(W,SpecCO2) = TRANWCO21 *
+  #     &                   SQRT (G(W,W) * G(CO2,CO2))                  ! WqCO2
+  #          G(SpecCO2,W) = G(W,SpecCO2)
+  #          DO I=1,NNMax
+  #             DO J=1,NNMax
+  #                  G(I,J) = G(I,J)*TRANA*GAINV*GAIND
+  #             ENDDO
+  #          ENDDO
+  #
+  #          F=N/Mean(U)*CalSonic(QQZ)
+  #          IF (ZL.LT.0.0D0) THEN
+  #C
+  #C-- Unstable normalised spectral and co-spectral forms ---------
+  #C
+  #            UU=210.0D0*F/(1.0D0+33.0D0*F)**1.667D0                    !eq. 23
+  #            UU=UU+F*XI/(ZETA+2.2D0*F**1.667D0)
+  #            UU=UU/CU
+  #            WW=16.0D0*F*XI/(1.0D0+17.0D0*F)**1.667D0                 !eq. 22
+  #            WW=WW+F/(1.0D0+5.3D0*F**1.667D0)
+  #            WW=WW/CW
+  #            TT=14.94D0*F/(1.0D0+24.0D0*F)**1.667D0                  !eq. 24
+  #            IF (F.GE.0.15D0) TT=6.827D0*F/(1.0D0+12.5D0*F)**1.667D0
+  #            WT=12.92D0*F/(1.0D0+26.7D0*F)**1.375D0                  !eq. 25
+  #            IF (F.GE.0.54D0) WT=4.378D0*F/(1.0D0+3.8D0*F)**2.4D0
+  #            UW=20.78D0*F/(1.0D0+31.0D0*F)**1.575D0                  !eq. 26
+  #            IF (F.GE.0.24D0) UW=12.66D0*F/(1.0D0+9.6D0*F)**2.4D0
+  #          ELSE
+  #C
+  #C-- Stable normalised spectral and co-spectral forms, eq. 20a --
+  #C
+  #            UU=F/(AUU+BUU*F**1.667D0)
+  #            WW=F/(AWW+BWW*F**1.667D0)
+  #            TT=F/(ATT+BTT*F**1.667D0)
+  #            WT=F/(AWT+BWT*F**2.1D0)
+  #            UW=F/(AUW+BUW*F**2.1D0)
+  #          ENDIF
+  #C
+  #C-- Integral of co-spectral transfer function * atm. co-spectrum -
+  #C
+  #          INTTS(U,U)  = INTTS(U,U) + I4*G(U,U) *UU  !UU
+  #          INTTS(V,V)  = INTTS(V,V) + I4*G(V,V) *UU  !VV
+  #          INTTS(W,W)  = INTTS(W,W) + I4*G(W,W) *WW  !WW
+  #          INTTS(TCouple,TCouple)  =
+  #     &           INTTS(TCouple,TCouple) + I4*G(TCouple,TCouple)*TT !TTth
+  #          INTTS(TSonic,TSonic)  =
+  #     &           INTTS(TSonic,TSonic) + I4*G(TSonic,TSonic) *TT ! TTso
+  #          INTTS(Humidity,Humidity)  =
+  #     &           INTTS(Humidity,Humidity) + I4*G(Humidity,Humidity) *TT  !QQkr
+  #          INTTS(CO2,CO2)  =
+  #     &           INTTS(CO2,CO2) + I4*G(CO2,CO2) *TT  !CO2 CO2
+  #          INTTS(U,W)  = INTTS(U,W) + I4*G(U,W) *UW   !WU
+  #          INTTS(W,U) = INTTS(U,W)
+  #          INTTS(V,W)  = INTTS(V,W) + I4*G(V,W)*UW   !WV
+  #          INTTS(W,V) = INTTS(V,W)
+  #          INTTS(W,TCouple) = INTTS(W,TCouple) + I4*G(W,TCouple)*WT   !WTth
+  #          INTTS(TCouple,W) = INTTS(W,TCouple)
+  #          INTTS(W,TSonic) = INTTS(W,TSonic) + I4*G(W,TSonic)*WT   !WTso
+  #          INTTS(TSonic,W) = INTTS(W,TSonic)
+  #          INTTS(W,Humidity) = INTTS(W,Humidity) + I4*G(W,Humidity)*WT  !WQkr
+  #          INTTS(Humidity,W) = INTTS(W,Humidity)
+  #          INTTS(W,CO2) = INTTS(W,CO2) + I4*G(W,CO2)*WT  !WQCO2
+  #          INTTS(CO2,W) = INTTS(W,CO2)
+  #
+  #C
+  #C-- Increase frequency by interval width -------------------------
+  #C
+  #          N=N*LF
+  #        ENDDO
+  #      ENDDO
+  #
+  # 200  CONTINUE
+  #
+  #C
+  #C-- Final flux loss correction factors !! ----------------------------
+  #C
+  #
+  #      DO I=1,NSize
+  #        DO J=1,NSize
+  #           WXT(I,J) = 1.0D0
+  #        ENDDO
+  #      ENDDO
+  #
+  #999   CONTINUE
+  #      WXT(U,U) = C/INTTS(U,U)              !UU
+  #      WXT(V,V) = C/INTTS(V,V)              !VV
+  #      WXT(U,V) = WXT(U,U)                  !UV
+  #      WXT(V,U) = WXT(U,V)                  !VU
+  #      WXT(W,W) = C/INTTS(W,W)              !WW
+  #      WXT(W,U) = C/INTTS(U,W)              !WU
+  #      WXT(U,W) = WXT(W,U)
+  #      WXT(W,V) = C/INTTS(V,W)              !WV
+  #      WXT(V,W) = WXT(W,V)
+  #
+  #      WXT(W,TSonic) = C/INTTS(W,TSonic)    !WTso
+  #      WXT(TSonic,W) = WXT(W,TSonic)
+  #      WXT(TSonic,TSonic) = C/INTTS(TSonic,TSonic)  !TTso
+  #
+  #      WXT(W,TCouple) = C/INTTS(W,TCouple)  !WTth
+  #      WXT(TCouple,W) = WXT(W,TCouple)
+  #      WXT(TCouple,TCouple) = C/INTTS(TCouple,TCouple)    !TTth
+  #
+  #      WXT(W,Humidity) = C/INTTS(W,Humidity)   !WQly
+  #      WXT(Humidity,W) = WXT(W,Humidity)
+  #      WXT(Humidity,Humidity) = C/INTTS(Humidity,Humidity)  !QQly
+  #
+  #      WXT(W,SpecHum)       = WXT(W,Humidity)
+  #      WXT(SpecHum,W)       = WXT(Humidity,W)
+  #      WXT(SpecHum,SpecHum) = WXT(Humidity,Humidity)
+  #
+  #      WXT(W,CO2) = C/INTTS(W,CO2)       ! W rhoCO2
+  #      WXT(CO2,W) = WXT(W,CO2)
+  #      WXT(CO2,CO2) = C/INTTS(CO2,CO2)  ! rhoCO2^2
+  #
+  #      WXT(W,SpecCO2)       = WXT(W,CO2)
+  #      WXT(SpecCO2,W)       = WXT(CO2,W)
+  #      WXT(SpecCO2,SpecCO2) = WXT(CO2,CO2)
+  #      RETURN
+  #      END
+  #
+  #
+  #
+  #
+  #
+  #      SUBROUTINE EC_C_F02(WXT,NMax,NSize,Lower,Upper,Cov,TolCov)
+  #C     ****f* ec_corr.f/EC_C_F02
+  #C NAME
+  #C     EC_C_F02
+  #C SYNOPSIS
+  #C     CALL EC_C_F02(WXT, NMax, NSize, Lower, Upper, Cov, TolCov)
+  #C FUNCTION
+  #C     Apply frequency response corrections for sensor response, path
+  #C     length averaging, sensor separation, signal processing and dampening
+  #C     of fluctuations in a tube. Based on publications given in SEE ALSO
+  #C INPUTS
+  #C     WXT    : [REAL*8(NMax,NMax)]
+  #C              Correction factors for covariances.
+  #C     NMax   : [INTEGER]
+  #C              Physical dimension of array Mean
+  #C     NSize  : [INTEGER]
+  #C              Number of quantities actually involved in this
+  #C              experiment.
+  #C     Lower  : [REAL*8]
+  #C              Lower acceptance limit for frequency-response
+  #C              factors. Correction factors smaller than Lower are
+  #C              set to 1.
+  #C     Upper  : [REAL*8]
+  #C              Upper acceptance limit for frequency-response
+  #C              factors. Correction factors larger than Upper are
+  #C              Which temperature to use: thermocouple (Tcouple)
+  #C              or sonic (TSOnic): see parcnst.inc
+  #C OUTPUT
+  #C     Cov    : [REAL*8(NMax,NMax)]
+  #C              covariances of the fluctuations.
+  #C     TolCov : [REAL*8(NMax,NMax)]
+  #C              tolerances in covariances
+  #C
+  #C SEE ALSO
+  #C     Moore, C.J. (1986): 'Frequency Response Corrections for Eddy
+  #C     Correlation Systems'. Boundary Layer Met. 37: 17-35.
+  #C
+  #C     Philip, J.R. (1963): 'The Damping of Fluctuating Concentration
+  #C     by Continuous Sampling Through a tube' Aust. J. Phys. 16: 454-463.
+  #C
+  #C     Leuning, R. and K.M. King (1991): 'Comparison of Eddy-Covariance
+  #C     Measurements of CO2 Fluxes by open- and closed-path CO2 analysers'
+  #C     (unpublished)
+  #C
+  #C HISTORY
+  #C     28-05-2001: added info on which temperature should be used
+  #C                 in corrections (Sonic or thermocouple)
+  #C     $Name: not supported by cvs2svn $
+  #C     $Id: ec_corr.f,v 1.4 2013-03-27 00:42:09 clemens Exp $
+  #C     ***
+  #
+  #      IMPLICIT NONE
+  #      INCLUDE 'parcnst.inc'
+  #
+  #      INTEGER I,J,NMax,NSize
+  #      REAL*8 WXT(NMax,NMax),Cov(NMax,NMax),Lower,Upper,TolCov(NMax,NMax)
+  #
+  #      DO i=1,NSize
+  #        DO j=1,NSize
+  #          IF ((WXT(i,j).GE.Lower).AND.(WXT(i,j).LE.Upper)
+  #     &        .AND.COV(i,j).NE.DUMMY.AND.TOLCOV(i,j).NE.DUMMY) THEN
+  #            Cov(i,j) = Cov(i,j)*WXT(i,j)
+  #C
+  #C The tolerance is augmented by half the amount added by frequency-
+  #C response correction.
+  #C
+  #            TolCov(i,j) = SQRT(TolCov(i,j)**2.D0+
+  #     &         (0.5D0*Cov(i,j)*(WXT(i,j)-1.D0))**2.D0)
+  #          ENDIF
+  #        ENDDO
+  #      ENDDO
+  #
+  #      RETURN
+  #      END
+  #
+
+
+
 ## ----------------------------------------------------------------
 #
 #C NAME ECPACK
@@ -605,6 +1142,91 @@ def detrend(x):
 def mapmtx(a,b):
    return b.apply(lambda x: np.array(a).dot(x), axis=1,raw=True) 
   
+## ----------------------------------------------------------------
+#
+#C Contribution of other gases especially oxygen absorb
+#C some of the radiation at the wavelengths at which the
+#C hygrometer works.
+#C NAME ECPACK
+#C     EC_C_Oxygen1
+#C     EC_C_Oxygen2
+#C INPUTS
+#C     MeanT     : Mean temperature (Kelvin)
+#C     Covs      : Covariances
+#C     P         : Atmospheric pressure (Pa)
+#C     HygType   : Type of hygrometer (see parcnst.inc for codes)
+#C     WhichTemp : Use thermocouple temperature or sonic temperature ?
+#C                 (Tcouple or TSonic, codes in parcnst.inc)
+#C OUTPUT
+#C     Cov       : [REAL*8(Nmax,Nmax)] (in/out)
+#C                 Covariances
+#C NOTES
+#C     Currently this routine knows about three types of hygrometer:
+#C        ApCampKrypton : the KH20 krypton hygrometer from Campbell Sci.
+#C        ApMierijLyma  : the Lymann-alpha hygrometer from Mierij Meteo
+#C        ApLiCor7500   : the LiCor IR  hygrometer (not sensitive to O2)
+def oxygen(MeanT,Covin,P,HygType,WhichTemp):
+  #C Intialize GenKo eand GenKw
+  #      GenKo = 0.0D0
+  #      GenKw = 1.0D0
+  #      IF (HygType .EQ. ApCampKrypton) THEN
+  #          GenKo = KoK
+  #          GenKw = KwK
+  #      ELSE IF (HygType .EQ. ApMierijLyma) THEN
+  #          GenKo = KoLa
+  #          GenKw = KwLa
+  #      ELSE IF (HygType .EQ. ApLiCor7500) THEN
+  #          GenKo = 0.0D0
+  #          GenKw = 1.0D0
+  #      ENDIF
+
+  # Intialize GenKo eand GenKw
+  GenKo = 0.0
+  GenKw = 1.0
+  if HygType == 'ApCampKrypton':
+      GenKo = 0.0038              # [m^{3} g^{-1} cm^{-1}]
+      GenKw = 0.143               # [m^{3} g^{-1} cm^{-1}]
+  if HygType == 'ApMierijLyma':
+      GenKo = 0.001085            # [m^{3} g^{-1} cm^{-1}]
+      GenKw = 0.09125             # [m^{3} g^{-1} cm^{-1}]
+  if HygType == 'ApLiCor7500':
+      GenKo = 0.0
+      GenKw = 1.0
+  
+  #      OXC = FracO2*MO2*P*GenKo/(RGas*MeanT**2.D0*GenKw)
+  #
+  #      DO i = 1,N
+  #        Factor(i) = 1.D0 + OXC*Cov(i,WhichTemp)/Cov(i,Humidity)
+  #        IF ((i.EQ.Humidity).OR.(i.EQ.SpecHum))
+  #     &       Factor(i) = Factor(i)**2.D0
+  #      ENDDO
+  
+  # fraction of O2 molecules in air  
+  oxc = ec.FracO2*ec.M_O2*P*GenKo/(ec.r_gas* MeanT**2 *GenKw)
+
+  for v in ec.ecvar:
+    factor[v] = ( 1. + oxc*Covs.loc[v,WhichTemp]/Covs.loc[v,'h2o'] )
+    if v=='h2o' or v=='q':
+      factor[v] =  factor[v]**2
+  
+ 
+  #      REAL*8 Cov(NMax,NMax),Factor(NMax)
+  #      DO i = 1,N
+  #        Cov(i,Humidity) = Factor(i)*Cov(i,Humidity)
+  #        Cov(i,SpecHum ) = Factor(i)*Cov(i,SpecHum )
+  #        Cov(Humidity,i) = Cov(i,Humidity)
+  #        Cov(SpecHum ,i) = Cov(i,SpecHum )
+  #      ENDDO
+
+  Covs=Covin.copy()
+  for v in ec.ecvar:
+    Covs.loc[v,'h2o'] = factor[v]*Covs.loc[v,'h2o']
+    Covs.loc[v,'q'  ] = factor[v]*Covs.loc[v,'q']
+    Covs.loc['h2o',v] = Covs.loc[v,'h2o']
+    Covs.loc['q',v]   = Covs.loc[v,'q']
+
+  return Covs
+
 ## ----------------------------------------------------------------
 #
 #  To calibrate a sonic signal according to wind tunnel
@@ -762,7 +1384,7 @@ def scal(conf,raw):
 #C OUTPUT
 #C     Cov      : [REAL*8(NMax,NMax)] (in/out)
 #C                covariance matrix of calibrated signals
-def schotanus1(MeanQ,MeanTSon,Covs):
+def schotanus1(MeanQ,MeanTSon,Covin):
   #      DO i = 1,N
   #        Factor(i) = 1.D0 - 0.51D0*MeanQ
   #     &      -0.51D0*MeanTSon*Cov(i,SpecHum)/Cov(i,TSonic)
@@ -775,7 +1397,7 @@ def schotanus1(MeanQ,MeanTSon,Covs):
     factor[v] = ( 1. -0.51*MeanQ 
                  -0.51*MeanTSon*Covs.loc[v,'q']/Covs.loc[v,'ts'] )
     if v=='ts':
-      factor[v] =  factor[v]**2.            
+      factor[v] =  factor[v]**2           
   TSonFact = 1./(1. + 0.51 * MeanQ)   
   
   #      DO i = 1,N
@@ -784,13 +1406,14 @@ def schotanus1(MeanQ,MeanTSon,Covs):
   #      ENDDO
   #
   #      MeanTSon = MeanTSon*TSonFact
+  Covs=Covin.copy()
   for v in ec.ecvar:
     Covs.loc[v,'ts'] = factor[v]*Covs.loc[v,'ts']
     Covs.loc['ts',v] = Covs.loc[v,'ts']
     
-  MeanTSon = MeanTSon*TSonFact
+  MeanTSonCorr = MeanTSon*TSonFact
   
-  return cov,MeanTSon
+  return Covs,MeanTSonCorr
 
 
 # ----------------------------------------------------------------
