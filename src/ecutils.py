@@ -33,7 +33,28 @@ stem={'ux':'U','uy':'V','uz':'W',
       'co2':'CO2','h2o':'Humidity','ts':'Tsonic',
       'pres':'Press','tcoup':'Tcouple',
       'diag_csat':'diag','diag_irga':'agc'}
+
 #
+# flux values ("physical quantities")
+#      
+qpvar =['rhoson','rhocoup',
+        'meanw','vectwind','dirfrom'
+        'hson','hcoup','e','ewebb','esum',
+        'ust','tau',
+        'fco2','fco2webb','fco2sum']
+qpname={'rhoson':'RhoSon','rhocoup':'RhoTc',
+        'meanw':'Wnorot','vectwind':'U_vect','dirfrom':'U_dir',
+        'hson':'HSonic','hcoup':'HTc',
+        'e':'LvEcov','ewebb':'LvEWebb','esum':'SumLvE',
+        'ust':'Ustar','tau':'Tau',
+        'fco2':'FCO2cov','fco2webb':'FCO2Webb','fco2sum':'SumFCO2'}
+qpunit={'rhoson':'[kg/m^3]','rhocoup':'[kg/m^3]',
+        'meanw':'[m/s]','vectwind':'[m/s]','dirfrom':'[deg]',
+        'hson':'[W/m^2]','hcoup':'[W/m^2]',
+        'e':'[W/m^2]','ewebb':'[W/m^2]','esum':'[W/m^2]',
+        'ust':'[m/s]','tau':'[N/m^2]',
+        'fco2':'[kg/m^2/s]','fco2webb':'[kg/m^2/s]','fco2sum':'[kg/m^2/s]'}
+
 # internal storage variable names and units
 #
 intvar=['year','doy','hhmm','sec']+var
@@ -60,7 +81,7 @@ qmn=['qmnan','qmspk','qmebi','qmcon','qmskw','qmkrt',
      'qmtrd','qmbdv','qmbpp','qmbpq','qmbpi','qmbpx',
      'qmvst','qmftu','qmsrv','qmcmx']
 #
-# config group name prefixes        
+# config group name prefixes        ['ust']
 sonprefix= 'SonCal.'
 coupprefix='CoupCal.'
 hygprefix= 'HygCal.'

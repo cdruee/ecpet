@@ -186,8 +186,8 @@ def process_slow(conf,intervals):
         intervals['s_rhov']=e/(ec.r_v*
                                (ec.Kelvin+intervals['s_tc']))  # Pa -> kg m^{-3}
         intervals['s_qf']=0.622*e/intervals['s_pp']        # Pa -> kg/kg
-     else:
-       intervals[v]=do[colnam[v]].values
+      else:
+        intervals[v]=do[colnam[v]].values
   return intervals    
      
 
@@ -1367,13 +1367,22 @@ def main():
   logging.info('calling planar fit')
   intervals=planarfit(conf,intervals)
   logging.info('finished planar fit')
+
+  logging.info('calling flux calclation')
+  intervals=ecncdf.process_flux(conf,intervals)
+  logging.info('finished flux calclation')
   
   pof=ecconfig.get(conf,'PreOutFormat')
   if pof=='NetCDF' or pof=='TOA5':
     pass
   else:
     ecdb.ingest_df(intervals,station_name='work',table_name='intervals')
+
+  logging.info('calling flux calclation')
+  intervals=ecncdf.process_flux(conf,intervals)
+  logging.info('finished flux calclation')
   
+ 
 #----------------------------------------------------------------
 #
 # main call

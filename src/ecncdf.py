@@ -325,6 +325,12 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
   ICov=Covs.copy()
   ITso=Means['ts']
   while ( IIter <= NIter and IterRelChange > IterMinChange ):
+    # store covariance/Temperature matrix after last iteration
+    TCov=Covs.copy()
+    ITso=Means['ts']
+    # apply corrections to initial covariance matrix/Temperature
+    Covs=ICov
+    Means['ts']=ITso
     #C
     #C Correct sonic temperature and all covariances with sonic temperature
     #C for humidity. This is half the Schotanus-correction. Side-wind
@@ -385,31 +391,34 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
     #            CALL EC_C_F02(FrCor,NMax,N,ExpVar(QELLimit),
     #     &                    ExpVar(QEULimit),Cov,TolCov)
     #
-    #            CALL EC_G_Reset(Have_Cal, Mean, TolMean, Cov, TolCov,
-    #     &                    DumIndep, DumCindep)
-    #            IF (QFreq) THEN
-    #                CALL EC_G_ShwFrq(OutF,FrCor,NMax,N)
-    #              WRITE(OutF,*) 'Factors accepted between ',
-    #     &                       ExpVar(QELLimit),
-    #     &                      ' and ',ExpVar(QEULimit)
-    #              CALL EC_G_ShwHead(OutF, 'After frequency-correction : ')
-    #              CALL EC_G_Show(OutF,Mean,TolMean,Cov,TolCov,NMax,N)
-    #            ENDIF
     #          ELSE
     #              WRITE(*,*) 'ERROR: can not perform freq. response ',
     #     &                   ' correction without a temperature'
     #          ENDIF
     #        ENDIF
+        
+    if (qcfreq):
+      if WhichTemp is not None:
+        Covs,TolCov = ecpack.freqcorr(conf,Means,TCov,WhichTemp)
+      else:
+        logging.error('can not perform freq. response '+
+                      ' correction without a temperature')
+      
+
     #C
     #C       Store matrix values without iteration (in case of no convergence)
     #C
     #        IF (IITER.EQ.1) THEN
     #          BCov=Cov
     #        ENDIF
-    #C
     #        IterRelChange=maxval(abs(Cov-TCov)/TCov)
     #        IITER=IITER+1
     #      ENDDO
+
+    if IIter == 1:
+      BCov=Covs.copy()
+    IterRelChange=np.nanmax(np.abs(Covs-TCov)/TCov)
+    IIter=IIter+1
 
   #C
   #C     in case of no convergence: restore matrix values without iteration
@@ -421,6 +430,11 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
   #!         Write (*,*) '[iterate] **** iteration didnt converge !'
   #!           Cov=BCov
   #!       ENDIF
+  if (DoIterate):
+    logging.debug('[iterate] {:d} iterations'.format(IIter))
+  if (DoIterate and IIter > NIter):
+    logging.warning('[iterate] **** iteration didnt converge !')
+    Covs=BCov
   #C
   #C
   #C Calculate mean vertical velocity according to Webb
@@ -443,11 +457,22 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
   #     &                 ' without a temperature'
   #         ENDIF
   #      ENDIF
+
+  if (qcwebb) :
+    if WhichTemp is not None:
+      WebVel = ecpack.webb(Means,Covs,interval['s_pp'], WhichTemp)
+    else:
+      WebVel = np.nan
+      logging.error('can not perform Webb correction'+
+                    ' without a temperature')
+  else:
+    WebVel = np.nan
+
   #
   #      RETURN
   #      END
   #
-  return Means,TolMean,Covs,TolCov
+  return Means,TolMean,Covs,TolCov,WebVel
   #C     SonFactr: [REAL*8(NMax)] (out)
   #C               Correction factor due to Schotanus correction for
   #C               covariance of sonic temperature with each calibrated
@@ -532,9 +557,9 @@ def process_flux_interval(args):
                        [-SinGamma, CosGamma, 0. ],
                        [       0.,       0., 1. ]])
       
-    InvYaw=pd.DataFrame(np.linalg.pinv(Yaw.values), Yaw.columns, yaw.index)
+    InvYaw=pd.DataFrame(np.linalg.pinv(Yaw.values), Yaw.columns, Yaw.index)
     Apf=Yaw.dot(Apf)
-    M=len(dat.index)
+    M=len(sample.index)
   else:                   
     #  ELSE
     #    M = 0
@@ -682,8 +707,8 @@ def process_flux_interval(args):
   #C
   #      QPhys(QPMEANW) = MEAN(W)
   #      dQPhys(QPMEANW) = TolMean(W)
-#???  qphys['meanw']qpmeanw=means['uz']
-#???  dqphys['meanw']qpmeanw=tolmean['uz']
+  qpmeanw=means['uz']
+  dqpmeanw=tolmean['uz']
   #C
   #C Correct mean values and covariances for all thinkable effects, first
   #C time only to get run-based tilt correction (if needed). But 
@@ -795,8 +820,8 @@ def process_flux_interval(args):
     #        CALL EC_C_T07(Mean(U),Mean(V),DirYaw)
     #       CALL EC_C_T05(Mean,NMax,N,Cov,Yaw)
     if qcyaw:
-      DirYaw=ecpack.tilt_mean_dir(means['ux'],means['uy'])
-      Yaw=ecpack.tilt_matrix_yaw(DirYaw)
+      diryaw=ecpack.tilt_mean_dir(means['ux'],means['uy'])
+      Yaw=ecpack.tilt_matrix_yaw(diryaw)
       means,covs=ecpack.tilt_rot_mean(means,covs,Yaw)
       
     #C
@@ -882,7 +907,7 @@ def process_flux_interval(args):
     #            CALL EC_C_T05(Speed,3,3,DumCov,Roll)
     #          ENDIF
     if qcyaw:
-      Yaw=ecpack.tilt_matrix_yaw(DirYaw)
+      Yaw=ecpack.tilt_matrix_yaw(diryaw)
       sample=ecpack.tilt_rot_speed(sample,Yaw)
     if qcpitch:
       Pitch=ecpack.tilt_matrix_pitch(DirPitch)
@@ -921,7 +946,7 @@ def process_flux_interval(args):
   #      CALL EC_C_Main(OutF,
   #     &          DoPrint,
   #     &          Mean,NMax,N,TolMean,
-  #     &          Cov,TolCov,
+  #     &          Cov,TolCov,DirYaw = 180D0
   #     &    DumCorr, PDumCorr, ExpVar,
   #     &          DirYaw,
   #     &          DirPitch,
@@ -933,33 +958,34 @@ def process_flux_interval(args):
   #     &          DoCorr(QCIterate),MaxIter)
   #      CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov, 
   #     &                MIndep,  CIndep)
-  means,tolmean,covs,tolcov=cmain(conf,means,tolmean,covs,tolcov)
+
+  means,tolmean,covs,tolcov,webvel=cmain(conf,means,tolmean,covs,tolcov)
+
   #C Re-establish the mean humidity signal if needed
   #C replace Mean(Humidity) by Psychro only if user requests DoCrMean = T
   #      IF (DoCorr(QCMean).AND..NOT. Have_cal(Humidity)) THEN
   #          Mean(Humidity) = Psychro
   #          MEAN(SpecHum) = EC_Ph_Q(Mean(Humidity), Mean(WhichTemp), P)
   #      ENDIF
+
   if qcmean == True and not np.isfinite(means['h2o']):
       means['h2o'] = interval['s_rhov']
+      means['q'] = ec.spechum(interval['s_rhov'],means[WhichTemp],means['s_pp'])
+
   #C      
   #C Calculate alternate error of covariances after Finkestein&Sims
   #      IF (DoCorr(QCErrFiSi)) THEN
   #        CALL EC_Ph_ErrFiSi(Sample,NMax,N,MMax,M,Flag,TolCov)
   #        TolCov=2.D00*TolCov
-  #        CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov, 
-  #     &                MIndep,  CIndep)
   #      ENDIF
+
   if (qcerrfisi):
-    tolcov=ecpack.errfisi(conf,means,sample)
-  #C
-  #C
+    tolcov = 2.* ecpack.errfisi(conf,means,sample)
+
   #C
   #C Calculate fluxes from processed mean values and covariances.
   #C
 
-#??? todo    
-    
   #C
   #C The 180 degrees is to trick ec_Ph_Flux
   #C
@@ -968,25 +994,59 @@ def process_flux_interval(args):
   #      ELSE
   #         DirYaw = DirYaw + 180D0
   #      ENDIF
+
+  if (qcyaw):
+    diryaw = diryaw + 180.
+  else:
+    diryaw = 180.
+
   #
   #      CALL EC_Ph_Flux(Mean,NMax,Cov,TolMean,TolCov,p,BadTc,
   #     &                QPhys, dQPhys, WebVel, DirYaw)
-  #      
-  #      CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov, 
-  #     &                MIndep,  CIndep)
+  
+  qphys,dqphys=ecpack.flux(means,tolmean,covs,tolcov,
+                           interval['s_pp'],webvel,diryaw)
+#???
+  qphys['meanw'] = qpmeanw
+#???
+  dqphys['meanw']=dqpmeanw
+
+  
   #C Re-establish the mean humidity signal if needed
   #      IF (DoCorr(QCMean).AND..NOT. Have_cal(Humidity)) THEN
   #          Mean(Humidity) = Psychro
   #          MEAN(SpecHum) = EC_Ph_Q(Mean(Humidity), Mean(WhichTemp), P)
   #      ENDIF
-  #
+
+  if qcmean == True and not np.isfinite(means['h2o']):
+      means['h2o'] = interval['s_rhov']
+      means['q'] = ec.spechum(interval['s_rhov'],means[WhichTemp],means['s_pp'])
+
+  #C
   #C Determine min and max of calibrated signal
-  #      CALL EC_M_MinMax(Sample, NMax, N, MMax, M, Flag, MINS, MAXS)
+  #C
+  #  CALL EC_M_MinMax(Sample, NMax, N, MMax, M, Flag, MINS, MAXS)
   #
   #      RETURN
   #      END
 
-  return interval
+  res=interval.copy()
+  for k,v in means:
+    res['mean_{:s}'.format(k)]=v
+  for k,v in tolmean:
+    res['dmean_{:s}'.format(k)]=v
+  for i in covs.columns:
+    for j in covs.index:
+      res['cov_{:s}_{:s}'.format(i,j)]=covs[i,j]
+  for i in tolcov.columns:
+    for j in tolcov.index:
+      res['dcov_{:s}_{:s}'.format(i,j)]=tolcov[i,j]
+  for k,v in qphys:
+    res[k]=v
+  for k,v in dqphys:
+    res['d{:s}'.format(k)]=v
+
+  return res
  
 
 # ----------------------------------------------------------------
