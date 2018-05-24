@@ -308,13 +308,26 @@ def get(conf,name,group='',kind=None):
     token=group+name
   else:
     token='.'.join([group,name])
-  try:
-    val=conf[token]
-  except KeyError:
+# case-sensitive version
+#  try:
+#    val=conf[token]
+#  except KeyError:
+#    logging.error('not in configuration: {:s}'.format(token))
+#    raise KeyError
+# case-insensitive version
+  for k,v in conf.items():
+    if token.upper() == k.upper():
+      val=v
+      break
+  else:
+    # if for loop was not broken, i.e. token not found:
     logging.error('not in configuration: {:s}'.format(token))
     raise KeyError
-  # split multiple values:  
-  field=val.split()
+  # split multiple values:
+  if isinstance(val,(str,unicode)):
+    field=val.split()
+  else:
+    field=[val]
   n=len(field)
   if n > 0:
     if kind == 'float':
@@ -331,7 +344,14 @@ def get(conf,name,group='',kind=None):
         raise ValueError
     elif kind == 'bool':
       try:
-        val=[bool(int(float(x))) for x in field]
+        if (isinstance(val,(str,unicode)) and
+            str(val).upper() in ['Y','YES','T','TRUE','.TRUE.']):
+          val=True
+        elif (isinstance(val,(str,unicode)) and
+             str(val).upper() in ['N','NO','F','FALSE','.FALSE.']):
+          val=False
+        else:            
+          val=[bool(int(float(x))) for x in field]
       except:
         logging.error('value of token {:s} is no bool'.format(token))
         raise ValueError
@@ -339,7 +359,7 @@ def get(conf,name,group='',kind=None):
       val=field
     #
     # return single value as scalar, not list    
-    if n==1:
+    if hasattr(val, "__len__") and len(val)==1:
       val=val[0]
   else:
     val=''

@@ -8,7 +8,6 @@ Created on Thu Apr 12 16:57:17 2018
 import pandas as pd
 import numpy as np
 from scipy import stats
-import itertools
 import logging
 
 import ecconfig 
@@ -46,7 +45,7 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
   #  calibrate the sonic anemometer
 
   # get type of anemometer
-  SonicType=code_ap(ecconfig.get(conf,'QQType',group='SonCal',kind='int'))
+  SonicType=ec.code_ap(ecconfig.get(conf,'QQType',group='SonCal',kind='int'))
 
   #C
   #C If this is a wind tunnel calibrated sonic,
@@ -493,7 +492,7 @@ def convert(conf,dat):
   Delay['co2']   = ecconfig.get(conf,'QQDelay',group='Co2Cal',kind='float')
   Delay['tcoup'] = ecconfig.get(conf,'QQDelay',group='CoupCal',kind='float')
   # convert delay from miliseconds to number-of-records
-  QEFreq = ecconfig.get(conf,'PFreq',group='Par',kind='float')
+  QEFreq = ecconfig.get(conf,'Freq',group='Par',kind='float')
   Delay={ k:round(v*float(QEFreq)*0.001) for k,v in Delay.items() } 
 
   #      Gain(QUU)        = CalSonic(QQGain)
@@ -630,12 +629,12 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
   
   NSTA   = -5.0      # start frequency numerical integration
   NEND   = np.log10(0.5*QEFreq) # end frequency numerical integration
-  NumINT = 39        # number of intervals
+  NumInt = 39        # number of intervals
   TAUV   = 0.0       # Low pass filter time constant
   TauD   = 0.0       # interval length for running mean
   
   TAUT = TcTime/(1.+4.9*(TcTime**0.5 * Means['ux'])**0.45)
-  LF   = (NEND-NSTA)/(NumINT-1)    # Interval width num. integr.
+  LF   = (NEND-NSTA)/(NumInt-1)    # Interval width num. integr.
   C    = 1./(np.log(10.)*LF/3.)    # Constant of integration, eq.1
   LF   = 10.**LF
   N    = 10.**NSTA
@@ -761,12 +760,12 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
   ii=[]
   for I1 in range(1, int(0.5*(NumInt+1))+1):
     for I2 in [2,4]:
-      iii.append((I1,I2))
+      ii.append((I1,I2))
   
   for I3 in range(np.nanmin( [len(ii), NumInt] )):
-    I1,I2=ii[i3]
-    if I3 in [1, Numint]:
-      I4=I4-1
+    I1,I2=ii[I3]
+    if I3 in [1, NumInt]:
+      I4=I2-1
     else:
       I4=I2
 
@@ -776,7 +775,7 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
     #C
     #          IF (N.GT.(0.5D0*NS)) GOTO 999
     
-    if (N > (0.5*NS)):
+    if (N > (0.5*QEFreq)):
       #
       # break statement cuses the else clause of the for-I3 loop
       # to be NOT executed
@@ -793,7 +792,7 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
     #          IF (X.LT.6.D0 .AND. X.GT.0.0D0) GAIND=X*X/(1.0D0+X*X)
 
     GAIND=1.0
-    X=2.0*ec.pi*N*TAUD
+    X=2.0*ec.pi*N*TauD
     if (X < 6. and X > 0.):
       GAIND = X*X / (1.+X*X)
         
@@ -1117,11 +1116,13 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
     G.loc['uz','qco2'] = TRANWCO21 * np.sqrt (G.loc['uz','uz'] * G.loc['co2','co2'])                  # WqCO2
     G.loc['qco2','uz'] = G.loc['uz','qco2']
 
+    G = G * TRANA * GAINV * GAIND    
+    
     #
     #          F=N/Mean(U)*CalSonic(QQZ)
     #          IF (ZL.LT.0.0D00) THEN
 
-    F=N/Mean['ux']*Sonic
+    F=N/Means['ux']*SonicZ
 
     if ZL < 0. :    
       #C
@@ -1343,6 +1344,8 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
   #        ENDDO
   #      ENDDO
 
+  Lower=ecconfig.get(conf,'LLimit',group='Par',kind='float')
+  Upper=ecconfig.get(conf,'ULimit',group='Par',kind='float')
   OCovs=Covs.copy()
   OTolCov=TolCov.copy()
   for i in Covs.index:
@@ -1350,7 +1353,7 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
       if ( (WXT[i,j] >= Lower) and (WXT[i,j] <= Upper)
           and np.isfinite(Covs[i,j]) 
           and np.isfinite(TolCov[i,j]) ):
-        Cov[i,j] = Cov[i,j]*WXT[i,j]
+        Covs[i,j] = Covs[i,j]*WXT[i,j]
         #C
         #C The tolerance is augmented by half 
         #C the amount added by frequency-
@@ -1412,7 +1415,7 @@ def flux(means,tolmean,covs,tolcov,p,webvel,diryaw):
   dqphys={k:np.nan for k in ec.qpvar}
 
   if (np.isfinite(means['h2o']) and np.isfinite(means['ts']) ):
-    qphys['rhoson'] = ec.rhowet(Means['h2o'],Mean['ts'],p)
+    qphys['rhoson'] = ec.rhowet(means['h2o'],means['ts'],p)
     dqphys['rhoson'] = np.nan
   else:
     qphys['rhoson'] = np.nan
@@ -1433,7 +1436,7 @@ def flux(means,tolmean,covs,tolcov,p,webvel,diryaw):
 
 # ??? BadTc
   if (np.isfinite(means['h2o']) and np.isfinite(means['tcoup']) ):
-    qphys['rhocoup'] = ec.rhowet(Means['h2o'],Mean['tcoup'],p)
+    qphys['rhocoup'] = ec.rhowet(means['h2o'],means['tcoup'],p)
     dqphys['rhoson'] = np.nan
   else:
     qphys['rhoson'] = np.nan
@@ -1652,7 +1655,7 @@ def flux(means,tolmean,covs,tolcov,p,webvel,diryaw):
 
   if ( np.isfinite(covs['uz','co2']) ):
     qphys['fco2'] = covs['uz','co2']
-    qqphys['fco2'] = tolcov['uz','co2']
+    dqphys['fco2'] = tolcov['uz','co2']
   else:
     qphys['fco2'] = np.nan
     dqphys['fco2'] = np.nan
@@ -1838,8 +1841,9 @@ def oxygen(MeanT,Covin,P,HygType,WhichTemp):
   # fraction of O2 molecules in air  
   oxc = ec.FracO2*ec.M_O2*P*GenKo/(ec.r_gas* MeanT**2 *GenKw)
 
+  factor={}
   for v in ec.ecvar:
-    factor[v] = ( 1. + oxc*Covs.loc[v,WhichTemp]/Covs.loc[v,'h2o'] )
+    factor[v] = ( 1. + oxc*Covin.loc[v,WhichTemp]/Covin.loc[v,'h2o'] )
     if v=='h2o' or v=='q':
       factor[v] =  factor[v]**2
   
@@ -2029,7 +2033,7 @@ def schotanus1(MeanQ,MeanTSon,Covin):
   factor={}
   for v in ec.ecvar:
     factor[v] = ( 1. -0.51*MeanQ 
-                 -0.51*MeanTSon*Covs.loc[v,'q']/Covs.loc[v,'ts'] )
+                 -0.51*MeanTSon*Covin.loc[v,'q']/Covin.loc[v,'ts'] )
     if v=='ts':
       factor[v] =  factor[v]**2           
   TSonFact = 1./(1. + 0.51 * MeanQ)   
@@ -2326,7 +2330,8 @@ def tilt_rot_mean(Meani, Covi, Map):
   #      DO j = 4,N
   #        CALL EC_M_MapVec(Map,DumVecs(1,j),DumVecs(1,j))
   for i in oth:
-    [DumVec.loc[x,i] for x in xyz]=Map.dot([DumVec.loc[x,i] for x in xyz])
+    for x in xyz:
+      DumVec.loc[x,i] = Map.dot(DumVec.loc[x,i])
   #      ENDDO
   #      CALL EC_C_T04(Speed,Stress,DumVecs,NNMax,Mean,NMax,N,Cov)
     #      DO i = U,W
@@ -2342,9 +2347,12 @@ def tilt_rot_mean(Meani, Covi, Map):
   Meano=Meani.copy()
   Meano[xyz]=Speed
   Covo=Covi.copy()
-  [[Covo.loc[i,j] for j in xyz] for i in xyz]=[[Stress.loc[i,j] for j in xyz] for i in xyz]
-  [[Covo.loc[i,j] for j in oth] for i in xyz]=[[DumVec.loc[i,j] for j in oth] for i in xyz]
-  [[Covo.loc[j,i] for j in oth] for i in xyz]=[[Covo.loc[i,j] for j in oth] for i in xyz]
+  for i in xyz:
+    for j in xyz:
+      Covo.loc[i,j] = Stress.loc[i,j]
+    for j in oth:
+      Covo.loc[i,j] = DumVec.loc[i,j]
+      Covo.loc[j,i] =  Covo.loc[i,j]
   #
   #      RETURN
   #      END

@@ -494,25 +494,25 @@ def process_flux_interval(args):
   # unpack arguments
   conf,interval=args
   #
+  # print interval
+  logging.debug('process {:s} -- {:s}'.format(
+                 str(interval['begin']),str(interval['end'])))
+  #
   # get config values
   qcdetrend=ecconfig.get(conf,'DoDetrend',group='Par',kind='bool')
   qctilt= ecconfig.get(conf,'DoTilt' ,group='Par',kind='bool')
   qcyaw=  ecconfig.get(conf,'DoYaw'  ,group='Par',kind='bool')
   qcpitch=ecconfig.get(conf,'DoPitch',group='Par',kind='bool')
   qcroll= ecconfig.get(conf,'DoRoll' ,group='Par',kind='bool')
-  qcpf=ecconfig.get(conf,'QCPF',group='Par',kind='bool')
+  qcpf=ecconfig.get(conf,'DoPF',group='Par',kind='bool')
   qcmean=ecconfig.get(conf,'DoCrMean',group='Par',kind='bool')
   qcerrfisi= ecconfig.get(conf,'DoErrFiSi' ,group='Par',kind='bool')
   #
-  # print interval
-  logging.debug('process {:s} -- {:s}'.format(
-                 str(interval['begin']),str(interval['end'])))
-  #
   # get the data
-  rawsampl=ecdb.retrieve_df('work','uncal',
+  rawsampl=ecdb.retrieve_df('raw','fast',
                        tbegin=interval['begin'],
                        tend=interval['end'])
-  sample=ecdb.retrieve_df('work','cal',
+  sample=ecdb.retrieve_df('calib','fast',
                        tbegin=interval['begin'],
                        tend=interval['end'])
   logging.debug('got {:d} data'.format(len(sample.index)))

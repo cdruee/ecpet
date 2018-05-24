@@ -41,6 +41,7 @@ import ecfile
 import ecconfig 
 import ecdb
 import ecpack
+import ecncdf
 import ecutils as ec
 import ecqc as qc
 
@@ -157,7 +158,7 @@ def process_slow(conf,intervals):
   columns=filter(lambda x: x is not None, colnam.values())
   date_begin=dateutil.parser.parse(conf['DateBegin']+':00 UTC')
   date_end=dateutil.parser.parse(conf['DateEnd']+':00 UTC')
-  di=ecdb.retrieve_df('tmp','slow',columns,date_begin,date_end)
+  di=ecdb.retrieve_df('raw','slow',columns,date_begin,date_end)
   di.index=di['time']
   #
   # make averages (resample)
@@ -584,7 +585,7 @@ def process_fast_interval(args):
   #
   # get the data
   getcols=[colnam[x] for x in ec.var if not colnam[x] is None]
-  dat=ecdb.retrieve_df('tmp','fast',
+  dat=ecdb.retrieve_df('raw','fast',
                        columns=getcols,
                        tbegin=interval['begin'],
                        tend=interval['end'])
@@ -626,21 +627,25 @@ def process_fast_interval(args):
   #
   #C Do calibration
   # i.e. do Devic-specific corrections
+  logging.debug('calibrating values')
   cal=ecpack.calibrat(conf,dat,interval['s_pp'],tref=interval['s_tc'])
   #
   # add calibrated averages to intervals dataframe
-  for v in dat.columns:
-    akey='_'.join(['f',v])
-    interval[akey]=cal[v].mean(skipna=True)
+  logging.debug('got calibrated values '+','.join(cal.columns))
+  for v in cal.columns:
+    if v not in ['TIMESTAMP','RECORD','diag_csat','diag_irga','time']:
+      akey='_'.join(['f',v])
+      logging.insane('adding calibrated mean: '+akey)
+      interval[akey]=cal[v].mean(skipna=True)
 
   #
   # store processed & calibrated raw data
-  pof=ecconfig.get(conf,'PreOutFormat')
-  if pof in ['NetCDF','TOA5']:
-    pass
-  else:
-    ecdb.ingest_df(dat,station_name='work',table_name='uncal')
-    ecdb.ingest_df(cal,station_name='work',table_name='cal')
+#  pof=ecconfig.get(conf,'PreOutFormat')
+#  if pof in ['NetCDF','TOA5']:
+#    pass
+#  else:
+  ecdb.ingest_df(dat,station_name='raw',table_name='fast')
+  ecdb.ingest_df(cal,station_name='calib',table_name='fast')
 
   # print interval
   logging.debug('done    {:s} -- {:s}'.format(
@@ -779,13 +784,13 @@ def flags1_to_file(conf,intervals):
       for t in ec.tst:
         for v in ec.metvar:
           key='_'.join([ec.val[v],t])
-          print(key, i[key])
-          print(' {:11.4g}'.format(i[key]))
+#          print(key, i[key])
+#          print(' {:11.4g}'.format(i[key]))
       for q in ec.qmn:
         for v in ec.metvar:
           key='_'.join([ec.val[v],q])
-          print(key, i[key])
-          print(' {:11.4g}'.format(i[key]))
+#          print(key, i[key])
+#          print(' {:11.4g}'.format(i[key]))
       raise ValueError
     flag1file.write(unicode(line))
 
@@ -796,17 +801,18 @@ def flags1_to_file(conf,intervals):
 #  read the raw data into sqlite database
 #  
 def read_raw_data(conf):
-  nproc=conf['nproc']
+  nproc=ecconfig.get(conf,'nproc',kind='int')
   # default -- toa5
-  if 'RawFormat' not in conf or conf['RawFormat']=='toa5':
-    for ff in [conf['RawFastData'],conf['RawSlowData']]:
-      fn=ff.split()
-      if len(fn) > 0:
-        infiles=[os.path.join(conf['RawDir'],x) for x in fn]
-        ecdb.ingest(infiles,nproc=nproc,station_name='tmp',table_name='fast')
-    infiles=[os.path.join(conf['RawDir'],x) for x in conf['RawSlowData'].split()]
-    nproc=conf['nproc']
-    ecdb.ingest(infiles,nproc=nproc,station_name='tmp',table_name='slow')
+  if ecconfig.get(conf,'RawFormat',kind='str')=='toa5':
+    fd=ecconfig.get(conf,'RawDir',kind='str')
+    ff=ecconfig.get(conf,'RawFastData',kind='str')
+    if len(ff) > 0:
+      infiles=[os.path.join(fd,x) for x in ff]
+      ecdb.ingest(infiles,nproc=nproc,station_name='raw',table_name='fast')
+    fs=ecconfig.get(conf,'RawSlowData',kind='str')
+    if len(fs) > 0:
+      infiles=[os.path.join(fd,x) for x in fs]
+      ecdb.ingest(infiles,nproc=nproc,station_name='raw',table_name='slow')
   else:
     logging.critical('RawFormat "{:s}" not implemented'.format(conf['RawFormat']))
     raise ValueError
@@ -856,7 +862,7 @@ def read_raw_data(conf):
 def planarfit_interval(dowbias,singlerun,interval):
   #-----------------------------------------------------------------------
   logging.insane('planarfit calculation started')
-  print interval[['f_ux', 'f_uy', 'f_uz']]
+#  print interval[['f_ux', 'f_uy', 'f_uz']]
   #
   # Make all sums of mean velocity components and of products of
   # mean velocity components in relation W.48
@@ -867,10 +873,10 @@ def planarfit_interval(dowbias,singlerun,interval):
   muw=(interval['f_ux']*interval['f_uz']).mean()
   mvw=(interval['f_uy']*interval['f_uz']).mean()
 
-  print ('mu,mv,mw',mu,mv,mw)
-  print ('muu,muv,muw',muu,muv,muw)
-  print ('muv,mvv,mvw',muv,mvv,mvw)
-  print ('muw,mvw,mww',muw,mvw,np.nan)
+#  print ('mu,mv,mw',mu,mv,mw)
+#  print ('muu,muv,muw',muu,muv,muw)
+#  print ('muv,mvv,mvw',muv,mvv,mvw)
+#  print ('muw,mvw,mww',muw,mvw,np.nan)
 
   if not singlerun:
     # determine rotation for all runs
@@ -935,22 +941,22 @@ def planarfit_interval(dowbias,singlerun,interval):
       #C Invert this matrix
       #C
       #          CALL EC_M_InvM2(SS2,SS2inv)
-      print ('ss2',ss2)
+#      print ('ss2',ss2)
       ss2inv=pd.DataFrame(np.linalg.pinv(ss2.values), ss2.columns, ss2.index)
-      print ('ss2inv',ss2inv)
+#      print ('ss2inv',ss2inv)
       #C
       #C Make RHS of relation W.48 for this submatrix
       #C
       #          x(1) = uumean(2,3)
       #          x(2) = uumean(1,3)
       x=[ mvw, muw ]
-      print ('x',x)
+#      print ('x',x)
       #C
       #C Calculate coefficients b1 and b2 in relation W.48
       #C
       #          CALL EC_M_Map2Vec(SS2Inv,x,b(1))
       b=[0]+ss2inv.dot(x).tolist()
-      print ('b',b)
+#      print ('b',b)
       #C
       #C Assume that the calibration of the sonic is ok and has no bias in w
       #C
@@ -977,23 +983,23 @@ def planarfit_interval(dowbias,singlerun,interval):
     svw=(interval['f_uy']*interval['f_uz']).sum()
     su2=(interval['f_ux']*interval['f_ux']).sum()
     sv2=(interval['f_uy']*interval['f_uy']).sum()
-    print ('su,sv,sw',su,sv,sw)
-    print ('su2,muv,muw',su2,suv,suw)
-    print ('suv,sv2,svw',suv,sv2,svw)
-    print ('suw,svw,sw2',suw,svw,np.nan)
+#    print ('su,sv,sw',su,sv,sw)
+#    print ('su2,muv,muw',su2,suv,suw)
+#    print ('suv,sv2,svw',suv,sv2,svw)
+#    print ('suw,svw,sw2',suw,svw,np.nan)
     #    H=[flen su sv; su su2 suv; sv suv sv2]
     H=np.array([[flen,  su, sv ],
                 [  su, su2, suv],
                 [  sv, suv, sv2]])
                   
-    print ('H',H)
+#    print ('H',H)
     #    g=[sw suw svw]
     g=np.array([sw, suw, svw])
-    print ('g',g)
+#    print ('g',g)
     #    x=H\g
     #b=H.div(g)
     b=np.linalg.solve(H,g)
-    print ('b',b)
+#    print ('b',b)
     wbias=b[0]
     
   logging.insane('planar fit coefs b1,b2 : '+str(b[0:2]))
@@ -1015,17 +1021,17 @@ def planarfit_interval(dowbias,singlerun,interval):
   cosalpha = sqrt1/sqrt2
   sinbeta = b[2]/sqrt1
   cosbeta = 1./sqrt1
-  print ('sinalpha',sinalpha)
-  print ('cosalpha',cosalpha)
-  print ('sinbeta',sinbeta)
-  print ('cosbeta',cosbeta)
+#  print ('sinalpha',sinalpha)
+#  print ('cosalpha',cosalpha)
+#  print ('sinbeta',sinbeta)
+#  print ('cosbeta',cosbeta)
  
   #
   #      Alpha = 180.D0/Pi*ATAN2(SinAlpha,CosAlpha)
   #      Beta = 180.D0/Pi*ATAN2(SinBeta,CosBeta)
   alpha = np.arctan2(sinalpha,cosalpha)/ec.deg2rad
   beta  = np.arctan2(sinbeta,cosbeta)/ec.deg2rad
-  print alpha,beta
+#  print alpha,beta
   logging.insane('planar fit angles al,be : {:f},{:f}'.format(alpha,beta))
   #C
   #C Planar (un-)tilt matrix P from relation W.36
@@ -1042,7 +1048,7 @@ def planarfit_interval(dowbias,singlerun,interval):
   apf=pd.DataFrame.from_records([[cosalpha, sinalpha*sinbeta,-sinalpha*cosbeta],
                     [      0.,          cosbeta,          sinbeta],
                     [sinalpha,-cosalpha*sinbeta, cosalpha*cosbeta]])
-  print ('apf raw:',apf)
+#  print ('apf raw:',apf)
   #C
   #C Additional yaw-correction to align the first coordinate axis with
   #C the mean velocity over all runs according to relation W.45
@@ -1057,18 +1063,18 @@ def planarfit_interval(dowbias,singlerun,interval):
   #      IF (SinGamma.LT.0.D0) Gamma = 360.D0-Gamma
   #      IF (Gamma.GT.180.D0) Gamma = Gamma-360.D0
   uhor = ec.amount((mu,mv))
-  print ('uhor:',uhor)
+#  print ('uhor:',uhor)
   singamma = mv/uhor
-  print ('singamma:',singamma)
+#  print ('singamma:',singamma)
   cosgamma = mu/uhor
-  print ('cosgamma:',cosgamma)
+#  print ('cosgamma:',cosgamma)
   gamma = np.arccos(cosgamma)/ec.deg2rad
-  print ('gamma raw:',gamma)
+#  print ('gamma raw:',gamma)
   if singamma < 0.:
     gamma = 360.-gamma
   if gamma > 180:
     gamma = gamma - 360.
-  print ('gamma raw:',gamma)
+#  print ('gamma raw:',gamma)
   logging.insane('planar fit angles gamma : {:g}'.format(gamma))
 
   #
@@ -1278,7 +1284,7 @@ def preprocessor(conf):
   
   conf=check_raw_columns(conf)  
   
-  ecdb.dbfile=os.path.join(ecconfig.get(conf,'DatDir'),'database.sqlite')
+#  ecdb.dbfile=os.path.join(ecconfig.get(conf,'DatDir'),'database.sqlite')
   
   read_raw_data(conf)
   
@@ -1321,11 +1327,17 @@ def preprocessor(conf):
 # user interface
 #
 def main():
+
+  stages=['start','pre', 'plan', 'flux','post','out']
+  
   parser = argparse.ArgumentParser(
     description='EC-PeT Preprocessor')
   parser.add_argument('-p','--processes',dest='nproc', metavar='NUM',
                      nargs='?',default=0,
                      help='number of parallel processes to run [0=auto]')
+  parser.add_argument('-s','--stage',dest='stage', metavar='STAGE',
+                     choices=stages,nargs='?',default='start',
+                     help='(re)start at processing stagerun %(default)')
   parser.add_argument(dest='conf', metavar='FILE',
                      help='use configuration file FILE')
   verb=parser.add_mutually_exclusive_group()
@@ -1346,10 +1358,13 @@ def main():
   logging.normal('logging level: {:s}'.format(logging.getLevelName(logging.root.getEffectiveLevel())))
   #
   logging.normal('')
-  logging.normal('EC-PeT Prepropressor')
+  logging.normal('EC-PeT Data Processor')
   logging.normal('(c) 2018- Clemens Druee, Umweltmeteorologie, Uni Trier')
   logging.normal('')
   logging.normal('logging level: {:s}'.format(logging.getLevelName(logging.root.getEffectiveLevel())))
+  #
+  # get numeric value of stage to start at
+  startat=stages.index(args.stage)
   #
   conf_current=ecconfig.read_file(args.conf)
   conf_default=ecconfig.read_file(ecconfig.default())
@@ -1358,29 +1373,45 @@ def main():
   logging.normal('performing basic check of configuration')
   ecconfig.check_basic(conf)
   #
+  ecdb.dbfile=os.path.join(ecconfig.get(conf,'DatDir'),'database.sqlite')
+  logging.normal('using database file: {:s}'.format(ecdb.dbfile))
+  #
   # run main routine
   conf['nproc']=int(float(args.nproc))
   logging.info('using {:d} parallel processes'.format(conf['nproc']))
-  #  
-  logging.info('calling preprocessor')
-  intervals=preprocessor(conf)
-  logging.info('calling planar fit')
-  intervals=planarfit(conf,intervals)
-  logging.info('finished planar fit')
-
-  logging.info('calling flux calclation')
-  intervals=ecncdf.process_flux(conf,intervals)
-  logging.info('finished flux calclation')
-  
-  pof=ecconfig.get(conf,'PreOutFormat')
-  if pof=='NetCDF' or pof=='TOA5':
-    pass
-  else:
-    ecdb.ingest_df(intervals,station_name='work',table_name='intervals')
-
-  logging.info('calling flux calclation')
-  intervals=ecncdf.process_flux(conf,intervals)
-  logging.info('finished flux calclation')
+  #
+    #
+  if startat <= 1:
+    logging.info('calling preprocessor')
+    intervals=preprocessor(conf)
+    logging.info('finished preprocessor')
+    ecdb.ingest_df(intervals,station_name='pre',table_name='intervals',time_column='begin')
+  if startat <= 2:
+    try:
+      intervals
+    except NameError:
+      intervals=ecdb.retrieve_df(station_name='pre',table_name='intervals')
+    logging.info('calling planar fit')
+    intervals=planarfit(conf,intervals)
+    logging.info('finished planar fit')
+    ecdb.ingest_df(intervals,station_name='plan',table_name='intervals',time_column='begin')
+  if startat <= 3:
+    try:
+      intervals
+    except NameError:
+      intervals=ecdb.retrieve_df(station_name='plan',table_name='intervals')
+    logging.info('calling flux calclation')
+    intervals=ecncdf.process_flux(conf,intervals)
+    logging.info('finished flux calclation')
+    ecdb.ingest_df(intervals,station_name='flux',table_name='intervals',time_column='begin')
+#  if startat <= 4:
+#    try:
+#      intervals
+#    except NameError:
+#      intervals=ecdb.retrieve_df(station_name='flux',table_name='intervals')
+#    logging.info('calling postprocessor')
+#    intervals=ecncdf.postprocessor(conf,intervals)
+#    logging.info('finished postprocessor')
   
  
 #----------------------------------------------------------------
