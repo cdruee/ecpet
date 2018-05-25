@@ -137,6 +137,7 @@ def code_ap(i):
       'ApKaijoTR61',
       'ApGillSolent',
       'ApGenericSonic']
+  i=int(i)
   if not i in range(len(ap)):
     i=0
   logging.insane('code Ap {:d}: "{:s}"'.format(i,ap[i]))

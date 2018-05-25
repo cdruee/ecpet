@@ -50,7 +50,7 @@ import ecutils as ec
 #C              which means are calculated
 #C     CIndep : Number of independent samples in time series from 
 #C              which covariances are calculated
-def averag(x):
+def averag(df):
   #C
   #C Initialise the arrays
   #C
@@ -65,6 +65,10 @@ def averag(x):
   #          Cok(i,j) = 0
   #        ENDDO
   #      ENDDO
+
+  # select numeric columns
+  x=df.select_dtypes(include=[np.number])
+
   #C
   #C Find a rough estimate for the mean
   #C
@@ -168,13 +172,31 @@ def averag(x):
   nminus=     { c:sum(np.sign(x[c]) < 0) for c in x.columns}
   nplus =     { c:sum(np.sign(x[c]) > 0) for c in x.columns}
   nchange = { c:sum(np.sign(x[c]).diff() != 0) for c in x.columns}
-  # substract mean from each column
-  prime = x-x.mean()
+  # substract mean from each column (except text cols)
+  prime = x.copy()
+  for c in prime:
+    try:
+      prime.loc[:,c] = prime.loc[:,c]  - prime[c].mean()
+    except TypeError:
+      pass
   #ist ok:   https://github.com/pandas-dev/pandas/issues/16837
   covs = prime.cov()
-  pswap = 2.*nminus*nplus / (nminus+nplus)^2
-  mindep = np.max([ round(nchange/pswap) - 1 , 1 ])
-  tolmean = {c:2.*np.sqrt(covs.loc[c,c]/mindep[c]) for c in x.columns}
+  pswap = {}
+  mindep = {}
+  tolmean = {}
+  for c in x.columns:
+    if nminus[c]+nplus[c] > 0:
+      pswap[c] =  2.*nminus[c]*nplus[c] / (nminus[c]+nplus[c])**2 
+    else:
+      pswap[c] = np.nan
+    if pswap[c] != 0.:
+      mindep[c] = np.max([ round(nchange[c]/pswap[c]) - 1 , 1 ])
+    else:
+      mindep[c] = np.nan
+    if mindep[c] != 0.:
+      tolmean[c] = 2.*np.sqrt(covs.loc[c,c]/mindep[c])
+    else:
+      tolmean[c] = np.nan
   #C
   #C Find tolerances for (co-)variances
   #C
@@ -226,13 +248,17 @@ def averag(x):
     for j in x.columns:
        #C Calculate the standard deviation of the instantaneous contributions
        #C to the covariances.
-       tolcov[i,j]=np.nanmean((prime[i]*prime[j]-covs[i,j])**2)
+       tolcov.loc[i,j]=np.nanmean((prime[i]*prime[j]-covs.loc[i,j])**2)
        #C Here we estimate the number of independent contributions to the
        #C covariance by counting the least number of independent contributions
        #C to either of the factors.
-       cindep[i,j]=np.nanmin([mindep[i],mindep[j]])
+       cindep.loc[i,j]=np.nanmin([mindep[i],mindep[j]])
        #C Tolerance is defined as 2*sigma, where sigma is standard deviation
-       tolcov[i,j]=2.*np.sqrt(tolcov[i,j]/cindep[i,j])
+       if cindep.loc[i,j] != 0.:
+         tolcov.loc[i,j] = 2.*np.sqrt(tolcov.loc[i,j]/cindep.loc[i,j])
+       else:
+         tolcov.loc[i,j] = np.nan
+        
 
   return means,tolmean,covs,tolcov,mindep,cindep
 
@@ -267,6 +293,8 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
   #C               response
   #C     WebVel  : Webb velocity
 
+  logging.debug('doing corrections')
+
   DoIterate=ecconfig.get(conf,'DoIterate',group='Par',kind='bool')
   MaxIter = ecconfig.get(conf,'MaxIter'  ,group='Par',kind='int')
   qcsonic = ecconfig.get(conf,'DoSonic'  ,group='Par',kind='bool')
@@ -292,7 +320,7 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
      WhichTemp = 'tcoup'
   else:
      WhichTemp = None
-
+  logging.debug('selected Temperature: '+str(WhichTemp))
   #C
   #C The following correction are optionally iterated to
   #C account for their interdependence
@@ -325,6 +353,8 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
   ICov=Covs.copy()
   ITso=Means['ts']
   while ( IIter <= NIter and IterRelChange > IterMinChange ):
+    #
+    logging.debug('iteration #{:d}'.format(IIter))
     # store covariance/Temperature matrix after last iteration
     TCov=Covs.copy()
     ITso=Means['ts']
@@ -345,6 +375,7 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
     #     &                    DumIndep, DumCindep)
     if (qcsonic):
       if np.isfinite(Means['q']):
+        logging.debug('applying schotanus part 1')
         Covs,Means[WhichTemp]=ecpack.schotanus1(Means['q'],Means[WhichTemp],Covs)
 
     #C
@@ -399,7 +430,8 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
         
     if (qcfreq):
       if WhichTemp is not None:
-        Covs,TolCov = ecpack.freqcorr(conf,Means,TCov,WhichTemp)
+        logging.debug('applying frequency correction')
+        Covs,TolCov = ecpack.freqcorr(conf,Means,Covs,TolCov,WhichTemp)
       else:
         logging.error('can not perform freq. response '+
                       ' correction without a temperature')
@@ -431,7 +463,7 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
   #!           Cov=BCov
   #!       ENDIF
   if (DoIterate):
-    logging.debug('[iterate] {:d} iterations'.format(IIter))
+    logging.debug('done {:d} iterations'.format(IIter))
   if (DoIterate and IIter > NIter):
     logging.warning('[iterate] **** iteration didnt converge !')
     Covs=BCov
@@ -460,6 +492,7 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
 
   if (qcwebb) :
     if WhichTemp is not None:
+      logging.debug('applying Webb correction')
       WebVel = ecpack.webb(Means,Covs,interval['s_pp'], WhichTemp)
     else:
       WebVel = np.nan
@@ -509,6 +542,7 @@ def process_flux_interval(args):
   qcerrfisi= ecconfig.get(conf,'DoErrFiSi' ,group='Par',kind='bool')
   #
   # get the data
+  logging.debug('getting raw data')
   rawsampl=ecdb.retrieve_df('raw','fast',
                        tbegin=interval['begin'],
                        tend=interval['end'])
@@ -534,6 +568,7 @@ def process_flux_interval(args):
   #
   #      IF (DoCorr(QCPF)) THEN
   if qcpf == True:
+    logging.debug('get planar fit parameters')
     #C Undo Yaw angle of planar fit untilt matrix
     #           CosGamma = COS(GAMMA*pi/180)
     #           SinGamma = SIN(GAMMA*pi/180)
@@ -579,12 +614,14 @@ def process_flux_interval(args):
      WhichTemp = 'tcoup'
   else:
      WhichTemp = None
+  logging.debug('chose as temperature: '+str(WhichTemp))
   #C
   #C Calibrate the raw samples for the second time, now correcting mean
   #C quantities of drift-sensitive apparatus using slow signals.
   #C
   #      IF (DoCorr(QCMean)) THEN
   if qcmean == True:
+    logging.debug('replacing means by slow references')
     #C
     #C Find the shift/drift in humidity of the krypton hygrometer
     #C
@@ -622,11 +659,14 @@ def process_flux_interval(args):
     #     &      Have_Uncal, FirstDay, i)
     #        ENDDO
     #      ENDIF
+    logging.debug('calculate means')
     means,tolmean,covs,tolcov,mindep,cindep = averag(sample)
     cormean_humidity=interval['s_rhov'] - means['h2o'] # kg m^{-3}
     if np.isfinite( cormean_humidity ):
+      logging.debug('replacing mean humidity')
       sample['h2o'] = sample['h2o'] + cormean_humidity
       # repeat calibration to adjust humidity-dependent corrections
+      logging.debug('re-calibrate raw values')
       sample=ecpack.calibrat(conf,rawsampl,interval['s_pp'],tref=interval['s_tc'])
 
     #C
@@ -652,6 +692,7 @@ def process_flux_interval(args):
     #        Mean(Humidity) = Psychro
     #        MEAN(SpecHum) = EC_Ph_Q(Mean(Humidity), Mean(WhichTemp), P)
     #      ENDIF
+    logging.debug('re-calculate means')
     means,tolmean,covs,tolcov,mindep,cindep = averag(sample)
     if not np.isfinite(means['h2o']):
       means['h2o'] = interval['s_rhov']
@@ -679,7 +720,8 @@ def process_flux_interval(args):
   #! always sample - mean + mean -> does nothing
   #        ENDIF
   if qcdetrend == True:
-    sample = ec.detrend(sample)
+    logging.debug('detrend data')
+    sample = ecpack.detrend(sample)
     #C
     #C
     #C Estimate mean values, covariances and tolerances of both
@@ -697,6 +739,7 @@ def process_flux_interval(args):
     #        CALL EC_M_MinMax(Sample, NMax, N, MMax, M, Flag, MINS, MAXS)
     #  #
     #      ENDIF
+    logging.debug('re-calculate means')
     means,tolmean,covs,tolcov,mindep,cindep = averag(sample)
     if qcmean == True and not np.isfinite(means['h2o']):
         means['h2o'] = interval['s_rhov']
@@ -718,6 +761,7 @@ def process_flux_interval(args):
   #C
   qcpf=ecconfig.get(conf,'DoPF',group='Par',kind='bool')
   if qcpf == True:
+    logging.debug('apply planar fit')
     #      IF (DoCorr(QCPF)) THEN
     #C
     #C Tilt ALL samples
@@ -742,7 +786,7 @@ def process_flux_interval(args):
         #C     CALL EC_M_MapVec(a,x,y)
         #C FUNCTION
         #C     Calculates the image of "x" under the map "a"; y(i) = a(ij)x(j)
-    dumout=Apf.dot(speed)
+    dumout=speed.apply( Apf.values.dot , axis=1)
     sample[['ux','uy','uz']]=dumout
     #      CALL EC_M_Averag(Sample,NMax,N,MMax,M,Flag,
     #     &                       Mean,TolMean,Cov,TolCov,
@@ -760,6 +804,7 @@ def process_flux_interval(args):
     #          Mean(Humidity) = Psychro
     #          MEAN(SpecHum) = EC_Ph_Q(Mean(Humidity), Mean(WhichTemp), P)
     #      ENDIF
+    logging.debug('re-calculate means')
     means,tolmean,covs,tolcov,mindep,cindep = averag(sample)
     if qcmean == True and not np.isfinite(means['h2o']):
         means['h2o'] = interval['s_rhov']
@@ -792,6 +837,7 @@ def process_flux_interval(args):
   #      ENDIF
   AnyTilt = (qctilt or qcyaw or qcpitch or qcroll)
   if (AnyTilt):
+    logging.debug('apply rotation')
 
     ## begin ==== EC_C_Main ==== 
     
@@ -804,6 +850,8 @@ def process_flux_interval(args):
     #        CALL EC_C_T10(ExpVar(QEPreRoll),Roll)
     #        CALL EC_C_T05(Mean,NMax,N,Cov,Roll)
     if qctilt:
+      logging.debug('apply pre-selected rotation')
+
       PreYaw=ecconfig.get(conf,'PreYaw',group='Par',kind='float')
       Yaw=ecpack.tilt_matrix_yaw(PreYaw)
       Means,covs=ecpack.tilt_rot_mean(means,covs,Yaw)
@@ -820,6 +868,7 @@ def process_flux_interval(args):
     #        CALL EC_C_T07(Mean(U),Mean(V),DirYaw)
     #       CALL EC_C_T05(Mean,NMax,N,Cov,Yaw)
     if qcyaw:
+      logging.debug('apply mean-wind rotation')
       diryaw=ecpack.tilt_mean_dir(means['ux'],means['uy'])
       Yaw=ecpack.tilt_matrix_yaw(diryaw)
       means,covs=ecpack.tilt_rot_mean(means,covs,Yaw)
@@ -833,6 +882,7 @@ def process_flux_interval(args):
     #        CALL EC_C_T09(Mean(U),Mean(W),DirPitch)
     #        CALL EC_C_T05(Mean,NMax,N,Cov,Pitch)
     if qcpitch:
+      logging.debug('apply pitch rotation (w->0)')
       DirPitch=ecpack.tilt_vert(means['ux'],means['uw'])
       Pitch=ecpack.tilt_matrix_pitch(DirPitch)
       means,covs=ecpack.tilt_rot_mean(means,covs,Pitch)
@@ -846,6 +896,7 @@ def process_flux_interval(args):
     #        CALL EC_C_T11(Cov(V,V),Cov(V,W),Cov(W,W),DirRoll)
     #        CALL EC_C_T05(Mean,NMax,N,Cov,Roll)
     if qcroll:
+      logging.debug('apply roll rotation (cov(w,v)->0)')
       DirRoll=ecpack.tilt_mean_roll(covs['uy','uy'],
                                     covs['uy','uz'],
                                     covs['uz','uz'])
@@ -885,6 +936,8 @@ def process_flux_interval(args):
     #            CALL EC_C_T10(ExpVar(QEPreRoll),Roll)
     #            CALL EC_C_T05(Speed,3,3,DumCov,Roll)
     if qctilt:
+      logging.debug('apply pre-selected rotation to raw data')
+
       Yaw=ecpack.tilt_matrix_yaw(PreYaw)
       sample=ecpack.tilt_rot_speed(sample,Yaw)
 
@@ -907,12 +960,15 @@ def process_flux_interval(args):
     #            CALL EC_C_T05(Speed,3,3,DumCov,Roll)
     #          ENDIF
     if qcyaw:
+      logging.debug('apply mean wind rotation to raw data')
       Yaw=ecpack.tilt_matrix_yaw(diryaw)
       sample=ecpack.tilt_rot_speed(sample,Yaw)
     if qcpitch:
+      logging.debug('apply pitch rotation to raw data')
       Pitch=ecpack.tilt_matrix_pitch(DirPitch)
       sample=ecpack.tilt_rot_speed(sample,Pitch)
     if qcroll:
+      logging.debug('apply roll rotation to raw data')
       Roll=ecpack.tilt_matrix_roll(DirRoll)
       sample=ecpack.tilt_rot_speed(sample,Roll)
     #C
@@ -934,6 +990,7 @@ def process_flux_interval(args):
     #          Mean(Humidity) = Psychro
     #          MEAN(SpecHum) = EC_Ph_Q(Mean(Humidity), Mean(WhichTemp), P)
     #        ENDIF
+    logging.debug('re-calculate means')
     means,tolmean,covs,tolcov,mindep,cindep = averag(sample)
     if qcmean == True and not np.isfinite(means['h2o']):
         means['h2o'] = interval['s_rhov']
@@ -959,7 +1016,8 @@ def process_flux_interval(args):
   #      CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov, 
   #     &                MIndep,  CIndep)
 
-  means,tolmean,covs,tolcov,webvel=cmain(conf,means,tolmean,covs,tolcov)
+  logging.debug('apply all corrections')
+  means,tolmean,covs,tolcov,webvel=cmain(conf,interval,means,tolmean,covs,tolcov)
 
   #C Re-establish the mean humidity signal if needed
   #C replace Mean(Humidity) by Psychro only if user requests DoCrMean = T
@@ -980,6 +1038,7 @@ def process_flux_interval(args):
   #      ENDIF
 
   if (qcerrfisi):
+    logging.debug('re-calculate errors after Finkelstein&Sims')
     tolcov = 2.* ecpack.errfisi(conf,means,sample)
 
   #C
@@ -1004,6 +1063,7 @@ def process_flux_interval(args):
   #      CALL EC_Ph_Flux(Mean,NMax,Cov,TolMean,TolCov,p,BadTc,
   #     &                QPhys, dQPhys, WebVel, DirYaw)
   
+  logging.debug('calculate fluxes')
   qphys,dqphys=ecpack.flux(means,tolmean,covs,tolcov,
                            interval['s_pp'],webvel,diryaw)
 #???

@@ -701,9 +701,14 @@ def retrieve_df(station_name,table_name,columns=None,tbegin=None,tend=None):
   df = df.applymap(lambda x: unquote(x) if isinstance(x,(str,unicode)) else x)
 
   logging.insane(df.columns)
-  if not 'time' in df.columns and 'TIMESTAMP' in df.columns:
-    print(df['TIMESTAMP'][range(10)])
-    df['time']=pd.to_datetime(df['TIMESTAMP'])
+#  if not 'time' in df.columns and 'TIMESTAMP' in df.columns:
+#    df['time']=pd.to_datetime(df['TIMESTAMP'])
+  for c in df:
+    if df.dtypes[c] != 'float64':
+      try:
+        df[c] =  pd.to_datetime(df[c])
+      except:
+        df[[c]] = pd.to_numeric(df[c], errors='coerce')
   #
   # clean up
   conn.close()

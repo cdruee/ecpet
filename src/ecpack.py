@@ -540,6 +540,7 @@ def convert(conf,dat):
 # Returns
 #      o    : pandas DataFrame or Series with detrended columns
 def detrend(x):
+  logging.insane('detrending')
   if isinstance(x,pd.DataFrame):
     # normal input
     pass
@@ -556,10 +557,18 @@ def detrend(x):
   #  https://stackoverflow.com/a/44782130
   o=x.copy()  
   for c in x.columns:
-    ok = np.array( ~ np.isnan(x[c]) )
-    nr = pd.Series(range(len(x.index)))
-    m, b, r_val, p_val, std_err = stats.linregress(nr[ok],x[c][ok])
-    o[c] = ( x[c] - (m*nr + b) ) + x[c].mean(skipna=True)
+    if x[c].dtype == np.number:
+      ok = np.array( np.isfinite(x[c]) )
+      nr = np.array(range(len(x.index)))
+      #m, b, r_val, p_val, std_err = stats.linregress(nr[ok],x[[c]][ok])
+      y = x[c][ok]
+      A = np.array([ nr[ok], np.ones(len(y))])
+      try:
+        (b,m) = np.linalg.lstsq(A.T,y)[0]
+      except  ValueError:
+        pass
+      else:
+        o[c] = ( x[c] - (m*nr + b) ) + x[c].mean(skipna=True)
     
   # if there's only one column, return a Series
   if len(o.columns)==1:
@@ -644,8 +653,8 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
   #C Make scales for obukhov length calculation
   #      Ustar = (Cov(U,W)**2.D0 + Cov(V,W)**2.D0)**0.25D0
   #      Tstar = -Cov(W, WhichTemp)/Ustar
-  Ustar = (Covs['ux','uz']**2 + Covs['uy','uz']**2)**0.25
-  Tstar = -Covs['uz',WhichTemp]/Ustar
+  Ustar = (Covs.loc['ux','uz']**2 + Covs.loc['uy','uz']**2)**0.25
+  Tstar = -Covs.loc['uz',WhichTemp]/Ustar
 
 
   #C Take care of situation when we don't have a hygrometer
@@ -659,7 +668,7 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
 
   HygType=ecconfig.get(conf,'QQType',group='HygCal',kind='int')
   if HygType is not None:
-    Qstar = -Covs['uz','q']/Ustar
+    Qstar = -Covs.loc['uz','q']/Ustar
   else:
     Qstar = 0
   HygZ=ecconfig.get(conf,'QQZ',group='HygCal',kind='float')
@@ -693,7 +702,7 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
   BWT=2.34/AWT**1.1
   BUW=2.34/AUW**1.1
   XI   = 0.0
-  SonicZ=ec.code_ap(ecconfig.get(conf,'QQZ',group='SonCal',kind='float'))
+  SonicZ=ecconfig.get(conf,'QQZ',group='SonCal',kind='float')
   ZETA = (0.001*SonicZ)**1.667
   CW   = 0.7285+1.4115*XI
   CU   = 9.546+1.235*XI/(ZETA**0.4)
@@ -967,7 +976,7 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
 
     TRANQ1 = 1.0
     HygPath=ecconfig.get(conf,'QQPath',group='HygCal',kind='float')
-    X = 2.0 * ec.pi * N/Means['u'] * HygPath
+    X = 2.0 * ec.pi * N/Means['ux'] * HygPath
     if (X > 0.02):
       TRANQ1 = (3.0 + np.exp(-X) - 4.0*(1.0-np.exp(-X))/X )/X
 
@@ -1203,25 +1212,25 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
     #          INTTS(W,CO2) = INTTS(W,CO2) + I4*G(W,CO2)*WT  !WQCO2
     #          INTTS(CO2,W) = INTTS(W,CO2)
 
-    INTTS['ux','ux']  = INTTS['ux','ux'] + I4*G['ux','ux'] *UU  # UU
-    INTTS['uy','uy']  = INTTS['uy','uy'] + I4*G['uy','uy'] *UU  # VV
-    INTTS['uz','uz']  = INTTS['uz','uz'] + I4*G['uz','uz'] *WW  # WW
-    INTTS['tcoup','tcoup'] = INTTS['tcoup','tcoup'] + I4*G['tcoup','tcoup']*TT # TTth
-    INTTS['ts','ts'] = INTTS['ts','ts'] + I4*G['ts','ts'] *TT #  TTso
-    INTTS['h2o','h2o']  = INTTS['h2o','h2o'] + I4*G['h2o','h2o'] *TT  # QQkr
-    INTTS['co2','co2'] = INTTS['co2','co2'] + I4*G['co2','co2'] *TT  # CO2 CO2
-    INTTS['ux','uz']  = INTTS['ux','uz'] + I4*G['ux','uz'] *UW   # WU
-    INTTS['uz','ux'] = INTTS['ux','uz']
-    INTTS['uy','uz']  = INTTS['uy','uz'] + I4*G['uy','uz']*UW   # WV
-    INTTS['uz','uy'] = INTTS['uy','uz']
-    INTTS['uz','tcoup'] = INTTS['uz','tcoup'] + I4*G['uz','tcoup']*WT   # WTth
-    INTTS['tcoup','uz'] = INTTS['uz','tcoup']
-    INTTS['uz','ts'] = INTTS['uz','ts'] + I4*G['uz','ts']*WT   # WTso
-    INTTS['ts','uz'] = INTTS['uz','ts']
-    INTTS['uz','h2o'] = INTTS['uz','h2o'] + I4*G['uz','h2o']*WT  # WQkr
-    INTTS['h2o','uz'] = INTTS['uz','h2o']
-    INTTS['uz','co2'] = INTTS['uz','co2'] + I4*G['uz','co2']*WT  # WQCO2
-    INTTS['co2','uz'] = INTTS['uz','co2']
+    INTTS.loc['ux','ux']  = INTTS.loc['ux','ux'] + I4*G.loc['ux','ux'] *UU  # UU
+    INTTS.loc['uy','uy']  = INTTS.loc['uy','uy'] + I4*G.loc['uy','uy'] *UU  # VV
+    INTTS.loc['uz','uz']  = INTTS.loc['uz','uz'] + I4*G.loc['uz','uz'] *WW  # WW
+    INTTS.loc['tcoup','tcoup'] = INTTS.loc['tcoup','tcoup'] + I4*G.loc['tcoup','tcoup']*TT # TTth
+    INTTS.loc['ts','ts'] = INTTS.loc['ts','ts'] + I4*G.loc['ts','ts'] *TT #  TTso
+    INTTS.loc['h2o','h2o']  = INTTS.loc['h2o','h2o'] + I4*G.loc['h2o','h2o'] *TT  # QQkr
+    INTTS.loc['co2','co2'] = INTTS.loc['co2','co2'] + I4*G.loc['co2','co2'] *TT  # CO2 CO2
+    INTTS.loc['ux','uz']  = INTTS.loc['ux','uz'] + I4*G.loc['ux','uz'] *UW   # WU
+    INTTS.loc['uz','ux'] = INTTS.loc['ux','uz']
+    INTTS.loc['uy','uz']  = INTTS.loc['uy','uz'] + I4*G.loc['uy','uz']*UW   # WV
+    INTTS.loc['uz','uy'] = INTTS.loc['uy','uz']
+    INTTS.loc['uz','tcoup'] = INTTS.loc['uz','tcoup'] + I4*G.loc['uz','tcoup']*WT   # WTth
+    INTTS.loc['tcoup','uz'] = INTTS.loc['uz','tcoup']
+    INTTS.loc['uz','ts'] = INTTS.loc['uz','ts'] + I4*G.loc['uz','ts']*WT   # WTso
+    INTTS.loc['ts','uz'] = INTTS.loc['uz','ts']
+    INTTS.loc['uz','h2o'] = INTTS.loc['uz','h2o'] + I4*G.loc['uz','h2o']*WT  # WQkr
+    INTTS.loc['h2o','uz'] = INTTS.loc['uz','h2o']
+    INTTS.loc['uz','co2'] = INTTS.loc['uz','co2'] + I4*G.loc['uz','co2']*WT  # WQCO2
+    INTTS.loc['co2','uz'] = INTTS.loc['uz','co2']
 
     #
     #C
@@ -1254,7 +1263,10 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
     #
   
     WXT = pd.DataFrame(1.,columns=Covs.columns,index=Covs.columns)
-
+#???
+  WXT = pd.DataFrame(1.,columns=Covs.columns,index=Covs.columns)
+#???
+  
   # continue here if for I3 loop was left by break command
 
   #999   CONTINUE
@@ -1293,39 +1305,39 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
   #      WXT(SpecCO2,W)       = WXT(CO2,W)
   #      WXT(SpecCO2,SpecCO2) = WXT(CO2,CO2)
 
-  WXT['ux','ux'] = C/INTTS['ux','ux']              # UU
-  WXT['uy','uy'] = C/INTTS['uy','uy']              # VV
-  WXT['ux','uy'] = WXT['ux','ux']                  # UV
-  WXT['uy','ux'] = WXT['ux','uy']                  # VU
-  WXT['uz','uz'] = C/INTTS['uz','uz']              # WW
-  WXT['uz','ux'] = C/INTTS['ux','uz']              # WU
-  WXT['ux','uz'] = WXT['uz','ux']
-  WXT['uz','uy'] = C/INTTS['uy','uz']              # WV
-  WXT['uy','uz'] = WXT['uz','uy']
+  WXT.loc['ux','ux'] = C/INTTS.loc['ux','ux']              # UU
+  WXT.loc['uy','uy'] = C/INTTS.loc['uy','uy']              # VV
+  WXT.loc['ux','uy'] = WXT.loc['ux','ux']                  # UV
+  WXT.loc['uy','ux'] = WXT.loc['ux','uy']                  # VU
+  WXT.loc['uz','uz'] = C/INTTS.loc['uz','uz']              # WW
+  WXT.loc['uz','ux'] = C/INTTS.loc['ux','uz']              # WU
+  WXT.loc['ux','uz'] = WXT.loc['uz','ux']
+  WXT.loc['uz','uy'] = C/INTTS.loc['uy','uz']              # WV
+  WXT.loc['uy','uz'] = WXT.loc['uz','uy']
 
-  WXT['uz','ts'] = C/INTTS['uz','ts']              # WTso
-  WXT['ts','uz'] = WXT['uz','ts']
-  WXT['ts','ts'] = C/INTTS['ts','ts']              # TTso
+  WXT.loc['uz','ts'] = C/INTTS.loc['uz','ts']              # WTso
+  WXT.loc['ts','uz'] = WXT.loc['uz','ts']
+  WXT.loc['ts','ts'] = C/INTTS.loc['ts','ts']              # TTso
 
-  WXT['uz','tcoup'] = C/INTTS['uz','tcoup']        # WTth
-  WXT['tcoup','uz'] = WXT['uz','tcoup']
-  WXT['tcoup','tcoup'] = C/INTTS['tcoup','tcoup']  # TTth
+  WXT.loc['uz','tcoup'] = C/INTTS.loc['uz','tcoup']        # WTth
+  WXT.loc['tcoup','uz'] = WXT.loc['uz','tcoup']
+  WXT.loc['tcoup','tcoup'] = C/INTTS.loc['tcoup','tcoup']  # TTth
 
-  WXT['uz','h2o'] = C/INTTS['uz','h2o']            # WQly
-  WXT['h2o','uz'] = WXT['uz','h2o']
-  WXT['h2o','h2o'] = C/INTTS['h2o','h2o']          # QQly
+  WXT.loc['uz','h2o'] = C/INTTS.loc['uz','h2o']            # WQly
+  WXT.loc['h2o','uz'] = WXT.loc['uz','h2o']
+  WXT.loc['h2o','h2o'] = C/INTTS.loc['h2o','h2o']          # QQly
 
-  WXT['uz','q']       = WXT['uz','h2o']
-  WXT['q','uz']       = WXT['h2o','uz']
-  WXT['q','q'] = WXT['h2o','h2o']
+  WXT.loc['uz','q']       = WXT.loc['uz','h2o']
+  WXT.loc['q','uz']       = WXT.loc['h2o','uz']
+  WXT.loc['q','q'] = WXT.loc['h2o','h2o']
 
-  WXT['uz','co2'] = C/INTTS['uz','co2']            # W rhoCO2
-  WXT['co2','uz'] = WXT['uz','co2']
-  WXT['co2','co2'] = C/INTTS['co2','co2']          # rhoCO2^2
+  WXT.loc['uz','co2'] = C/INTTS.loc['uz','co2']            # W rhoCO2
+  WXT.loc['co2','uz'] = WXT.loc['uz','co2']
+  WXT.loc['co2','co2'] = C/INTTS.loc['co2','co2']          # rhoCO2^2
 
-  WXT['uz','qco2']       = WXT['uz','co2']
-  WXT['qco2','uz']       = WXT['co2','uz']
-  WXT['qco2','qco2'] = WXT['co2','co2']
+  WXT.loc['uz','qco2']       = WXT.loc['uz','co2']
+  WXT.loc['qco2','uz']       = WXT.loc['co2','uz']
+  WXT.loc['qco2','qco2'] = WXT.loc['co2','co2']
 
 
 
@@ -1350,17 +1362,17 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
   OTolCov=TolCov.copy()
   for i in Covs.index:
     for j in Covs.columns:
-      if ( (WXT[i,j] >= Lower) and (WXT[i,j] <= Upper)
-          and np.isfinite(Covs[i,j]) 
-          and np.isfinite(TolCov[i,j]) ):
-        Covs[i,j] = Covs[i,j]*WXT[i,j]
+      if ( (WXT.loc[i,j] >= Lower) and (WXT.loc[i,j] <= Upper)
+          and np.isfinite(Covs.loc[i,j]) 
+          and np.isfinite(TolCov.loc[i,j]) ):
+        Covs.loc[i,j] = Covs.loc[i,j]*WXT.loc[i,j]
         #C
         #C The tolerance is augmented by half 
         #C the amount added by frequency-
         #C response correction.
         #C
-        TolCov[i,j] = np.sqrt(
-          TolCov[i,j]**2 + (0.5*Covs[i,j]*(WXT[i,j]-1.))**2 )
+        TolCov.loc[i,j] = np.sqrt(
+          TolCov.loc[i,j]**2 + (0.5*Covs.loc[i,j]*(WXT.loc[i,j]-1.))**2 )
 
   return OCovs,OTolCov
 
@@ -2317,21 +2329,20 @@ def tilt_rot_mean(Meani, Covi, Map):
     #        ENDDO
     #      ENDDO
   xyz=['ux','uy','uz']
-  oth=[x not in xyz for x in ec.ecvar]
+  oth=[x for x in ec.ecvar if x not in xyz ]
   Speed=Meani[xyz]
   Stress=pd.DataFrame([[Covi.loc[i,j] for j in xyz] for i in xyz],
                       index=xyz,columns=xyz)
   DumVec=pd.DataFrame([[Covi.loc[i,j] for j in oth] for i in xyz],
-                      index=oth,columns=xyz)
+                      index=xyz,columns=oth)
   #      CALL EC_M_MapVec(Map,Speed,Speed)
-  Speed=Map.dot(Speed)
+  Speed=Map.values.dot(Speed.values)
   #      CALL EC_M_MapMtx(Map,Stress,Stress)
   Stress=mapmtx(Map,Stress)
   #      DO j = 4,N
   #        CALL EC_M_MapVec(Map,DumVecs(1,j),DumVecs(1,j))
   for i in oth:
-    for x in xyz:
-      DumVec.loc[x,i] = Map.dot(DumVec.loc[x,i])
+      DumVec.loc[:,i] = Map.dot(DumVec.loc[:,i].values)
   #      ENDDO
   #      CALL EC_C_T04(Speed,Stress,DumVecs,NNMax,Mean,NMax,N,Cov)
     #      DO i = U,W
@@ -2371,7 +2382,7 @@ def tilt_rot_mean(Meani, Covi, Map):
 def tilt_rot_speed(Sample, Map):
   xyz=['ux','uy','uz']
   Speed=Sample[xyz]
-  Speed=Map.dot(Speed)
+  Speed=Speed.apply( Map.values.dot , axis=1)
   Rotated=Sample.copy()
   Rotated[xyz]=Speed
 
@@ -2404,8 +2415,9 @@ def webb(Means,Covs,P, WhichTemp):
   #      RETURN
   #      END
 
-  Sigma = Means['h2o']/rhodry(Means['h2o'],Means(WhichTemp),P)
-  WebVel = ( (1. + Mu*Sigma)*Covs('uz',WhichTemp)/Means(WhichTemp) +
-           + Mu*Sigma*Covs('uz','h2o')/Means('h2o') )
+  Sigma = Means['h2o']/ec.rhodry(Means['h2o'],Means[WhichTemp],P)
+  mu = ec.M_air/ec.M_vapour
+  WebVel = ( (1. + mu*Sigma)*Covs('uz',WhichTemp)/Means(WhichTemp) +
+           + mu*Sigma*Covs('uz','h2o')/Means('h2o') )
 
   return WebVel
