@@ -15,7 +15,7 @@ import ecutils as ec
 
 # ----------------------------------------------------------------
 #
-def derived_variables(intervals)
+def derived_variables(intervals):
   #! derived variables
   #      IF (notnan(tl(nd)).AND.notnan(pp(nd))) THEN
   #        theta(nd)=tl(nd)*(pnull/pp(nd))**(r_l/cp)
