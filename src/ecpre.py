@@ -8,9 +8,16 @@ import logging
 import numpy as np
 import pandas as pd
 from scipy import stats
-#from scipy import signal
+import dateutil
+import io
+import os
+import netCDF4 as nc
+from multiprocessing import Pool
 
 import ecconfig
+import ecdb
+import ecfile
+import ecpack
 import ecutils as ec
 
 # ----------------------------------------------------------------
@@ -1349,3 +1356,729 @@ def docovmax(conf,dat,dt):
         res.loc[:,v].shift(shift)
 
   return qms,res
+  
+# ----------------------------------------------------------------
+# ----------------------------------------------------------------
+#  end of quality checks worker routines follow below
+# ----------------------------------------------------------------
+# ----------------------------------------------------------------
+
+
+# ----------------------------------------------------------------
+#
+#  expand start date definitions to interval times
+#  return dataframe
+#  
+def init_intervals(conf):
+  date_begin=dateutil.parser.parse(conf['DateBegin']+':00 UTC')
+  date_end=dateutil.parser.parse(conf['DateEnd']+':00 UTC')
+  date_intv='{:d}s'.format(int(ec.string_to_interval(conf['AvgInterval'])))
+  #
+  begins=pd.date_range(start=date_begin,end=date_end,freq=date_intv,
+                            closed='left')
+  ends=pd.date_range(start=date_begin,end=date_end,freq=date_intv,
+                            closed='right')
+  r=pd.DataFrame(data={'begin':begins, 'end':ends},index=ends)
+  return r
+
+# ----------------------------------------------------------------
+#
+#  write interval file
+#  
+def intervals_to_file(conf,intervals):
+  #
+  # get file name from config
+  #
+  interpath=ecconfig.get(conf,'Parmdir')
+  interbase=ecconfig.get(conf,'InterName')
+  intername=os.path.join(interpath,interbase)
+  #
+  # open file
+  interfile=io.open(intername, 'w+')
+  # write header
+  interfile.write(u' doy1 h1 m1 doy2 h2 m2 q p_pa ncfile imedfile\n')
+  #
+  # 
+  for i in intervals.to_dict(orient='rows'):
+    fmt= '{:5d} {:02d} {:02d} {:5d} {:02d} {:02d} '
+    fmt+='{:10.8f} {:8.1f} {:s} {:s}\n'
+    line=fmt.format( 
+         i['begin'].dayofyear+i['begin'].year*1000,i['begin'].hour,i['begin'].minute,
+         i['end'].dayofyear+i['end'].year*1000,i['end'].hour,i['end'].minute,
+         i['s_rhov'],i['s_pp'], 
+         i['ncfile'],i['ncfile'].replace('.nc','.imed')
+         ).replace('nan','NaN')
+#    WRITE (intfid, '(2(i3.3,x,i2.2,x,i2.2,x)'//  &
+#        ',f10.8,x,f8.1,x,a,x,a)') doy(invarr(1,1),invarr(2,1),invarr(3,1)),  &
+#        invarr(4,1),invarr(5,1), doy(invarr(1,2),invarr(2,2),invarr(3,2)),  &
+#        invarr(4,2),invarr(5,2), s_qf(intv),s_pp(intv),  &
+#        trim(ofname(ofidx(intv)))//'.nc',trim(ofname(ofidx(intv)))//'.imed'
+    interfile.write(unicode(line))
+    
+  interfile.close()
+
+# ----------------------------------------------------------------
+#
+#  expand start date definitions to interval times
+#  return dataframe
+#  
+def process_slow(conf,intervals):
+  #
+  # construct names
+  #
+  # names of config tokens
+  parnam={x:ec.sccprefix+ec.refstem[x]+'_nam' for x in ec.refvar}
+  # values of config tokens
+  colnam={ x:conf[parnam[x]] for x in ec.refvar }
+  # 
+  #
+  # get slow data
+  # 
+  columns=filter(lambda x: x is not None, colnam.values())
+  date_begin=dateutil.parser.parse(conf['DateBegin']+':00 UTC')
+  date_end=dateutil.parser.parse(conf['DateEnd']+':00 UTC')
+  di=ecdb.retrieve_df('raw','slow',columns,date_begin,date_end)
+  di.index=di['time']
+  #
+  # make averages (resample)
+  #
+  rule='{:.0f}S'.format(ec.string_to_interval(conf['AvgInterval']))
+  logging.debug('resampling rule: {:s}'.format(rule))
+  do=di.resample(rule=rule,how='mean',closed='left',label='right')  
+  #
+  # copy values to interval dataframe
+  #
+  intervals['s_pp']=np.nan
+  intervals['s_tc']=np.nan
+  intervals['s_qf']=np.nan
+  intervals['s_rhov']=np.nan
+  for v in ec.refvar:
+    if colnam[v] is not None:
+      logging.debug('we got a refrence column "%s"'%ec.refstem[v])
+      if v=='pp':
+        intervals['s_pp']=do[colnam[v]].values*100.         # hPa -> Pa
+      elif v=='tc':
+        intervals['s_tc']=do[colnam[v]].values              # °C
+      elif v=='rf':
+        est=100.*6.112*np.exp(17.62*intervals['s_tc']/
+                              (243.12 + intervals['s_tc'])) # Pa
+        e=est*intervals['rf']/100                          # % -> Pa
+        intervals['s_rhov']=e/(ec.r_v*
+                               (ec.Kelvin+intervals['s_tc']))  # Pa -> kg m^{-3}
+        intervals['s_qf']=0.622*e/intervals['s_pp']        # Pa -> kg/kg
+      else:
+        intervals[v]=do[colnam[v]].values
+  return intervals    
+     
+
+#
+#
+#
+def qc_raw_init(conf,interval,dat):
+  #
+  # conversions
+  #
+  # fill nan values pressure
+  if not dat['pres'].isnull().all():
+    t_pp=dat['pres'].interpolate('linear') * 1000.        # kPa -> Pa
+    logging.insane('using pressure: fast')
+  elif not pd.isnull(interval['pp']):
+    t_pp=pd.Series(interval['pp'],dat.index) * 100.       # hPa -> Pa
+    logging.insane('using pressure: slow')
+  else:
+    t_pp=pd.Series(np.nan,dat.index) 
+    logging.insane('using pressure: nan')
+  #
+  # fill nan values temperature
+  if not dat['tcoup'].isnull().all():
+    t_tc=dat['tcoup'].interpolate('linear')               # C
+    logging.insane('using temperature: fast Thermometer')
+  elif not dat['ts'].isnull().all():
+    t_tc=dat['ts'].interpolate('linear')                  # C
+    logging.insane('using temperature: fast Sonic')
+  elif not pd.isnull(interval['tc']):
+    t_tc=pd.Series(interval['tc'],dat.index)            # Pa
+    logging.insane('using temperature: slow')
+  else:
+    t_tc=pd.Series(np.nan,dat.index) 
+    logging.insane('using temperature: nan')
+  #
+  # dry air density
+  rho=t_pp/(ec.r_l*(ec.Kelvin+t_tc))               # kg/m^3
+  #
+  # specific humidity
+  dat['qec']=dat['h2o']*0.001/rho                  #  mg/m^3   -> g/kg      
+  #
+  # specific co2 concentration
+  dat['ppm']=(dat['co2']/44.)*8.314 *(t_tc+273.15)/(t_pp/1000.)
+  #  c02/44 in g, pres in kPa (pa/1000)=> ppm in 10^-6 aka umol/mol
+
+  #
+  # treat missing or scrambled diagnostics
+  if conf[ec.fccprefix+ec.stem['diag_csat']+'_nam'] is None :
+    #  pretend everything is normal
+    dat['diag_csat']=np.remainder(np.arange(len(dat.index)),64)
+  elif 'Campbell' in conf['Qflags']:
+    logging.info('expect CSAT diag to be scrambled by Campbell')
+    if (dat['diag_csat'] <= 4096).all():
+      #   move csat quality bits left
+      dat['diag_csat']=( dat['diag_csat']*4096 +
+                         np.remainder(np.arange(len(dat.index)),64) )
+    else:
+      logging.critical('CSAT3 flags NOT scrambled by the'+
+              'example program, remove directive to unscramble')
+      raise ValueError
+  if conf[ec.fccprefix+ec.stem['diag_irga']+'_nam'] is None :
+    # pretend everything is normal
+    dat['diag_irga']=249
+  elif 'noirga' in conf['Qflags']:
+    # pretend everything is normal
+    dat['diag_irga']=249
+    # flag unrealitsic humidities
+    ratio=dat['qec']/interval['s_qf']
+    dat.loc[(ratio < 0.75)|(ratio > 1.5),'diag_irga']=0
+    logging.info('mean q ratio {:f}, irga flagged {:f}'.format(
+      np.mean(ratio),(dat.loc[:,'diag_irga']==0).count()))
+  return interval
+
+def qc_raw_run(conf,interval,dat):
+  #
+  # get config values
+  #
+  disable=conf['QCdisable'].split()
+  despike=conf['Despiking']
+  #  
+  # create data frame of same dimesion as dat
+  # to record which values have changed
+  ch=pd.DataFrame(False,columns=dat.columns,index=dat.index)  
+  
+  # Quality checks:
+  # letter mark tests after Vickers & Mahrt
+  # numbers mark extended tests and corrections
+  #
+  # time between data points
+  dt=(dat['time'].iloc[-1]-dat['time'].iloc[0]).total_seconds()/float(len(dat.index))
+  #
+
+  # d. Absolute limits
+  if not 'lim' in disable:
+    flags=limit (conf,dat)
+    for k in flags:
+      interval[k]=flags[k]
+
+  # a. Spikes
+  if not 'spk' in disable:
+    flags,qms,dout=vmspike(conf,dat,dt)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+    if despike == 'spk':
+      desp=dout
+      del doutmaxcon
+
+  # 9. Spikes based on change rate
+  if not 'chr' in disable:
+    flags,qms,dout=ratespike(conf,dat)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+    if despike == 'chr':
+      desp=dout
+      del dout
+
+  # 10. Spikes based on median absolute deviation
+  if not 'mad' in disable:
+    flags,qms,dout=madspike(conf,dat)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+    if despike == 'mad':
+      desp=dout
+      del dout
+
+  # replace original data by despiked data of choice
+  if despike in ['spk','chr','mad']:
+    ch=(dat != desp)
+    dat=desp
+
+  # b. Amplitude Resolution
+  if not 'res' in disable:
+    flags,qms=ampres(conf,dat)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+
+
+  # c. Dropouts
+  if not 'drp' in disable:
+    flags,qms=dropout(conf,dat)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+
+  # e. Higher Moments
+  if not 'mom' in disable:
+    flags,qms=himom(conf,dat)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+
+  # 13. Higher moments compared to beta distribution
+  if not 'bet' in disable:
+    flags,qms=beta(conf,dat)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+
+  # h. Lag correlation
+  if not 'lag' in disable:
+    flags,qms=lagcor(conf,dat,dt)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+
+  # i. covariance maximization by lag correction
+  if not 'cmx' in disable:
+    qms,dat2=docovmax(conf,dat,dt)
+    for k in qms:
+      interval[k]=qms[k]
+    # track values that have changed 
+    ch = ch | (dat != dat2)
+    dat=dat2
+    del dat2
+
+  # 16. Fraction of surviving data
+  if not 'srv' in disable:
+    flags,qms=survive(conf,dat,ch)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+
+  # f. Discontinuities
+  if not 'dis' in disable:
+    flags,qms=disco(conf,dat,dt)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+
+  # g. Nonsationarity
+  if not 'nst' in disable:
+    flags,qms=nonstat(conf,dat,dt)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+
+  # 11. Stationarity following Foken & Wichura
+  if not 'fws' in disable:
+    flags,qms=fwstat(conf,dat)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+
+  # 12. Stationarity from flux by linear trend
+  if not 'cot' in disable:
+    flags,qms=cotrend(conf,dat)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+
+  # 14. Stationarity of variance
+  if not 'vst' in disable:
+    flags,qms=varstat(conf,dat,dt)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+
+  # 15. turbulent fraction
+  if not 'ftu' in disable:
+    flags,qms=fturb(conf,dat,dt)
+    for k in flags:
+      interval[k]=flags[k]
+    for k in qms:
+      interval[k]=qms[k]
+
+
+  return interval,dat
+
+def dat_to_netcdf(conf,dat):
+  logging.insane('start writing to netcdf file')
+  # read netcdf variable names from config
+  varnamf={x:ecconfig.get(conf,y,kind='str') for x,y in ec.intnamkey.items()}
+  #
+  # file name
+  ncdfpath=ecconfig.get(conf,'DatDir')
+  timestr=dat.loc[0,'time'].strftime('%Y_%m_%d_%H%M')
+  ncdfbase='ts_despiked_'+timestr+'.nc'
+  ncdfname=os.path.join(ncdfpath,ncdfbase)
+  #
+  # provide new variable values
+  #
+#  ncvar['time']=[(x-x.YearBegin) / pd.Timedelta('1 days') for x in dat['time']]
+#  ncvar['time']=dat['time']
+  dat['year']=[x.year for x in dat['time']]
+  dat['doy']=[x.dayofyear for x in dat['time']]
+  dat['hhmm']=[x.hour * 100 + x.minute for x in dat['time']]
+  dat['sec']=[float(x.second) + float(x.nanosecond) * 1.E-06  for x in dat['time']]
+  dat['clock']=[float(x.hour)*1. + float(x.minute)/100. + 
+                float(x.second)/(100.*60.) + 
+                float(x.nanosecond)/(100.*3600.) for x in dat['time'] ]
+  # replace nan by special value, if wanted
+  try:
+    outnan=conf[ec.qc_prefix+'outnan']
+    outnan=float(outnan)
+  except:
+    pass
+  else:
+    dat=dat.fillna(value=outnan)
+    logging.info('nan replaced by {:f}'.format(outnan))
+  #
+  # open netcdf file
+  #
+  logging.debug('opening file {:s}'.format(ncdfname))
+  ncfile = nc.Dataset(ncdfname, 'w')
+  #
+  # create variables
+  #
+  ncfile.createDimension('clock', len(dat.index))
+  ncvar={}
+  for k,v in varnamf.items():
+    logging.insane('adding {:s} as variable "{:s}"'.format(k,v))
+    # define variables: from name, type, dims
+    # datatype 'f4' or 'f' (NC_FLOAT)
+    ncvar[k]=ncfile.createVariable(v,'f',dimensions=('clock'))
+    # assign attribute values
+    ncvar[k].setncattr('units',ec.intunit[k])
+  # additional time variable, datatype 'f8' or 'd' (NC_DOUBLE)
+  ncvar['time']=ncfile.createVariable('clock','d',('clock'))
+  #
+  # put data into variables
+  #
+  for k,v in varnamf.items():
+    logging.insane('adding {:s} data'.format(k))
+#    ncvar[k]=dat[k]
+    ncfile.variables[v][:]=dat[k].values
+  ncfile.variables['clock'][:]=dat['clock'].values
+  #
+  # close file
+  #
+  ncfile.close()
+  
+  logging.insane('done writing to netcdf file')
+  return ncdfname
+  
+def dat_to_toa5(conf,dat):
+  logging.insane('start writing to toa5 file')
+  # read variable names from config
+  varnamf={x:ecconfig.get(conf,y,kind='str') for x,y in ec.intnamkey.items()}
+  # replace nan by special value, if wanted
+  try:
+    outnan=conf[ec.qc_prefix+'outnan']
+    outnan=float(outnan)
+  except:
+    pass
+  else:
+    dat=dat.fillna(value=outnan)
+    logging.info('nan replaced by {:f}'.format(outnan))
+  #
+  # collect toa5 header info
+  #
+  header={}
+  # read header line 1
+  header['station_name']='ts'
+  header['logger_name']=''
+  header['logger_serial']=''
+  header['logger_os']=''
+  header['logger_prog']=''
+  header['logger_sig']=''
+  header['table_name']='despiked'
+  # read header line 2
+  fields = ['TIMESTAMP','RECORD']+[varnamf[x] for x in ec.var]
+  header['column_count']=len(fields)    
+  header['column_names']=fields    
+  # read header line 3
+  fields = ['TS','RN']+[ec.intunit[x] for x in ec.var]
+  header['column_units']=fields
+  # read header line 4
+  fields = ['','']+['']*len(ec.var)
+  header['column_sampling']=fields
+
+  table_time=dat.loc[0,'time']
+  table_date=table_time.strftime('%Y_%m_%d_%H%M')
+  #
+  # open file and write header
+  #
+  toa5base=('TOA5'+'_'+header['station_name']+'.'+header['table_name']
+                +'_'+table_date+'.dat')
+  toa5path=ecconfig.get(conf,'DatDir')
+  toa5name=os.path.join(toa5path,toa5base)
+
+  logging.insane('writing header to toa5 file: '+toa5name)
+  ecfile.toa5_put_header(toa5name,header)
+
+  # put data into file
+  logging.insane('writing data   to toa5 file: '+toa5name)
+  rn=0
+  with io.open(toa5name, 'ab') as fid:
+    for v in dat.to_dict(orient='rows'):
+      rn+=1
+      # format fixed (first two fields)
+      fields=[ecfile.cs_style(v['time'].strftime('%Y-%m-%d %H:%M:%S.%f')),
+              str(rn)]
+      # format data fields
+      fields+=[ecfile.cs_style(v[x])  for x in ec.var]
+      linesep='\r\n'
+      fid.write(','.join(fields)+linesep)
+
+  logging.insane('done writing to toa5 file')
+  return toa5name
+  
+# ----------------------------------------------------------------
+#
+#  write flags1 file
+#  
+def flags1_to_file(conf,intervals):
+  #
+  # get file name from config
+  #
+  flag1path=ecconfig.get(conf,'Parmdir')
+  flag1base='flags1.dat'
+  flag1name=os.path.join(flag1path,flag1base)
+  #
+  flag1file=io.open(flag1name, 'w+b')
+  line=(' doy1 h1 m1 doy2 h2 m2 '+
+        ' '.join(['_'.join([ec.val[v],t]) for t in ec.tst for v in ec.metvar])+
+        ' '.join(['_'.join([ec.val[v],q]) for q in ec.qmn for v in ec.metvar])+
+        '\n'
+       ) 
+  flag1file.write(unicode(line))
+  fmt= '{:5d} {:02d} {:02d} {:5d} {:02d} {:02d}'
+  fmt+=' {:01d}'*(len(ec.metvar)*len(ec.tst))
+  fmt+=' {:11.4g}'*(len(ec.metvar)*len(ec.qmn))
+  fmt+='\n'
+  for i in intervals.to_dict(orient='rows'):
+#    for t in ec.tst:
+#      for v in ec.metvar:
+#        print t,v,'_'.join([ec.val[v],t]),i['_'.join([ec.val[v],t])]
+#    for q in ec.qmn:
+#      for v in ec.metvar:
+#        print q,v,'_'.join([ec.val[v],q]),i['_'.join([ec.val[v],q])]
+#    print '==='
+    try:
+      line=fmt.format( 
+         *[i['begin'].dayofyear+i['begin'].year*1000,i['begin'].hour,i['begin'].minute,
+           i['end'].dayofyear+i['end'].year*1000,i['end'].hour,i['end'].minute]+
+          [ i['_'.join([ec.val[v],t])] for t in ec.tst for v in ec.metvar]+
+          [ i['_'.join([ec.val[v],q])] for q in ec.qmn for v in ec.metvar]
+         ).replace('nan','NaN')
+    except ValueError:
+      for t in ec.tst:
+        for v in ec.metvar:
+          key='_'.join([ec.val[v],t])
+#          print(key, i[key])
+#          print(' {:11.4g}'.format(i[key]))
+      for q in ec.qmn:
+        for v in ec.metvar:
+          key='_'.join([ec.val[v],q])
+#          print(key, i[key])
+#          print(' {:11.4g}'.format(i[key]))
+      raise ValueError
+    flag1file.write(unicode(line))
+
+  flag1file.close()
+
+# ----------------------------------------------------------------
+#
+def process_fast_interval(args):
+  #
+  # unpack arguments
+  conf,interval=args
+  #
+  # print interval
+  logging.debug('process {:s} -- {:s}'.format(
+                 str(interval['begin']),str(interval['end'])))
+  #
+  # get columns 
+  parnam={ x:'fastfmt.'+ec.stem[x]+'_nam' for x in ec.var }
+  colnam={ x:conf[parnam[x]] for x in ec.var }
+
+  #
+  # get the data
+  getcols=[colnam[x] for x in ec.var if not colnam[x] is None]
+  dat=ecdb.retrieve_df('raw','fast',
+                       columns=getcols,
+                       tbegin=interval['begin'],
+                       tend=interval['end'])
+  logging.debug('got {:d} data'.format(len(dat.index)))
+  #
+  # rename columns to ec.var names
+  logging.insane('got columns :'+', '.join(dat.columns))
+  dat.rename(columns={colnam[x]:x for x in ec.var if not colnam[x] is None},
+             inplace=True)
+  for x in ec.var:
+    if colnam[x] is None:
+      dat[x]=np.nan
+  logging.insane('to columns :'+', '.join(dat.columns))
+
+  #
+  # run qc tests
+  interval=qc_raw_init(conf,interval,dat)
+  interval,dat=qc_raw_run(conf,interval,dat)
+
+  #
+  # write processed raw data
+  pof=ecconfig.get(conf,'PreOutFormat')
+  if pof=='NetCDF':
+    ncfile=dat_to_netcdf(conf,dat.copy())
+  elif pof=='TOA5':
+    ncfile=dat_to_toa5(conf,dat.copy())
+  else:
+    ncfile=''
+  interval['ncfile']=os.path.basename(ncfile)
+
+  #
+  # calibrate and store mean values
+  #
+# ??? should be done before QC but is done here for
+#     backward consistency
+  #
+  #C Apply gain and offset given in calibration file
+  dat=ecpack.convert(conf,dat)
+  #
+  #C Do calibration
+  # i.e. do Devic-specific corrections
+  logging.debug('calibrating values')
+  cal=ecpack.calibrat(conf,dat,interval['s_pp'],tref=interval['s_tc'])
+  #
+  # add calibrated averages to intervals dataframe
+  logging.debug('got calibrated values '+','.join(cal.columns))
+  for v in cal.columns:
+    if v not in ['TIMESTAMP','RECORD','diag_csat','diag_irga','time']:
+      akey='_'.join(['f',v])
+      logging.insane('adding calibrated mean: '+akey)
+      interval[akey]=cal[v].mean(skipna=True)
+
+  #
+  # store processed & calibrated raw data
+#  pof=ecconfig.get(conf,'PreOutFormat')
+#  if pof in ['NetCDF','TOA5']:
+#    pass
+#  else:
+  ecdb.ingest_df(dat,station_name='raw',table_name='fast')
+  ecdb.ingest_df(cal,station_name='calib',table_name='fast')
+
+  # print interval
+  logging.debug('done    {:s} -- {:s}'.format(
+                 str(interval['begin']),str(interval['end'])))
+  return interval
+ 
+
+# ----------------------------------------------------------------
+#
+def process_fast(conf,intervals):
+  logging.debug('start processing "fast" data')
+  #
+  # add colums for test flags
+  #
+  for v in ec.metvar:
+    for t in ec.tst:
+      nam='_'.join([ec.val[v],t])
+      intervals[nam]=0
+  #
+  # add colums for quality measures
+  #
+  for v in ec.metvar:
+    for q in ec.qmn:
+      nam='_'.join([ec.val[v],q])
+      intervals[nam]=np.nan
+  #
+  # add colums for quality measures
+  #
+  intervals['ncfile']=''
+  #
+  # define number of threads
+  #
+  nproc=conf['nproc']
+  logging.info('starting {:d} parallel processes'.format(nproc))
+  if nproc==0:
+    pool = Pool()
+  elif nproc>1:
+    pool = Pool(nproc)
+  #
+  # pack arguments and run thread(s)
+  #  
+  args=[(conf,x) for x in intervals.to_dict(orient='rows')]
+  if nproc == 1:
+    #
+    # execute serial
+    results=[]
+    for a in args:
+      result=process_fast_interval(a)
+      results.append(result)
+  else:
+    #
+    # execute parallel
+    results = pool.map(process_fast_interval,args)
+  #
+  # convert results into dataframe
+  intervals_out = pd.DataFrame.from_records(results)
+  
+  logging.debug('done processing "fast" data')
+  return intervals_out
+
+## ----------------------------------------------------------------
+#
+#  preprocessor main routine
+#  
+def preprocessor(conf):
+
+  #
+  # auto-select number of threads
+  #conf['nproc']=0
+  # select sequential execution
+  #conf['nproc']=1
+  
+
+  db = ecconfig.get(conf,'DateBegin')
+  de = ecconfig.get(conf,'DateEnd')
+  if db=='' or de=='':
+    time_range=ecfile.get_time_range(ecconfig.get(conf,'RawDir'),ecconfig.get(conf,'RawFastData'))
+    if db == '' :
+      conf['DateBegin']=time_range[0].strftime('%Y-%m-%d %H:%M')
+    if de == '' :
+      conf['DateEnd']=time_range[1].strftime('%Y-%m-%d %H:%M')
+    logging.info('auto-detected time range  "{:s}" - "{:s}"'.format(ecconfig.get(conf,'DateBegin'),ecconfig.get(conf,'DateEnd')))
+  else:
+    logging.info('requested data time range "{:s}" - "{:s}"'.format(ecconfig.get(conf,'DateBegin'),ecconfig.get(conf,'DateEnd')))
+
+  intervals=init_intervals(conf)      
+
+  intervals=process_slow(conf,intervals)
+  
+  intervals=process_fast(conf,intervals)
+
+#  dopf = ecconfig.get(conf,'DateBegin')
+#  logging.insane('dopf: '+str(dopf))
+#  if not (dopf=='F' or dopf == False):
+#    intervals=planarfit(conf,intervals)
+
+  pof=ecconfig.get(conf,'PreOutFormat')
+  logging.insane('pof: '+str(pof))
+  if pof=='NetCDF' or pof=='TOA5':
+    intervals_to_file(conf,intervals)
+    flags1_to_file(conf, intervals)
+  
+  return intervals  

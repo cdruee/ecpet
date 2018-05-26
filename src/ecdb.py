@@ -430,7 +430,7 @@ def ingest_df(df,station_name=None,table_name=None,time_column=None):
   to_db=[]
   for row in df.to_dict(orient='rows'):
     nl += 1
-    row['TIMESTAMP']=timestamp_fill(row['TIMESTAMP'])
+#    row['TIMESTAMP']=timestamp_fill(row['TIMESTAMP'])
     values=[]
     for col in dbcolumns:
       if col == 'head_id':

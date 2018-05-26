@@ -5,12 +5,13 @@ Created on Thu Apr 12 16:57:17 2018
 @author: druee
 """
 
+import logging
 import pandas as pd
 import numpy as np
-from scipy import stats
-import logging
+from multiprocessing import Pool
 
 import ecconfig 
+import ecdb
 import ecutils as ec
 
 # ----------------------------------------------------------------
@@ -2810,13 +2811,19 @@ def webb(Means,Covs,P, WhichTemp):
   return WebVel
 
 # ----------------------------------------------------------------
+# driving routines follow here
+# ----------------------------------------------------------------
+
+# ----------------------------------------------------------------
 #
-#C     Integrated correction routine applying ALL (user-selected)
-#C     corrections in this library on mean values and covariances.
-#C     All intermediate results can be output to a file.
-#C     Moreover they are returned to the calling routine in
-#C     respective variables.
 def cmain(conf,interval,Means,TolMean,Covs,TolCov):
+  #
+  #C     Integrated correction routine applying ALL (user-selected)
+  #C     corrections in this library on mean values and covariances.
+  #C     All intermediate results can be output to a file.
+  #C     Moreover they are returned to the calling routine in
+  #C     respective variables.
+  #
   #C NAME ECPACK
   #C     EC_C_MAIN
   #C INPUTS
@@ -2923,7 +2930,7 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
     if (qcsonic):
       if np.isfinite(Means['q']):
         logging.debug('applying schotanus part 1')
-        Covs,Means[WhichTemp]=ecpack.schotanus1(Means['q'],Means[WhichTemp],Covs)
+        Covs,Means[WhichTemp]=schotanus1(Means['q'],Means[WhichTemp],Covs)
 
     #C
     #C
@@ -2944,7 +2951,7 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
     if (qco2):
       if (WhichTemp is not None):
         HygType=ec.code_ap(ecconfig.get(conf,'QQType',group='HygCal',kind='int'))
-        Covs=ecpack.oxygen(Means[WhichTemp],Covs,interval['s_pp'],HygType,WhichTemp)
+        Covs=oxygen(Means[WhichTemp],Covs,interval['s_pp'],HygType,WhichTemp)
     #C
     #C
     #C Perform correction for poor frequency response and large paths
@@ -2978,7 +2985,7 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
     if (qcfreq):
       if WhichTemp is not None:
         logging.debug('applying frequency correction')
-        Covs,TolCov = ecpack.freqcorr(conf,Means,Covs,TolCov,WhichTemp)
+        Covs,TolCov = freqcorr(conf,Means,Covs,TolCov,WhichTemp)
       else:
         logging.error('can not perform freq. response '+
                       ' correction without a temperature')
@@ -3040,7 +3047,7 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
   if (qcwebb) :
     if WhichTemp is not None:
       logging.debug('applying Webb correction')
-      WebVel = ecpack.webb(Means,Covs,interval['s_pp'], WhichTemp)
+      WebVel = webb(Means,Covs,interval['s_pp'], WhichTemp)
     else:
       WebVel = np.nan
       logging.error('can not perform Webb correction'+
@@ -3214,7 +3221,7 @@ def process_flux_interval(args):
       sample['h2o'] = sample['h2o'] + cormean_humidity
       # repeat calibration to adjust humidity-dependent corrections
       logging.debug('re-calibrate raw values')
-      sample=ecpack.calibrat(conf,rawsampl,interval['s_pp'],tref=interval['s_tc'])
+      sample=calibrat(conf,rawsampl,interval['s_pp'],tref=interval['s_tc'])
 
     #C
     #C
@@ -3268,7 +3275,7 @@ def process_flux_interval(args):
   #        ENDIF
   if qcdetrend == True:
     logging.debug('detrend data')
-    sample = ecpack.detrend(sample)
+    sample = detrend(sample)
     #C
     #C
     #C Estimate mean values, covariances and tolerances of both
@@ -3400,25 +3407,25 @@ def process_flux_interval(args):
       logging.debug('apply pre-selected rotation')
 
       PreYaw=ecconfig.get(conf,'PreYaw',group='Par',kind='float')
-      Yaw=ecpack.tilt_matrix_yaw(PreYaw)
-      Means,covs=ecpack.tilt_rot_mean(means,covs,Yaw)
+      Yaw=tilt_matrix_yaw(PreYaw)
+      Means,covs=tilt_rot_mean(means,covs,Yaw)
 
       PrePitch=ecconfig.get(conf,'PrePitch',group='Par',kind='float')
-      Pitch=ecpack.tilt_matrix_pitch(PrePitch)
-      means,covs=ecpack.tilt_rot_mean(means,covs,Pitch)
+      Pitch=tilt_matrix_pitch(PrePitch)
+      means,covs=tilt_rot_mean(means,covs,Pitch)
 
       PreRoll=ecconfig.get(conf,'PreRoll',group='Par',kind='float')
-      Roll=ecpack.tilt_matrix_roll(PreRoll)
-      means,covs=ecpack.tilt_rot_mean(means,covs,Roll)
+      Roll=tilt_matrix_roll(PreRoll)
+      means,covs=tilt_rot_mean(means,covs,Roll)
 
     #      IF (DoCorr(QCYaw)) THEN
     #        CALL EC_C_T07(Mean(U),Mean(V),DirYaw)
     #       CALL EC_C_T05(Mean,NMax,N,Cov,Yaw)
     if qcyaw:
       logging.debug('apply mean-wind rotation')
-      diryaw=ecpack.tilt_mean_dir(means['ux'],means['uy'])
-      Yaw=ecpack.tilt_matrix_yaw(diryaw)
-      means,covs=ecpack.tilt_rot_mean(means,covs,Yaw)
+      diryaw=tilt_mean_dir(means['ux'],means['uy'])
+      Yaw=tilt_matrix_yaw(diryaw)
+      means,covs=tilt_rot_mean(means,covs,Yaw)
       
     #C
     #C
@@ -3430,9 +3437,9 @@ def process_flux_interval(args):
     #        CALL EC_C_T05(Mean,NMax,N,Cov,Pitch)
     if qcpitch:
       logging.debug('apply pitch rotation (w->0)')
-      DirPitch=ecpack.tilt_vert(means['ux'],means['uw'])
-      Pitch=ecpack.tilt_matrix_pitch(DirPitch)
-      means,covs=ecpack.tilt_rot_mean(means,covs,Pitch)
+      DirPitch=tilt_mean_vert(means['ux'],means['uw'])
+      Pitch=tilt_matrix_pitch(DirPitch)
+      means,covs=tilt_rot_mean(means,covs,Pitch)
       
     #C
     #C
@@ -3444,11 +3451,11 @@ def process_flux_interval(args):
     #        CALL EC_C_T05(Mean,NMax,N,Cov,Roll)
     if qcroll:
       logging.debug('apply roll rotation (cov(w,v)->0)')
-      DirRoll=ecpack.tilt_mean_roll(covs['uy','uy'],
+      DirRoll=tilt_mean_roll(covs['uy','uy'],
                                     covs['uy','uz'],
                                     covs['uz','uz'])
-      Roll=ecpack.tilt_matrix_roll(DirRoll)
-      means,covs=ecpack.tilt_rot_mean(means,covs,Roll)
+      Roll=tilt_matrix_roll(DirRoll)
+      means,covs=tilt_rot_mean(means,covs,Roll)
 
     ## end ==== EC_C_Main ==== 
     
@@ -3485,14 +3492,14 @@ def process_flux_interval(args):
     if qctilt:
       logging.debug('apply pre-selected rotation to raw data')
 
-      Yaw=ecpack.tilt_matrix_yaw(PreYaw)
-      sample=ecpack.tilt_rot_speed(sample,Yaw)
+      Yaw=tilt_matrix_yaw(PreYaw)
+      sample=tilt_rot_speed(sample,Yaw)
 
-      Pitch=ecpack.tilt_matrix_pitch(PrePitch)
-      sample=ecpack.tilt_rot_speed(sample,Pitch)
+      Pitch=tilt_matrix_pitch(PrePitch)
+      sample=tilt_rot_speed(sample,Pitch)
 
-      Roll=ecpack.tilt_matrix_roll(PreRoll)
-      sample=ecpack.tilt_rot_speed(sample,Roll)
+      Roll=tilt_matrix_roll(PreRoll)
+      sample=tilt_rot_speed(sample,Roll)
     #
     #          IF (DoCorr(QCYaw)) THEN
     #            CALL EC_C_T06(DirYaw,Yaw)
@@ -3508,16 +3515,16 @@ def process_flux_interval(args):
     #          ENDIF
     if qcyaw:
       logging.debug('apply mean wind rotation to raw data')
-      Yaw=ecpack.tilt_matrix_yaw(diryaw)
-      sample=ecpack.tilt_rot_speed(sample,Yaw)
+      Yaw=tilt_matrix_yaw(diryaw)
+      sample=tilt_rot_speed(sample,Yaw)
     if qcpitch:
       logging.debug('apply pitch rotation to raw data')
-      Pitch=ecpack.tilt_matrix_pitch(DirPitch)
-      sample=ecpack.tilt_rot_speed(sample,Pitch)
+      Pitch=tilt_matrix_pitch(DirPitch)
+      sample=tilt_rot_speed(sample,Pitch)
     if qcroll:
       logging.debug('apply roll rotation to raw data')
-      Roll=ecpack.tilt_matrix_roll(DirRoll)
-      sample=ecpack.tilt_rot_speed(sample,Roll)
+      Roll=tilt_matrix_roll(DirRoll)
+      sample=tilt_rot_speed(sample,Roll)
     #C
     #C Reestablish the averages and covariances in the correct frame of reference.
     #C
@@ -3586,7 +3593,7 @@ def process_flux_interval(args):
 
   if (qcerrfisi):
     logging.debug('re-calculate errors after Finkelstein&Sims')
-    tolcov = 2.* ecpack.errfisi(sample)
+    tolcov = 2.* errfisi(sample)
 
   #C
   #C Calculate fluxes from processed mean values and covariances.
@@ -3611,7 +3618,7 @@ def process_flux_interval(args):
   #     &                QPhys, dQPhys, WebVel, DirYaw)
   
   logging.debug('calculate fluxes')
-  qphys,dqphys=ecpack.flux(means,tolmean,covs,tolcov,
+  qphys,dqphys=flux(means,tolmean,covs,tolcov,
                            interval['s_pp'],webvel,diryaw)
 #???
   qphys['meanw'] = qpmeanw

@@ -7,7 +7,6 @@ Created on Thu Feb 22 21:28:40 2018
 import re
 import os
 import sys
-import io
 import logging
 
 import ecfile
