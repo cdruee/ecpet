@@ -37,6 +37,7 @@ import ecdb
 import ecpre
 import ecplan
 import ecpack
+import ecpost
 import ecutils as ec
 
 
@@ -155,22 +156,6 @@ def collectdata(conf):
   
   return
 
-
-
-
-## ----------------------------------------------------------------
-#
-#  postprocessor main routine
-#  
-def postprocessor(conf,intervals):
-
-  
-  
-  return intervals  
-
-  
- 
-
 #----------------------------------------------------------------
 #
 # user interface
@@ -263,7 +248,7 @@ def main():
     except NameError:
       intervals=ecdb.retrieve_df(station_name='flux',table_name='intervals')
     logging.info('calling postprocessor')
-    intervals=ecpack.postprocessor(conf,intervals)
+    intervals=ecpost.postprocessor(conf,intervals)
     logging.info('finished postprocessor')
     ecdb.ingest_df(intervals,station_name='past',table_name='intervals',time_column='begin')
   
