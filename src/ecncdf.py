@@ -1039,7 +1039,7 @@ def process_flux_interval(args):
 
   if (qcerrfisi):
     logging.debug('re-calculate errors after Finkelstein&Sims')
-    tolcov = 2.* ecpack.errfisi(conf,means,sample)
+    tolcov = 2.* ecpack.errfisi(sample)
 
   #C
   #C Calculate fluxes from processed mean values and covariances.
@@ -1091,19 +1091,19 @@ def process_flux_interval(args):
   #      END
 
   res=interval.copy()
-  for k,v in means:
+  for k,v in means.iteritems():
     res['mean_{:s}'.format(k)]=v
-  for k,v in tolmean:
+  for k,v in tolmean.iteritems():
     res['dmean_{:s}'.format(k)]=v
   for i in covs.columns:
     for j in covs.index:
-      res['cov_{:s}_{:s}'.format(i,j)]=covs[i,j]
+      res['cov_{:s}_{:s}'.format(i,j)]=covs.loc[i,j]
   for i in tolcov.columns:
     for j in tolcov.index:
-      res['dcov_{:s}_{:s}'.format(i,j)]=tolcov[i,j]
-  for k,v in qphys:
+      res['dcov_{:s}_{:s}'.format(i,j)]=tolcov.loc[i,j]
+  for k,v in qphys.items():
     res[k]=v
-  for k,v in dqphys:
+  for k,v in dqphys.items():
     res['d{:s}'.format(k)]=v
 
   return res
