@@ -1915,11 +1915,11 @@ def flux(means,tolmean,covs,tolcov,p,webvel,diryaw):
 # ??? L_v(T) statt 1004 
 # ??? BadTc
   if ( np.isfinite(covs.loc['uz','h2o']) ):
-    qphys['e'] = ec.l_v*covs.loc['uz','h2o']
-    dqphys['e'] = ec.l_v*tolcov.loc['uz','h2o']
+    qphys['ecov'] = ec.l_v*covs.loc['uz','h2o']
+    dqphys['ecov'] = ec.l_v*tolcov.loc['uz','h2o']
   else:
-    qphys['hson'] = np.nan
-    dqphys['hson'] = np.nan    
+    qphys['ecov'] = np.nan
+    dqphys['ecov'] = np.nan    
 
   if ( np.isfinite(webvel) and 
        np.isfinite(means['h2o']) and 
@@ -1929,8 +1929,8 @@ def flux(means,tolmean,covs,tolcov,p,webvel,diryaw):
     frac2 = np.abs(tolmean('h2o')/means('h2o'))
     dqphys['ewebb'] = qphys('ewebb') * np.sqrt(frac1**2 + frac2**2 )
   else:
-    qphys['hson'] = np.nan
-    dqphys['hson'] = np.nan    
+    qphys['ewebb'] = np.nan
+    dqphys['ewebb'] = np.nan    
 
   #      IF ((QPhys(QPLvE) .NE. DUMMY) .AND.
   #     &    (QPhys(QPLvEWebb) .NE. DUMMY)) THEN  
@@ -1942,10 +1942,10 @@ def flux(means,tolmean,covs,tolcov,p,webvel,diryaw):
   #          dQPhys(QPSumLvE) = DUMMY
   #      ENDIF
 
-  if ( np.isfinite(qphys['e']) and 
+  if ( np.isfinite(qphys['ecov']) and 
        np.isfinite(qphys['ewebb']) ):
-    qphys['esum'] = qphys['e'] + qphys['ewebb']
-    dqphys['esum'] = np.sqrt( dqphys['e']**2 + dqphys['ewebb']**2) 
+    qphys['esum'] = qphys['ecov'] + qphys['ewebb']
+    dqphys['esum'] = np.sqrt( dqphys['ecov']**2 + dqphys['ewebb']**2) 
   else:
     qphys['esum'] = np.nan
     dqphys['esum'] = np.nan    
@@ -3094,6 +3094,7 @@ def process_flux_interval(args):
   qcpf=ecconfig.get(conf,'DoPF',group='Par',kind='bool')
   qcmean=ecconfig.get(conf,'DoCrMean',group='Par',kind='bool')
   qcerrfisi= ecconfig.get(conf,'DoErrFiSi' ,group='Par',kind='bool')
+  qcstruct= ecconfig.get(conf,'DoStruct' ,group='Par',kind='bool')
   #
   # get the data
   logging.debug('getting raw data')
@@ -3154,8 +3155,8 @@ def process_flux_interval(args):
     #    M = 0
     M=0
   
-  # ==== EC_G_Main ==== the original code calls the main
-  #                      subroutine which is inlined after here
+  # --start-- EC_G_Main --start-- the original code calls the main
+  #                               subroutine which is inlined after here
 
   #C
   #C Check whether we have the needed calibration info
@@ -3644,11 +3645,75 @@ def process_flux_interval(args):
   #      RETURN
   #      END
 
+  # --end-- EC_G_Main --end-- the original subroutine exits here
+
+
+  #C
+  #C Calculate structure parameters
+  #C
+  #        IF (DoStruct) THEN
+  #          DO I=1,NNMax
+  #	     DO J=1,NNMax
+  #	        IF ((HAVE_CAL(I) .AND. HAVE_CAL(J)) .AND.
+  #     &              OutStr(I,J)) THEN
+  #	           R = ExpVar(QEStructSep)
+  #                   CALL EC_Ph_Struct(Sample,NNMax,MMMax,M,Flag,
+  #     &                  I,J, R,dR,ExpVar(QEFreq),CIndep,
+  #     &                  Struct(I,J), dStruct(I,J))
+  #                   Struct(J,I) = Struct(I,J)
+  #                   dStruct(J,I) = dStruct(I,J)
+  #                ELSE
+  #                   Struct(I,J) = DUMMY
+  #                   dStruct(I,J) = DUMMY
+  #                ENDIF
+  #             ENDDO
+  #          ENDDO
+  #        ELSE
+  #          DO I=1,NNMax
+  #	     DO J=1,NNMax
+  #                R = DUMMY
+  #                dR = DUMMY
+  #                Struct(I,J) = DUMMY
+  #                dStruct(I,J) = DUMMY
+  #             ENDDO
+  #          ENDDO
+  #        ENDIF
+
+  if (qcstruct):
+   # ??? schreiben! 
+    #struct,dstruct = calcstruct(sample)
+
+  #C
+  #C Determine standard deviations
+  #C
+  #        DO I=1,NNMax
+  #	   IF (.NOT. HAVE_CAL(I).OR.Cov(I,I).EQ.0.D0) THEN
+  #	     Std(I) = DUMMY
+  #	     dStd(I) = DUMMY
+  #	   ELSE
+  #	     Std(I) = SQRT(Cov(I,I))
+  #	     dStd(I) = 0.5D0*TolCov(I,I)/
+  #     &              SQRT(Cov(I,I))
+  #           ENDIF
+  #        ENDDO
+
+    std={}
+    dstd={}
+    for c in means.keys:
+      std[c] = np.sqrt(covs.loc[c,c])
+      dstd[c] = 0.5 * tolcov.loc[c,c] / np.sqrt(covs.loc[c,c])
+
+  # re-organize values into columns in "intervals" dataframe
+
   res=interval.copy()
   for k,v in means.iteritems():
     res['mean_{:s}'.format(k)]=v
   for k,v in tolmean.iteritems():
     res['dmean_{:s}'.format(k)]=v
+  for k,v in std.iteritems():
+    res['std_{:s}'.format(k)]=v
+  for k,v in dstd.iteritems():
+    res['dstd_{:s}'.format(k)]=v
   for i in covs.columns:
     for j in covs.index:
       res['cov_{:s}_{:s}'.format(i,j)]=covs.loc[i,j]

@@ -5,10 +5,12 @@ Created on Sat May 26 18:47:48 2018
 @author: clemens
 """
 
+import logging
+import numpy as np
+import pandas as pd
+
+
 import ecconfig
-import ecdb
-import ecfile
-import ecpack
 import ecutils as ec
 
 
@@ -22,24 +24,30 @@ def derived_variables(intervals):
   #      ELSE
   #        theta(nd) = nan
   #      END IF
+  tl=intervals['mean_{:s}'.format(whichtemp)]
+  intervals['theta']=tl*(ec.pnull/intervals['s_pp'])**(ec.r_l/ec.cp)
   #!              write (*,*)"Theta(nd) = ",Theta(nd)
   #      IF (notnan(tau(nd)).AND. notnan(u_st(nd)).AND.u_st(nd) /= 0.) THEN
   #        rho(nd)=tau(nd)/(u_st(nd)**2)
   #      ELSE
   #        rho(nd) = nan
   #      END IF
+# warum nicht so???
+  intervals['rho']=intervals['s_pp']/(ec.r_l*tl)
   #!              write (*,*)"rho(nd) = ",rho(nd)
   #      IF (notnan(theta(nd)).AND.notnan(q(nd))) THEN
   #        theta_v(nd)=theta(nd)*(1.+0.61*q(nd))
   #      ELSE
   #        theta_v(nd) = nan
   #      END IF
+  intervals['theta_v']=intervals['theta']*(1.+0.61*intervals['q'])
   #!              write (*,*)"Theta_v(nd) = ",Theta_v(nd)
   #      IF (notnan(theta(nd))) THEN
   #        a_theta=0.61*cp*theta(nd)/l_v
   #      ELSE
   #        a_theta = nan
   #      END IF
+  intervals['a_theta']=0.61*ec.cp*intervals['theta']/ec.l_v
   #!              write (*,*)"a_theta = ",a_theta
   #      IF (notnan(u_st(nd)).AND. notnan(theta_v(nd)).AND.  &
   #            notnan(h0(nd)).AND. notnan(a_theta).AND.  &
@@ -47,6 +55,7 @@ def derived_variables(intervals):
   #!              write (*,*)"L_st feucht",Theta_v(nd),notnan(Theta_v(nd))
   #        l_st(nd)=-(u_st(nd)**3*theta_v(nd))/  &
   #            (kappa*g*(h0(nd)+a_theta*e0(nd))/(rho(nd)*cp))
+                    
   #      ELSE IF (notnan(u_st(nd)).AND.&
   #        notnan(theta(nd)).AND. notnan(h0(nd)).AND.  &
   #            notnan(rho(nd))) THEN
@@ -56,9 +65,38 @@ def derived_variables(intervals):
   #!              write (*,*)"L_st trocken"
   #      ELSE
   #        l_st(nd) = nan
-  #!              write (*,*)"L_st nix"
+  #!              write (*,*)"L_st nix
   #      END IF
   #!              write (*,*)"L_st(nd) = ",L_st(nd)
+  for i  in intervals.index:
+    if ( np.isfinite(intervals.loc[i,'ust']) and
+         np.isfinite(intervals.loc[i,'theta_v']) and
+         np.isfinite(intervals.loc[i,'h0']) and
+         np.isfinite(intervals.loc[i,'a_theta']) and
+         np.isfinite(intervals.loc[i,'esum']) and
+         np.isfinite(intervals.loc[i,'rho']) ):
+      intervals.loc[i,'l_st'] = (
+                       -(intervals['ust']**3*intervals['theta_v'])/  
+                          (ec.kappa*ec.g*
+                            (intervals['hson']+
+                              intervals['a_theta']*intervals['esum'])/
+                            (intervals['rho']*ec.cp)
+                          )
+                      )
+    elif ( np.isfinite(intervals.loc[i,'ust']) and
+         np.isfinite(intervals.loc[i,'theta']) and
+         np.isfinite(intervals.loc[i,'h0']) and
+         np.isfinite(intervals.loc[i,'rho']) ):
+      # calculate Obukhov lenght for dry air if humidity measurement missing
+      intervals.loc[i,'l_st'] = (
+                       -(intervals['ust']**3*intervals['theta'])/  
+                          (ec.kappa*ec.g*
+                            (intervals['hson']+ 0.07 * 0.)/
+                            (intervals['rho']*ec.cp)
+                          )
+                      )
+    else:
+      intervals.loc[i,'l_st'] = np.nan
   #! convert kg_m^-2_m^-1 to mumol_m^-2_s^-1
   #      IF (notnan(c0(nd))) THEN
   #        cn(nd)=1000000./0.044*c0(nd)
@@ -68,6 +106,11 @@ def derived_variables(intervals):
   #      IF (notnan(c0_err(nd))) THEN
   #        cn_err(nd)=(1000000./0.044)*c0_err(nd)
   #      END IF
+
+  # convert kg_m^-2_m^-1 to mumol_m^-2_s^-1
+  intervals['cn'] = 1000000./0.044*intervals['fco2sum']
+  intervals['dcn'] = (1000000./0.044)*intervals['dfco2sum']
+
   #! convert kg_m^-3 to mumol/mol
   #      IF (notnan(cco2(nd)).AND. notnan(tl(nd)).AND.  &
   #            notnan(pp(nd))) THEN
@@ -82,6 +125,12 @@ def derived_variables(intervals):
   #      ELSE
   #        molco2(nd) = nan
   #      END IF
+
+  # convert kg_m^-3 to mol/mol
+  intervals['molco2'] = (intervals['rhoco2']*287.102*28.96*tl)/(intervals['s_pp']*44.01)
+  # mol/mol -> umol/mol
+  intervals['molco2'] = intervals['molco2'] *1000000. 
+
   #      IF (notnan(cco2_err(nd)).AND. notnan(tl(nd)).AND.  &
   #            notnan(pp(nd))) THEN
   #        molco2_err(nd)=(cco2_err(nd)*287.102*28.96*tl(nd)) /(pp(nd)*44.01)
@@ -89,6 +138,12 @@ def derived_variables(intervals):
   #      ELSE
   #        molco2_err(nd) = nan
   #      END IF
+
+  # convert kg_m^-3 to mol/mol
+  intervals['dmolco2']=(intervals['drhoco2']*287.102*28.96*tl) /(intervals['s_pp']*44.01)
+  # mol/mol->umol/mol
+  intervals['dmolco2']=intervals['dmolco2']*1000000. 
+
 
   return intervals
 
