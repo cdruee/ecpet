@@ -948,7 +948,7 @@ def errfisi(val):
   
   return sigma
 
-#-------------------------------------------p----------------------------
+# -----------------------------------------------------------------------
 #
 #C     Calculate frequency response corrections for sensor response, path
 #C     length averaging, sensor separation, signal processing and dampening
@@ -2811,7 +2811,7 @@ def webb(Means,Covs,P, WhichTemp):
   return WebVel
 
 # ----------------------------------------------------------------
-# driving routines follow here
+# --- driving routines follow here
 # ----------------------------------------------------------------
 
 # ----------------------------------------------------------------
@@ -3164,12 +3164,12 @@ def process_flux_interval(args):
   #  data are already calibrated
   #
   if any(np.isfinite(sample['ts'])):
-     WhichTemp = 'ts'
+     whichtemp = 'ts'
   elif any(np.isfinite(sample['tcoup'])):
-     WhichTemp = 'tcoup'
+     whichtemp = 'tcoup'
   else:
-     WhichTemp = None
-  logging.debug('chose as temperature: '+str(WhichTemp))
+     whichtemp = None
+  logging.debug('chose as temperature: '+str(whichtemp))
   #C
   #C Calibrate the raw samples for the second time, now correcting mean
   #C quantities of drift-sensitive apparatus using slow signals.
@@ -3251,7 +3251,7 @@ def process_flux_interval(args):
     means,tolmean,covs,tolcov,mindep,cindep = averag(sample)
     if not np.isfinite(means['h2o']):
       means['h2o'] = interval['s_rhov']
-      means['q'] = ec.spechum(interval['s_rhov'],means[WhichTemp],means['s_pp'])
+      means['q'] = ec.spechum(interval['s_rhov'],means[whichtemp],means['s_pp'])
 
   #
   #C
@@ -3298,7 +3298,7 @@ def process_flux_interval(args):
     means,tolmean,covs,tolcov,mindep,cindep = averag(sample)
     if qcmean == True and not np.isfinite(means['h2o']):
         means['h2o'] = interval['s_rhov']
-        means['q'] = ec.spechum(interval['s_rhov'],means[WhichTemp],means['s_pp'])
+        means['q'] = ec.spechum(interval['s_rhov'],means[whichtemp],means['s_pp'])
   #
   #C
   #C Get the mean W before we do tilt correction
@@ -3363,7 +3363,7 @@ def process_flux_interval(args):
     means,tolmean,covs,tolcov,mindep,cindep = averag(sample)
     if qcmean == True and not np.isfinite(means['h2o']):
         means['h2o'] = interval['s_rhov']
-        means['q'] = ec.spechum(interval['s_rhov'],means[WhichTemp],means['s_pp'])
+        means['q'] = ec.spechum(interval['s_rhov'],means[whichtemp],means['s_pp'])
 
   #      
   #C If 'classic' run-based tilt corrections are not done, 
@@ -3549,7 +3549,7 @@ def process_flux_interval(args):
     means,tolmean,covs,tolcov,mindep,cindep = averag(sample)
     if qcmean == True and not np.isfinite(means['h2o']):
         means['h2o'] = interval['s_rhov']
-        means['q'] = ec.spechum(interval['s_rhov'],means[WhichTemp],means['s_pp'])
+        means['q'] = ec.spechum(interval['s_rhov'],means[whichtemp],means['s_pp'])
 
   #C
   #C Perform all necessary corrections on the mean values and (co-)variances.
@@ -3572,7 +3572,7 @@ def process_flux_interval(args):
   #     &                MIndep,  CIndep)
 
   logging.debug('apply all corrections')
-  means,tolmean,covs,tolcov,webvel=cmain(conf,interval,means,tolmean,covs,tolcov)
+  means,tolmean,covs,tolcov,webvel=cmain(conf,whichtemp,interval,means,tolmean,covs,tolcov)
 
   #C Re-establish the mean humidity signal if needed
   #C replace Mean(Humidity) by Psychro only if user requests DoCrMean = T
@@ -3583,7 +3583,7 @@ def process_flux_interval(args):
 
   if qcmean == True and not np.isfinite(means['h2o']):
       means['h2o'] = interval['s_rhov']
-      means['q'] = ec.spechum(interval['s_rhov'],means[WhichTemp],means['s_pp'])
+      means['q'] = ec.spechum(interval['s_rhov'],means[whichtemp],means['s_pp'])
 
   #C      
   #C Calculate alternate error of covariances after Finkestein&Sims
@@ -3635,7 +3635,7 @@ def process_flux_interval(args):
 
   if qcmean == True and not np.isfinite(means['h2o']):
       means['h2o'] = interval['s_rhov']
-      means['q'] = ec.spechum(interval['s_rhov'],means[WhichTemp],means['s_pp'])
+      means['q'] = ec.spechum(interval['s_rhov'],means[whichtemp],means['s_pp'])
 
   #C
   #C Determine min and max of calibrated signal
@@ -3724,6 +3724,7 @@ def process_flux_interval(args):
     res[k]=v
   for k,v in dqphys.items():
     res['d{:s}'.format(k)]=v
+  res['whichtemp']=ec.metvar.index(whichtemp)
 
   return res
  

@@ -54,6 +54,9 @@ qpunit={'rhoson':'[kg/m^3]','rhocoup':'[kg/m^3]',
         'ecov':'[W/m^2]','ewebb':'[W/m^2]','esum':'[W/m^2]',
         'ust':'[m/s]','tau':'[N/m^2]',
         'fco2':'[kg/m^2/s]','fco2webb':'[kg/m^2/s]','fco2sum':'[kg/m^2/s]'}
+        
+# postprocessor variables
+flx=['tau','h_0','e_0','fc2']
 
 # internal storage variable names and units
 #
@@ -74,13 +77,15 @@ intnamkey={x:intstem[x]+'_var' for x in intvar }
 # qc test ids         
 tst=['spk','res','drp','lim','mom','dis','nst','lag',
      'chr','mad','fws','cot','bet','vst','ftu','srv' ,'cmx']
+pts=['mnw','itc','exs','fkm','exe']
 # qc test measurer ids         
 qmn=['qmnan','qmspk','qmebi','qmcon','qmskw','qmkrt',
      'qmtrs','qmvrn','qmred','qmrnu','qmrnv',
      'qmrns','qmlag','qmcsp','qmrat','qmmsp','qmfwd',
      'qmtrd','qmbdv','qmbpp','qmbpq','qmbpi','qmbpx',
      'qmvst','qmftu','qmsrv','qmcmx']
-#
+q2n=['qmmnw','qmitu','qmitw','qmitq','qmitt' ,'qmfkf','qmfkx']
+ #
 # config group name prefixes        ['ust']
 sonprefix= 'SonCal.'
 coupprefix='CoupCal.'

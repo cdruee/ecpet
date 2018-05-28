@@ -1545,8 +1545,10 @@ def qc_raw_run(conf,interval,dat):
   #
   # get config values
   #
-  disable=conf['QCdisable'].split()
-  despike=conf['Despiking']
+  disable=ecconfig.get(conf,'QCdisable',kind='str')
+  despike=ecconfig.get(conf,'Despiking',kind='str')
+  ecconfig.get()
+  
   #  
   # create data frame of same dimesion as dat
   # to record which values have changed
