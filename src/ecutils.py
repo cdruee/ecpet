@@ -40,19 +40,19 @@ stem={'ux':'U','uy':'V','uz':'W',
 qpvar =['rhoson','rhocoup',
         'meanw','vectwind','dirfrom'
         'hson','hcoup','ecov','ewebb','esum',
-        'ust','tau',
+        'ustar','tau',
         'fco2','fco2webb','fco2sum']
 qpname={'rhoson':'RhoSon','rhocoup':'RhoTc',
         'meanw':'Wnorot','vectwind':'U_vect','dirfrom':'U_dir',
         'hson':'HSonic','hcoup':'HTc',
         'ecov':'LvEcov','ewebb':'LvEWebb','esum':'SumLvE',
-        'ust':'Ustar','tau':'Tau',
+        'ustar':'Ustar','tau':'Tau',
         'fco2':'FCO2cov','fco2webb':'FCO2Webb','fco2sum':'SumFCO2'}
 qpunit={'rhoson':'[kg/m^3]','rhocoup':'[kg/m^3]',
         'meanw':'[m/s]','vectwind':'[m/s]','dirfrom':'[deg]',
         'hson':'[W/m^2]','hcoup':'[W/m^2]',
         'ecov':'[W/m^2]','ewebb':'[W/m^2]','esum':'[W/m^2]',
-        'ust':'[m/s]','tau':'[N/m^2]',
+        'ustar':'[m/s]','tau':'[N/m^2]',
         'fco2':'[kg/m^2/s]','fco2webb':'[kg/m^2/s]','fco2sum':'[kg/m^2/s]'}
         
 # postprocessor variables
@@ -86,7 +86,7 @@ qmn=['qmnan','qmspk','qmebi','qmcon','qmskw','qmkrt',
      'qmvst','qmftu','qmsrv','qmcmx']
 q2n=['qmmnw','qmitu','qmitw','qmitq','qmitt' ,'qmfkf','qmfkx']
  #
-# config group name prefixes        ['ust']
+# config group name prefixes
 sonprefix= 'SonCal.'
 coupprefix='CoupCal.'
 hygprefix= 'HygCal.'

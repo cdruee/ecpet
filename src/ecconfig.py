@@ -361,5 +361,5 @@ def get(conf,name,group='',kind=None):
     if hasattr(val, "__len__") and len(val)==1:
       val=val[0]
   else:
-    val=''
+    val=[]
   return val

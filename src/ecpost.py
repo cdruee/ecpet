@@ -74,35 +74,35 @@ def derived_variables(intervals):
   #!              write (*,*)"L_st(nd) = ",L_st(nd)
 
   for i  in intervals.index:
-    if ( np.isfinite(intervals.loc[i,'ust']) and
+    if ( np.isfinite(intervals.loc[i,'ustar']) and
          np.isfinite(intervals.loc[i,'theta_v']) and
          np.isfinite(intervals.loc[i,'h0']) and
          np.isfinite(intervals.loc[i,'a_theta']) and
          np.isfinite(intervals.loc[i,'esum']) and
          np.isfinite(intervals.loc[i,'rho']) ):
       intervals.loc[i,'l_st'] = (
-                       -(intervals['ust']**3*intervals['theta_v'])/  
+                       -(intervals['ustar']**3*intervals['theta_v'])/  
                           (ec.kappa*ec.g*
                             (intervals['hson']+
                               intervals['a_theta']*intervals['esum'])/
                             (intervals['rho']*ec.cp)
                           )
                       )
-    elif ( np.isfinite(intervals.loc[i,'ust']) and
+    elif ( np.isfinite(intervals.loc[i,'ustar']) and
          np.isfinite(intervals.loc[i,'theta']) and
          np.isfinite(intervals.loc[i,'h0']) and
          np.isfinite(intervals.loc[i,'rho']) ):
       # calculate Obukhov lenght for dry air if humidity measurement missing
       intervals.loc[i,'l_st'] = (
-                       -(intervals['ust']**3*intervals['theta'])/  
+                       -(intervals['ustar']**3*intervals['theta'])/  
                           (ec.kappa*ec.g*
                             (intervals['hson']+ 0.07 * 0.)/
                             (intervals['rho']*ec.cp)
                           )
                       )
     else:
-      intervals.loc[i,'l_st'] = np.nan
-  logging.insane('l_st = {:f}'.format(intervals['l_st'].mean()))
+      intervals.loc[i,'lstar'] = np.nan
+  logging.insane('lstar = {:f}'.format(intervals['lstar'].mean()))
 
   #! convert kg_m^-2_m^-1 to mumol_m^-2_s^-1
   #      IF (notnan(c0(nd))) THEN
@@ -189,17 +189,21 @@ def qc_mean_run(conf,intervals):
   #  END IF
 
   # i. mean vertical wind
-  for f in ec.metvar:
-    fkey='{:s}_{:s}'.format(f,'mnw')
-    intervals[fkey]=np.nan
   if not 'mnw' in disable:
+    flag=pd.Series(0,index=intervals.index)
+    # get limits from confguration
     wlimit1 = ecconfig.get(conf,'wlimit1', group='qcconf', kind='float' )
     wlimit2 = ecconfig.get(conf,'wlimit2', group='qcconf', kind='float' )
+    # calculate quality measure
     intervals['qmmnw']=np.abs(intervals['mean_uz'])
-    intervals.loc[intervals['qmmnw']]
-    for f in ec.flx:
-      intervals.loc[intervals['qmmnw'] > wlimit1 ,fkey] = 1
-      intervals.loc[intervals['qmmnw'] > wlimit2 ,fkey] = 2
+    flag[ intervals['qmmnw'] > wlimit1 ] = 1
+    flag[ intervals['qmmnw'] > wlimit2 ] = 2
+  else:
+    flag=pd.Series(np.nan,index=intervals.index)
+
+  for ival in ec.metvar:
+    fkey='{:s}_{:s}'.format(ival,'mnw')
+    intervals[fkey] = flag
 
   #! ii. integr. turb. characteristics after Foken & Wichura
   #  IF (.NOT.disable(itc)) THEN
@@ -311,127 +315,104 @@ def qc_mean_run(conf,intervals):
   #      END IF
   #    END DO
   #  END IF
-  for f in ec.metvar:
-    fkey='{:s}_{:s}'.format(f,'itc')
+  for ival in ec.metvar:
+    fkey='{:s}_{:s}'.format(ival,'itc')
     intervals[fkey]=np.nan
   if not 'itc' in disable:
+    # Position
+    latlon = ecconfig.get(conf,'InstLatLon', kind='float' )
+    # height of (wind) measurement
+    zm = ecconfig.get(conf,'QQZ', group='SonCal',kind='float' )
+    # displacement height
+    dh = ecconfig.get(conf,'Displacement', kind='float' )
     # calculate Coriolis-parameter
-    latlon= ecconfig.get(conf,'InstLatLon', kind='float' )
-    f=2.*ec.omega*np.sin(latlon[0]*deg2rad)
+    coriolis=2.*ec.omega*np.sin(latlon[0]*ec.deg2rad)
+
+    # get limits from confguration
+    itclim1 = ecconfig.get(conf,'itclim1', group='qcconf', kind='float' )
+    itclim2 = ecconfig.get(conf,'itclim2', group='qcconf', kind='float' )
+    itchmin = ecconfig.get(conf,'itchmin', group='qcconf', kind='float' )
+
     # T star / temperature scaling
-    intervals['tstar']=intervals['hson']/(intervals['rho']*ec.c_p*intervals['ust'])
+    intervals['tstar']=intervals['hson']/(intervals['rho']*ec.c_p*intervals['ustar'])
     # convert Inf/-Inf to nan
-    df.loc[~np.isfinite(df['tstar']), 'tstar'] = np.nan
+    intervals.loc[~np.isfinite(intervals['tstar']), 'tstar'] = np.nan
     # q star / humidity scaling
-    intervals['qstar']=intervals['esum']/(intervals['rho']*ec.l_v*intervals['ust'])
+    intervals['qstar']=intervals['esum']/(intervals['rho']*ec.l_v*intervals['ustar'])
     # convert Inf/-Inf to nan
-    df.loc[~np.isfinite(df['qstar']), 'qstar'] = np.nan
+    intervals.loc[~np.isfinite(intervals['qstar']), 'qstar'] = np.nan
     
+    # calculate quality measure
     for ival in ec.metvar:
       if ival == 'ux':
         # test u
-        itcm=intervals['std_ux']/intervals['ust']
-???     itcc=itc_u((z_m-d_0)/l_st(k),u_st(k),f)
-            ELSE
-              itcm=nan
-              itcc=nan
-            END IF
-          ELSE IF (ival == uz) THEN
-    !             test w
-            IF (notnan(sigma(uz,k)).AND.  &
-                  notnan(u_st(k)).AND.u_st(k) /= 0..AND.  &
-                  notnan(l_st(k)).AND.l_st(k) /= 0.) THEN
-              itcm=sigma(uz,k)/u_st(k)
-              itcc=itc_w((z_m-d_0)/l_st(k),u_st(k),f)
-            ELSE
-              itcm=nan
-              itcc=nan
-            END IF
-          ELSE IF (ival == h2o) THEN
-    !             test q
-            IF (notnan(sigma(h2o,k)).AND. notnan(q_st).AND.q_st /= 0..AND.  &
-                  notnan(l_st(k)).AND.l_st(k) /= 0.) THEN
-              itcm=ABS(sigma(h2o,k)/q_st)
-              itcc=itc_t((z_m-d_0)/l_st(k))
-            ELSE
-              itcm=nan
-              itcc=nan
-            END IF
-          ELSE IF (ival == ts) THEN
-    !             test t
-            IF (notnan(sigma(ts,k)).AND. notnan(t_st).AND.t_st /= 0..AND.  &
-                  notnan(l_st(k)).AND.l_st(k) /= 0.) THEN
-              IF (ABS(h0(k)) < itchmin) THEN
-    !                dont appply test if  if |H0| > 10 W/m^2
-                itcm=1.
-                itcc=1.
-              ELSE
-                itcm=ABS(sigma(ts,k)/t_st)
-                itcc=itc_t((z_m-d_0)/l_st(k))
-              END IF
-            ELSE
-              itcm=nan
-              itcc=nan
-            END IF
-          ELSE
-    !             no test for v and co2
-            itcm=1.
-            itcc=1.
-          END IF
-          IF (notnan((itcc)).AND. notnan(itcm).AND.itcm /= 0) THEN
-            ditc=ABS(itcc-itcm)/ABS(itcc)
-            IF (ditc/=ditc) THEN
-              WRITE (tmpstr,*) 'ITC unexplained nan in',val(ival)
-              CALL log_verbose(tmpstr)
-            END IF
-          ELSE
-            ditc = nan
-    !              write(*,*)'!!   explained nan:',val(ival),itcm,itcc
-          END IF
-    !            if (ival.eq.ux.or.ival.eq.uz) then
-    !              write(*,*)'z_m',z_m,' d_0',d_0,' L_st(k)',L_st(k)
-    !              write(*,*)'z/L',(z_m-d_0)/L_st(k),' u*',u_st(k),' f',f
-    !            endif
-          IF (ival == 1) THEN
-            qm2(qmitu,k)=ditc
-          ELSE IF (ival == 3) THEN
-            qm2(qmitw,k)=ditc
-          ELSE IF (ival == 5) THEN
-            qm2(qmitq,k)=ditc
-          ELSE IF (ival == 6) THEN
-            qm2(qmitt,k)=ditc
-          END IF
-    !             write (*,*)val(ival),sigma(ival,k),ditc
-          IF (ditc > itclim1) THEN
-            flag2(ival,itc,k)=1
-          END IF
-          IF (ditc > itclim2) THEN
-            WRITE (tmpstr,*)'ITC: limit exeeded ',val(ival),ditc
-            CALL log_verbose(tmpstr)
-            flag2(ival,itc,k)=2
-          ELSE IF (isnan(ditc)) THEN
-            WRITE (tmpstr,*)'ITC: undefined ',val(ival)
-            CALL log_verbose(tmpstr)
-            flag2(ival,itc,k)=1
-          END IF
-        END DO
-      END IF
+        itcm=intervals['std_ux']/intervals['ustar']
+        itcc=np.vectorize(itc_u)((zm-dh)/intervals['lstar'],intervals['ustar'],coriolis)
+      elif ival == 'uz':
+        # test w
+        itcm=intervals['std_uz']/intervals['ustar']
+        itcc=np.vectorize(itc_w)((zm-dh)/intervals['lstar'],intervals['ustar'],coriolis)
+      elif ival == 'co2':
+        # test q
+        itcm=np.abs(intervals['std_q']/intervals['qstar'])
+        itcc=np.vectorize(itc_t)((zm-dh)/intervals['lstar'])
+      elif ival == 'ts':
+        # test t
+        itcm=np.abs(intervals['std_ts']/intervals['tstar'])
+        itcc=np.vectorize(itc_t)((zm-dh)/intervals['lstar'])
+        # dont appply test if  if |H0| > 10 W/m^2
+        itcm[np.abs(intervals['hsonic']) < itchmin] = 1.
+        itcc[np.abs(intervals['hsonic']) < itchmin] = 1.
+      else:
+        # no test for v and co2
+        itcm=pd.Series(1.,index=intervals.index)
+        itcc=pd.Series(1.,index=intervals.index)
+
+      ditc=np.abs(itcc-itcm)/np.abs(itcc)
+      
+      if ival == 'ux':
+        intervals['qmitu']=ditc
+      elif ival == 'uz':
+        intervals['qmitw']=ditc
+      elif ival == 'h2o':
+        intervals['qmitq']=ditc
+      elif ival == 'ts':
+        intervals['qmitt']=ditc
+
+    # set flags  
+    for ival in ec.metvar:
+      fkey='{:s}_{:s}'.format(ival,'itc')
+      intervals.loc[                 : ,fkey] = 0
+      intervals.loc[~np.isfinite(ditc) ,fkey] = 1
+      intervals.loc[ditc > itclim1     ,fkey] = 1
+      intervals.loc[ditc > itclim2     ,fkey] = 2
 
 
+  # iii. excluded sector wind direction
+  if not 'exs' in disable:
+    flag=pd.Series(0,index=intervals.index)
+    breaks = ecconfig.get(conf,'ExcludeSector', kind='float' )
+    if len(breaks) > 0:
+      # convert list into list of pairs
+      if len(breaks)%2 == 0:
+        # https://stackoverflow.com/a/23286299
+        it=iter(breaks)
+        exclude=zip(it,it)
+      else:
+        logging.error('config value ExcludeSector must an even number of values')
+        raise ValueError
+      for ex in exclude:  
+        flag[(intervals['dirfrom'] > ex[0]) & 
+             (intervals['dirfrom'] > ex[0])] = 2
+  else:
+    flag=pd.Series(np.nan,index=intervals.index)
 
-  #! iii. excluded sector wind direction
-  #  IF (.NOT.disable(exs)) THEN
-  #    IF (nex > 0) THEN
-  #      DO i=1,nex
-  #        IF (dd(k) > ex(1,i).AND.dd(k) < ex(2,i)) THEN
-  #          flag2(:,exs,k)=2
-  #          WRITE (tmpstr,*)'wind direction from excluded sector:' ,dd(k)
-  #          CALL log_verbose(tmpstr)
-  #        END IF
-  #      END DO
-  #    END IF
-  #  END IF
-  #! iv. footprint model after Kormann & Meixner
+  for ival in ec.metvar:
+    fkey='{:s}_{:s}'.format(ival,'exs')
+    intervals[fkey] = flag
+
+
+  # iv. footprint model after Kormann & Meixner
   #!  IF (.NOT.disable(fkm)) THEN
   #!    IF (notnan(dd(k)).AND. notnan(ff(k)).AND.ff(k) > 0..AND.  &
   #!          notnan(sigma(uz,k)).AND.sigma(uz,k) > 0..AND.  &
@@ -454,6 +435,21 @@ def qc_mean_run(conf,intervals):
   #!      flag2(:,fkm,k)=2
   #!    END IF
   #!  END IF
+  if not 'fkm' in disable:
+    flag=pd.Series(0,index=intervals.index)
+    
+    # ???
+    logging.waring('footprint model not yet implemented !!')
+    
+  else:
+    flag=pd.Series(np.nan,index=intervals.index)
+
+  for ival in ec.metvar:
+    fkey='{:s}_{:s}'.format(ival,'fkm')
+    intervals[fkey] = flag
+
+
+
   #! iv. exessive error
   #  IF (.NOT.disable(exe)) THEN
   #    h0_errthr=SQRT(herrmin**2+(herrfac*h0(k))**2)
@@ -486,8 +482,32 @@ def qc_mean_run(conf,intervals):
   #      flag2(ux:uy,exe,k)=2
   #    END IF
   #  END IF
-  #!call flush()
-  #END DO
+  if not 'exs' in disable:
+    flag=pd.DataFrame(0,index=intervals.index,columns=ec.metvar)
+    herrmin = ecconfig.get(conf,'Herrmin', group='qcconf', kind='float' )
+    herrfac = ecconfig.get(conf,'Herrfac', group='qcconf', kind='float' )
+    eerrmin = ecconfig.get(conf,'Eerrmin', group='qcconf', kind='float' )
+    eerrfac = ecconfig.get(conf,'Eerrfac', group='qcconf', kind='float' )
+    cerrmin = ecconfig.get(conf,'Cerrmin', group='qcconf', kind='float' )
+    cerrfac = ecconfig.get(conf,'Cerrfac', group='qcconf', kind='float' )
+    terrmin = ecconfig.get(conf,'terrmin', group='qcconf', kind='float' )
+    terrfac = ecconfig.get(conf,'terrfac', group='qcconf', kind='float' )
+
+    herrthr=np.sqrt(herrmin**2+(herrfac*intervals['hson'])**2)
+    eerrthr=np.sqrt(eerrmin**2+(eerrfac*intervals['esum'])**2)
+    cerrthr=np.sqrt(cerrmin**2+(cerrfac*intervals['fco2sum'])**2)
+    terrthr=np.sqrt(terrmin**2+(terrfac*(intervals['rhoson']*intervals['ustar']**2))**2)
+    tauerr=intervals['rhoson']*2.*intervals['ustar']*intervals['dustar']
+
+    flag.loc[ np.abs(intervals['dhson'])   > herrthr ,'ts']  = 2
+    flag.loc[ np.abs(intervals['esum'])    > eerrthr ,'h2o'] = 2 
+    flag.loc[ np.abs(intervals['fco2sum']) > cerrthr ,'co2'] = 2 
+    flag.loc[      tauerr > terrthr ,['ux','uy','uz']]    = 2
+  else:
+    flag=pd.DataFrame(np.nan,index=intervals.index,columns=ec.metvar)
+  for ival in ec.metvar:
+    fkey='{:s}_{:s}'.format(ival,'fkm')
+    intervals[fkey] = flag[ival]
 
   return intervals
 
@@ -496,8 +516,8 @@ def qc_mean_run(conf,intervals):
 #! Apply quality flags
 #
 def apply_flags(conf,intervals):
+
   #del=0
-  #fverb=1
   #DO k=1,nd
   #  WRITE (tmpstr,*)'applying flags:',(flxtime(1,j,k),j=1,3)
   #  CALL log_info(tmpstr)
@@ -518,12 +538,272 @@ def apply_flags(conf,intervals):
   #      END DO
   #    END DO
   #    CALL fapply (tfn,tfnam,tfval,frules(iflx),flag(iflx,k))
-  #  END DO
-  #!       run fapply only once verbosely
-  #  IF (fverb > 0) fverb=0
+ 
+  flag=pd.DataFrame(np.nan,index=intervals.index,columns=ec.flx)
+  for f in ec.flx:
+    frules = ecconfig.get(conf,'flag_{:s}'.format(f), group='qcconf', kind='str' )
+    if any(len(x) < 7 for x in frules):
+      logging.critical('error in flagrules: invalid test flag name')
+      raise ValueError
+    testflagnames = [x[0:7] for x in frules]
+#    testflagaction= [x[7:8] for x in frules]
+#    testflagthresh= [x[8:9] for x in frules]
+    if any(x not in intervals.columns for x in testflagnames):
+      logging.critical('error in flagrules: test flag name not found')
+      raise ValueError
+#    testflag = intervals.filter(items=testflagnames)
+ 
+    
+    # --- fapply ---   
+    #outf=0
+    #DO WHILE (len_trim(str) > 0)
+    #  str=adjustl(str)
+    #  CALL log_debug('#'//trim(str)//'#')
+    #  DO
+    #    IF (str(1:1) == " ".OR.len_trim(str) == 0) EXIT
+    #    i=-1
+    #    DO j=1,nf
+    #      IF (str(1:7) == fnam(j)) i=j
+    #    END DO
+    #    IF (i == -1) THEN
+    #      CALL log_critical('ERROR: unknown condition in flagrules')
+    #      STOP
+    #    ELSE
+    #    END IF
+    #    ll=INDEX(str," ")
+    #    IF (ll == 8) THEN
+    #      action='u'
+    #      thr=0
+    #    ELSE IF (ll == 10) THEN
+    #      action=str(8:8)
+    #      READ (str(9:9),'(i1)') thr
+    #    ELSE
+    #      action='q'
+    #      thr=0
+    #    END IF
+    #    WRITE (tmpstr,*)'fapply cond ',fnam(i),' action ',action ,' thr ',thr
+    #    CALL log_verbose(tmpstr)
+    #    select case (action)
+    #    case ('u')
+    #    outf=MAX(outf,fval(i))
+    #    IF (fval(i) > 0) THEN
+    #      WRITE (tmpstr,*)'... fapply uses      ',fnam(i),'=',fval(i)
+    #      CALL log_info(tmpstr)
+    #    END IF
+    #    case ('i')
+    #    IF (fval(i) >= thr) THEN
+    #      outf=MIN(2,outf+1)
+    #      WRITE (tmpstr,*)'... fapply increase  ',fnam(i),'=',fval(i)
+    #      CALL log_info(tmpstr)
+    #    END IF
+    #    case ('s')
+    #    IF (fval(i) >= thr) THEN
+    #      outf=1
+    #      WRITE (tmpstr,*)'... fapply soft flag ',fnam(i),'=',fval(i)
+    #      CALL log_info(tmpstr)
+    #    END IF
+    #    case ('h')
+    #    IF (fval(i) >= thr) THEN
+    #      outf=2
+    #      WRITE (tmpstr,*)'... fapply hard flag ',fnam(i),'=',fval(i)
+    #      CALL log_info(tmpstr)
+    #    END IF
+    #    case default
+    #    CALL log_critical('unknown action in fapply')
+    #    STOP
+    #  END select
+    #  str=adjustl(str(ll:))
+    #END DO
+    #END DO
+    # --- /fapply 
+
+    # --- fapply ---   
+    for k in intervals.index:
+      outflag=0
+      for j in frules:
+        logging.insane()
+        tfname=j[0:7]
+        tfvalue=int(intervals.loc[k,tfname])
+        if len(j)==7:
+          action='u'
+          thresh=0
+        elif len(j)==9:
+          action=j[7:8]
+          thresh=int(float(j[8:9]))
+        else:
+          action='q'
+          thresh=0
+        logging.insane('fapply cond {:s} action {:s} thresh {:d}'.format(tfname,action,thresh))
+        if action == 'u':
+          if outflag < tfvalue :
+            outflag = tfvalue
+            logging.insane('... fapply uses      {:s} = {:d}'.format(tfname,tfvalue))
+        elif action == 'i':
+          if tfvalue >= thresh :
+            outflag=np.min([2,outflag+1])
+            logging.insane('... fapply increase  {:s} = {:d}'.format(tfname,tfvalue))
+        elif action == 'i':
+          if tfvalue >= thresh and outflag < 1:
+            outflag = 1
+            logging.insane('... fapply soft flag {:s} = {:d}'.format(tfname,tfvalue))
+        elif action == 'h':
+          if tfvalue >= thresh and outflag < 2:
+            outflag = 1
+            logging.insane('... fapply hard flag {:s} = {:d}'.format(tfname,tfvalue))
+        else:
+          logging.critical('unknown action in apply_flags')
+          raise ValueError
+          
+      flag.loc[k,f]=outflag
+    # --- end of fapply 
+  # end of loop over fluxes
+
   #! flux flag interdependences
+  # --- begin flinter
   #  flagtmp=flag(:,k)
-  #  CALL flinter(nflx,flx,trim(irules),flagtmp,flag(:,k))
+  #INTEGER, INTENT (IN) :: nf,inpf(nf)
+  #INTEGER, INTENT (OUT) :: outf(nf)
+  #CHARACTER (LEN=3), INTENT(IN) :: ff(nf)
+  #CHARACTER (LEN=*), INTENT(IN) ::  rstr
+  #
+  #INTEGER               :: i,j,o
+  #CHARACTER (LEN=1)    ::  r
+  #CHARACTER (LEN=2048) :: str
+  #LOGICAL               :: yes
+  #
+  #outf=inpf
+  #str=rstr
+  #DO WHILE (len_trim(str) > 0)
+  #  str=adjustl(str)
+  #  CALL log_debug('#'//trim(str)//'#')
+  #  o=-1
+  #  DO j=1,nf
+  #    IF (str(1:3) == ff(j)) o=j
+  #  END DO
+  #  IF (o == -1) THEN
+  #    CALL log_critical('unknown target flux in FluxInter rules')
+  #    STOP
+  #  ELSE
+  #  CALL log_debug('FluxInter target'//ff(o))
+  #  END IF
+  #  r=str(4:4)
+  #  str=str(5:)
+  #  IF (str(1:1) == " ") THEN
+  #    CALL log_critical('missing condition in FluxInter rules')
+  #    STOP
+  #  END IF
+  #  yes=.true.
+  #  DO
+  #    IF (str(1:1) == " ".OR.len_trim(str) == 0) EXIT
+  #    i=-1
+  #    DO j=1,nf
+  #      IF (str(1:3) == ff(j)) i=j
+  #    END DO
+  #    IF (i == -1) THEN
+  #      CALL log_critical('unknown condition in FluxInter rules')
+  #      STOP
+  #    ELSE
+  #    CALL log_debug('FluxInter condition'//ff(i))
+  #    END IF
+  #    IF (inpf(i) >= 2.AND.yes) THEN
+  #      yes=.true.
+  #      CALL log_debug('                   ... yes')
+  #    ELSE
+  #      yes=.false.
+  #      CALL log_debug('                   ... no')
+  #    END IF
+  #    str=str(4:)
+  #  END DO
+  #  IF (yes) THEN
+  #    SELECT CASE (r)
+  #      CASE ('d')
+  #        outf(o)=2
+  #        CALL log_verbose('... FluxInter mark bad '//ff(o))
+  #      CASE ('i')
+  #        outf(o)=MIN(2,outf(o)+1)
+  #        CALL log_verbose('... FluxInter increase '//ff(o))
+  #      CASE DEFAULT
+  #        CALL log_critical('unknown action in FluxInter rules')
+  #        STOP
+  #    END SELECT
+  #  END IF
+  #END DO
+  #END SUBROUTINE
+  # --- end of flinter
+
+  # flux flag interdependences
+  # --- begin flinter
+  #  flagtmp=flag(:,k)
+  #INTEGER, INTENT (IN) :: nf,inpf(nf)
+  #INTEGER, INTENT (OUT) :: outf(nf)
+  #CHARACTER (LEN=3), INTENT(IN) :: ff(nf)
+  #CHARACTER (LEN=*), INTENT(IN) ::  rstr
+  #
+  #INTEGER               :: i,j,o
+  #CHARACTER (LEN=1)    ::  r
+  #CHARACTER (LEN=2048) :: str
+  #LOGICAL               :: yes
+  #
+  #outf=inpf
+  #str=rstr
+  #DO WHILE (len_trim(str) > 0)
+  #  str=adjustl(str)
+  #  CALL log_debug('#'//trim(str)//'#')
+  #  o=-1
+  #  DO j=1,nf
+  #    IF (str(1:3) == ff(j)) o=j
+  #  END DO
+  #  IF (o == -1) THEN
+  #    CALL log_critical('unknown target flux in FluxInter rules')
+  #    STOP
+  #  ELSE
+  #  CALL log_debug('FluxInter target'//ff(o))
+  #  END IF
+  #  r=str(4:4)
+  #  str=str(5:)
+  #  IF (str(1:1) == " ") THEN
+  #    CALL log_critical('missing condition in FluxInter rules')
+  #    STOP
+  #  END IF
+  #  yes=.true.
+  #  DO
+  #    IF (str(1:1) == " ".OR.len_trim(str) == 0) EXIT
+  #    i=-1
+  #    DO j=1,nf
+  #      IF (str(1:3) == ff(j)) i=j
+  #    END DO
+  #    IF (i == -1) THEN
+  #      CALL log_critical('unknown condition in FluxInter rules')
+  #      STOP
+  #    ELSE
+  #    CALL log_debug('FluxInter condition'//ff(i))
+  #    END IF
+  #    IF (inpf(i) >= 2.AND.yes) THEN
+  #      yes=.true.
+  #      CALL log_debug('                   ... yes')
+  #    ELSE
+  #      yes=.false.
+  #      CALL log_debug('                   ... no')
+  #    END IF
+  #    str=str(4:)
+  #  END DO
+  #  IF (yes) THEN
+  #    SELECT CASE (r)
+  #      CASE ('d')
+  #        outf(o)=2
+  #        CALL log_verbose('... FluxInter mark bad '//ff(o))
+  #      CASE ('i')
+  #        outf(o)=MIN(2,outf(o)+1)
+  #        CALL log_verbose('... FluxInter increase '//ff(o))
+  #      CASE DEFAULT
+  #        CALL log_critical('unknown action in FluxInter rules')
+  #        STOP
+  #    END SELECT
+  #  END IF
+  #END DO
+  #END SUBROUTINE
+  # --- end of flinter
+
   #! delete bad flux values
   #  IF (flag(flt,k) >= kill) THEN
   #    u_st(k) = nan
@@ -548,8 +828,10 @@ def apply_flags(conf,intervals):
   #    del(flc)=del(flc)+1
   #  END IF
   #END DO
+   
 
   return intervals
+
 
 # ----------------------------------------------------------------
 #
@@ -826,82 +1108,7 @@ def itc_t(zeta):
   #!       end function
 
 
-#!----------------------------------------------------------------------
-#SUBROUTINE fapply(nf,fnam,fval,rstr,outf)
-#
-#INTEGER, INTENT(IN) :: nf,fval(nf)
-#INTEGER, INTENT(OUT) :: outf
-#CHARACTER (LEN=7), INTENT(IN) :: fnam(nf)
-#CHARACTER (LEN=*), INTENT(IN) :: rstr
-#
-#INTEGER               :: i,j,ll,thr
-#CHARACTER (LEN=1)    :: action
-#CHARACTER (LEN=1024) :: tmpstr
-#CHARACTER (LEN=2048) :: str
-#
-#str=rstr ! dereference
-#outf=0
-#DO WHILE (len_trim(str) > 0)
-#  str=adjustl(str)
-#  CALL log_debug('#'//trim(str)//'#')
-#  DO
-#    IF (str(1:1) == " ".OR.len_trim(str) == 0) EXIT
-#    i=-1
-#    DO j=1,nf
-#      IF (str(1:7) == fnam(j)) i=j
-#    END DO
-#    IF (i == -1) THEN
-#      CALL log_critical('ERROR: unknown condition in flagrules')
-#      STOP
-#    ELSE
-#    END IF
-#    ll=INDEX(str," ")
-#    IF (ll == 8) THEN
-#      action='u'
-#      thr=0
-#    ELSE IF (ll == 10) THEN
-#      action=str(8:8)
-#      READ (str(9:9),'(i1)') thr
-#    ELSE
-#      action='q'
-#      thr=0
-#    END IF
-#    WRITE (tmpstr,*)'fapply cond ',fnam(i),' action ',action ,' thr ',thr
-#    CALL log_verbose(tmpstr)
-#    select case (action)
-#    case ('u')
-#    outf=MAX(outf,fval(i))
-#    IF (fval(i) > 0) THEN
-#      WRITE (tmpstr,*)'... fapply uses      ',fnam(i),'=',fval(i)
-#      CALL log_info(tmpstr)
-#    END IF
-#    case ('i')
-#    IF (fval(i) >= thr) THEN
-#      outf=MIN(2,outf+1)
-#      WRITE (tmpstr,*)'... fapply increase  ',fnam(i),'=',fval(i)
-#      CALL log_info(tmpstr)
-#    END IF
-#    case ('s')
-#    IF (fval(i) >= thr) THEN
-#      outf=1
-#      WRITE (tmpstr,*)'... fapply soft flag ',fnam(i),'=',fval(i)
-#      CALL log_info(tmpstr)
-#    END IF
-#    case ('h')
-#    IF (fval(i) >= thr) THEN
-#      outf=2
-#      WRITE (tmpstr,*)'... fapply hard flag ',fnam(i),'=',fval(i)
-#      CALL log_info(tmpstr)
-#    END IF
-#    case default
-#    CALL log_critical('unknown action in fapply')
-#    STOP
-#  END select
-#  str=adjustl(str(ll:))
-#END DO
-#END DO
-#END SUBROUTINE
-
+#----------------------------------------------------------------------
 
 ## ----------------------------------------------------------------
 #

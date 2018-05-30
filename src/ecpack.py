@@ -1985,26 +1985,26 @@ def flux(means,tolmean,covs,tolcov,p,webvel,diryaw):
 
   if ( np.isfinite(covs.loc['uz','ux']) and 
        np.isfinite(covs.loc['uz','uy']) ):
-    qphys['ust'] = np.sqrt( np.sqrt( covs.loc['uz','ux']**2 + covs.loc['uz','uy']**2 ))
+    qphys['ustar'] = np.sqrt( np.sqrt( covs.loc['uz','ux']**2 + covs.loc['uz','uy']**2 ))
 # ??? BadTc
     if ( np.isfinite(qphys['rhocoup']) ):
-      qphys['tau'] = (qphys['rhoson']+qphys['rhocoup'])/2. * qphys['ust']**2
+      qphys['tau'] = (qphys['rhoson']+qphys['rhocoup'])/2. * qphys['ustar']**2
     else:
-      qphys['tau'] = qphys['rhoson'] * qphys['ust']**2
+      qphys['tau'] = qphys['rhoson'] * qphys['ustar']**2
     
-    if ( qphys['ust'] != 0. ):
-      dqphys['ust'] = ( (0.25* ( 2. * tolcov.loc['uz','ux'] * np.abs(covs.loc['uz','ux']) 
+    if ( qphys['ustar'] != 0. ):
+      dqphys['ustar'] = ( (0.25* ( 2. * tolcov.loc['uz','ux'] * np.abs(covs.loc['uz','ux']) 
                                + 2. * tolcov.loc['uz','uy'] * np.abs(covs.loc['uz','uy']) )
-                             /qphys['ust']**4)
-                      * qphys['ust'] )
-      dqphys['tau'] = (2. * dqphys['ust']/qphys['ust'])*qphys['tau']
+                             /qphys['ustar']**4)
+                      * qphys['ustar'] )
+      dqphys['tau'] = (2. * dqphys['ustar']/qphys['ustar'])*qphys['tau']
     else:
-      dqphys['ust'] = np.nan
+      dqphys['ustar'] = np.nan
       dqphys['tau'] = np.nan
   else:
-    qphys['ust'] = np.nan
+    qphys['ustar'] = np.nan
     qphys['tau'] = np.nan
-    dqphys['ust'] = np.nan
+    dqphys['ustar'] = np.nan
     dqphys['tau'] = np.nan
 
   #C
