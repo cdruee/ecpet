@@ -250,7 +250,7 @@ def main():
     logging.info('calling postprocessor')
     intervals=ecpost.postprocessor(conf,intervals)
     logging.info('finished postprocessor')
-    ecdb.ingest_df(intervals,station_name='past',table_name='intervals',time_column='begin')
+    ecdb.ingest_df(intervals,station_name='post',table_name='intervals',time_column='begin')
   
  
 #----------------------------------------------------------------

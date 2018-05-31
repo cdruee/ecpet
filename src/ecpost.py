@@ -18,10 +18,30 @@ import ecutils as ec
 # ----------------------------------------------------------------
 #
 def derived_variables(intervals):
-  #
-  # get valid temperature
-  whichtemp=[ec.metvar[x] for x in intervals['whichtemp']]
-  tl=[intervals['mean_{:s}'.format(x)] for x in whichtemp]
+
+  # copy fluxes to be quality controlled
+  intervals['tau'] = intervals['tausum']
+  intervals['dtau'] = intervals['dtausum']
+  intervals['e_0'] = intervals['esum']
+  intervals['de_0'] = intervals['desum']
+  intervals['fc2'] = intervals['fco2sum']
+  intervals['dfc2'] = intervals['dfco2sum']
+  # and select temperature and flux by valid temperature
+  tl=pd.Series(index=intervals.index)
+  intervals['h_0'] = np.nan
+  intervals['dh_0'] = np.nan
+  for i in intervals.index:
+    if intervals.loc[i,'whichtemp'] == ec.metvar.index('ts'):
+      tl[i]                   = intervals.loc[i,'mean_ts']
+      intervals.loc[i,'h_0']  = intervals.loc[i,'h_0']
+      intervals.loc[i,'dh_0'] = intervals.loc[i,'dh_0']
+    elif intervals[i,'whichtemp'] == ec.metvar.index('tcoup'):
+      tl[i]                   = intervals.loc[i,'mean_tcoup']
+      intervals.loc[i,'h_0']  = intervals.loc[i,'hcoup']
+      intervals.loc[i,'dh_0'] = intervals.loc[i,'dhcoup']
+    else:
+      logging.critical('internal error: unknown whichtemp')
+  
   #! derived variables
   #      IF (notnan(tl(nd)).AND.notnan(pp(nd))) THEN
   #        theta(nd)=tl(nd)*(pnull/pp(nd))**(r_l/cp)
@@ -43,7 +63,7 @@ def derived_variables(intervals):
   #      ELSE
   #        theta_v(nd) = nan
   #      END IF
-  intervals['theta_v']=intervals['theta']*(1.+0.61*intervals['q'])
+  intervals['theta_v']=intervals['theta']*(1.+0.61*intervals['mean_q'])
   logging.insane('theta_v = {:f}'.format(intervals['theta_v'].mean()))
   #!              write (*,*)"Theta_v(nd) = ",Theta_v(nd)
   #      IF (notnan(theta(nd))) THEN
@@ -76,27 +96,27 @@ def derived_variables(intervals):
   for i  in intervals.index:
     if ( np.isfinite(intervals.loc[i,'ustar']) and
          np.isfinite(intervals.loc[i,'theta_v']) and
-         np.isfinite(intervals.loc[i,'h0']) and
+         np.isfinite(intervals.loc[i,'h_0']) and
          np.isfinite(intervals.loc[i,'a_theta']) and
-         np.isfinite(intervals.loc[i,'esum']) and
+         np.isfinite(intervals.loc[i,'e_0']) and
          np.isfinite(intervals.loc[i,'rho']) ):
       intervals.loc[i,'l_st'] = (
                        -(intervals['ustar']**3*intervals['theta_v'])/  
                           (ec.kappa*ec.g*
-                            (intervals['hson']+
-                              intervals['a_theta']*intervals['esum'])/
+                            (intervals['h_0']+
+                              intervals['a_theta']*intervals['e_0'])/
                             (intervals['rho']*ec.cp)
                           )
                       )
     elif ( np.isfinite(intervals.loc[i,'ustar']) and
          np.isfinite(intervals.loc[i,'theta']) and
-         np.isfinite(intervals.loc[i,'h0']) and
+         np.isfinite(intervals.loc[i,'h_0']) and
          np.isfinite(intervals.loc[i,'rho']) ):
       # calculate Obukhov lenght for dry air if humidity measurement missing
       intervals.loc[i,'l_st'] = (
                        -(intervals['ustar']**3*intervals['theta'])/  
                           (ec.kappa*ec.g*
-                            (intervals['hson']+ 0.07 * 0.)/
+                            (intervals['h_0']+ 0.07 * 0.)/
                             (intervals['rho']*ec.cp)
                           )
                       )
@@ -136,7 +156,7 @@ def derived_variables(intervals):
   #      END IF
 
   # convert kg_m^-3 to mol/mol
-  intervals['molco2'] = (intervals['rhoco2']*287.102*28.96*tl)/(intervals['s_pp']*44.01)
+  intervals['molco2'] = (intervals['mean_co2']*287.102*28.96*tl)/(intervals['s_pp']*44.01)
   # mol/mol -> umol/mol
   intervals['molco2'] = intervals['molco2'] *1000000. 
   logging.insane('molco2 = {:f}'.format(intervals['molco2'].mean()))
@@ -150,7 +170,7 @@ def derived_variables(intervals):
   #      END IF
 
   # convert kg_m^-3 to mol/mol
-  intervals['dmolco2']=(intervals['drhoco2']*287.102*28.96*tl) /(intervals['s_pp']*44.01)
+  intervals['dmolco2']=(intervals['dmean_co2']*287.102*28.96*tl) /(intervals['s_pp']*44.01)
   # mol/mol->umol/mol
   intervals['dmolco2']=intervals['dmolco2']*1000000. 
   logging.insane('dmolco2 = {:f}'.format(intervals['dmolco2'].mean()))
@@ -202,7 +222,7 @@ def qc_mean_run(conf,intervals):
     flag=pd.Series(np.nan,index=intervals.index)
 
   for ival in ec.metvar:
-    fkey='{:s}_{:s}'.format(ival,'mnw')
+    fkey='{:s}_{:s}'.format(ec.val[ival],'mnw')
     intervals[fkey] = flag
 
   #! ii. integr. turb. characteristics after Foken & Wichura
@@ -334,11 +354,11 @@ def qc_mean_run(conf,intervals):
     itchmin = ecconfig.get(conf,'itchmin', group='qcconf', kind='float' )
 
     # T star / temperature scaling
-    intervals['tstar']=intervals['hson']/(intervals['rho']*ec.c_p*intervals['ustar'])
+    intervals['tstar']=intervals['h_0']/(intervals['rho']*ec.cp*intervals['ustar'])
     # convert Inf/-Inf to nan
     intervals.loc[~np.isfinite(intervals['tstar']), 'tstar'] = np.nan
     # q star / humidity scaling
-    intervals['qstar']=intervals['esum']/(intervals['rho']*ec.l_v*intervals['ustar'])
+    intervals['qstar']=intervals['e_0']/(intervals['rho']*ec.l_v*intervals['ustar'])
     # convert Inf/-Inf to nan
     intervals.loc[~np.isfinite(intervals['qstar']), 'qstar'] = np.nan
     
@@ -361,8 +381,8 @@ def qc_mean_run(conf,intervals):
         itcm=np.abs(intervals['std_ts']/intervals['tstar'])
         itcc=np.vectorize(itc_t)((zm-dh)/intervals['lstar'])
         # dont appply test if  if |H0| > 10 W/m^2
-        itcm[np.abs(intervals['hsonic']) < itchmin] = 1.
-        itcc[np.abs(intervals['hsonic']) < itchmin] = 1.
+        itcm[np.abs(intervals['h_0']) < itchmin] = 1.
+        itcc[np.abs(intervals['h_0']) < itchmin] = 1.
       else:
         # no test for v and co2
         itcm=pd.Series(1.,index=intervals.index)
@@ -381,7 +401,7 @@ def qc_mean_run(conf,intervals):
 
     # set flags  
     for ival in ec.metvar:
-      fkey='{:s}_{:s}'.format(ival,'itc')
+      fkey='{:s}_{:s}'.format(ec.val[ival],'itc')
       intervals.loc[                 : ,fkey] = 0
       intervals.loc[~np.isfinite(ditc) ,fkey] = 1
       intervals.loc[ditc > itclim1     ,fkey] = 1
@@ -408,7 +428,7 @@ def qc_mean_run(conf,intervals):
     flag=pd.Series(np.nan,index=intervals.index)
 
   for ival in ec.metvar:
-    fkey='{:s}_{:s}'.format(ival,'exs')
+    fkey='{:s}_{:s}'.format(ec.val[ival],'exs')
     intervals[fkey] = flag
 
 
@@ -445,7 +465,7 @@ def qc_mean_run(conf,intervals):
     flag=pd.Series(np.nan,index=intervals.index)
 
   for ival in ec.metvar:
-    fkey='{:s}_{:s}'.format(ival,'fkm')
+    fkey='{:s}_{:s}'.format(ec.val[ival],'fkm')
     intervals[fkey] = flag
 
 
@@ -493,20 +513,20 @@ def qc_mean_run(conf,intervals):
     terrmin = ecconfig.get(conf,'terrmin', group='qcconf', kind='float' )
     terrfac = ecconfig.get(conf,'terrfac', group='qcconf', kind='float' )
 
-    herrthr=np.sqrt(herrmin**2+(herrfac*intervals['hson'])**2)
-    eerrthr=np.sqrt(eerrmin**2+(eerrfac*intervals['esum'])**2)
+    herrthr=np.sqrt(herrmin**2+(herrfac*intervals['h_0'])**2)
+    eerrthr=np.sqrt(eerrmin**2+(eerrfac*intervals['e_0'])**2)
     cerrthr=np.sqrt(cerrmin**2+(cerrfac*intervals['fco2sum'])**2)
     terrthr=np.sqrt(terrmin**2+(terrfac*(intervals['rhoson']*intervals['ustar']**2))**2)
     tauerr=intervals['rhoson']*2.*intervals['ustar']*intervals['dustar']
 
-    flag.loc[ np.abs(intervals['dhson'])   > herrthr ,'ts']  = 2
-    flag.loc[ np.abs(intervals['esum'])    > eerrthr ,'h2o'] = 2 
+    flag.loc[ np.abs(intervals['dh_0'])   > herrthr ,'ts']  = 2
+    flag.loc[ np.abs(intervals['e_0'])    > eerrthr ,'h2o'] = 2 
     flag.loc[ np.abs(intervals['fco2sum']) > cerrthr ,'co2'] = 2 
     flag.loc[      tauerr > terrthr ,['ux','uy','uz']]    = 2
   else:
     flag=pd.DataFrame(np.nan,index=intervals.index,columns=ec.metvar)
   for ival in ec.metvar:
-    fkey='{:s}_{:s}'.format(ival,'fkm')
+    fkey='{:s}_{:s}'.format(ec.val[ival],'exs')
     intervals[fkey] = flag[ival]
 
   return intervals
@@ -539,7 +559,7 @@ def apply_flags(conf,intervals):
   #    END DO
   #    CALL fapply (tfn,tfnam,tfval,frules(iflx),flag(iflx,k))
  
-  flag=pd.DataFrame(np.nan,index=intervals.index,columns=ec.flx)
+  flag=pd.DataFrame(0,index=intervals.index,columns=ec.flx)
   for f in ec.flx:
     frules = ecconfig.get(conf,'flag_{:s}'.format(f), group='qcconf', kind='str' )
     if any(len(x) < 7 for x in frules):
@@ -621,7 +641,6 @@ def apply_flags(conf,intervals):
     for k in intervals.index:
       outflag=0
       for j in frules:
-        logging.insane()
         tfname=j[0:7]
         tfvalue=int(intervals.loc[k,tfname])
         if len(j)==7:
@@ -733,75 +752,59 @@ def apply_flags(conf,intervals):
 
   # flux flag interdependences
   # --- begin flinter
-  #  flagtmp=flag(:,k)
-  #INTEGER, INTENT (IN) :: nf,inpf(nf)
-  #INTEGER, INTENT (OUT) :: outf(nf)
-  #CHARACTER (LEN=3), INTENT(IN) :: ff(nf)
-  #CHARACTER (LEN=*), INTENT(IN) ::  rstr
-  #
-  #INTEGER               :: i,j,o
-  #CHARACTER (LEN=1)    ::  r
-  #CHARACTER (LEN=2048) :: str
-  #LOGICAL               :: yes
-  #
-  #outf=inpf
-  #str=rstr
-  #DO WHILE (len_trim(str) > 0)
-  #  str=adjustl(str)
-  #  CALL log_debug('#'//trim(str)//'#')
-  #  o=-1
-  #  DO j=1,nf
-  #    IF (str(1:3) == ff(j)) o=j
-  #  END DO
-  #  IF (o == -1) THEN
-  #    CALL log_critical('unknown target flux in FluxInter rules')
-  #    STOP
-  #  ELSE
-  #  CALL log_debug('FluxInter target'//ff(o))
-  #  END IF
-  #  r=str(4:4)
-  #  str=str(5:)
-  #  IF (str(1:1) == " ") THEN
-  #    CALL log_critical('missing condition in FluxInter rules')
-  #    STOP
-  #  END IF
-  #  yes=.true.
-  #  DO
-  #    IF (str(1:1) == " ".OR.len_trim(str) == 0) EXIT
-  #    i=-1
-  #    DO j=1,nf
-  #      IF (str(1:3) == ff(j)) i=j
-  #    END DO
-  #    IF (i == -1) THEN
-  #      CALL log_critical('unknown condition in FluxInter rules')
-  #      STOP
-  #    ELSE
-  #    CALL log_debug('FluxInter condition'//ff(i))
-  #    END IF
-  #    IF (inpf(i) >= 2.AND.yes) THEN
-  #      yes=.true.
-  #      CALL log_debug('                   ... yes')
-  #    ELSE
-  #      yes=.false.
-  #      CALL log_debug('                   ... no')
-  #    END IF
-  #    str=str(4:)
-  #  END DO
-  #  IF (yes) THEN
-  #    SELECT CASE (r)
-  #      CASE ('d')
-  #        outf(o)=2
-  #        CALL log_verbose('... FluxInter mark bad '//ff(o))
-  #      CASE ('i')
-  #        outf(o)=MIN(2,outf(o)+1)
-  #        CALL log_verbose('... FluxInter increase '//ff(o))
-  #      CASE DEFAULT
-  #        CALL log_critical('unknown action in FluxInter rules')
-  #        STOP
-  #    END SELECT
-  #  END IF
-  #END DO
-  #END SUBROUTINE
+  flagtmp=flag.copy()
+  irules=ecconfig.get(conf,'interrule', group='qcconf', kind='str' )
+  for ir in irules:
+    logging.insane('flux flag interdependence rule: {:s}'.format(ir))
+    if (len(ir)-7) % 3 != 0 : 
+      # minimum 7 chars, optionally added N * 3 chrs
+      logging.critical('incomplete FluxInter rule: {:s}'.format(ir))
+      raise ValueError
+    else:
+      ifff=ir[0:3]
+      iact=ir[3:4]
+      iccc=[]
+      # read ccc in 3-char blocks until end of string
+      for c in range(4,len(ir),3):
+        iccc.append(ir[c:c+3])
+    if not ifff in ec.flx:
+      logging.critical('unknown target flux in FluxInter rules: {:s}'.format(ifff))
+      raise ValueError
+    else:
+      logging.insane('FluxInter target: {:s}'.format(ifff))
+    if not iact in ['i','d']:
+      logging.critical('unknown target action in FluxInter rules: {:s}'.format(iact))
+      raise ValueError
+    else:
+      logging.insane('FluxInter action: {:s}'.format(iact))
+    for c in iccc:
+      if not c in ec.flx:
+        logging.critical('unknown condition action in FluxInter rules: {:s}'.format(c))
+        raise ValueError
+      else:
+        logging.insane('FluxInter condition: {:s}'.format(c))
+    
+      for k in intervals.index:
+        if flagtmp.loc[k,c] >= 2:
+          yes=True
+          logging.insane('                   ... yes')
+        else:
+          yes=False
+          logging.insane('                   ... no')
+
+        if (yes):
+          if iact=='d':
+            flag.loc[k,ifff] = 2
+            logging.debug('... FluxInter mark bad {:s}'.format(ifff))
+          elif iact=='i':
+            flag.loc[k,ifff] = np.min([ 2 ,flag.loc[k,ifff]+1 ])
+            logging.debug('... FluxInter increase {:s}'.format(ifff))
+          else:
+            logging.critical('unknown action in FluxInter rules')
+            raise ValueError
+      # end for k in intervals-index
+    # end for c in iccc
+  # end of for ir in interrules
   # --- end of flinter
 
   #! delete bad flux values
@@ -828,7 +831,36 @@ def apply_flags(conf,intervals):
   #    del(flc)=del(flc)+1
   #  END IF
   #END DO
-   
+
+  # delete bad flux values
+  kill = ecconfig.get(conf,'kill', group='qcconf', kind='int' )
+  deleted=pd.Series(0,index=ec.flx)
+
+  elim = flag['tau'] >= kill
+  if any(elim):
+    intervals.loc[elim,'ustar'] = np.nan
+    intervals.loc[elim,'dustar'] = np.nan
+    deleted['tau']=sum(deleted)
+
+  elim = flag['h_0'] >= kill
+  if any(elim):
+    intervals.loc[elim,'h_0'] = np.nan
+    intervals.loc[elim,'dh_0'] = np.nan
+    deleted['h_0']=sum(deleted)
+    
+  elim = flag['e_0'] >= kill
+  if any(elim):
+    intervals.loc[elim,'e_0'] = np.nan
+    intervals.loc[elim,'de_0'] = np.nan
+    deleted['e_0']=sum(deleted)
+    
+  elim = flag['fc2'] >= kill
+  if any(elim):
+    intervals.loc[elim,'fc2'] = np.nan
+    intervals.loc[elim,'dfc2'] = np.nan
+    intervals.loc[elim,'cn'] = np.nan
+    intervals.loc[elim,'dcn'] = np.nan
+    deleted['fc2']=sum(deleted)
 
   return intervals
 
@@ -1116,11 +1148,17 @@ def itc_t(zeta):
 #  
 def postprocessor(conf,intervals):
 
+  logging.debug('posprocessor is calling derived variable calculation')
   intervals=derived_variables(intervals)
+  logging.debug('posprocessor returned from derived variable calculation')
 
+  logging.debug('posprocessor is calling mean-value QC test')
   intervals=qc_mean_run(conf,intervals)
-
+  logging.debug('posprocessor returned mean-value QC test')
+  
+  logging.debug('posprocessor is calling flux flag application')
   intervals=apply_flags(conf,intervals)
+  logging.debug('posprocessor returned flux flag application')
   
   flags2_to_file(conf,intervals)
   output_to_file(conf,intervals)

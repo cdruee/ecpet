@@ -1988,24 +1988,24 @@ def flux(means,tolmean,covs,tolcov,p,webvel,diryaw):
     qphys['ustar'] = np.sqrt( np.sqrt( covs.loc['uz','ux']**2 + covs.loc['uz','uy']**2 ))
 # ??? BadTc
     if ( np.isfinite(qphys['rhocoup']) ):
-      qphys['tau'] = (qphys['rhoson']+qphys['rhocoup'])/2. * qphys['ustar']**2
+      qphys['tausum'] = (qphys['rhoson']+qphys['rhocoup'])/2. * qphys['ustar']**2
     else:
-      qphys['tau'] = qphys['rhoson'] * qphys['ustar']**2
+      qphys['tausum'] = qphys['rhoson'] * qphys['ustar']**2
     
     if ( qphys['ustar'] != 0. ):
       dqphys['ustar'] = ( (0.25* ( 2. * tolcov.loc['uz','ux'] * np.abs(covs.loc['uz','ux']) 
                                + 2. * tolcov.loc['uz','uy'] * np.abs(covs.loc['uz','uy']) )
                              /qphys['ustar']**4)
                       * qphys['ustar'] )
-      dqphys['tau'] = (2. * dqphys['ustar']/qphys['ustar'])*qphys['tau']
+      dqphys['tausum'] = (2. * dqphys['ustar']/qphys['ustar'])*qphys['tausum']
     else:
       dqphys['ustar'] = np.nan
-      dqphys['tau'] = np.nan
+      dqphys['tausum'] = np.nan
   else:
     qphys['ustar'] = np.nan
-    qphys['tau'] = np.nan
+    qphys['tausum'] = np.nan
     dqphys['ustar'] = np.nan
-    dqphys['tau'] = np.nan
+    dqphys['tausum'] = np.nan
 
   #C
   #C CO2 flux [kg m^{-2} s^{-1}]
@@ -3572,7 +3572,7 @@ def process_flux_interval(args):
   #     &                MIndep,  CIndep)
 
   logging.debug('apply all corrections')
-  means,tolmean,covs,tolcov,webvel=cmain(conf,whichtemp,interval,means,tolmean,covs,tolcov)
+  means,tolmean,covs,tolcov,webvel=cmain(conf,interval,means,tolmean,covs,tolcov)
 
   #C Re-establish the mean humidity signal if needed
   #C replace Mean(Humidity) by Psychro only if user requests DoCrMean = T
@@ -3699,7 +3699,7 @@ def process_flux_interval(args):
 
     std={}
     dstd={}
-    for c in means.keys:
+    for c in means.index:
       std[c] = np.sqrt(covs.loc[c,c])
       dstd[c] = 0.5 * tolcov.loc[c,c] / np.sqrt(covs.loc[c,c])
 

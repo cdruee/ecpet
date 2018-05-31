@@ -440,7 +440,10 @@ def ingest_df(df,station_name=None,table_name=None,time_column=None):
       elif isinstance(row[col],(str,unicode)):
         values.append(row[col])
       elif isinstance(row[col],(dt.datetime,dt.date,dt.time,pd.datetime,pd.Timestamp,np.datetime64)):
-        values.append(pd.Timestamp(row[col]).strftime("%Y-%m-%d %H:%M:%S.%f"))
+        try:
+          values.append(pd.Timestamp(row[col]).strftime("%Y-%m-%d %H:%M:%S.%f"))
+        except:
+          pass
       else:
         try:
           if np.isfinite(row[col]):
