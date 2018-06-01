@@ -451,7 +451,7 @@ def planarfit(conf,intervals):
   #
   # distribute planar fit results back to each averaging interval
   #                               
-  intervals=intervals.join(planang, on='plfitint', rsuffix='_plfit')
+  intervals=intervals.join(planang, on='plfitint')
   #
   # write output
   #

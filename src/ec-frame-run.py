@@ -181,8 +181,8 @@ def run_progs(conf,conffile,app=None):
   global proc
   p=0
   ec_progs = [ec.unquote(conf[x]) for x in ['ec_pre','ec_fit','ec_calc','ec_post']]
-  for ec in ec_progs:  
-    cmdl=' '.join([ec,conffile])
+  for ecp in ec_progs:  
+    cmdl=' '.join([ecp,conffile])
     f_conf=open(conffile,'r')
     if app is not None:
       print 'command line: "%s"'%cmdl

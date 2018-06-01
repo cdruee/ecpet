@@ -337,7 +337,7 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
         raw.ix[i,'ux']=np.nan
         raw.ix[i,'uy']=np.nan
         raw.ix[i,'uz']=np.nan
-#???     raw.ix[i,'ts']=np.nan
+#??? muesste nicht auch:     raw.ix[i,'ts']=np.nan
 
   #  IF (.NOT.((Error(U).OR.Error(V)).OR.Error(W))) THEN
   # statement moved into each of the following block
@@ -565,7 +565,7 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
   #      IF (HAVE_UNCAL(QUHumidity)) THEN
   #         Dum = RawSampl(QUHumidity)
   #         IF (Dum .GE. Epsilon) THEN
-  # ??? why this epsison thing?
+  # ??? why this epsilon thing?
   #            DO i=0,NINT(CalHyg(QQOrder))
   #              c(i) = CalHyg(QQC0+i)
   #            ENDDO
@@ -1621,6 +1621,11 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
     # This means that the loop did not encounter any break.
     #
     #
+    
+    #
+    # in FORTRAN this is done implicitply by the declaration
+    WXT = pd.DataFrame(np.nan,columns=Covs.columns,index=Covs.columns)
+
   else:
     #
     #C
@@ -1635,9 +1640,6 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
     #
   
     WXT = pd.DataFrame(1.,columns=Covs.columns,index=Covs.columns)
-#???
-  WXT = pd.DataFrame(1.,columns=Covs.columns,index=Covs.columns)
-#???
   
   # continue here if for I3 loop was left by break command
 
@@ -1766,7 +1768,7 @@ def mapmtx(a,b):
   
 # ----------------------------------------------------------------
 #
-def flux(means,tolmean,covs,tolcov,p,webvel,diryaw):
+def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
   #
   #C FUNCTION
   #C     Construct estimates for surface fluxes from mean values and covariances
@@ -1821,13 +1823,13 @@ def flux(means,tolmean,covs,tolcov,p,webvel,diryaw):
   #        dQPhys(QPRhoTC) = DUMMY
   #      ENDIF
 
-# ??? BadTc
-  if (np.isfinite(means['h2o']) and np.isfinite(means['tcoup']) ):
+  if ( (not badtc) and
+       np.isfinite(means['h2o']) and np.isfinite(means['tcoup']) ):
     qphys['rhocoup'] = ec.rhowet(means['h2o'],means['tcoup'],p)
-    dqphys['rhoson'] = np.nan
+    dqphys['rhocoup'] = np.nan
   else:
-    qphys['rhoson'] = np.nan
-    dqphys['rhoson'] = np.nan    
+    qphys['rhocoup'] = np.nan
+    dqphys['rhocoup'] = np.nan    
   
 
   #C
@@ -1862,21 +1864,24 @@ def flux(means,tolmean,covs,tolcov,p,webvel,diryaw):
   #        dQPhys(QPHTc) = DUMMY
   #      ENDIF
 
-# ??? c_p(T) statt 1004 
-# ??? BadTc
+  if ( not badtc ):
+    cp = ec.cpt(means['tcoup'])
+  else:
+    cp = ec.cpt(means['ts'])
+
   if (np.isfinite(means['h2o']) and np.isfinite(means['ts']) 
     and np.isfinite(covs.loc['uz','ts']) ):
-    qphys['hson'] = ec.cp*qphys['rhoson']*covs.loc['uz','ts']
-    dqphys['hson'] = ec.cp*qphys['rhoson']*tolcov.loc['uz','ts']
+    qphys['hson'] = cp*qphys['rhoson']*covs.loc['uz','ts']
+    dqphys['hson'] = cp*qphys['rhoson']*tolcov.loc['uz','ts']
   else:
     qphys['hson'] = np.nan
     dqphys['hson'] = np.nan    
 
-# ??? BadTc
-  if (np.isfinite(means['h2o']) and np.isfinite(means['tcoup']) 
+  if ( (not badtc) and
+       np.isfinite(means['h2o']) and np.isfinite(means['tcoup']) 
     and np.isfinite(covs.loc['uz','tcoup']) ):
-    qphys['hcoup'] = ec.cp*qphys['rhoson']*covs.loc['uz','tcoup']
-    dqphys['hcoup'] = ec.cp*qphys['rhoson']*tolcov.loc['uz','tcoup']
+    qphys['hcoup'] = cp*qphys['rhoson']*covs.loc['uz','tcoup']
+    dqphys['hcoup'] = cp*qphys['rhoson']*tolcov.loc['uz','tcoup']
   else:
     qphys['hcoup'] = np.nan
     dqphys['hcoup'] = np.nan    
@@ -1912,11 +1917,14 @@ def flux(means,tolmean,covs,tolcov,p,webvel,diryaw):
   #        dQPhys(QPLvEWebb) = DUMMY
   #      ENDIF
 
-# ??? L_v(T) statt 1004 
-# ??? BadTc
+  if ( not badtc ):
+    l_v = ec.lvt(means['tcoup'])
+  else:
+    l_v = ec.lvt(means['ts'])
+
   if ( np.isfinite(covs.loc['uz','h2o']) ):
-    qphys['ecov'] = ec.l_v*covs.loc['uz','h2o']
-    dqphys['ecov'] = ec.l_v*tolcov.loc['uz','h2o']
+    qphys['ecov'] = l_v*covs.loc['uz','h2o']
+    dqphys['ecov'] = l_v*tolcov.loc['uz','h2o']
   else:
     qphys['ecov'] = np.nan
     dqphys['ecov'] = np.nan    
@@ -1924,7 +1932,7 @@ def flux(means,tolmean,covs,tolcov,p,webvel,diryaw):
   if ( np.isfinite(webvel) and 
        np.isfinite(means['h2o']) and 
        np.isfinite(tolmean['h2o']) ):
-    qphys['ewebb'] = ec.l_v*webvel*means('h2o')
+    qphys['ewebb'] = l_v*webvel*means('h2o')
     frac1 = 0.
     frac2 = np.abs(tolmean('h2o')/means('h2o'))
     dqphys['ewebb'] = qphys('ewebb') * np.sqrt(frac1**2 + frac2**2 )
@@ -1986,8 +1994,7 @@ def flux(means,tolmean,covs,tolcov,p,webvel,diryaw):
   if ( np.isfinite(covs.loc['uz','ux']) and 
        np.isfinite(covs.loc['uz','uy']) ):
     qphys['ustar'] = np.sqrt( np.sqrt( covs.loc['uz','ux']**2 + covs.loc['uz','uy']**2 ))
-# ??? BadTc
-    if ( np.isfinite(qphys['rhocoup']) ):
+    if ( not badtc ):
       qphys['tausum'] = (qphys['rhoson']+qphys['rhocoup'])/2. * qphys['ustar']**2
     else:
       qphys['tausum'] = qphys['rhoson'] * qphys['ustar']**2
@@ -3117,6 +3124,8 @@ def process_flux_interval(args):
       sample[x]=np.nan
       logging.insane('add empty column to   calibrated data: {:s}'.format(x))
 
+
+
   # 
   # If planar fit tilt correction, 
   # try to get rotation matrix
@@ -3170,6 +3179,28 @@ def process_flux_interval(args):
   else:
      whichtemp = None
   logging.debug('chose as temperature: '+str(whichtemp))
+
+  #C
+  #C If thermocouple too bad, or absent
+  #C
+  #         BadTc = (NTcOut.GE.(M/2))
+  #      ELSE
+  #         BadTc = .TRUE.
+  #      ENDIF
+  #      IF (BadTc) THEN
+  #        DO i=1,M
+  #          CALL Calibr(RawSampl(1,i),Channels,P,CorMean,
+  #     &      CalSonic,CalTherm,CalHyg,CalCO2,
+  #     &      BadTc,Sample(1,i),N,Flag(1,i),
+  #     &      Have_Uncal, FirstDay, i)
+  #        ENDDO
+  #      ENDIF
+  badtc = ( sum(np.isfinite(sample['tcoup'])) > len(sample.index)/2 )
+  if (badtc) :
+    # calibrate again, with badtc=True
+    sample=calibrat(conf,rawsampl,interval['s_pp'],badtc=True,tref=interval['s_tc'])
+    whichtemp = 'ts'
+
   #C
   #C Calibrate the raw samples for the second time, now correcting mean
   #C quantities of drift-sensitive apparatus using slow signals.
@@ -3224,34 +3255,34 @@ def process_flux_interval(args):
       logging.debug('re-calibrate raw values')
       sample=calibrat(conf,rawsampl,interval['s_pp'],tref=interval['s_tc'])
 
-    #C
-    #C
-    #C Estimate mean values, covariances and tolerances of both
-    #C
-    #C
-    #      CALL EC_M_Averag(Sample,NMax,N,MMax,M,Flag,
-    #     &                       Mean,TolMean,Cov,TolCov,MIndep,
-    #     &                 CIndep,Mok,Cok)
-    #C mark variables as not present, if they conatain only invalid values
-    #      DO j=1,N
-    #        IF (MOK(j).EQ.0) THEN
-    #          HAVE_CAL(j)=.FALSE.
-    #        ENDIF
-    #      ENDDO
-    #      CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov, 
-    #     &                MIndep,  CIndep)
-    #C
-    #C replace Mean(Humidity) by Psychro only if user requests DoCrMean = T
-    #C
-    #      IF (DoCorr(QCMean).AND..NOT. Have_Cal(Humidity)) THEN
-    #        Mean(Humidity) = Psychro
-    #        MEAN(SpecHum) = EC_Ph_Q(Mean(Humidity), Mean(WhichTemp), P)
-    #      ENDIF
-    logging.debug('re-calculate means')
-    means,tolmean,covs,tolcov,mindep,cindep = averag(sample)
-    if not np.isfinite(means['h2o']):
-      means['h2o'] = interval['s_rhov']
-      means['q'] = ec.spechum(interval['s_rhov'],means[whichtemp],means['s_pp'])
+  #C
+  #C
+  #C Estimate mean values, covariances and tolerances of both
+  #C
+  #C
+  #      CALL EC_M_Averag(Sample,NMax,N,MMax,M,Flag,
+  #     &                       Mean,TolMean,Cov,TolCov,MIndep,
+  #     &                 CIndep,Mok,Cok)
+  #C mark variables as not present, if they conatain only invalid values
+  #      DO j=1,N
+  #        IF (MOK(j).EQ.0) THEN
+  #          HAVE_CAL(j)=.FALSE.
+  #        ENDIF
+  #      ENDDO
+  #      CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov, 
+  #     &                MIndep,  CIndep)
+  #C
+  #C replace Mean(Humidity) by Psychro only if user requests DoCrMean = T
+  #C
+  #      IF (DoCorr(QCMean).AND..NOT. Have_Cal(Humidity)) THEN
+  #        Mean(Humidity) = Psychro
+  #        MEAN(SpecHum) = EC_Ph_Q(Mean(Humidity), Mean(WhichTemp), P)
+  #      ENDIF
+  logging.debug('(re-)calculate means')
+  means,tolmean,covs,tolcov,mindep,cindep = averag(sample)
+  if not np.isfinite(means['h2o']):
+    means['h2o'] = interval['s_rhov']
+    means['q'] = ec.spechum(interval['s_rhov'],means[whichtemp],means['s_pp'])
 
   #
   #C
@@ -3619,7 +3650,7 @@ def process_flux_interval(args):
   #     &                QPhys, dQPhys, WebVel, DirYaw)
   
   logging.debug('calculate fluxes')
-  qphys,dqphys=flux(means,tolmean,covs,tolcov,
+  qphys,dqphys=flux(means,tolmean,covs,tolcov,badtc,
                            interval['s_pp'],webvel,diryaw)
 #???
   qphys['meanw'] = qpmeanw

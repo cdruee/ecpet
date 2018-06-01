@@ -326,6 +326,8 @@ def specco2(RhoCO2,RhoV,T,P):
 
 #-----------------------------------------------------------------------
 #
+def rhodry(RhoV,T,P):
+#
 # Calculate the density of dry air component in wet air
 # Via Dalton's law : Pressure is sum of partial pressures :
 # P = RhoV*Rv*T + RhoD*Rd*T
@@ -335,7 +337,6 @@ def specco2(RhoCO2,RhoV,T,P):
 #      P    : Pressure (Pa)
 # Returns
 #      Density of dry part of air (kg/m^3)
-def rhodry(RhoV,T,P):
   if not ( np.isnan(RhoV) or np.isnan(T) or np.isnan(P) ):
     if P < 10000.:
       logging.error('P = {:f} seems to be not given in Pa'.format(P))
@@ -350,6 +351,8 @@ def rhodry(RhoV,T,P):
 
 #-----------------------------------------------------------------------
 #
+def rhowet(RhoV,T,P):
+#
 # Calculate the density of wet air
 # Inputs
 #      Rhov : Density of air (kg/m^3)
@@ -357,9 +360,44 @@ def rhodry(RhoV,T,P):
 #      P    : Pressure (Pa)
 # Returns
 #      Density of wet air (kg/m^3)
-def rhowet(RhoV,T,P):
   if not ( np.isnan(RhoV) or np.isnan(T) or np.isnan(P) ):
     r = rhodry(RhoV,T,P) + RhoV # [kg m^{-3}]
   else:
     r = np.nan
   return r
+
+#-----------------------------------------------------------------------
+#
+def lvt(T):
+#
+# Calculate the latent heat of vaporization
+# Inputs
+#       T  : temperature (K)
+# Returns
+#       latent heat of vaporaization  (J/kg)
+  # 
+  # Arnold Moene (EC-Pack) Source?
+  # lv = (2501 - 2.375*(T-273.15))*1.0E3
+  #
+  # Henderson‐Sellers (1984) DOI: 10.1002/qj.49711046626
+  #
+  lv = 1.91846E6*(T/(T-33.91))**2
+  #
+  return lv
+
+
+#-----------------------------------------------------------------------
+#
+def cpt(T):
+#
+# Calculate the specific heat of dry air
+# Inputs
+#     T  : temperature (K)
+# Returns
+#     specific heat of dry air (J/(kg*K))
+# Source
+#     equation (A20) in Garrat, J.R., 1992. 'The Atmospheric Boundary
+#     layer', Cambridge University Press
+  cp = 1005 + ((T-250)**2.0)/3364
+
+  return cp
