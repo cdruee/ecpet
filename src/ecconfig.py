@@ -33,22 +33,25 @@ def read_file(f):
     if '=' in l:
       k,v=l.split('=',2)
       cd[k.strip()]=v.strip()
-  for i in cd:
-   cd[i]=unquote(cd[i])
+#  for i in cd:
+#   cd[i]=unquote(cd[i])
   return cd
 
 # ----------------------------------------------------------------
 #
 # write config file that contains no sections
 #
-def write_file(f,cd):
+def write_file(f,conf):
   logging.debug('writing config file %s'%f)
   # put quotes around non-numeric values
+  cd=conf.copy()
   for i in cd:
-    try:
-      float(cd[i])
-    except ValueError:
-      cd[i]='"'+cd[i]+'"'
+    if cd[i] is None:
+      cd[i]=""
+#    try:
+#      float(cd[i])
+#    except:
+#      cd[i]='"'+cd[i]+'"'
  # write all values
   with open(f,'w') as fid:
     for k,v in cd.items():
@@ -324,7 +327,17 @@ def get(conf,name,group='',kind=None):
     raise KeyError
   # split multiple values:
   if isinstance(val,(str,unicode)):
-    field=val.split()
+    ## NOT aware of quotes:
+    # field=val.split()
+    ## THIS is aware of quotes:
+    # https://bytes.com/topic/python/answers/44243-quote-aware-string-splitting
+    regex = re.compile(r'''
+            '.*?' | # single quoted substring
+            ".*?" | # double quoted substring
+            \S+     # all the rest
+            ''', re.VERBOSE)
+    field=[unquote(x) for x in regex.findall(val)]
+    ##
   else:
     field=[val]
   n=len(field)

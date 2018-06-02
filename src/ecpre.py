@@ -1370,8 +1370,10 @@ def docovmax(conf,dat,dt):
 #  return dataframe
 #  
 def init_intervals(conf):
-  date_begin=dateutil.parser.parse(conf['DateBegin']+':00 UTC')
-  date_end=dateutil.parser.parse(conf['DateEnd']+':00 UTC')
+  db = ecconfig.get(conf,'DateBegin',kind="str")+':00 UTC'
+  de = ecconfig.get(conf,'DateEnd',kind="str")+':00 UTC'
+  date_begin=dateutil.parser.parse(db)
+  date_end=dateutil.parser.parse(de)
   date_intv='{:d}s'.format(int(ec.string_to_interval(conf['AvgInterval'])))
   #
   begins=pd.date_range(start=date_begin,end=date_end,freq=date_intv,
@@ -1435,14 +1437,14 @@ def process_slow(conf,intervals):
   # get slow data
   # 
   columns=filter(lambda x: x is not None, colnam.values())
-  date_begin=dateutil.parser.parse(conf['DateBegin']+':00 UTC')
-  date_end=dateutil.parser.parse(conf['DateEnd']+':00 UTC')
+  date_begin=dateutil.parser.parse(ecconfig.get(conf,'DateBegin',kind='str')+':00 UTC')
+  date_end=dateutil.parser.parse(ecconfig.get(conf,'DateEnd',kind='str')+':00 UTC')
   di=ecdb.retrieve_df('raw','slow',columns,date_begin,date_end)
-  di.index=di['time']
+  di.index=di['TIMESTAMP']
   #
   # make averages (resample)
   #
-  rule='{:.0f}S'.format(ec.string_to_interval(conf['AvgInterval']))
+  rule='{:.0f}S'.format(ec.string_to_interval(ecconfig.get(conf,'AvgInterval',kind='str')))
   logging.debug('resampling rule: {:s}'.format(rule))
   do=di.resample(rule=rule,how='mean',closed='left',label='right')  
   #
@@ -2054,14 +2056,16 @@ def preprocessor(conf):
   #conf['nproc']=1
   
 
-  db = ecconfig.get(conf,'DateBegin')
-  de = ecconfig.get(conf,'DateEnd')
-  if db=='' or de=='':
+  db = ecconfig.get(conf,'DateBegin',kind="str")
+  de = ecconfig.get(conf,'DateEnd',kind="str")
+  logging.debug('DateBegin:  "{:s}"'.format(db))
+  logging.debug('DateEnd  :  "{:s}"'.format(de))
+  if len(db)==0 or len(de)==0:
     time_range=ecfile.get_time_range(ecconfig.get(conf,'RawDir'),ecconfig.get(conf,'RawFastData'))
-    if db == '' :
-      conf['DateBegin']=time_range[0].strftime('%Y-%m-%d %H:%M')
-    if de == '' :
-      conf['DateEnd']=time_range[1].strftime('%Y-%m-%d %H:%M')
+    if len(db) == 0 :
+      conf['DateBegin']=time_range[0].strftime('"%Y-%m-%d %H:%M"')
+    if len(de) == 0 :
+      conf['DateEnd']=time_range[1].strftime('"%Y-%m-%d %H:%M"')
     logging.info('auto-detected time range  "{:s}" - "{:s}"'.format(ecconfig.get(conf,'DateBegin'),ecconfig.get(conf,'DateEnd')))
   else:
     logging.info('requested data time range "{:s}" - "{:s}"'.format(ecconfig.get(conf,'DateBegin'),ecconfig.get(conf,'DateEnd')))

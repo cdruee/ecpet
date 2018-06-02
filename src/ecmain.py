@@ -45,74 +45,93 @@ import ecutils as ec
 #
 #  convert column numbers into column names
 #  
-def check_raw_columns(conf):
+def check_raw_columns(conf_in):
+  conf=conf_in.copy()
   # default -- toa5
   if 'RawFormat' not in conf or conf['RawFormat']=='toa5':
     #
-    # test fast and slow data seperatedly
-    #  
-    sf=[
-        ['RawSlowData',
-         [ec.sccprefix+ec.refstem[x]+'_col' for x in ec.refvar],
-        ],
-        ['RawFastData',
-         [ec.fccprefix+ec.stem[x]+'_col' for x in ec.var],
-        ]
-       ]
+    slownams=[ec.sccprefix+ec.refstem[x]+'_nam' for x in ec.refvar]
+    fastnams=[ec.fccprefix+ec.stem[x]+'_nam' for x in ec.var]
+    numnams=sum([len(ecconfig.get(conf,x)) != 0 for x in  slownams+fastnams])
+    slowcols=[ec.sccprefix+ec.refstem[x]+'_col' for x in ec.refvar]
+    fastcols=[ec.fccprefix+ec.stem[x]+'_col' for x in ec.var]
+    numcols=sum([len(ecconfig.get(conf,x)) != 0 for x in  slowcols+fastcols])
     #
-    # for each pass (slow/fast data) get name of the
-    #    config paramters for file list (filepar)
-    #    and column numbers (colpar) from the list above
-    #    
-    for filepar,colpar in sf:
-      h=[]
-      # 
-      # get the header for each file
+    if numnams > 0 and numcols == 0:
+      logging.debug('toa5 columns given by column names')
+    elif numnams == 0 and numcols > 0:
+      logging.debug('toa5 columns given by column numbers')
       #
-      for ff in [os.path.join(conf['RawDir'],x) for x in conf[filepar].split()]:
-        hh=ecfile.toa5_get_header(ff)
-        hh['dbcolumn']=[ecdb.dbcolumn_name(hh['column_names'][x],
-                                           hh['column_units'][x],
-                                           hh['column_sampling'][x]) 
-                        for x in range(hh['column_count'])]
-        h.append(hh)
+      # test fast and slow data seperatedly
+      #  
+      sf=[
+          ['RawSlowData',
+           [ec.sccprefix+ec.refstem[x]+'_col' for x in ec.refvar],
+          ],
+          ['RawFastData',
+           [ec.fccprefix+ec.stem[x]+'_col' for x in ec.var],
+          ]
+         ]
       #
-      #  extract the column numbers  
-      #
-      colnum=[ int(float(conf[x])) for x in colpar ]
-      #
-      #  for each column used (number >0 ) get the 
-      #  corresponding name from each file header 
-      #  and count how many different names we get
-      #
-      colnam=[None]*len(colnum)
-      for i in range(len(colnum)):
-        if colnum[i] > 1:
-          try:
-            colnams=set(hh['dbcolumn'][colnum[i]-1] for hh in h)
-          except:
-            logging.error('column "{:s}" ({:d}) is missing in one or more files'.format(
-              colpar[i],i+1,))
-            raise ValueError
-          if len(colnams)>1 :
-            logging.error('column "{:s}" ({:d}) has different names : {:s}'.format(
-              colpar[i],i+1,', '.join(colnams)))
-            raise ValueError
-          elif len(colnams) != 1:
-            logging.error('column "{:s}" ({:d}) not found in any file'.format(
-                           colpar[i],colnum[i]))
-            raise ValueError
-          #
-          #  if name is unique remember ist
-          #
-          colnam[i]=list(colnams)[0]
-      #
-      #  store column names in cofig
-      #
-      for i in range(len(colnum)):
-        nampar=colpar[i].replace('_col','_nam')
-        conf[nampar]=colnam[i]
-        logging.debug('added to config: {:s} = {:s}'.format(nampar,colnam[i]))
+      # for each pass (slow/fast data) get name of the
+      #    config paramters for file list (filepar)
+      #    and column numbers (colpar) from the list above
+      #    
+      for filepar,colpar in sf:
+        h=[]
+        # 
+        # get the header for each file
+        #
+        rawdir=ecconfig.get(conf,'RawDir',kind='str')
+        for ff in [os.path.join(rawdir,x) for x in ecconfig.get(conf,filepar)]:
+          logging.insane('scanning file "'+ff+'"')
+          hh=ecfile.toa5_get_header(ff)
+          hh['dbcolumn']=[ecdb.dbcolumn_name(hh['column_names'][x],
+                                             hh['column_units'][x],
+                                             hh['column_sampling'][x]) 
+                          for x in range(hh['column_count'])]
+          h.append(hh)
+        #
+        #  extract the column numbers  
+        #
+        colnum=[ int(float(conf[x])) for x in colpar ]
+        #
+        #  for each column used (number >0 ) get the 
+        #  corresponding name from each file header 
+        #  and count how many different names we get
+        #
+        colnam=[None]*len(colnum)
+        for i in range(len(colnum)):
+          if colnum[i] > 1:
+            try:
+              colnams=set(hh['dbcolumn'][colnum[i]-1] for hh in h)
+            except:
+              logging.error('column "{:s}" ({:d}) is missing in one or more files'.format(
+                colpar[i],i+1,))
+              raise ValueError
+            if len(colnams)>1 :
+              logging.error('column "{:s}" ({:d}) has different names : {:s}'.format(
+                colpar[i],i+1,', '.join(colnams)))
+              raise ValueError
+            elif len(colnams) != 1:
+              logging.error('column "{:s}" ({:d}) not found in any file'.format(
+                             colpar[i],colnum[i]))
+              raise ValueError
+            #
+            #  if name is unique remember ist
+            #
+            colnam[i]=list(colnams)[0]
+        #
+        #  store column names in cofig
+        #
+        for i in range(len(colnum)):
+          nampar=colpar[i].replace('_col','_nam')
+          conf[nampar]=colnam[i]
+          del conf[nampar]
+          logging.debug('added to config: {:s} = {:s}'.format(nampar,colnam[i]))
+    else:
+      logging.debug('toa5 columns not given')
+      raise ValueError
 
   return conf        
           
@@ -142,14 +161,19 @@ def read_raw_data(conf):
 #   stage-driver routines
 ## ----------------------------------------------------------------
 
-def collectdata(conf):
+def collectdata(conf,fname):
   #  
   # read all data files given in config into database file
   # this makes finding, sorting and deduplicating of the
   # data obsolete (done by the database)
 
   # check if we hve the info we need
-  conf=check_raw_columns(conf)  
+  conf2=check_raw_columns(conf)
+  if conf2 != conf:
+    defaults=ecconfig.read_file(ecconfig.default())
+    ecconfig.write(defaults,conf2,ConfName=fname,full=False)
+    conf=conf2
+
   
   # call the reading routine
   read_raw_data(conf)
@@ -217,7 +241,7 @@ def main():
     #
   if startat <= 0:
     logging.info('calling collectdata')
-    intervals=collectdata(conf)
+    intervals=collectdata(conf,args.conf)
     logging.info('finished collectdata')
   if startat <= 1:
     logging.info('calling preprocessor')
