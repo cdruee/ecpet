@@ -309,7 +309,7 @@ def limit(conf,dat):
 
   if (np.amin(np.absolute(dat['ppm'])) < pv['limcl'] or
       np.amax(np.absolute(dat['ppm'])) > pv['limch'] ):
-    flags['h2o']=2
+    flags['co2']=2
     logging.debug('[limit] q outside [{:f},{:f}] umol/mol'.format(pv['limcl'],pv['limch']))
 
   return flags
@@ -1374,7 +1374,7 @@ def init_intervals(conf):
   de = ecconfig.get(conf,'DateEnd',kind="str")+':00 UTC'
   date_begin=dateutil.parser.parse(db)
   date_end=dateutil.parser.parse(de)
-  date_intv='{:d}s'.format(int(ec.string_to_interval(conf['AvgInterval'])))
+  date_intv='{:d}s'.format(int(ec.string_to_interval(ecconfig.get(conf,'AvgInterval',kind='str'))))
   #
   begins=pd.date_range(start=date_begin,end=date_end,freq=date_intv,
                             closed='left')
@@ -1431,12 +1431,12 @@ def process_slow(conf,intervals):
   # names of config tokens
   parnam={x:ec.sccprefix+ec.refstem[x]+'_nam' for x in ec.refvar}
   # values of config tokens
-  colnam={ x:conf[parnam[x]] for x in ec.refvar }
+  colnam={ x:ecconfig.get(conf,parnam[x],kind='str') for x in ec.refvar }
   # 
   #
   # get slow data
   # 
-  columns=filter(lambda x: x is not None, colnam.values())
+  columns=filter(lambda x: len(x) != 0, colnam.values())
   date_begin=dateutil.parser.parse(ecconfig.get(conf,'DateBegin',kind='str')+':00 UTC')
   date_end=dateutil.parser.parse(ecconfig.get(conf,'DateEnd',kind='str')+':00 UTC')
   di=ecdb.retrieve_df('raw','slow',columns,date_begin,date_end)
@@ -1455,7 +1455,7 @@ def process_slow(conf,intervals):
   intervals['s_qf']=np.nan
   intervals['s_rhov']=np.nan
   for v in ec.refvar:
-    if colnam[v] is not None:
+    if len(colnam[v]) != 0:
       logging.debug('we got a refrence column "%s"'%ec.refstem[v])
       if v=='pp':
         intervals['s_pp']=do[colnam[v]].values*100.         # hPa -> Pa
@@ -1484,8 +1484,8 @@ def qc_raw_init(conf,interval,dat):
   if not dat['pres'].isnull().all():
     t_pp=dat['pres'].interpolate('linear') * 1000.        # kPa -> Pa
     logging.insane('using pressure: fast')
-  elif not pd.isnull(interval['pp']):
-    t_pp=pd.Series(interval['pp'],dat.index) * 100.       # hPa -> Pa
+  elif not pd.isnull(interval['s_pp']):
+    t_pp=pd.Series(interval['s_pp'],dat.index)            # Pa
     logging.insane('using pressure: slow')
   else:
     t_pp=pd.Series(np.nan,dat.index) 
@@ -1517,10 +1517,10 @@ def qc_raw_init(conf,interval,dat):
 
   #
   # treat missing or scrambled diagnostics
-  if conf[ec.fccprefix+ec.stem['diag_csat']+'_nam'] is None :
+  if len(ecconfig.get(conf,ec.fccprefix+ec.stem['diag_csat']+'_nam')) == 0 :
     #  pretend everything is normal
     dat['diag_csat']=np.remainder(np.arange(len(dat.index)),64)
-  elif 'Campbell' in conf['Qflags']:
+  elif 'Campbell' in ecconfig.get(conf,'Qflags',kind='str'):
     logging.info('expect CSAT diag to be scrambled by Campbell')
     if (dat['diag_csat'] <= 4096).all():
       #   move csat quality bits left
@@ -1530,10 +1530,10 @@ def qc_raw_init(conf,interval,dat):
       logging.critical('CSAT3 flags NOT scrambled by the'+
               'example program, remove directive to unscramble')
       raise ValueError
-  if conf[ec.fccprefix+ec.stem['diag_irga']+'_nam'] is None :
+  if len(ecconfig.get(conf,ec.fccprefix+ec.stem['diag_irga']+'_nam')) == 0 :
     # pretend everything is normal
     dat['diag_irga']=249
-  elif 'noirga' in conf['Qflags']:
+  elif 'noirga' in ecconfig.get(conf,'Qflags',kind='str'):
     # pretend everything is normal
     dat['diag_irga']=249
     # flag unrealitsic humidities
@@ -1549,7 +1549,6 @@ def qc_raw_run(conf,interval,dat):
   #
   disable=ecconfig.get(conf,'QCdisable',kind='str')
   despike=ecconfig.get(conf,'Despiking',kind='str')
-  ecconfig.get()
   
   #  
   # create data frame of same dimesion as dat
@@ -1561,7 +1560,7 @@ def qc_raw_run(conf,interval,dat):
   # numbers mark extended tests and corrections
   #
   # time between data points
-  dt=(dat['time'].iloc[-1]-dat['time'].iloc[0]).total_seconds()/float(len(dat.index))
+  dt=(dat['TIMESTAMP'].iloc[-1]-dat['TIMESTAMP'].iloc[0]).total_seconds()/float(len(dat.index))
   #
 
   # d. Absolute limits
@@ -1725,25 +1724,24 @@ def dat_to_netcdf(conf,dat):
   #
   # file name
   ncdfpath=ecconfig.get(conf,'DatDir')
-  timestr=dat.loc[0,'time'].strftime('%Y_%m_%d_%H%M')
+  timestr=dat.loc[0,'TIMESTAMP'].strftime('%Y_%m_%d_%H%M')
   ncdfbase='ts_despiked_'+timestr+'.nc'
   ncdfname=os.path.join(ncdfpath,ncdfbase)
   #
   # provide new variable values
   #
-#  ncvar['time']=[(x-x.YearBegin) / pd.Timedelta('1 days') for x in dat['time']]
-#  ncvar['time']=dat['time']
-  dat['year']=[x.year for x in dat['time']]
-  dat['doy']=[x.dayofyear for x in dat['time']]
-  dat['hhmm']=[x.hour * 100 + x.minute for x in dat['time']]
-  dat['sec']=[float(x.second) + float(x.nanosecond) * 1.E-06  for x in dat['time']]
+#  ncvar['time']=[(x-x.YearBegin) / pd.Timedelta('1 days') for x in dat['TIMESTAMP']]
+#  ncvar['time']=dat['TIMESTAMP']
+  dat['year']=[x.year for x in dat['TIMESTAMP']]
+  dat['doy']=[x.dayofyear for x in dat['TIMESTAMP']]
+  dat['hhmm']=[x.hour * 100 + x.minute for x in dat['TIMESTAMP']]
+  dat['sec']=[float(x.second) + float(x.nanosecond) * 1.E-06  for x in dat['TIMESTAMP']]
   dat['clock']=[float(x.hour)*1. + float(x.minute)/100. + 
                 float(x.second)/(100.*60.) + 
-                float(x.nanosecond)/(100.*3600.) for x in dat['time'] ]
+                float(x.nanosecond)/(100.*3600.) for x in dat['TIMESTAMP'] ]
   # replace nan by special value, if wanted
   try:
-    outnan=conf[ec.qc_prefix+'outnan']
-    outnan=float(outnan)
+    outnan=ecconfig.get(conf,ec.qc_prefix+'outnan',kind='float')
   except:
     pass
   else:
@@ -1790,8 +1788,7 @@ def dat_to_toa5(conf,dat):
   varnamf={x:ecconfig.get(conf,y,kind='str') for x,y in ec.intnamkey.items()}
   # replace nan by special value, if wanted
   try:
-    outnan=conf[ec.qc_prefix+'outnan']
-    outnan=float(outnan)
+    outnan=ecconfig.get(conf,ec.qc_prefix+'outnan',kind='float')
   except:
     pass
   else:
@@ -1820,7 +1817,7 @@ def dat_to_toa5(conf,dat):
   fields = ['','']+['']*len(ec.var)
   header['column_sampling']=fields
 
-  table_time=dat.loc[0,'time']
+  table_time=dat.loc[0,'TIMESTAMP']
   table_date=table_time.strftime('%Y_%m_%d_%H%M')
   #
   # open file and write header
@@ -1840,7 +1837,7 @@ def dat_to_toa5(conf,dat):
     for v in dat.to_dict(orient='rows'):
       rn+=1
       # format fixed (first two fields)
-      fields=[ecfile.cs_style(v['time'].strftime('%Y-%m-%d %H:%M:%S.%f')),
+      fields=[ecfile.cs_style(v['TIMESTAMP'].strftime('%Y-%m-%d %H:%M:%S.%f')),
               str(rn)]
       # format data fields
       fields+=[ecfile.cs_style(v[x])  for x in ec.var]
@@ -1917,11 +1914,11 @@ def process_fast_interval(args):
   #
   # get columns 
   parnam={ x:'fastfmt.'+ec.stem[x]+'_nam' for x in ec.var }
-  colnam={ x:conf[parnam[x]] for x in ec.var }
+  colnam={ x:ecconfig.get(conf,parnam[x],kind='str') for x in ec.var }
 
   #
   # get the data
-  getcols=[colnam[x] for x in ec.var if not colnam[x] is None]
+  getcols=[colnam[x] for x in ec.var if not len(colnam[x]) == 0 ]
   dat=ecdb.retrieve_df('raw','fast',
                        columns=getcols,
                        tbegin=interval['begin'],
@@ -1930,10 +1927,10 @@ def process_fast_interval(args):
   #
   # rename columns to ec.var names
   logging.insane('got columns :'+', '.join(dat.columns))
-  dat.rename(columns={colnam[x]:x for x in ec.var if not colnam[x] is None},
+  dat.rename(columns={colnam[x]:x for x in ec.var if not len(colnam[x]) == 0},
              inplace=True)
   for x in ec.var:
-    if colnam[x] is None:
+    if x not in dat.columns:
       dat[x]=np.nan
   logging.insane('to columns :'+', '.join(dat.columns))
 
@@ -1970,7 +1967,7 @@ def process_fast_interval(args):
   # add calibrated averages to intervals dataframe
   logging.debug('got calibrated values '+','.join(cal.columns))
   for v in cal.columns:
-    if v not in ['TIMESTAMP','RECORD','diag_csat','diag_irga','time']:
+    if v not in ['TIMESTAMP','RECORD','diag_csat','diag_irga']:
       akey='_'.join(['f',v])
       logging.insane('adding calibrated mean: '+akey)
       interval[akey]=cal[v].mean(skipna=True)
@@ -2015,7 +2012,8 @@ def process_fast(conf,intervals):
   #
   # define number of threads
   #
-  nproc=conf['nproc']
+  nproc=ecconfig.get(conf,'nproc',kind='int')
+
   logging.info('starting {:d} parallel processes'.format(nproc))
   if nproc==0:
     pool = Pool()
@@ -2049,12 +2047,6 @@ def process_fast(conf,intervals):
 #  
 def preprocessor(conf):
 
-  #
-  # auto-select number of threads
-  #conf['nproc']=0
-  # select sequential execution
-  #conf['nproc']=1
-  
 
   db = ecconfig.get(conf,'DateBegin',kind="str")
   de = ecconfig.get(conf,'DateEnd',kind="str")
@@ -2070,11 +2062,17 @@ def preprocessor(conf):
   else:
     logging.info('requested data time range "{:s}" - "{:s}"'.format(ecconfig.get(conf,'DateBegin'),ecconfig.get(conf,'DateEnd')))
 
+  logging.debug('start initializing interval data')
   intervals=init_intervals(conf)      
+  logging.debug('done initializing interval data')
 
+  logging.debug('start processing slow data')
   intervals=process_slow(conf,intervals)
+  logging.debug('done  processing slow data')
   
+  logging.debug('start processing fast data')
   intervals=process_fast(conf,intervals)
+  logging.debug('done  processing fast data')
 
 #  dopf = ecconfig.get(conf,'DateBegin')
 #  logging.insane('dopf: '+str(dopf))

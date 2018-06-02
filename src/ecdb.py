@@ -689,7 +689,9 @@ def retrieve_df(station_name,table_name,columns=None,tbegin=None,tend=None):
   if len(condition) > 0:   
     time_condition='WHERE '+'AND'.join(condition)
   #
-  cur.execute("SELECT name FROM sqlite_master WHERE type='table';")
+  ## wozu das???
+  ##  cur.execute("SELECT name FROM sqlite_master WHERE type='table';")
+  #  
   # table name
   dbtable=dbtable_name(station_name,table_name)
   #

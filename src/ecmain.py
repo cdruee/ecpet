@@ -47,14 +47,18 @@ import ecutils as ec
 #  
 def check_raw_columns(conf_in):
   conf=conf_in.copy()
+  rawformat=ecconfig.get(conf,'RawFormat',kind='str')
+  #
   # default -- toa5
-  if 'RawFormat' not in conf or conf['RawFormat']=='toa5':
+  if rawformat == 'toa5':
     #
     slownams=[ec.sccprefix+ec.refstem[x]+'_nam' for x in ec.refvar]
     fastnams=[ec.fccprefix+ec.stem[x]+'_nam' for x in ec.var]
+    print(slownams+fastnams)
     numnams=sum([len(ecconfig.get(conf,x)) != 0 for x in  slownams+fastnams])
     slowcols=[ec.sccprefix+ec.refstem[x]+'_col' for x in ec.refvar]
     fastcols=[ec.fccprefix+ec.stem[x]+'_col' for x in ec.var]
+    print(slowcols+fastcols)
     numcols=sum([len(ecconfig.get(conf,x)) != 0 for x in  slowcols+fastcols])
     #
     if numnams > 0 and numcols == 0:
@@ -94,7 +98,7 @@ def check_raw_columns(conf_in):
         #
         #  extract the column numbers  
         #
-        colnum=[ int(float(conf[x])) for x in colpar ]
+        colnum = [ecconfig.get(conf,x,kind='int') for x in colpar ]  
         #
         #  for each column used (number >0 ) get the 
         #  corresponding name from each file header 
@@ -125,12 +129,13 @@ def check_raw_columns(conf_in):
         #  store column names in cofig
         #
         for i in range(len(colnum)):
-          nampar=colpar[i].replace('_col','_nam')
-          conf[nampar]=colnam[i]
-          del conf[nampar]
-          logging.debug('added to config: {:s} = {:s}'.format(nampar,colnam[i]))
+          if colnam[i] is not None:
+            nampar=colpar[i].replace('_col','_nam')
+            conf[nampar]='"{:s}"'.format(colnam[i])
+            logging.debug('added to config: {:s} = {:s}'.format(nampar,colnam[i]))
+          conf[colpar[i]]=''
     else:
-      logging.debug('toa5 columns not given')
+      logging.debug('toa5 columns not given (numbers {:d}, names {:d})'.format(numcols,numnams))
       raise ValueError
 
   return conf        
@@ -153,7 +158,8 @@ def read_raw_data(conf):
       infiles=[os.path.join(fd,x) for x in fs]
       ecdb.ingest(infiles,nproc=nproc,station_name='raw',table_name='slow')
   else:
-    logging.critical('RawFormat "{:s}" not implemented'.format(conf['RawFormat']))
+    logging.critical('RawFormat "{:s}" not implemented'.format(
+                       ecconfig.get(conf,'RawFormat',kind='str')))
     raise ValueError
 
 
@@ -167,18 +173,21 @@ def collectdata(conf,fname):
   # this makes finding, sorting and deduplicating of the
   # data obsolete (done by the database)
 
+  conf1=conf.copy()
   # check if we hve the info we need
-  conf2=check_raw_columns(conf)
+  conf2=check_raw_columns(conf1)
   if conf2 != conf:
     defaults=ecconfig.read_file(ecconfig.default())
     ecconfig.write(defaults,conf2,ConfName=fname,full=False)
-    conf=conf2
+    conf1=conf2
+  else:
+    conf1=conf.copy()
 
   
   # call the reading routine
-  read_raw_data(conf)
+  read_raw_data(conf1)
   
-  return
+  return conf1
 
 #----------------------------------------------------------------
 #
@@ -228,8 +237,8 @@ def main():
   conf_default=ecconfig.read_file(ecconfig.default())
   conf = ecconfig.complete(conf_default,conf_current)
   #
-  logging.normal('performing basic check of configuration')
-  ecconfig.check_basic(conf)
+  #??? logging.normal('performing basic check of configuration')
+  #??? ecconfig.check_basic(conf)
   #
   ecdb.dbfile=os.path.join(ecconfig.get(conf,'DatDir'),'database.sqlite')
   logging.normal('using database file: {:s}'.format(ecdb.dbfile))
@@ -241,7 +250,7 @@ def main():
     #
   if startat <= 0:
     logging.info('calling collectdata')
-    intervals=collectdata(conf,args.conf)
+    conf=collectdata(conf,args.conf)
     logging.info('finished collectdata')
   if startat <= 1:
     logging.info('calling preprocessor')

@@ -310,19 +310,17 @@ def planarfit_times(conf,intervals):
   # get planar fit intervalboundaries
   #
   # processing interval
-  date_begin=dateutil.parser.parse(conf['DateBegin']+':00 UTC')
-  date_end=dateutil.parser.parse(conf['DateEnd']+':00 UTC')
+  date_begin=dateutil.parser.parse(ecconfig.get(conf,'DateBegin',kind='str')+':00 UTC')
+  date_end=dateutil.parser.parse(ecconfig.get(conf,'DateEnd',kind='str')+':00 UTC')
   #
   # is interval given as a number (assume unit days)
+  intervalstr=ecconfig.get(conf,'PlfitInterval',kind='str')
   try:
-    v = float(conf['PlfitInterval'])
+    v = float(intervalstr)
     u = 'D'
   except ValueError:
-    if not isinstance(conf['PlfitInterval'],str):
-      logging.critical('PlfitInterval must be numeric or string')
-      raise TypeError
-    v = float(conf['PlfitInterval'][:-1])
-    u = conf['PlfitInterval'][-1:].upper()
+    v = float(intervalstr[:-1])
+    u = intervalstr[-1:].upper()
   #
   # if value has a fraction (e.g. 0.5D -> 12H)
   if not v.is_integer():
