@@ -563,13 +563,13 @@ def apply_flags(conf,intervals):
   for f in ec.flx:
     frules = ecconfig.get(conf,'flag_{:s}'.format(f), group='qcconf', kind='str' )
     if any(len(x) < 7 for x in frules):
-      logging.critical('error in flagrules: invalid test flag name')
+      logging.critical('in flagrules: invalid test flag name in "{:s}"'.format(' '.join(frules)))
       raise ValueError
     testflagnames = [x[0:7] for x in frules]
 #    testflagaction= [x[7:8] for x in frules]
 #    testflagthresh= [x[8:9] for x in frules]
     if any(x not in intervals.columns for x in testflagnames):
-      logging.critical('error in flagrules: test flag name not found')
+      logging.critical('in flagrules: test flag name not found')
       raise ValueError
 #    testflag = intervals.filter(items=testflagnames)
  

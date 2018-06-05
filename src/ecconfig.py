@@ -368,7 +368,9 @@ def get(conf,name,group='',kind=None):
         logging.error('value of token {:s} is no bool'.format(token))
         raise ValueError
     elif kind=='str' or kind is None:
-      val=[unquote(x) for x in field]
+      val=field
+#      val=[unquote(x) for x in field]
+    
     #
     # return single value as scalar, not list    
     if hasattr(val, "__len__") and len(val)==1:
