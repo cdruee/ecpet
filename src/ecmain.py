@@ -189,11 +189,63 @@ def collectdata(conf,fname):
   
   return conf1
 
+
+#----------------------------------------------------------------
+#
+# main driver routine
+#
+def process(conf,startat):
+  #
+  # run main routine
+  nproc=ecconfig.get(conf,'nproc',kind='int')
+  logging.info('using {:d} parallel processes'.format(nproc))
+  #
+    #
+  if startat <= 0:
+    logging.info('calling collectdata')
+    fname=ecconfig.get(conf,'ConfName',kind='str')
+    conf=collectdata(conf,fname)
+    ecdb.conf_to_db(conf)
+    logging.info('finished collectdata')
+  if startat <= 1:
+    logging.info('calling preprocessor')
+    intervals=ecpre.preprocessor(conf)
+    logging.info('finished preprocessor')
+    ecdb.ingest_df(intervals,station_name='pre',table_name='intervals',time_column='begin')
+  if startat <= 2:
+    try:
+      intervals
+    except NameError:
+      intervals=ecdb.retrieve_df(station_name='pre',table_name='intervals')
+    logging.info('calling planar fit')
+    intervals=ecplan.planarfit(conf,intervals)
+    logging.info('finished planar fit')
+    ecdb.ingest_df(intervals,station_name='plan',table_name='intervals',time_column='begin')
+  if startat <= 3:
+    try:
+      intervals
+    except NameError:
+      intervals=ecdb.retrieve_df(station_name='plan',table_name='intervals')
+    logging.info('calling flux calclation')
+    intervals=ecpack.process_flux(conf,intervals)
+    logging.info('finished flux calclation')
+    ecdb.ingest_df(intervals,station_name='flux',table_name='intervals',time_column='begin')
+  if startat <= 4:
+    try:
+      intervals
+    except NameError:
+      intervals=ecdb.retrieve_df(station_name='flux',table_name='intervals')
+    logging.info('calling postprocessor')
+    intervals=ecpost.postprocessor(conf,intervals)
+    logging.info('finished postprocessor')
+    ecdb.ingest_df(intervals,station_name='post',table_name='intervals',time_column='begin')
+
+
 #----------------------------------------------------------------
 #
 # user interface
 #
-def main():
+def cli():
 
   stages=['start','pre', 'plan', 'flux','post','out']
   
@@ -237,54 +289,10 @@ def main():
   conf_default=ecconfig.read_file(ecconfig.default())
   conf = ecconfig.complete(conf_default,conf_current)
   #
-  #??? logging.normal('performing basic check of configuration')
-  #??? ecconfig.check_basic(conf)
-  #
   ecdb.dbfile=os.path.join(ecconfig.get(conf,'DatDir'),'database.sqlite')
   logging.normal('using database file: {:s}'.format(ecdb.dbfile))
   #
-  # run main routine
-  conf['nproc']=int(float(args.nproc))
-  logging.info('using {:d} parallel processes'.format(conf['nproc']))
-  #
-    #
-  if startat <= 0:
-    logging.info('calling collectdata')
-    conf=collectdata(conf,args.conf)
-    logging.info('finished collectdata')
-  if startat <= 1:
-    logging.info('calling preprocessor')
-    intervals=ecpre.preprocessor(conf)
-    logging.info('finished preprocessor')
-    ecdb.ingest_df(intervals,station_name='pre',table_name='intervals',time_column='begin')
-  if startat <= 2:
-    try:
-      intervals
-    except NameError:
-      intervals=ecdb.retrieve_df(station_name='pre',table_name='intervals')
-    logging.info('calling planar fit')
-    intervals=ecplan.planarfit(conf,intervals)
-    logging.info('finished planar fit')
-    ecdb.ingest_df(intervals,station_name='plan',table_name='intervals',time_column='begin')
-  if startat <= 3:
-    try:
-      intervals
-    except NameError:
-      intervals=ecdb.retrieve_df(station_name='plan',table_name='intervals')
-    logging.info('calling flux calclation')
-    intervals=ecpack.process_flux(conf,intervals)
-    logging.info('finished flux calclation')
-    ecdb.ingest_df(intervals,station_name='flux',table_name='intervals',time_column='begin')
-  if startat <= 4:
-    try:
-      intervals
-    except NameError:
-      intervals=ecdb.retrieve_df(station_name='flux',table_name='intervals')
-    logging.info('calling postprocessor')
-    intervals=ecpost.postprocessor(conf,intervals)
-    logging.info('finished postprocessor')
-    ecdb.ingest_df(intervals,station_name='post',table_name='intervals',time_column='begin')
-  
+  process(conf,startat)  
  
 #----------------------------------------------------------------
 #
@@ -293,4 +301,4 @@ def main():
 if __name__ == "__main__":
   #
   #
-  main()
+  cli()

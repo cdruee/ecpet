@@ -52,7 +52,12 @@ tab_skeleton_types={'default':'real',
                'RECORD':'integer',
                'head_id':'tinyint',
                'file_id':'tinyint'}
-
+#
+# db table for config
+#
+tab_conf_name='config'
+tab_conf_cols=['token','value']
+tab_conf_types={'token':'text primary key','value':'text'} 
    
 def timestamp_fill(stamp):
   #
@@ -648,6 +653,57 @@ def db_get_values(cur,dbtable,columns,time_condition,check=True):
                      +';')%(str(colstr),dbtable))
   return getcols,response
     
+def conf_to_db(conf):
+  #
+  conn = sqlite3.connect(dbfile)
+  cur=conn.cursor()
+  #
+  # test if table already exists, create it if not
+  #
+  table_prepare(cur,tab_conf_name,tab_conf_cols,tab_conf_types)
+  #
+  # put the data
+  #
+  colnames ='"'+'","'.join(tab_conf_cols)+'"'
+  for k,v in conf.items():
+    #
+    # escape quotes by doubling them    
+    vv=''.join(x if x != '"' else '""' for x in v)
+    values='"'+'","'.join((k,vv))+'"'
+    sql='INSERT OR REPLACE INTO "%s" (%s) VALUES (%s);' % (tab_conf_name, colnames, values)
+    logging.insane('SQL=%s'%sql)
+    cur.execute(sql)
+    rows=cur.fetchall()
+    logging.debug('rows=%s'%rows)
+  conn.commit()
+  logging.debug('stored config in database')
+  #
+  # clean up
+  conn.close()
+  # 
+  return
+
+def conf_from_db():
+  #
+  conn = sqlite3.connect(dbfile)
+  cur=conn.cursor()
+  #
+  colnames ='"'+'","'.join(tab_conf_cols)+'"'
+  sql='SELECT %s FROM "%s" ;' % (colnames,tab_conf_name)
+  logging.insane('SQL=%s'%sql)
+  cur.execute(sql)
+  rows=cur.fetchall()
+  logging.insane('rows=%s'%rows)
+  #
+  conf={ str(k): str(v) for k,v in rows}
+  logging.debug('got config from database')
+  #
+  # clean up
+  conn.close()
+  # 
+  return conf
+
+
 def retrieve_columns(station_name,table_name):
   #
   conn = sqlite3.connect(dbfile)

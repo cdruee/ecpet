@@ -69,6 +69,8 @@ except:
 import ecutils as ec
 import ecfile
 import ecconfig 
+import ecdb
+import ecmain
 
 verb=logging.NORMAL
 logging.basicConfig(level=verb)
@@ -214,138 +216,6 @@ def run_progs(conf,conffile,app=None):
       app.window.progress.SetValue(p)
     
    
-# ----------------------------------------------------------------
-#
-# command line interface
-#
-def command_line_parser(defaults):
-  #read command line
-  parser = argparse.ArgumentParser(description='Run eddy-covariance'+
-                       ' processing by ECPACK/EC-FRAME')
-  subparsers = parser.add_subparsers(dest='run_command')
-  parser_r = subparsers.add_parser('run',
-                      help='use existing configuration file (as it is)')
-  parser_u = subparsers.add_parser('update',
-                      help='use existing configuration file '+
-                       'but update it according to the '+
-                       'command-line options')
-  parser_m = subparsers.add_parser('make',
-                      help='generate a new default configuration file '+
-                      '(including the command-line options)')
-                      
-  for i in [parser_r,parser_u,parser_m]:
-    i.add_argument('-c', '--ConfName', 
-                        dest='ConfName', nargs=1,
-                        help='name of the configuration file '+
-                        '[%s]'%defaults['ConfName'],
-                        metavar='FILE')
-                      
-  for i in [parser_u,parser_m]:
-    i.add_argument('-a', '--AvgInterval', 
-                        dest='avgstring', nargs='?',
-                        help='duration for the averaging interval in seconds'+
-                        '[%s]'%defaults['AvgInterval'],
-                        metavar='SECONDS')
-    i.add_argument('-b', '--DateBegin', 
-                        dest='DateBegin', nargs='?',
-                        help='start time of fist averaging interval',
-                        metavar='TIMESTAMNP')
-    i.add_argument('-e', '--DateEnd', 
-                        dest='DateEnd', nargs='?',
-                        help='end time of fist averaging interval',
-                        metavar='TIMESTAMNP')
-    i.add_argument('-d', '--RawDir',
-                        dest='RawDir', nargs='?',
-                        help='directory containing the data to process. '+
-                        'all names specified under -f or -s are relative '+
-                        'to this directory '+
-                        '[%s]'%defaults['RawDir'],
-                        metavar='DIR')
-    i.add_argument('-f', '--RawFastData', dest='RawFastData', nargs='+',
-                        help='fast (high frequency) data files: given as'+
-                        'one or more filenames, wildcard pattern, or '+
-                        'a sub-directory of RawDir (for all files within)'+
-                        '[%s]'%defaults['RawFastData'],
-                        metavar='FILE')
-    i.add_argument('-s', '--RawSlowData', dest='RawSlowData', nargs="+",
-                        help='fast (high frequency) data files: given as'+
-                        'one or more filenames, wildcard pattern, or '+
-                        'a sub-directory of RawDir (for all files within)'+
-                        '[%s]'%defaults['RawSlowData'],
-                        metavar='FILE')
-    i.add_argument('-o', '--OutDir', dest='OutDir', nargs='?',
-                        help='directory where to store the output '+
-                        '[%s]'%defaults['OutDir'],
-                        metavar='FILE')
-    i.add_argument('-p', '--PlfitInterval', 
-                        dest='plfitstring', nargs='?',
-                        help='duration for the averaging interval in days'+
-                        '[%s]'%defaults['PlfitInterval'],
-                        metavar='DAYS')
-
-  verb=parser.add_mutually_exclusive_group()
-  verb.add_argument('-v', '--verbose', dest='run_verb', action='store_const',
-                      const=logging.INFO, help='enable verbose output')
-  verb.add_argument('-D', '--debug', dest='run_verb', action='store_const',
-                      const=logging.DEBUG, help='enable debugging output')
-
-  arglist = vars(parser.parse_args())
-
-  all_options=['AvgInterval','ConfName','DateBegin','DateEnd',
-            'RawDir','RawFastData','RawSlowData',
-            'OutDir','PlfitInterval']
-  
-  # convert lenght-1 lists into strings
-  for a in arglist:
-    if isinstance(arglist[a],list):
-      if len(arglist[a])==1: arglist[a]=arglist[a][0]
-
-  #set logging level
-  if arglist['run_verb'] != None:
-    logging.basicConfig(level=arglist['run_verb'])
-    if arglist['run_verb']==logging.DEBUG :
-      verb=6
-    else:
-      verb=5
-  else:
-    logging.basicConfig(level=logging.WARNING)
-    verb=4
-  logging.debug('ec-logging level: %i'%verb)
-  del(arglist['run_verb'])
-
-  #set command
-  if arglist['run_command'] != None:
-    command=arglist['run_command']
-  else:
-    command='make'
-  del(arglist['run_command'])
-
-  # convert averaging string into seconds
-  if 'avgstring' in arglist and arglist['avgstring'] != None:
-    logging.debug('got averaging string "%s"'%arglist['avgstring'])
-    arglist['AvgInterval']=ec.string_to_interval(arglist['avgstring'])
-    logging.debug('converted to AvgInterval=%is'%arglist['AvgInterval'])
-    del(arglist['avgstring'])
-  else:
-    arglist['AvgInterval']=None    
-
-  # convert planarfit interval string into seconds
-  if 'plfitstring' in arglist and arglist['plfitstring'] != None:
-    logging.debug('got planar-fit interval string "%s"'%arglist['plfitstring'])
-    arglist['PlfitInterval']=ec.string_to_interval(arglist['plfitstring'])
-    logging.debug('converted to PlfitInterval=%is'%arglist['PlfitInterval'])
-    del(arglist['plfitstring'])
-  else:
-    arglist['PlfitInterval']=None    
-
-  # make sure all options are there
-  for i in all_options:
-    if not i in arglist: arglist[i]=None
-
-  for k,v in arglist.items():
-    logging.debug('arglist: %s = %s'%(k,v))
-    
-  return arglist,command
    
 # ----------------------------------------------------------------
 #
@@ -2127,7 +1997,7 @@ class Page_Confirm(wx.wizard.WizardPageSimple):
     Clicking "Finish" will immediately start the processing.
     ''')
     self.rbx_defs=wx.RadioBox(self, wx.ID_ANY, label='Select action',
-                              choices=['exit saving configuration (only non-defeault settings)',
+                              choices=['exit saving configuration (only non-default settings)',
                                        'exit saving full configuration (all available settings)',
                                        'start processing now'],
                               style=wx.RA_VERTICAL)
@@ -2296,6 +2166,7 @@ def graphical_progs(conf,run_config):
   sys.stdout=sys.__stdout__
   app.MainLoop()
   app.Destroy()
+
 # ----------------------------------------------------------------
 #
 def graphical_interface(defaults):
@@ -2350,7 +2221,7 @@ def graphical_interface(defaults):
   global gui_image
   gui_image=os.path.join(imagepath,'gui-image_text.png')
   arglist,action=setup_wizard(defaults,guilist)
-#  arglist=guilist
+#  arglist=guilisthttps://stackoverflow.com/questions/41280079/making-argsparse-subparsers-optional
   logging.debug('graphical_interface: action = %s'%action)
   return (arglist,action)  
     
@@ -2358,92 +2229,236 @@ def graphical_interface(defaults):
 #
 # switch user interface
 #
+def parse_command_line(defaults):
+
+  stages=['start','pre', 'plan', 'flux','post','out']
+  all_values=['AvgInterval','ConfName','DateBegin','DateEnd',
+            'RawDir','RawFastData','RawSlowData',
+            'OutDir','PlfitInterval']
+  options={'command':None,
+           'project':None,
+           'config':None
+          }  
+  
+  
+  #read command line
+  parser = argparse.ArgumentParser(description='EC-PeT '+
+                      '-- elaboratio concursuum perturbationum Treverensis *)',
+                      epilog='*)= eddy-covariance software from Trier')
+  subparsers = parser.add_subparsers(dest='run_command')
+  parser_g = subparsers.add_parser('gui',
+                      help='start graphic user interface (GUI)')
+  parser_r = subparsers.add_parser('run',
+                      help='use existing configuration, create new project and run it')
+  parser_u = subparsers.add_parser('update',
+                      help='use existing configuration, alter it '+
+                       'according to the command-line options, '+ 
+                       'create new project and run it')
+  parser_m = subparsers.add_parser('make',
+                      help='generate a new default configuration file '+
+                      '(including the command-line options)')
+                      
+  for i in [parser_r]:
+    i.add_argument('-r', '--restart',
+                     dest='stage', metavar='STAGE',
+                     choices=stages,nargs=1,default='start',
+                     help='restart at processing stage ["start"]')
+    what_r=i.add_mutually_exclusive_group()
+
+  for i in [parser_u,parser_m,what_r]:
+    i.add_argument('-c', '--ConfName', 
+                        dest='ConfName', nargs=1,
+                        help='name of the configuration file '+
+                        '[%s]'%defaults['ConfName'],
+                        metavar='FILE')
+
+  for i in [parser_g,parser_u,what_r]:
+    i.add_argument( '-p','--project', default=None,nargs=1,
+                        help='name of the project (file) ',
+                        metavar='PROJECT')
+
+  for i in [parser_u,parser_m]:
+    i.add_argument('-a', '--AvgInterval', 
+                        dest='avgstring', nargs=1,
+                        help='duration for the averaging interval in seconds'+
+                        '[%s]'%defaults['AvgInterval'],
+                        metavar='SECONDS')
+    i.add_argument('-b', '--DateBegin', 
+                        dest='DateBegin', nargs=1,
+                        help='start time of fist averaging interval',
+                        metavar='TIMESTAMNP')
+    i.add_argument('-e', '--DateEnd', 
+                        dest='DateEnd', nargs=1,
+                        help='end time of fist averaging interval',
+                        metavar='TIMESTAMNP')
+    i.add_argument('-d', '--RawDir',
+                        dest='RawDir', nargs=1,
+                        help='directory containing the data to process. '+
+                        'all names specified under -f or -s are relative '+
+                        'to this directory '+
+                        '[%s]'%defaults['RawDir'],
+                        metavar='DIR')
+    i.add_argument('-f', '--RawFastData', dest='RawFastData', nargs='+',
+                        help='fast (high frequency) data files: given as'+
+                        'one or more filenames, wildcard pattern, or '+
+                        'a sub-directory of RawDir (for all files within)'+
+                        '[%s]'%defaults['RawFastData'],
+                        metavar='FILE')
+    i.add_argument('-s', '--RawSlowData', dest='RawSlowData', nargs="+",
+                        help='fast (high frequency) data files: given as'+
+                        'one or more filenames, wildcard pattern, or '+
+                        'a sub-directory of RawDir (for all files within)'+
+                        '[%s]'%defaults['RawSlowData'],
+                        metavar='FILE')
+    i.add_argument('-o', '--OutDir', dest='OutDir', nargs=1,
+                        help='directory where to store the output '+
+                        '[%s]'%defaults['OutDir'],
+                        metavar='DIR')
+    i.add_argument('-i', '--PlfitInterval', 
+                        dest='plfitstring', nargs=1,
+                        help='duration for the averaging interval in days'+
+                        '[%s]'%defaults['PlfitInterval'],
+                        metavar='DAYS')
+
+  verb=parser.add_mutually_exclusive_group()
+  verb.add_argument('-v', dest='verbose', action='count'
+            ,help='increase output verbosity')
+  verb.add_argument('-q', dest='quiet', action='count'
+            ,help='decrease output verbosity')
+  
+
+  # parse 
+  arglist = vars(parser.parse_args())
+
+  # convert lengt1-1 lists into strings
+  for a in arglist:
+    if isinstance(arglist[a],list):
+      if len(arglist[a])==1: arglist[a]=arglist[a][0]
+
+  
+  # collect the conf values among the arguments
+  values={ k: v for k, v in arglist.iteritems() if k in all_values }
+  
+
+  logging_levels=[logging.CRITICAL,logging.ERROR,logging.WARNING,
+                  logging.NORMAL,logging.INFO,logging.DEBUG,logging.INSANE]
+  logging_numeric=logging_levels.index(logging.NORMAL)
+  if arglist['verbose'] != None:
+    logging_numeric=min(len(logging_levels)-1, logging_numeric+arglist['verbose'])
+  elif arglist['quiet'] != None:
+    logging_numeric=max(0, logging_numeric-arglist['quiet'])
+  logging.root.setLevel(logging_levels[logging_numeric])
+  logging.normal('logging level: {:s}'.format(logging.getLevelName(logging.root.getEffectiveLevel())))
+
+  #set command
+  if arglist['run_command'] != None:
+    options['command']=arglist['run_command']
+  #set project file
+  if arglist['project'] != None:
+    options['project']=arglist['project']
+  #set config file
+  if arglist['stage'] != None:
+    options['stage']=arglist['stage']
+
+  # convert averaging string into seconds
+  if 'avgstring' in values and values['avgstring'] != None:
+    logging.debug('got averaging string "%s"'%values['avgstring'])
+    values['AvgInterval']=ec.string_to_interval(values['avgstring'])
+    logging.debug('converted to AvgInterval=%is'%values['AvgInterval'])
+    del(values['avgstring'])
+  else:
+    values['AvgInterval']=None    
+
+  # convert planarfit interval string into seconds
+  if 'plfitstring' in values and values['plfitstring'] != None:
+    logging.debug('got planar-fit interval string "%s"'%values['plfitstring'])
+    values['PlfitInterval']=ec.string_to_interval(values['plfitstring'])
+    logging.debug('converted to PlfitInterval=%is'%values['PlfitInterval'])
+    del(values['plfitstring'])
+  else:
+    values['PlfitInterval']=None    
+
+  # make sure only set values are there
+  for k,v in values.items():
+    if v is None:
+      del values[k]
+    else:
+      logging.debug('values: %s = %s'%(k,v))
+
+  return (values,options)
+      
+# ----------------------------------------------------------------
+#
+# run in text mode
+#
+def console_interface(defaults,values,options):
+  
+  if options['command'] == 'make':
+    conf = ecconfig.complete(defaults,values)
+    fname=ecconfig.get(conf,'ConfName',kind='str')
+    ecconfig.write(defaults,conf,ConfName=fname,full=True)
+  elif options['command'] == 'update':
+    if options['project'] is not None:
+      ecdb.dbfile = options['project']
+    oldconf = ecconfig.complete(defaults,ecconfig.read_file(options['ConfName']))
+    conf = ecconfig.apply(oldconf,values)
+    fname=ecconfig.get(conf,'ConfName',kind='str')
+    ecconfig.write(defaults,conf,ConfName=fname,full=True)
+    startat=None
+  elif options['command'] =='run':  
+    if 'ConfName' in values and options['project'] is not None:
+      logging.critical('error: project and ConfName given at the same time')
+      sys.exit(2)
+    elif 'ConfName' in options and options['project'] is None:
+      conf = ecconfig.complete(defaults,ecconfig.read_file(options['ConfName']))
+      ecdb.dbfile = os.path.join(ecconfig.get(conf,'DatDir'),'database.sqlite')
+    elif 'ConfName' not in options and options['project'] is not None:
+      ecdb.dbfile = options['project']
+      print options['project']
+      conf = ecdb.conf_from_db()
+    else:
+      options['ConfName']=ecconfig.get(defaults,'ConfName')
+    #
+    if options['stage'] is not None:
+      startat = options['stage']
+    else:
+      startat = None
+    
+    ecdb.conf_to_db(conf)
+    ecmain.process(conf,startat)
+  else:
+    raise ValueError('unknown command "%s"'%options['command'])
+
+# ----------------------------------------------------------------
+#
+# switch user interface
+#
 def user_interface():
-  logging.debug('working directory: %s'%os.getcwd())
+  # get default config
   defaults=ecconfig.read_file(ecconfig.default())
-  # check number of command line arguments
-  # 1 -> only command given
+
+  # check number of command line arguments (  1 = only command given )
   if len(sys.argv) > 1 :
     # if command line arguments are present, get them
-    arglist,command = command_line_parser(defaults)
-    #
-    logging.debug('selected command: %s'%command)
-    # create a complete config with all the user settings
-    if command == 'make':
-      conf = ecconfig.complete(defaults,arglist)
-    elif command == 'update':
-      oldconf = ecconfig.complete(defaults,ecconfig.read_file(arglist['ConfName']))
-      conf = ecconfig.apply(oldconf,arglist)
-    elif command =='run':  
-      conf = ecconfig.complete(defaults,ecconfig.read_file(arglist['ConfName']))
-    else:
-      raise ValueError('unknown command "%s"'%command)
-    action='execute'
+    values,options = parse_command_line(defaults)
   else:
-    # command line arguments are not present, call GUI
     if not (have_wx):
-     # quit if no graphic environment is available
-      logging.critical('text mode wizard not yet impemented')
-      quit()
+      # quit if no graphic environment is available
+      logging.critical('only command-line interface availabe.')
+      logging.critical('Run '+__file__+' -h for help')
+      sys.exit(1)
     else:
-      global imagepath
-      imagepath=find_imagepath()
-    # execute the wizard
-    arglist,action=graphical_interface(defaults)
-    # logging.debug(str(arglist))
-    command='visual'
-    # create a complete config with all the user settings
-    conf = ecconfig.complete(defaults,arglist)
-      
-  # after getting user input:      
-  #
-  # write reduced form of the settings to user-specified location
-  if command != 'run':
-    if action in ['savefull']:
-      ecconfig.write(defaults,conf,full=True)
-    elif action in ['save','execute']:
-      ecconfig.write(defaults,conf)
-    else:
-      raise ValueError('unknown action "%s"'%action)
-    
-  if action == 'execute':
-    #
-    # get a temporary filename
-    f=tempfile.NamedTemporaryFile(suffix='.conf',delete=False)
-    run_config=f.name
-    f.close()
-    #
-    # expand glob patterns in config
-    conf=ecconfig.glob(conf)
-    #
-    # add missing times
-    if ( conf['DateBegin'] is None or 
-         ec.unquote(conf['DateBegin']) is '' or
-         conf['DateEnd'] is None or 
-         ec.unquote(conf['DateEnd']) is '' ):
-      ff=conf['RawFastData'].split(' ')
-      fs=conf['RawSlowData'].split(' ')
-      tr=ecfile.get_time_range(conf['RawDir'],ff+fs)
-      if (conf['DateBegin'] is None or 
-          ec.unquote(conf['DateBegin']) is '' ):
-        conf['DateBegin'] = tr[0].strftime('%Y-%m-%d %H:%M:%S')
-      if (conf['DateEnd'] is None or 
-          ec.unquote(conf['DateEnd']) is '' ):
-        conf['DateEnd']   = tr[1].strftime('%Y-%m-%d %H:%M:%S')
+      options={ 'command':'gui',
+                'project':None,
+                'stage':None }  
 
-    # store full config in temp file
-    ecconfig.write(defaults,conf,ConfName=run_config,full=True )
-    
-    #
-    # calculate planar-fit intervals
-    plfit_interval(defaults,conf)
-    
-    if command == 'visual':
-      graphical_progs(conf,run_config)
-    else:
-      run_progs(conf,run_config)
-  
-    #os.remove(run_config)
+  logging.debug('selected command: {:s}'.format(options['command']))
+  # create a complete config with all the user settings
+  if options['command'] == 'gui':
+    graphical_interface(options)
+  else:
+    console_interface(defaults,values,options)
+  logging.normal('finished successfully')
   
 #----------------------------------------------------------------
 #

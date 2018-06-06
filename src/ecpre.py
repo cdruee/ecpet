@@ -2048,19 +2048,19 @@ def process_fast(conf,intervals):
 def preprocessor(conf):
 
 
-  db = ecconfig.get(conf,'DateBegin',kind="str")
-  de = ecconfig.get(conf,'DateEnd',kind="str")
-  logging.debug('DateBegin:  "{:s}"'.format(db))
-  logging.debug('DateEnd  :  "{:s}"'.format(de))
-  if len(db)==0 or len(de)==0:
-    time_range=ecfile.get_time_range(ecconfig.get(conf,'RawDir'),ecconfig.get(conf,'RawFastData'))
-    if len(db) == 0 :
-      conf['DateBegin']=time_range[0].strftime('"%Y-%m-%d %H:%M"')
-    if len(de) == 0 :
-      conf['DateEnd']=time_range[1].strftime('"%Y-%m-%d %H:%M"')
-    logging.info('auto-detected time range  "{:s}" - "{:s}"'.format(ecconfig.get(conf,'DateBegin'),ecconfig.get(conf,'DateEnd')))
-  else:
-    logging.info('requested data time range "{:s}" - "{:s}"'.format(ecconfig.get(conf,'DateBegin'),ecconfig.get(conf,'DateEnd')))
+#  db = ecconfig.get(conf,'DateBegin',kind="str")
+#  de = ecconfig.get(conf,'DateEnd',kind="str")
+#  logging.debug('DateBegin:  "{:s}"'.format(db))
+#  logging.debug('DateEnd  :  "{:s}"'.format(de))
+#  if len(db)==0 or len(de)==0:
+#    time_range=ecfile.get_time_range(ecconfig.get(conf,'RawDir'),ecconfig.get(conf,'RawFastData'))
+#    if len(db) == 0 :
+#      conf['DateBegin']=time_range[0].strftime('"%Y-%m-%d %H:%M"')
+#    if len(de) == 0 :
+#      conf['DateEnd']=time_range[1].strftime('"%Y-%m-%d %H:%M"')
+#    logging.info('auto-detected time range  "{:s}" - "{:s}"'.format(ecconfig.get(conf,'DateBegin'),ecconfig.get(conf,'DateEnd')))
+#  else:
+#    logging.info('requested data time range "{:s}" - "{:s}"'.format(ecconfig.get(conf,'DateBegin'),ecconfig.get(conf,'DateEnd')))
 
   logging.debug('start initializing interval data')
   intervals=init_intervals(conf)      
