@@ -247,7 +247,6 @@ def process(conf,startat):
 #
 def cli():
 
-  stages=['start','pre', 'plan', 'flux','post','out']
   
   parser = argparse.ArgumentParser(
     description='EC-PeT Preprocessor')
@@ -255,7 +254,7 @@ def cli():
                      nargs='?',default=0,
                      help='number of parallel processes to run [0=auto]')
   parser.add_argument('-s','--stage',dest='stage', metavar='STAGE',
-                     choices=stages,nargs='?',default='start',
+                     choices=ec.stages,nargs='?',default='start',
                      help='(re)start at processing stagerun %(default)')
   parser.add_argument(dest='conf', metavar='FILE',
                      help='use configuration file FILE')
@@ -283,7 +282,7 @@ def cli():
   logging.normal('logging level: {:s}'.format(logging.getLevelName(logging.root.getEffectiveLevel())))
   #
   # get numeric value of stage to start at
-  startat=stages.index(args.stage)
+  startat=ec.stages.index(args.stage)
   #
   conf_current=ecconfig.read_file(args.conf)
   conf_default=ecconfig.read_file(ecconfig.default())

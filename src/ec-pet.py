@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 # ##############################################################
-#  program ec-frame-run
+#  program ec-pet
 #
 #  a wrapper to run eddy-covariance processing by ec-pach/ec-frame
 #
@@ -18,7 +18,6 @@ import sys
 import re
 import os
 import subprocess
-import tempfile
 #
 # improved logging
 #
@@ -136,44 +135,56 @@ ApPath={'Not present':0
        ,'GillSolent':0
        ,'GenericSonic':-1
        }
-# ----------------------------------------------------------------
-#
-# calculate and write planar-fit interval file
-#
-def plfit_interval(defaults,conf):
   #
-  # datetime.datetime
-  logging.debug('DateBegin: %s'%ec.unquote(conf['DateBegin']))
-  DateBegin=dateutil.parser.parse(ec.unquote(conf['DateBegin']))
-  DateEnd=dateutil.parser.parse(ec.unquote(conf['DateEnd']))
-  # days
-  PlfitInterval=float(ec.unquote(conf['PlfitInterval']))
-  plfitdelta=dt.timedelta(days=PlfitInterval)
-  # file name 
-  PlfIntName=ec.unquote(conf['PlfIntName'])
-  Parmdir=ec.unquote(conf['Parmdir'])
-  plfitfile=os.path.join(Parmdir,PlfIntName)  
-  
-  breaks=[]
-  dateptr=DateBegin
-  while dateptr < DateEnd:
-    breaks.append(dateptr)
-    if dateptr+plfitdelta > DateEnd:
-      breaks.append(DateEnd)
-      dateptr=DateEnd
-    else:
-      dateptr += plfitdelta
+  # List of variables that are set by the GUI
+  #
+gui_set=[
+  'ConfName',
+  'AvgInterval',
+  'PlfitInterval',
+  'RawDir','DatDir','OutDir',
+  'RawFastData','RawSlowData',
+  'fastfmt.U_col',
+  'fastfmt.V_col',
+  'fastfmt.W_col',
+  'fastfmt.Tsonic_col',
+  'fastfmt.Tcouple_col',
+  'fastfmt.Humidity_col',
+  'fastfmt.CO2_col',
+  'fastfmt.Press_col',
+  'fastfmt.diag_col',
+  'fastfmt.agc_col',
+  'slowfmt.Tref_col',
+  'slowfmt.RelHum_col',
+  'slowfmt.Pref_col',
+  'DateBegin','DateEnd',
+  'Par.FREQ',
+  'InstLatLon',
+  'SourceArea',
+  'SonCal.QQType',
+  'SonCal.QQX',
+  'SonCal.QQY',
+  'SonCal.QQZ',
+  'SonCal.QQYaw',
+  'SonCal.QQPath',
+  'CoupCal.QQType',
+  'CoupCal.QQX',
+  'CoupCal.QQY',
+  'CoupCal.QQZ',
+  'HygCal.QQType',
+  'HygCal.QQX',
+  'HygCal.QQY',
+  'HygCal.QQZ',
+  'HygCal.QQPath',
+  'Co2Cal.QQType',
+  'Co2Cal.QQX',
+  'Co2Cal.QQY',
+  'Co2Cal.QQZ',
+  'Co2Cal.QQPath',
+  ]
+defaults=ecconfig.read_file(ecconfig.default())
+cwd=os.getcwd()
     
-  # write all values
-  with open(plfitfile,'w') as fid:
-    for i in range(len(breaks)-1):
-#year included      
-#      b1=breaks[i].strftime('%y%j %H %M')
-#      b2=breaks[i+1].strftime('%y%j %H %M')
-# no year included    
-      b1=breaks[i].strftime('  %j %H %M')
-      b2=breaks[i+1].strftime('  %j %H %M')
-      fid.write('%s %s\n'%(b1,b2))
 
 # ################################################################
 #
@@ -273,9 +284,6 @@ def find_imagepath():
 # ----------------------------------------------------------------
 class Page_Welcome(wx.wizard.WizardPageSimple):
 
-  conf_read=None
-  conf_write=None
-
   #----------------------------------------------------------------------
   def __init__(self, parent):
     """Constructor"""
@@ -287,153 +295,24 @@ class Page_Welcome(wx.wizard.WizardPageSimple):
     self.title = wx.StaticText(self, wx.ID_ANY, 'Weclome to EC-PeT')
     self.title.SetFont(Font_Title())
     self.info = wx.StaticText(self, wx.ID_ANY, 'This wizard will guide you '+
-      'creating a configuration and run it.\n'+
-      'If you have preexisting configuration and want to modify it,\n'+
-      'select an appropriate option below, else press "Next".')
+      'creating or editing a configuration.\n'+
+      'Please press "Next".')
     self.info.SetFont(wx.Font(12, wx.SWISS, wx.NORMAL, wx.NORMAL))
     
-    self.rbx_defs=wx.RadioBox(self, wx.ID_ANY, label='Configuration',
-                              choices=['make new configuration',
-                                       'modify existing configuration file',
-                                       'copy and edit existing configuration'],
-                              style=wx.RA_VERTICAL)
-
-    self.box_conf_read = wx.StaticBox(self, wx.ID_ANY,label="Pre-existing configuration")
-    self.bsz_conf_read = wx.StaticBoxSizer(self.box_conf_read,wx.VERTICAL)
-    self.desc_conf_read = wx.StaticText(self, wx.ID_ANY, 
-        'Select a configuration file you want to read:')
-    self.sizer_conf_read = wx.BoxSizer(wx.HORIZONTAL)
-    self.txc_conf_read = wx.TextCtrl(self,wx.ID_ANY,size=(480,-1),
-                                style=wx.TE_RIGHT)
-    self.btn_conf_read = wx.Button(self,wx.ID_ANY, 'Browse')
-        
-    self.box_conf_write = wx.StaticBox(self, wx.ID_ANY,label="Configuration to create")
-    self.bsz_conf_write = wx.StaticBoxSizer(self.box_conf_write,wx.VERTICAL)
-    self.desc_conf_write = wx.StaticText(self, wx.ID_ANY, 
-        'Select name and directory of the configuration to create:\n'+
-        'Note: the directory chosen here will be the working \n'+
-        'directory, where other auxiliary files will be created.')
-    self.sizer_conf_write = wx.BoxSizer(wx.HORIZONTAL)
-    self.txc_conf_write = wx.TextCtrl(self,wx.ID_ANY,size=(480,-1),
-                                style=wx.TE_RIGHT)
-    self.btn_conf_write = wx.Button(self,wx.ID_ANY, 'Browse')
-
     
     # assemble the page    
     self.SetSizer(self.right_sizer)
     self.right_sizer.Add(self.title, 0, wx.ALIGN_CENTRE|wx.ALL, 5)
+    self.right_sizer.AddSpacer((-1,20))
     self.right_sizer.Add(self.info, 0, wx.EXPAND|wx.ALL, 5)
-    self.right_sizer.AddSpacer((-1,10))
-    self.right_sizer.Add(wx.StaticLine(self, -1), 0, wx.EXPAND|wx.ALL, 5)
-
-    self.right_sizer.AddSpacer((-1,10))
-    self.right_sizer.Add(self.rbx_defs, 0, wx.EXPAND|wx.ALL, 5)
-    self.right_sizer.AddSpacer((-1,10))
-
-    self.right_sizer.Add(self.bsz_conf_read, 0, wx.EXPAND|wx.ALL, 5)    
-    self.bsz_conf_read.Add(self.desc_conf_read, 0, wx.EXPAND|wx.ALL, 5)
-    self.bsz_conf_read.Add(self.sizer_conf_read, 0, wx.EXPAND|wx.ALL, 5)
-    self.sizer_conf_read.Add(self.txc_conf_read)
-    self.sizer_conf_read.Add(self.btn_conf_read)
-
-    self.right_sizer.Add(self.bsz_conf_write, 0, wx.EXPAND|wx.ALL, 5)    
-    self.bsz_conf_write.Add(self.desc_conf_write, 0, wx.EXPAND|wx.ALL, 5)
-    self.bsz_conf_write.Add(self.sizer_conf_write, 0, wx.EXPAND|wx.ALL, 5)
-    self.sizer_conf_write.Add(self.txc_conf_write)
-    self.sizer_conf_write.Add(self.btn_conf_write)
-    
-    self.right_sizer.Add(wx.StaticLine(self, -1), 0, wx.EXPAND|wx.ALL, 5)
+    self.right_sizer.AddSpacer((-1,20))
 
     # event bindings
-    self.Bind(wx.EVT_RADIOBOX, self.Update, self.rbx_defs)
-    self.Bind(wx.EVT_BUTTON, self.browse_conf_read, self.btn_conf_read)   
-    self.Bind(wx.EVT_BUTTON, self.browse_conf_write, self.btn_conf_write)   
-    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Enter)
-    self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.Leave)
   
-  def browse_conf_read(self, event):
-    dlg = wx.FileDialog(self, message="Choose a file",
-                        defaultDir=os.path.dirname(self.conf_read),
-                        defaultFile=os.path.basename(self.conf_read),
-                        style=wx.FD_OPEN)
-    if dlg.ShowModal() == wx.ID_OK:
-        self.conf_read = dlg.GetPath()
-    dlg.Destroy()  # best to do this sooner than later
-    self.Update()
-
-  def browse_conf_write(self, event):
-    dlg = wx.FileDialog(self, message="Choose a file",
-                        defaultDir=os.path.dirname(self.conf_write),
-                        defaultFile=os.path.basename(self.conf_write),
-                        style=wx.FD_SAVE)
-    if dlg.ShowModal() == wx.ID_OK:
-        self.conf_write = dlg.GetPath()
-    dlg.Destroy()  # best to do this sooner than later
-    self.Update()
-
-  def Update(self,event=0):
-    if self.rbx_defs.GetSelection() == 0:
-      self.right_sizer.Hide(self.bsz_conf_read,recursive=True)
-      self.right_sizer.Show(self.bsz_conf_write,recursive=True)
-      logging.debug('switch to make')
-    elif self.rbx_defs.GetSelection() == 1:
-      self.right_sizer.Show(self.bsz_conf_read,recursive=True)
-      self.right_sizer.Hide(self.bsz_conf_write,recursive=True)
-      logging.debug('switch to update')
-    elif self.rbx_defs.GetSelection() == 2:
-      self.right_sizer.Show(self.bsz_conf_read,recursive=True)
-      self.right_sizer.Show(self.bsz_conf_write,recursive=True)
-      logging.debug('switch to copy/edit')
-    self.Layout()
-    self.txc_conf_read.Value=self.conf_read
-    self.txc_conf_write.Value=self.conf_write
-
-  def Enter(self, event):
-    self.conf_read=ecconfig.default()
-    self.conf_write=os.path.join(ecconfig.cwd,self.wizard.defaults['ConfName'])
-    self.Update()
     
   def Leave(self, event):
-    ok=True
-    if not os.access(os.path.dirname(self.conf_write), os.W_OK):
-      ErrorBox(self,'You dont have write access\n'+
-               'to the selected directory')
-      ok=False
-    if ( self.rbx_defs.GetSelection() == 2 and
-       self.conf_read == self.conf_write ):
-        # copy existing -> conf_read and conf_write must be different
-      ErrorBox(self,'Configuration files to read\n'+
-                    'and to write are identical!')
-      ok=False
-    if ok:
-      #
-      # name of config file to write
-      #
-      if self.rbx_defs.GetSelection() == 1:
-        # if modify existing
-        self.conf_write=self.conf_read
-      # if make (GetSelection() == 0)
-      # or copy/edit (GetSelection() == 2):
-      #   name has been give by user
-      #
-      # apply name and path of config to write:
-      #
-      self.wizard.guilist['ConfName']=os.path.dirname(self.conf_write)
-      global cwd
-      cwd=os.path.dirname(self.conf_write)
-      os.chdir(cwd)
-      #
-      # read nod-deeault start values
-      #
-      if self.rbx_defs.GetSelection() in[1,2]:
-        # if modify (GetSelection() == 1)::
-        # or copy/edit (GetSelection() == 2):
-        oldconf=ecconfig.reduce(self.wizard.defaults,ecconfig.read_file(self.conf_read))
-        self.wizard.guilist=ecconfig.apply(self.wizard.defaults,oldconf)
-      # from here on command is like make
-    else:
-      event.Veto()
-
+    pass
+  
 #----------------------------------------------------------------------
 class Page_Dirs(wx.wizard.WizardPageSimple):
 
@@ -521,6 +400,7 @@ class Page_Dirs(wx.wizard.WizardPageSimple):
     self.Bind(wx.EVT_BUTTON, self.datir_browse, self.datir_btn)   
     self.Bind(wx.EVT_BUTTON, self.outdir_browse, self.outdir_btn)   
     self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+    
     
 
   def rawdir_browse(self, event):
@@ -2043,31 +1923,28 @@ class Page_Confirm(wx.wizard.WizardPageSimple):
 #----------------------------------------------------------------------
    
 class Wizard(wx.wizard.Wizard):
-  defaults=dict()
-  gulist=dict()
   action=None
   def __init__(self, parent, id=wx.ID_ANY, title=wx.EmptyString, 
                bitmap=wx.NullBitmap, pos=wx.DefaultPosition, 
-               style=wx.DEFAULT_DIALOG_STYLE, defs={}, pars={}):
+               style=wx.DEFAULT_DIALOG_STYLE, pars={}):
     # original constructor
     wx.wizard.Wizard.__init__(self, parent, id, title, bitmap, pos, style)
     # custom additions
-    self.defaults=defs
     self.guilist=pars
+    for k,v in self.guilist.items():
+      logging.insane('old value: {:s} = {:s}'.format(k,v))
     # catch the events
     self.Bind(wx.wizard.EVT_WIZARD_CANCEL, self.on_cancel) 
   
   def on_cancel(self, evt):
     # Cancel button has been pressed
     logging.info('cancelled by user')
-    quit()
+    self.Destroy()
   
-def setup_wizard(defaults,guilist):
-  app = wx.App(False)
+def setup_wizard(guilist):
   wizard = Wizard(None, -1, "EC-PeT Setup Wizard",
                   bitmap=wx.Bitmap(os.path.join(imagepath,'gui-image_text.png'),
-                                   wx.BITMAP_TYPE_PNG),
-                  defs=defaults,pars=guilist)
+                                   wx.BITMAP_TYPE_PNG), pars=guilist)
   page1 = Page_Welcome(wizard)
   page2 = Page_Dirs(wizard)
   page3 = Page_Files(wizard)
@@ -2094,144 +1971,310 @@ def setup_wizard(defaults,guilist):
   action=wizard.action
   logging.debug('setup_wizard: action = %s'%action)
   wizard.Destroy()
-  app.MainLoop()
-  app.Destroy()
   return (guilist,action)
 
+class Project(object):
+  def __init__(self,name=None):
+    self.conf=dict()
+    self.stage=None
+    self.changed=bool()
+    self.file=None
+    if name is not None:
+      self.load(name)
+  
+  def load(self,name):
+    ecdb.dbfile=name
+    self.conf=ecdb.conf_from_db()
+    tables=ecdb.list_tables()
+    #['start','pre', 'plan', 'flux','post','out']
+    if 'post:intervals' in tables:
+      self.stage='post'
+    elif 'flux:intervals' in tables:
+      self.stage='flux'
+    elif 'plan:intervals' in tables:
+      self.stage='plan'
+    elif 'pre:intervals' in tables:
+      self.stage='pre'
+    elif ('calib:fast' in tables and 
+          'raw:fast' in tables and 
+          'raw:slow' in tables ):
+      self.stage='start'
+    else:
+      self.stage=None
+    self.file=os.path.abspath(name)
+    
 class Run_Window(wx.Frame):
+  #
+  #
+  # 
   def __init__(self, parent, id=-1, title=wx.EmptyString, 
                  pos=wx.DefaultPosition, size=(640,480),
-                 style=wx.DEFAULT_FRAME_STYLE, name=wx.FrameNameStr):
-    wx.Frame.__init__(self, parent, id, title, pos, size, style, name)
-    self.sizer=wx.BoxSizer(wx.VERTICAL)      
-    self.szr_buttons=wx.BoxSizer(wx.HORIZONTAL)      
-    self.console = wx.TextCtrl(self,wx.ID_ANY,
+                 style=wx.DEFAULT_FRAME_STYLE, name=wx.FrameNameStr,
+                 opts={}):
+    wx.Frame.__init__(self, None, id, title, pos, size, style, name)
+    #- - - - - - - - - - -  
+    # define window elements
+    #
+    # Menu bar
+    #
+    self.menuBar = wx.MenuBar()
+    self.m_file = wx.Menu()
+    self.m_new  = self.m_file.Append(wx.ID_ANY, "&New Project", "Create new project.")
+    self.Bind(wx.EVT_MENU, self.OnNew, self.m_new)
+    self.m_open = self.m_file.Append(wx.ID_ANY, "&Open Project", "Open existing project.")
+    self.Bind(wx.EVT_MENU, self.OnOpen, self.m_open)
+    self.m_close = self.m_file.Append(wx.ID_ANY, "&Close Project", "Close current project.")
+    self.Bind(wx.EVT_MENU, self.OnClose, self.m_close)
+    self.m_exit = self.m_file.Append(wx.ID_ANY, "E&xit\tAlt-X", "Close window and exit program.")
+    self.Bind(wx.EVT_MENU, self.OnExit, self.m_exit)
+    self.menuBar.Append(self.m_file, "&File")
+    self.m_conf = wx.Menu()
+    self.m_import  = self.m_conf.Append(wx.ID_ANY, "&Import", "Import a configuration file.")
+    self.Bind(wx.EVT_MENU, self.OnImport, self.m_import)
+    self.m_modify = self.m_conf.Append(wx.ID_ANY, "&Modify", "Modify current configuration.")
+    self.Bind(wx.EVT_MENU, self.OnModify, self.m_modify)
+    self.m_create = self.m_conf.Append(wx.ID_ANY, "&Create", "Create new configuration.")
+    self.Bind(wx.EVT_MENU, self.OnCreate, self.m_create)
+    self.m_export  = self.m_conf.Append(wx.ID_ANY, "&Export", "Export configuration to file.")
+    self.Bind(wx.EVT_MENU, self.OnExport, self.m_export)
+    self.menuBar.Append(self.m_conf, "&Config")
+    self.SetMenuBar(self.menuBar)
+    #
+    # status bar
+    #
+    self.statusbar = self.CreateStatusBar(2)
+    #
+    # main content
+    #
+    sizer=wx.BoxSizer(wx.HORIZONTAL)
+    box=wx.BoxSizer(wx.VERTICAL)
+#    szr_buttons=wx.BoxSizer(wx.HORIZONTAL)      
+
+        
+    
+    logo=wx.Bitmap(os.path.join(imagepath,'gui-image_text.png'),
+                                   wx.BITMAP_TYPE_PNG)  
+    pic=wx.StaticBitmap(self,wx.ID_ANY,logo)
+    
+    sizer.Add(pic, 0, wx.ALL, 5)    
+
+    console = wx.TextCtrl(self,wx.ID_ANY,
                                style=wx.TE_MULTILINE | wx.TE_AUTO_SCROLL | wx.TE_RICH2,
                                size=(640,400))
-    self.progress = wx.Gauge(self,wx.ID_ANY,
+    box.Add(console,0, wx.EXPAND|wx.ALL, 5)
+
+    progress = wx.Gauge(self,wx.ID_ANY,
                              size=(640,20),
                              style=wx.GA_HORIZONTAL,
                              range=100)                           
-    self.btn_abort = wx.Button(self,wx.ID_ANY,'Abort')
-    self.btn_close = wx.Button(self,wx.ID_ANY,'Close')
+    box.Add(progress,0, wx.EXPAND|wx.ALL, 5)
 
-    self.SetSizer(self.sizer)
-    self.sizer.Add(self.console,0, wx.EXPAND|wx.ALL, 5)
-    self.sizer.Add(self.progress,0, wx.EXPAND|wx.ALL, 5)
-    self.sizer.Add(self.szr_buttons,0, wx.EXPAND|wx.ALL, 5)
-    self.szr_buttons.AddSpacer( ( 0, 0), 1, wx.EXPAND, 0 )
-    self.szr_buttons.Add(self.btn_abort)
-    self.szr_buttons.Add(self.btn_close)
+#    btn_abort = wx.Button(panel,wx.ID_ANY,'Abort')
+#    self.Bind(wx.EVT_BUTTON, self.OnAbort, btn_abort)
+#    szr_buttons.Add(btn_abort)
+#
+#    szr_buttons.AddSpacer( ( 0, 0), 1, wx.EXPAND, 0 )
+#
+#    btn_close = wx.Button(panel,wx.ID_ANY,'Close')
+#    self.Bind(wx.EVT_BUTTON, self.OnExit, btn_close)
+#    szr_buttons.Add(btn_close)
+#
+#    box.Add(szr_buttons,0, wx.EXPAND|wx.ALL, 5)
+
+    sizer.Add(box,0, wx.ALL,5 )
+    self.SetAutoLayout(True)
+    self.SetSizer(sizer)
+    self.Fit()
     
-    self.Bind(wx.EVT_BUTTON, self.OnAbort, self.btn_abort)
-    self.Bind(wx.EVT_BUTTON, self.OnClose, self.btn_close)
-    
-    self.btn_close.Disable()
     self.Layout()
 
+    # startup  
+    self.options=opts
+    if 'project' in self.options and self.options['Project'] is not None:
+      self.project=Project(self.options['Project'])
+    else:
+      self.project=None
+    
+    self.Update()
+  
+  #---------------
+  # object methods
+  #
+  def Update(self):
+    logging.debug('current dir: {:s}'.format(cwd))
+    if self.project is None:
+      self.m_close.Enable(False)
+      self.m_import.Enable(False)
+      self.m_create.Enable(False)
+      self.m_modify.Enable(False)
+      self.m_export.Enable(False)
+      self.statusbar.SetStatusText('no project', 1)
+    else:    
+      self.m_close.Enable(True)
+      self.m_import.Enable(True)
+      self.m_create.Enable(True)
+      self.m_modify.Enable(True)
+      self.m_export.Enable(True)
+      self.statusbar.SetStatusText(os.path.basename(self.project.file), 1)
+    
+  def ImSure(self):
+    if self.project is not None and self.project.changed:
+      if wx.MessageBox("Current content has not been saved! Proceed?", "Please confirm",
+                       wx.ICON_QUESTION | wx.YES_NO, self) == wx.NO:
+        return False
+      else:
+        return True
+    else:
+      return True
+
+    
+    
+  def OnExit(self,event):
+    if self.ImSure():
+      self.Destroy()
+  
+  def OnNew(self,event):
+    self.statusbar.PushStatusText('OnNew')
+    if self.ImSure():
+      self.project=Project
+      cwd=str(os.getcwd())
+      self.project.file=os.path.join(cwd,'unnamed.qslite')
+      self.project.conf=defaults
+      logging.insane(type(self.project))
+      self.project.changed=False
+      self.Update()
+    self.statusbar.PopStatusText()
+
+
+  
+  def OnOpen(self,event):
+    self.statusbar.PushStatusText('OnOpen')
+    if self.ImSure():
+      # ask the user what new file to open
+      with wx.FileDialog(self, "Open project file", wildcard="sqlite3 files (*.sqlite)|*.sqlite",
+                       style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST) as fileDialog:
+
+        if fileDialog.ShowModal() == wx.ID_CANCEL:
+            return     # the user changed their mind
+
+        # Proceed loading the file chosen by the user
+        pathname = fileDialog.GetPath()
+        try:
+            self.project=Project(pathname)
+        except IOError:
+            wx.LogError("Cannot open file '%s'." % pathname)
+        else:
+          global cwd
+          cwd=os.path.dirname(pathname)
+          self.Update()
+    self.statusbar.PopStatusText()
+  
   def OnClose(self,event):
-    self.Destroy()
+    self.statusbar.PushStatusText('OnClose')
+    if self.ImSure():
+      if self.project is not None:
+        self.project=None
+      self.Update()
+    self.statusbar.PopStatusText()
+
+
+  def OnImport(self,event):
+    self.statusbar.PushStatusText('OnImport')
+    if self.ImSure():
+      # ask the user what new file to open
+      with wx.FileDialog(self, "Open config file", wildcard="config files (*.conf)|*.conf",
+                       style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST) as fileDialog:
+
+        if fileDialog.ShowModal() == wx.ID_CANCEL:
+          return     # the user changed their mind
+
+        # Proceed loading the file chosen by the user
+        pathname = fileDialog.GetPath()
+        try:
+          arglist=ecconfig.read_file(pathname)
+        except IOError:
+          wx.LogError("Cannot open file '%s'." % pathname)
+        else:
+          self.project.conf=ecconfig.complete(defaults,arglist)
+          self.project.changed=True
+      self.Update()
+    self.statusbar.PopStatusText()
+
+  def OnCreate(self,event):
+    self.statusbar.PushStatusText('OnCreate')
+    if self.ImSure():
+      guilist={ k: v  for k,v in defaults.items() if k in gui_set}
+      guilist,action=setup_wizard(guilist)
+      for k,v in guilist.items():
+        if k not in defaults.keys():
+          raise ValueError
+        if defaults[k] != v:
+          self.project.changed=True
+          defaults[k] = v
+          logging.debug('new value: {:s} = {:s}'.format(k,v))
+      self.Update()
+    self.statusbar.PopStatusText()
+  
+  def OnModify(self,event):
+    self.statusbar.PushStatusText('OnModify')
+    if self.ImSure():
+      guilist={ k: v  for k,v in self.project.conf.items() if k in gui_set}
+      guilist,action=setup_wizard(guilist)
+      for k,v in guilist.items():
+        if k not in defaults.keys():
+          raise ValueError
+        if defaults[k] != v:
+          self.project.changed=True
+          defaults[k] = v
+          logging.debug('new value: {:s} = {:s}'.format(k,v))
+      self.Update()
+    self.statusbar.PopStatusText()
     
-  def OnAbort(self,event):
-    if 'proc' in globals():
-      proc.kill()
-    self.Destroy()
-    quit()
+  def OnExport(self,event):
+    self.statusbar.PushStatusText('OnExport')
+    if True:
+      # ask the user what new file to open
+      with wx.FileDialog(self, "Save config file", wildcard="config files (*.conf)|*.conf",
+                       style=wx.SAVE | wx.OVERWRITE_PROMPT) as fileDialog:
+
+        if fileDialog.ShowModal() == wx.ID_CANCEL:
+          return     # the user changed their mind
+
+        # Proceed loading the file chosen by the user
+        pathname = fileDialog.GetPath()
+        arglist=ecconfig.reduce(defaults,self.project.conf)
+        try:
+          ecconfig.write_file(pathname,arglist)
+        except IOError:
+          wx.LogError("Cannot write file '%s'." % pathname)
+      self.Update()
+    self.statusbar.PopStatusText()
     
-  def write(self,text):
-    self.console.AppendText(text)
-    sys.__stdout__.write(text)
-    wx.Yield()
-  def flush(self):
-    pass
+    
       
-def graphical_progs(conf,run_config):
-  app = wx.App()
-  app.window=Run_Window(None,wx.ID_ANY,title="EC-PeT running ...")
-  app.window.Show()
-  app.window.console.AppendText('starting ...')
-  app.window.Show(True)
-  app.window.Layout()
-  wx.Yield()
-
-## redirect logger
-## http://stackoverflow.com/q/2819791
-
-  sys.stdout.flush()
-  sys.stdout=app.window
-
-  run_progs(conf,run_config,app=app)
-
-  app.window.btn_close.Enable()
-  sys.stdout=sys.__stdout__
-  app.MainLoop()
-  app.Destroy()
 
 # ----------------------------------------------------------------
 #
-def graphical_interface(defaults):
-  #
-  # List of variables that are set by the GUI
-  #
-  set_gui=[
-  'ConfName',
-  'AvgInterval',
-  'PlfitInterval',
-  'RawDir','DatDir','OutDir',
-  'RawFastData','RawSlowData',
-  'fastfmt.U_col',
-  'fastfmt.V_col',
-  'fastfmt.W_col',
-  'fastfmt.Tsonic_col',
-  'fastfmt.Tcouple_col',
-  'fastfmt.Humidity_col',
-  'fastfmt.CO2_col',
-  'fastfmt.Press_col',
-  'fastfmt.diag_col',
-  'fastfmt.agc_col',
-  'slowfmt.Tref_col',
-  'slowfmt.RelHum_col',
-  'slowfmt.Pref_col',
-  'DateBegin','DateEnd',
-  'Par.FREQ',
-  'InstLatLon',
-  'SourceArea',
-  'SonCal.QQType',
-  'SonCal.QQX',
-  'SonCal.QQY',
-  'SonCal.QQZ',
-  'SonCal.QQYaw',
-  'SonCal.QQPath',
-  'CoupCal.QQType',
-  'CoupCal.QQX',
-  'CoupCal.QQY',
-  'CoupCal.QQZ',
-  'HygCal.QQType',
-  'HygCal.QQX',
-  'HygCal.QQY',
-  'HygCal.QQZ',
-  'HygCal.QQPath',
-  'Co2Cal.QQType',
-  'Co2Cal.QQX',
-  'Co2Cal.QQY',
-  'Co2Cal.QQZ',
-  'Co2Cal.QQPath',
-  ]
-  guilist={ x : defaults[x] for x in set_gui }
+def graphical_interface(options):
+  
+  global imagepath
+  imagepath=find_imagepath()
   global gui_image
   gui_image=os.path.join(imagepath,'gui-image_text.png')
-  arglist,action=setup_wizard(defaults,guilist)
-#  arglist=guilisthttps://stackoverflow.com/questions/41280079/making-argsparse-subparsers-optional
-  logging.debug('graphical_interface: action = %s'%action)
-  return (arglist,action)  
+
+  app = wx.App(False)
+  top = Run_Window(None,title='EC-PeT - Main window')
+  top.Show()
+  app.MainLoop()
+  app.Destroy()
+  return 
     
 # ----------------------------------------------------------------
 #
 # switch user interface
 #
-def parse_command_line(defaults):
+def commandline_interface():
 
-  stages=['start','pre', 'plan', 'flux','post','out']
   all_values=['AvgInterval','ConfName','DateBegin','DateEnd',
             'RawDir','RawFastData','RawSlowData',
             'OutDir','PlfitInterval']
@@ -2261,7 +2304,7 @@ def parse_command_line(defaults):
   for i in [parser_r]:
     i.add_argument('-r', '--restart',
                      dest='stage', metavar='STAGE',
-                     choices=stages,nargs=1,default='start',
+                     choices=ec.stages,nargs=1,default='start',
                      help='restart at processing stage ["start"]')
     what_r=i.add_mutually_exclusive_group()
 
@@ -2357,7 +2400,7 @@ def parse_command_line(defaults):
   if arglist['project'] != None:
     options['project']=arglist['project']
   #set config file
-  if arglist['stage'] != None:
+  if 'stage' in arglist and arglist['stage'] != None:
     options['stage']=arglist['stage']
 
   # convert averaging string into seconds
@@ -2391,7 +2434,7 @@ def parse_command_line(defaults):
 #
 # run in text mode
 #
-def console_interface(defaults,values,options):
+def processing_console(values,options):
   
   if options['command'] == 'make':
     conf = ecconfig.complete(defaults,values)
@@ -2434,13 +2477,11 @@ def console_interface(defaults,values,options):
 # switch user interface
 #
 def user_interface():
-  # get default config
-  defaults=ecconfig.read_file(ecconfig.default())
 
   # check number of command line arguments (  1 = only command given )
   if len(sys.argv) > 1 :
     # if command line arguments are present, get them
-    values,options = parse_command_line(defaults)
+    values,options = commandline_interface()
   else:
     if not (have_wx):
       # quit if no graphic environment is available
@@ -2457,7 +2498,7 @@ def user_interface():
   if options['command'] == 'gui':
     graphical_interface(options)
   else:
-    console_interface(defaults,values,options)
+    processing_console(values,options)
   logging.normal('finished successfully')
   
 #----------------------------------------------------------------

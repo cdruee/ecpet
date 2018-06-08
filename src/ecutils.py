@@ -10,6 +10,9 @@ import logging
 #
 # globals
 #
+# project stages:
+stages=['start','pre', 'plan', 'flux','post','out']
+#
 # slow variables
 refvar=['pp','tc','rh']
 # corresponding config name stems

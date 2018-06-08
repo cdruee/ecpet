@@ -704,6 +704,27 @@ def conf_from_db():
   return conf
 
 
+def list_tables():
+  #
+  conn = sqlite3.connect(dbfile)
+  cur=conn.cursor()
+  #
+  # test if table already exists, create it if not
+  #
+  rows=exe_sql(cur,'SELECT "name" FROM "sqlite_master" WHERE type="table";')
+  #
+  # make list
+  #
+  if len(rows)>0:
+    re=[str(x) for x in rows]
+  else:
+    re=[]
+  #
+  # clean up
+  conn.close()
+  # 
+  return re
+
 def retrieve_columns(station_name,table_name):
   #
   conn = sqlite3.connect(dbfile)
