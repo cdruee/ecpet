@@ -6,6 +6,8 @@ Created on Sat May 26 18:47:48 2018
 """
 
 import logging
+import io
+import os
 import numpy as np
 import pandas as pd
 
@@ -459,9 +461,13 @@ def qc_mean_run(conf,intervals):
     flag=pd.Series(0,index=intervals.index)
     
     # ???
+    intervals['qmfkf']=0.
+    intervals['qmfkx']=0.
     logging.waring('footprint model not yet implemented !!')
     
   else:
+    intervals['qmfkf']=np.nan
+    intervals['qmfkx']=np.nan
     flag=pd.Series(np.nan,index=intervals.index)
 
   for ival in ec.metvar:
@@ -502,7 +508,7 @@ def qc_mean_run(conf,intervals):
   #      flag2(ux:uy,exe,k)=2
   #    END IF
   #  END IF
-  if not 'exs' in disable:
+  if not 'exe' in disable:
     flag=pd.DataFrame(0,index=intervals.index,columns=ec.metvar)
     herrmin = ecconfig.get(conf,'Herrmin', group='qcconf', kind='float' )
     herrfac = ecconfig.get(conf,'Herrfac', group='qcconf', kind='float' )
@@ -526,7 +532,7 @@ def qc_mean_run(conf,intervals):
   else:
     flag=pd.DataFrame(np.nan,index=intervals.index,columns=ec.metvar)
   for ival in ec.metvar:
-    fkey='{:s}_{:s}'.format(ec.val[ival],'exs')
+    fkey='{:s}_{:s}'.format(ec.val[ival],'exe')
     intervals[fkey] = flag[ival]
 
   return intervals
@@ -832,6 +838,10 @@ def apply_flags(conf,intervals):
   #  END IF
   #END DO
 
+  # store flags
+  for f in ec.flx:
+    intervals['flag_'+f]=flag[f]
+
   # delete bad flux values
   kill = ecconfig.get(conf,'kill', group='qcconf', kind='int' )
   deleted=pd.Series(0,index=ec.flx)
@@ -902,6 +912,55 @@ def flags2_to_file(conf,intervals):
   #END DO
   #CLOSE(ff2fid)
 
+  #
+  # get file name from config
+  #
+  flag2path=ecconfig.get(conf,'OutDir')
+  flag2base='flags2.dat'
+  flag2name=os.path.join(flag2path,flag2base)
+  #
+  flag2file=io.open(flag2name, 'w+b')
+  line=(' doy1 h1 m1 doy2 h2 m2 '+
+        ' '.join(['_'.join([ec.val[v],t]) for t in ec.pts for v in ec.metvar])+
+        ' '.join(['_'.join([ec.val[v],q]) for q in ec.q2n for v in ec.metvar])+
+        '\n'
+       ) 
+  flag2file.write(unicode(line))
+  fmt= '{:5d} {:02d} {:02d} {:5d} {:02d} {:02d}'
+  fmt+=' {:01d}'*(len(ec.metvar)*len(ec.pts))
+  fmt+=' {:11.4G}'*(1*len(ec.q2n))
+  fmt+='\n'
+  for i in intervals.to_dict(orient='rows'):
+#    for t in ec.pts:
+#      for v in ec.metvar:
+#        print t,v,'_'.join([ec.val[v],t]),i['_'.join([ec.val[v],t])]
+#    for q in ec.q2n:
+#      for v in ec.metvar:
+#        print q,v,'_'.join([ec.val[v],q]),i['_'.join([ec.val[v],q])]
+#    print '==='
+    try:
+      line=fmt.format( 
+         *[i['begin'].dayofyear+i['begin'].year*1000,i['begin'].hour,i['begin'].minute,
+           i['end'].dayofyear+i['end'].year*1000,i['end'].hour,i['end'].minute]+
+          [ ec.fint(i['_'.join([ec.val[v],t])]) for t in ec.pts for v in ec.metvar]+
+          [ i[q] for q in ec.q2n ]
+         ).replace('nan','NaN')
+    except ValueError:
+      for t in ec.pts:
+        for v in ec.metvar:
+          key='_'.join([ec.val[v],t])
+          print(key, i[key])
+          print(' {:01d}'.format(ec.fint(i[key])))
+      for q in ec.q2n:
+#        for v in ec.metvar:
+          key=q
+          print(key, i[key])
+          print(' {:11.4G}'.format(i[key]))
+      raise ValueError
+    flag2file.write(unicode(line))
+
+  flag2file.close()
+
   return
 
 # ----------------------------------------------------------------
@@ -956,6 +1015,64 @@ def output_to_file(conf,intervals):
   #      ' eliminated:',100.*REAL(del(iflx))/REAL(nd),'%'
   #  CALL log_info(tmpstr)
   #END DO
+
+  #
+  # get file name from config
+  #
+  qcfluxpath=ecconfig.get(conf,'Outdir')
+  qcfluxbase='flags2.dat'
+  qcfluxname=os.path.join(qcfluxpath,qcfluxbase)
+  #
+  qcfluxfile=io.open(qcfluxname, 'w+b')
+  datestr=pd.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+  line='# EC-PET version {:s} generated {:s}'.format(ec.version,datestr)
+  qcfluxfile.write(unicode(line))
+
+  line=('DOY Hr Mn '+ 
+        'DOY Hr Mn     '+ 'UStar_qc        dUStar_qc       '+ 
+        'UStar_flag      '+ 'H_qc            dH_qc           '+ 
+        'H_flag          '+ 'LvE_qc          dLvE_qc         '+ 
+        'LvE_flag        '+ 'FCO2_qc         dFCO2           '+ 
+        'FCO2_flag       '+ 'FmolCO2_qc      dFmolCO2        '+ 
+        'Dir             Mean(vectorU)   '+ 'Thetason        Mean(q)         '+ 
+        'CO2Mixr         dCO2Mixr        '+ 'rho             LStar           '+ 
+        'FPTarget        '+ 'pres            ')
+  qcfluxfile.write(unicode(line))
+  
+  line=('-   -  -  '+ 
+        '-   -  -      '+ '[m/s]           [m/s]           '+ 
+        '[index]         '+ '[W/m^2]         [W/m^2]         '+ 
+        '[index]         '+ '[W/m^2]         [W/m^2]         '+ 
+        '[index]         '+ '[kg/m^2]        [kg/m^2]        '+ 
+        '[index]         '+ '[umol/m^2]      [umol/m^2]      '+ 
+        '[deg]           [m/s]           '+ '[K]             [kg/kg]         '+ 
+        '[umol/mol]      [umol/mol]      '+ '[kg/m^3]        [m]             '+ 
+        '[percent]       '+ '[hPa]           ')
+  qcfluxfile.write(unicode(line))
+  keys=['ustar','dustar','flag_tau',  
+        'h_0','dh_0','flag_h_0',
+        'e_0','de_0','flag_e_0',
+        'fc2','dfc2','flag_fc2',
+        'cn','dcn',
+        'dirfrom','vectwind','theta','mean_q',
+        'mean_qco2','std_qco2','rho','lstar',
+        'qmfkf','s_pp']
+  fmt= '{:5d} {:02d} {:02d} {:5d} {:02d} {:02d}'
+  fmt+=' {:15.5G}'*(len(keys))
+  fmt+='\n'
+  #flx=['tau','h_0','e_0','fc2']
+  for i in intervals.to_dict(orient='rows'):
+    try:
+      line=fmt.format( 
+         *[i['begin'].dayofyear+i['begin'].year*1000,i['begin'].hour,i['begin'].minute,
+           i['end'].dayofyear+i['end'].year*1000,i['end'].hour,i['end'].minute]+
+          [ i[k] for k in keys ]
+         ).replace('nan','NaN')
+    except ValueError:
+      line='oups'
+    qcfluxfile.write(unicode(line))
+
+  qcfluxfile.close()
 
   return
 

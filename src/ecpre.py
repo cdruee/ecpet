@@ -1871,31 +1871,26 @@ def flags1_to_file(conf,intervals):
   fmt+=' {:11.4g}'*(len(ec.metvar)*len(ec.qmn))
   fmt+='\n'
   for i in intervals.to_dict(orient='rows'):
-#    for t in ec.tst:
-#      for v in ec.metvar:
-#        print t,v,'_'.join([ec.val[v],t]),i['_'.join([ec.val[v],t])]
-#    for q in ec.qmn:
-#      for v in ec.metvar:
-#        print q,v,'_'.join([ec.val[v],q]),i['_'.join([ec.val[v],q])]
-#    print '==='
     try:
       line=fmt.format( 
          *[i['begin'].dayofyear+i['begin'].year*1000,i['begin'].hour,i['begin'].minute,
            i['end'].dayofyear+i['end'].year*1000,i['end'].hour,i['end'].minute]+
-          [ i['_'.join([ec.val[v],t])] for t in ec.tst for v in ec.metvar]+
+          [ ec.fint(i['_'.join([ec.val[v],t])]) for t in ec.tst for v in ec.metvar]+
           [ i['_'.join([ec.val[v],q])] for q in ec.qmn for v in ec.metvar]
          ).replace('nan','NaN')
     except ValueError:
       for t in ec.tst:
         for v in ec.metvar:
           key='_'.join([ec.val[v],t])
-#          print(key, i[key])
-#          print(' {:11.4g}'.format(i[key]))
+          print(key)
+          print(i[key])
+          print(' {:11.4g}'.format(ec.fint(i[key])))
       for q in ec.qmn:
         for v in ec.metvar:
           key='_'.join([ec.val[v],q])
-#          print(key, i[key])
-#          print(' {:11.4g}'.format(i[key]))
+          print(key)
+          print(i[key])
+          print(' {:11.4g}'.format(i[key]))
       raise ValueError
     flag1file.write(unicode(line))
 

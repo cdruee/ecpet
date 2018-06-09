@@ -3774,7 +3774,7 @@ def process_flux(conf,intervals):
   #
   # define number of threads
   #
-  nproc=conf['nproc']
+  nproc=ecconfig.get(conf,'nproc',kind='int')
   logging.info('starting {:d} parallel processes'.format(nproc))
   if nproc==0:
     pool = Pool()

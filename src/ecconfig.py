@@ -226,7 +226,9 @@ def glob(parlist):
     
   #
   # create fast-data file list (expand patterns)
-  list_fast=ecfile.find(RawDir,RawFastData)
+  list_fast=[]
+  for x in RawFastData.split(): 
+    list_fast += ecfile.find(RawDir,x)
   # quit if nothing is found
   if len(list_fast) == 0 :
     logging.critical('no fast-data files found')
@@ -242,7 +244,9 @@ def glob(parlist):
     list_slow=list_fast
     logging.info('using fast-data files as slow-data files)')
   else:
-    list_slow=ecfile.find(RawDir,RawSlowData)
+    list_slow=[]
+    for x in RawSlowData.split(): 
+      list_slow += ecfile.find(RawDir,x)
   # quit if nothing is found
   if len(list_slow) == 0 :
     logging.critical('no slow-data files found')
@@ -310,13 +314,6 @@ def get(conf,name,group='',kind=None):
     token=group+name
   else:
     token='.'.join([group,name])
-# case-sensitive version
-#  try:
-#    val=conf[token]
-#  except KeyError:
-#    logging.error('not in configuration: {:s}'.format(token))
-#    raise KeyError
-# case-insensitive version
   for k,v in conf.items():
     if token.upper() == k.upper():
       val=v

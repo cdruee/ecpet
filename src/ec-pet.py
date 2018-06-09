@@ -12,7 +12,6 @@
 
 
 import argparse
-import datetime as dt
 import dateutil.parser
 import sys
 import re
@@ -49,6 +48,15 @@ try:
   global imagepath
 except:
   have_wx=False  
+#
+#  optional : inter-tread communication
+#
+try:
+  from wx.lib.pubsub import pub
+  from threading import Thread
+  have_com=True
+except:
+  have_com=False  
 #
 #  optional : maps
 #
@@ -135,9 +143,19 @@ ApPath={'Not present':0
        ,'GillSolent':0
        ,'GenericSonic':-1
        }
+#
+# stages descriptions
+#
+r_labels={'start':'start over  ',
+          'pre':  'preprocessor',
+          'plan': 'planar fit  ',
+          'flux': 'flux calc.  ',
+          'post': 'postprocesor',
+          'out':  'write output'}
   #
-  # List of variables that are set by the GUI
-  #
+#
+# List of variables that are set by the GUI
+#
 gui_set=[
   'ConfName',
   'AvgInterval',
@@ -184,7 +202,8 @@ gui_set=[
   ]
 defaults=ecconfig.read_file(ecconfig.default())
 cwd=os.getcwd()
-    
+ 
+   
 
 # ################################################################
 #
@@ -825,9 +844,9 @@ class Page_Columns(wx.wizard.WizardPageSimple):
 # ----------------------------------------------------------------
 # convert datetime.datetime to wx.DateTime
 #
-def dt2wx(dt):
+def dt2wx(tt):
   fmt="%Y-%m-%d %H:%M:%S"
-  string=dt.strftime("%Y-%m-%d %H:%M:%S")
+  string=tt.strftime("%Y-%m-%d %H:%M:%S")
   wxt=wx.DateTime()
   wx.DateTime.ParseFormat(wxt,string,fmt)
   return wxt
@@ -1985,11 +2004,11 @@ class Project(object):
   def load(self,name):
     ecdb.dbfile=name
     self.conf=ecdb.conf_from_db()
+    self.changed=False
     tables=ecdb.list_tables()
     logging.insane(tables)
-    #['start','pre', 'plan', 'flux','post','out','finish']
     if 'out:files' in tables:
-      self.stage='finish'
+      self.stage='out'
     elif 'post:intervals' in tables:
       self.stage='post'
     elif 'flux:intervals' in tables:
@@ -2001,14 +2020,65 @@ class Project(object):
     elif ('calib:fast' in tables and 
           'raw:fast' in tables and 
           'raw:slow' in tables ):
-      self.stage='start'
+      self.stage='read'
     else:
-      self.stage=None
+      self.stage='start'
     logging.insane(self.stage)
     self.file=os.path.abspath(name)
+
+  def store(self):
+    ecdb.conf_to_db(self.conf)
+    self.changed=False
+    
+class ProgressBox(wx.Dialog):
+ 
+  def __init__(self):
+    wx.Dialog.__init__(self, None, title="Progress")
+    self.count = 0
+ 
+    self.info = wx.TextCtrl(self, wx.ID_ANY, 
+                            value="Running stage:        ", style=wx.TE_CENTRE)
+    self.stage = wx.Gauge(self, range=len(ec.stages))
+    self.progress = wx.Gauge(self, range=100)
+ 
+    sizer = wx.BoxSizer(wx.VERTICAL)
+    sizer.AddStretchSpacer()
+    sizer.Add(self.info, 0, wx.EXPAND)
+    sizer.AddSpacer((-1,10))
+    sizer.Add(self.stage, 0, wx.EXPAND)
+    sizer.AddSpacer((-1,10))
+    sizer.Add(self.progress, 0, wx.EXPAND)
+    self.SetSizer(sizer)
+ 
+    # create a pubsub receiver
+    pub.subscribe(self.setProgress, "progress")
+    pub.subscribe(self.setStage,    "stage")
+ 
+  def setProgress(self, msg):
+    try:
+      per=int(float(msg))
+    except:
+      per=0
+    self.progress.SetValue(per)
+
+  def setStage(self, msg):
+    if msg in ec.stages:
+      sn=r_labels[msg]
+      st=ec.stages.index(msg)
+      per=0
+    elif msg in range(len(ec.stages)):
+      sn=r_labels[ec.stages[msg]]
+      st=msg
+      per=0
+    else:
+      sn=''
+      st=0
+      per=0
+    self.info.SetValue("Running stage: {:s}".format(sn))
+    self.stage.SetValue(st)
+    self.progress.SetValue(per)   
     
 class Run_Window(wx.Frame):
-  #
   #
   # 
   def __init__(self, parent, id=-1, title=wx.EmptyString, 
@@ -2039,6 +2109,8 @@ class Run_Window(wx.Frame):
     self.Bind(wx.EVT_MENU, self.OnModify, self.m_modify)
     self.m_create = self.m_conf.Append(wx.ID_ANY, "&Create", "Create new configuration.")
     self.Bind(wx.EVT_MENU, self.OnCreate, self.m_create)
+    self.m_store = self.m_conf.Append(wx.ID_ANY, "&Store", "Store configuration in project.")
+    self.Bind(wx.EVT_MENU, self.OnStore, self.m_store)
     self.m_export  = self.m_conf.Append(wx.ID_ANY, "&Export", "Export configuration to file.")
     self.Bind(wx.EVT_MENU, self.OnExport, self.m_export)
     self.menuBar.Append(self.m_conf, "&Config")
@@ -2052,9 +2124,6 @@ class Run_Window(wx.Frame):
     #
     sizer=wx.BoxSizer(wx.HORIZONTAL)
     box=wx.BoxSizer(wx.VERTICAL)
-#    szr_buttons=wx.BoxSizer(wx.HORIZONTAL)      
-
-        
     
     logo=wx.Bitmap(os.path.join(imagepath,'gui-image_text.png'),
                                    wx.BITMAP_TYPE_PNG)  
@@ -2073,17 +2142,23 @@ class Run_Window(wx.Frame):
                              range=100)                           
     box.Add(self.progress,0, wx.EXPAND|wx.ALL, 5)
 
-#    btn_abort = wx.Button(panel,wx.ID_ANY,'Abort')
-#    self.Bind(wx.EVT_BUTTON, self.OnAbort, btn_abort)
-#    szr_buttons.Add(btn_abort)
+    szr_buttons=wx.BoxSizer(wx.HORIZONTAL)
+
+    self.radio=wx.RadioBox(self,wx.ID_ANY,choices=[r_labels[x] for x in ec.stages])
+    szr_buttons.Add(self.radio,flag=wx.ALIGN_CENTRE_VERTICAL)
+
+    szr_buttons.AddStretchSpacer()
+    self.btn_start=wx.Button(self,wx.ID_ANY,label="START")
+    self.Bind(wx.EVT_BUTTON, self.OnRun, self.btn_start)
+    szr_buttons.Add(self.btn_start,flag=wx.ALIGN_CENTRE_VERTICAL)
 #
 #    szr_buttons.AddSpacer( ( 0, 0), 1, wx.EXPAND, 0 )
 #
 #    btn_close = wx.Button(panel,wx.ID_ANY,'Close')
 #    self.Bind(wx.EVT_BUTTON, self.OnExit, btn_close)
 #    szr_buttons.Add(btn_close)
-#
-#    box.Add(szr_buttons,0, wx.EXPAND|wx.ALL, 5)
+
+    box.Add(szr_buttons,0, wx.EXPAND|wx.ALL, 5)
 
     sizer.Add(box,0, wx.ALL,5 )
     self.SetAutoLayout(True)
@@ -2110,21 +2185,34 @@ class Run_Window(wx.Frame):
       self.m_close.Enable(False)
       self.m_import.Enable(False)
       self.m_create.Enable(False)
+      self.m_store.Enable(False)
       self.m_modify.Enable(False)
       self.m_export.Enable(False)
       self.statusbar.SetStatusText('no project', 1)
       self.progress.SetValue(0)
+      for i in range(len(ec.stages)):
+        self.radio.EnableItem(i,False)
+      self.radio.Enable(False)
+      self.btn_start.Enable(False)
     else:    
       self.m_close.Enable(True)
       self.m_import.Enable(True)
       self.m_create.Enable(True)
       self.m_modify.Enable(True)
+      self.m_store.Enable(True)
       self.m_export.Enable(True)
       self.statusbar.SetStatusText(os.path.basename(self.project.file), 1)
       perc=int(self.progress.GetRange()*( float(ec.stages.index(self.project.stage))
                                          /float(len(ec.stages)-1)) )
       logging.insane('percentage: {:d} ({:d}/{:d})'.format(perc,ec.stages.index(self.project.stage),len(ec.stages)-1))
       self.progress.SetValue(perc)
+      self.radio.Enable(True)
+      for i in range(len(ec.stages)):
+        if ec.stages.index(self.project.stage) >= i-1:
+          self.radio.EnableItem(i,True)
+        else:
+          self.radio.EnableItem(i,False)
+      self.btn_start.Enable(True)
     wx.Yield()
     
   def ImSure(self):
@@ -2146,12 +2234,24 @@ class Run_Window(wx.Frame):
   def OnNew(self,event):
     self.statusbar.PushStatusText('OnNew')
     if self.ImSure():
-      self.project=Project
-      cwd=str(os.getcwd())
-      self.project.file=os.path.join(cwd,'unnamed.qslite')
+      # ask the user what new file to open
+      with wx.FileDialog(self, "Open project file", wildcard="sqlite3 files (*.sqlite)|*.sqlite",
+                       style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as fileDialog:
+
+        if fileDialog.ShowModal() == wx.ID_CANCEL:
+            return     # the user changed their mind
+
+        # Proceed loading the file chosen by the user
+        pathname = fileDialog.GetPath()
+      global cwd
+      cwd=os.path.dirname(pathname)
+      self.project=Project()
+      ecdb.dbfile=pathname
+      self.project.file=pathname
       self.project.conf=defaults
       logging.insane(type(self.project))
       self.project.changed=False
+      self.project.stage='start'
       self.Update()
     self.statusbar.PopStatusText()
 
@@ -2225,6 +2325,12 @@ class Run_Window(wx.Frame):
       self.Update()
     self.statusbar.PopStatusText()
   
+  def OnStore(self,event):
+    self.statusbar.PushStatusText('OnModify')
+    if self.ImSure():
+      self.project.store()
+    self.statusbar.PopStatusText()
+
   def OnModify(self,event):
     self.statusbar.PushStatusText('OnModify')
     if self.ImSure():
@@ -2260,8 +2366,25 @@ class Run_Window(wx.Frame):
       self.Update()
     self.statusbar.PopStatusText()
     
-    
-      
+  def OnRun(self,stage):
+    startat=self.radio.GetSelection()
+    logging.debug('running stage'+ec.stages[startat])
+    dlg = wx.MessageDialog(self,'(Re)Starting processing at stage: '+
+            ' {:s} '.format(r_labels[ec.stages[startat]]),
+            style=wx.ICON_QUESTION | wx.OK | wx.CANCEL)
+    yesno = dlg.ShowModal() == wx.ID_OK
+    dlg.Destroy()                   
+    if yesno:
+      if have_com:
+        thread = Thread(target=ecmain.process,kwargs=dict(conf=self.project.conf,startat=startat))
+        thread.start()
+        dlg = ProgressBox()
+        dlg.ShowModal()
+        thread.join()
+        dlg.Destroy()
+      else:
+        ecmain.process(self.project.conf,startat)
+    self.Update()   
 
 # ----------------------------------------------------------------
 #

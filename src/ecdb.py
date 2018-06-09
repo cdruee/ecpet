@@ -242,7 +242,7 @@ def ingest_toa5((infile,station_name,table_name,free_id)):
     # store file information
     #
     # search if file is already in database 
-    sql='SELECT "file_id,file_name" FROM "%s" WHERE "file_hash" = "%s";'%(tab_file_name,inhash)
+    sql='SELECT file_id,file_name FROM "%s" WHERE "file_hash" = "%s";'%(tab_file_name,inhash)
     logging.insane('SQL=%s'%sql)
     cur.execute(sql)
     response=cur.fetchall()
@@ -739,6 +739,19 @@ def retrieve_columns(station_name,table_name):
   # clean up
   conn.close()
   return columns
+
+def mark_finished():
+  #
+  conn = sqlite3.connect(dbfile)
+  cur=conn.cursor()
+  #
+  # table name
+  table_prepare(cur,'out:files',['date'],{'date':'text primary key'})
+  #
+  # clean up
+  conn.close()
+  return
+
 
 def retrieve_df(station_name,table_name,columns=None,tbegin=None,tend=None):
 

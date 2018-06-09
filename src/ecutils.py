@@ -5,13 +5,26 @@ Created on Thu Feb 22 21:31:22 2018
 @author: clemens
 """
 
+
 import numpy as np
 import logging
+import git
+import datetime
 #
 # globals
 #
+def gitdate():
+  repo = git.Repo('../.git')
+  date = ''
+  for c in repo.iter_commits():
+    pass
+  date=datetime.datetime.fromtimestamp(c.committed_date).strftime('%Y%m%d_%H%M')
+  return date
+
+version='2.0.0_dev_'+gitdate()
+#
 # project stages:
-stages=['start','pre', 'plan', 'flux','post','finish']
+stages=['start','pre', 'plan', 'flux','post','out']
 #
 # slow variables
 refvar=['pp','tc','rh']
@@ -404,3 +417,20 @@ def cpt(T):
   cp = 1005 + ((T-250)**2.0)/3364
 
   return cp
+
+#-----------------------------------------------------------------------
+#
+def fint(x):
+#
+# convert flag value to int respecting nan
+# Inputs
+#     x  : flag value as float
+# Returns
+#     flag value a int
+# Remarks:
+#     np.nan is converted to -1
+  if np.isfinite(x):
+    i=int(x)
+  else:
+    i=-1
+  return i

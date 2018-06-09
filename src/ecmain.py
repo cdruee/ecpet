@@ -29,6 +29,14 @@ if not hasattr(logging, 'NORMAL'):
   logging.normal=logging.root.normal
 logging.basicConfig(format="%(levelname)s:%(funcName)s:%(message)s")
 #
+#  optional : inter-tread communication
+#
+try:
+  from wx.lib.pubsub import pub
+  have_com=True
+except:
+  have_com=False  
+#
 # import common modules
 #
 import ecfile
@@ -173,22 +181,43 @@ def collectdata(conf,fname):
   # this makes finding, sorting and deduplicating of the
   # data obsolete (done by the database)
 
-  conf1=conf.copy()
+#  conf1=conf.copy()
+  # expand filenam globbing patterns (e.g. "*ts*")
+  conf1=ecconfig.glob(conf)
+  db = ecconfig.get(conf1,'DateBegin',kind="str")
+  de = ecconfig.get(conf1,'DateEnd',kind="str")
+  logging.debug('DateBegin:  "{:s}"'.format(db))
+  logging.debug('DateEnd  :  "{:s}"'.format(de))
+  if len(db)==0 or len(de)==0:
+    time_range=ecfile.get_time_range(ecconfig.get(conf1,'RawDir'),ecconfig.get(conf1,'RawFastData'))
+    if len(db) == 0 :
+      conf1['DateBegin']=time_range[0].strftime('"%Y-%m-%d %H:%M"')
+    if len(de) == 0 :
+      conf1['DateEnd']=time_range[1].strftime('"%Y-%m-%d %H:%M"')
+    logging.info('auto-detected time range  "{:s}" - "{:s}"'.format(ecconfig.get(conf1,'DateBegin'),ecconfig.get(conf1,'DateEnd')))
+  else:
+    logging.info('requested data time range "{:s}" - "{:s}"'.format(ecconfig.get(conf1,'DateBegin'),ecconfig.get(conf1,'DateEnd')))
+  
   # check if we hve the info we need
   conf2=check_raw_columns(conf1)
-  if conf2 != conf:
-    defaults=ecconfig.read_file(ecconfig.default())
-    ecconfig.write(defaults,conf2,ConfName=fname,full=False)
-    conf1=conf2
-  else:
-    conf1=conf.copy()
+#  if conf2 != conf:
+#    defaults=ecconfig.read_file(ecconfig.default())
+#    ecconfig.write(defaults,conf2,ConfName=fname,full=False)
+#    conf1=conf2
+#  else:
+#    conf1=conf.copy()
 
   
   # call the reading routine
-  read_raw_data(conf1)
+  read_raw_data(conf2)
   
-  return conf1
+  return conf2
 
+#----------------------------------------------------------------
+#
+def write_output(conf,intervals):
+  ecpre.flags1_to_file(conf, intervals)
+  ecpost.flags2_to_file(conf, intervals)
 
 #----------------------------------------------------------------
 #
@@ -203,12 +232,16 @@ def process(conf,startat):
     #
   if startat <= 0:
     logging.info('calling collectdata')
+    if have_com:
+      pub.sendMessage('stage',msg='start')
     fname=ecconfig.get(conf,'ConfName',kind='str')
     conf=collectdata(conf,fname)
     ecdb.conf_to_db(conf)
     logging.info('finished collectdata')
   if startat <= 1:
     logging.info('calling preprocessor')
+    if have_com:
+      pub.sendMessage('stage',msg='pre')
     intervals=ecpre.preprocessor(conf)
     logging.info('finished preprocessor')
     ecdb.ingest_df(intervals,station_name='pre',table_name='intervals',time_column='begin')
@@ -218,6 +251,8 @@ def process(conf,startat):
     except NameError:
       intervals=ecdb.retrieve_df(station_name='pre',table_name='intervals')
     logging.info('calling planar fit')
+    if have_com:
+      pub.sendMessage('stage',msg='plan')
     intervals=ecplan.planarfit(conf,intervals)
     logging.info('finished planar fit')
     ecdb.ingest_df(intervals,station_name='plan',table_name='intervals',time_column='begin')
@@ -227,6 +262,8 @@ def process(conf,startat):
     except NameError:
       intervals=ecdb.retrieve_df(station_name='plan',table_name='intervals')
     logging.info('calling flux calclation')
+    if have_com:
+      pub.sendMessage('stage',msg='flux')
     intervals=ecpack.process_flux(conf,intervals)
     logging.info('finished flux calclation')
     ecdb.ingest_df(intervals,station_name='flux',table_name='intervals',time_column='begin')
@@ -236,9 +273,23 @@ def process(conf,startat):
     except NameError:
       intervals=ecdb.retrieve_df(station_name='flux',table_name='intervals')
     logging.info('calling postprocessor')
+    if have_com:
+      pub.sendMessage('stage',msg='post')
     intervals=ecpost.postprocessor(conf,intervals)
     logging.info('finished postprocessor')
     ecdb.ingest_df(intervals,station_name='post',table_name='intervals',time_column='begin')
+  if startat <= 5:
+    try:
+      intervals
+    except NameError:
+      intervals=ecdb.retrieve_df(station_name='post',table_name='intervals')
+    logging.info('calling output')
+    if have_com:
+      pub.sendMessage('stage',msg='out')
+    write_output(conf,intervals)
+    logging.info('finished output')
+    ecdb.mark_finished()
+
 
 
 #----------------------------------------------------------------
