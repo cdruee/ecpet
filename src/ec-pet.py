@@ -2017,10 +2017,10 @@ class Project(object):
       self.stage='plan'
     elif 'pre:intervals' in tables:
       self.stage='pre'
-    elif ('calib:fast' in tables and 
-          'raw:fast' in tables and 
-          'raw:slow' in tables ):
-      self.stage='read'
+#    elif ('calib:fast' in tables and 
+#          'raw:fast' in tables and 
+#          'raw:slow' in tables ):
+#      self.stage='read'
     else:
       self.stage='start'
     logging.insane(self.stage)
