@@ -11,7 +11,7 @@ import logging
 # globals
 #
 # project stages:
-stages=['start','pre', 'plan', 'flux','post','out']
+stages=['start','pre', 'plan', 'flux','post','finish']
 #
 # slow variables
 refvar=['pp','tc','rh']

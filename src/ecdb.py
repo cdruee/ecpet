@@ -716,7 +716,7 @@ def list_tables():
   # make list
   #
   if len(rows)>0:
-    re=[str(x) for x in rows]
+    re=[str(x[0]) for x in rows]
   else:
     re=[]
   #

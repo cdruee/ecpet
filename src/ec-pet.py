@@ -1986,8 +1986,11 @@ class Project(object):
     ecdb.dbfile=name
     self.conf=ecdb.conf_from_db()
     tables=ecdb.list_tables()
-    #['start','pre', 'plan', 'flux','post','out']
-    if 'post:intervals' in tables:
+    logging.insane(tables)
+    #['start','pre', 'plan', 'flux','post','out','finish']
+    if 'out:files' in tables:
+      self.stage='finish'
+    elif 'post:intervals' in tables:
       self.stage='post'
     elif 'flux:intervals' in tables:
       self.stage='flux'
@@ -2001,6 +2004,7 @@ class Project(object):
       self.stage='start'
     else:
       self.stage=None
+    logging.insane(self.stage)
     self.file=os.path.abspath(name)
     
 class Run_Window(wx.Frame):
@@ -2054,20 +2058,20 @@ class Run_Window(wx.Frame):
     
     logo=wx.Bitmap(os.path.join(imagepath,'gui-image_text.png'),
                                    wx.BITMAP_TYPE_PNG)  
-    pic=wx.StaticBitmap(self,wx.ID_ANY,logo)
+    self.pic=wx.StaticBitmap(self,wx.ID_ANY,logo)
     
-    sizer.Add(pic, 0, wx.ALL, 5)    
+    sizer.Add(self.pic, 0, wx.ALL, 5)    
 
-    console = wx.TextCtrl(self,wx.ID_ANY,
+    self.console = wx.TextCtrl(self,wx.ID_ANY,
                                style=wx.TE_MULTILINE | wx.TE_AUTO_SCROLL | wx.TE_RICH2,
                                size=(640,400))
-    box.Add(console,0, wx.EXPAND|wx.ALL, 5)
+    box.Add(self.console,0, wx.EXPAND|wx.ALL, 5)
 
-    progress = wx.Gauge(self,wx.ID_ANY,
+    self.progress = wx.Gauge(self,wx.ID_ANY,
                              size=(640,20),
                              style=wx.GA_HORIZONTAL,
                              range=100)                           
-    box.Add(progress,0, wx.EXPAND|wx.ALL, 5)
+    box.Add(self.progress,0, wx.EXPAND|wx.ALL, 5)
 
 #    btn_abort = wx.Button(panel,wx.ID_ANY,'Abort')
 #    self.Bind(wx.EVT_BUTTON, self.OnAbort, btn_abort)
@@ -2109,6 +2113,7 @@ class Run_Window(wx.Frame):
       self.m_modify.Enable(False)
       self.m_export.Enable(False)
       self.statusbar.SetStatusText('no project', 1)
+      self.progress.SetValue(0)
     else:    
       self.m_close.Enable(True)
       self.m_import.Enable(True)
@@ -2116,6 +2121,11 @@ class Run_Window(wx.Frame):
       self.m_modify.Enable(True)
       self.m_export.Enable(True)
       self.statusbar.SetStatusText(os.path.basename(self.project.file), 1)
+      perc=int(self.progress.GetRange()*( float(ec.stages.index(self.project.stage))
+                                         /float(len(ec.stages)-1)) )
+      logging.insane('percentage: {:d} ({:d}/{:d})'.format(perc,ec.stages.index(self.project.stage),len(ec.stages)-1))
+      self.progress.SetValue(perc)
+    wx.Yield()
     
   def ImSure(self):
     if self.project is not None and self.project.changed:
