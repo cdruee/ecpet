@@ -29,14 +29,6 @@ if not hasattr(logging, 'NORMAL'):
   logging.normal=logging.root.normal
 logging.basicConfig(format="%(levelname)s:%(funcName)s:%(message)s")
 #
-#  optional : inter-tread communication
-#
-try:
-  from wx.lib.pubsub import pub
-  have_com=True
-except:
-  have_com=False  
-#
 # import common modules
 #
 import ecfile
@@ -232,16 +224,16 @@ def process(conf,startat):
     #
   if startat <= 0:
     logging.info('calling collectdata')
-    if have_com:
-      pub.sendMessage('stage',msg='start')
+    if ec.have_com:
+      ec.pub.sendMessage('stage',msg='start')
     fname=ecconfig.get(conf,'ConfName',kind='str')
     conf=collectdata(conf,fname)
     ecdb.conf_to_db(conf)
     logging.info('finished collectdata')
   if startat <= 1:
     logging.info('calling preprocessor')
-    if have_com:
-      pub.sendMessage('stage',msg='pre')
+    if ec.have_com:
+      ec.pub.sendMessage('stage',msg='pre')
     intervals=ecpre.preprocessor(conf)
     logging.info('finished preprocessor')
     ecdb.ingest_df(intervals,station_name='pre',table_name='intervals',time_column='begin')
@@ -251,8 +243,8 @@ def process(conf,startat):
     except NameError:
       intervals=ecdb.retrieve_df(station_name='pre',table_name='intervals')
     logging.info('calling planar fit')
-    if have_com:
-      pub.sendMessage('stage',msg='plan')
+    if ec.have_com:
+      ec.pub.sendMessage('stage',msg='plan')
     intervals=ecplan.planarfit(conf,intervals)
     logging.info('finished planar fit')
     ecdb.ingest_df(intervals,station_name='plan',table_name='intervals',time_column='begin')
@@ -262,8 +254,8 @@ def process(conf,startat):
     except NameError:
       intervals=ecdb.retrieve_df(station_name='plan',table_name='intervals')
     logging.info('calling flux calclation')
-    if have_com:
-      pub.sendMessage('stage',msg='flux')
+    if ec.have_com:
+      ec.pub.sendMessage('stage',msg='flux')
     intervals=ecpack.process_flux(conf,intervals)
     logging.info('finished flux calclation')
     ecdb.ingest_df(intervals,station_name='flux',table_name='intervals',time_column='begin')
@@ -273,8 +265,8 @@ def process(conf,startat):
     except NameError:
       intervals=ecdb.retrieve_df(station_name='flux',table_name='intervals')
     logging.info('calling postprocessor')
-    if have_com:
-      pub.sendMessage('stage',msg='post')
+    if ec.have_com:
+      ec.pub.sendMessage('stage',msg='post')
     intervals=ecpost.postprocessor(conf,intervals)
     logging.info('finished postprocessor')
     ecdb.ingest_df(intervals,station_name='post',table_name='intervals',time_column='begin')
@@ -284,10 +276,12 @@ def process(conf,startat):
     except NameError:
       intervals=ecdb.retrieve_df(station_name='post',table_name='intervals')
     logging.info('calling output')
-    if have_com:
-      pub.sendMessage('stage',msg='out')
+    if ec.have_com:
+      ec.pub.sendMessage('stage',msg='out')
     write_output(conf,intervals)
     logging.info('finished output')
+    if ec.have_com:
+      ec.pub.sendMessage('done')
     ecdb.mark_finished()
 
 

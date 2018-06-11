@@ -2053,8 +2053,10 @@ class ProgressBox(wx.Dialog):
     # create a pubsub receiver
     pub.subscribe(self.setProgress, "progress")
     pub.subscribe(self.setStage,    "stage")
+    pub.subscribe(self.Done,        "done")
  
   def setProgress(self, msg):
+    logging.insane('ProgressBox.SetProgress')
     try:
       per=int(float(msg))
     except:
@@ -2062,6 +2064,7 @@ class ProgressBox(wx.Dialog):
     self.progress.SetValue(per)
 
   def setStage(self, msg):
+    logging.insane('ProgressBox.SetStage')
     if msg in ec.stages:
       sn=r_labels[msg]
       st=ec.stages.index(msg)
@@ -2077,6 +2080,10 @@ class ProgressBox(wx.Dialog):
     self.info.SetValue("Running stage: {:s}".format(sn))
     self.stage.SetValue(st)
     self.progress.SetValue(per)   
+
+  def Done(self):
+    logging.insane('ProgressBox.Done')
+    self.EndModal(wx.ID_OK)
     
 class Run_Window(wx.Frame):
   #
@@ -2378,10 +2385,11 @@ class Run_Window(wx.Frame):
       if have_com:
         thread = Thread(target=ecmain.process,kwargs=dict(conf=self.project.conf,startat=startat))
         thread.start()
+        print 'eins'
         dlg = ProgressBox()
+        print 'zwei'
         dlg.ShowModal()
-        thread.join()
-        dlg.Destroy()
+        print 'drei'
       else:
         ecmain.process(self.project.conf,startat)
     self.Update()   

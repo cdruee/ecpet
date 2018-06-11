@@ -11,6 +11,14 @@ import logging
 import git
 import datetime
 #
+#  optional : inter-tread communication
+#
+try:
+  from wx.lib.pubsub import pub
+  have_com=True
+except:
+  have_com=False  
+#
 # globals
 #
 def gitdate():
