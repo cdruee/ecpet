@@ -44,6 +44,7 @@ try:
   import wx.wizard
   import wx.calendar
   from wx.lib.masked import TimeCtrl
+  import wx.lib.agw.pygauge
   have_wx=True
   global imagepath
 except:
@@ -2034,56 +2035,85 @@ class ProgressBox(wx.Dialog):
  
   def __init__(self):
     wx.Dialog.__init__(self, None, title="Progress")
-    self.count = 0
- 
-    self.info = wx.TextCtrl(self, wx.ID_ANY, 
-                            value="Running stage:        ", style=wx.TE_CENTRE)
+
+    self.info = wx.StaticText(self, wx.ID_ANY, 
+                            label="Running stage:        ", 
+                            style=wx.ALIGN_CENTRE_HORIZONTAL|wx.ST_NO_AUTORESIZE)
     self.stage = wx.Gauge(self, range=len(ec.stages))
+    self.number= wx.StaticText(self, wx.ID_ANY, 
+                            label="completed:       ", 
+                            style=wx.ALIGN_CENTRE_HORIZONTAL|wx.ST_NO_AUTORESIZE)
     self.progress = wx.Gauge(self, range=100)
+    self.percent = 0.
+    self.progress.SetValue(int(self.percent))
  
     sizer = wx.BoxSizer(wx.VERTICAL)
     sizer.AddStretchSpacer()
     sizer.Add(self.info, 0, wx.EXPAND)
     sizer.AddSpacer((-1,10))
     sizer.Add(self.stage, 0, wx.EXPAND)
+    sizer.AddSpacer((-1,20))
+    sizer.Add(self.number, 0, wx.EXPAND)
     sizer.AddSpacer((-1,10))
     sizer.Add(self.progress, 0, wx.EXPAND)
     self.SetSizer(sizer)
- 
+    sizer.Layout()
+    
     # create a pubsub receiver
     pub.subscribe(self.setProgress, "progress")
+    pub.subscribe(self.incProgress, "increment")
     pub.subscribe(self.setStage,    "stage")
     pub.subscribe(self.Done,        "done")
  
   def setProgress(self, msg):
     logging.insane('ProgressBox.SetProgress')
     try:
-      per=int(float(msg))
+      self.percent=float(msg)
     except:
-      per=0
-    self.progress.SetValue(per)
+      self.percent=0.
+    if self.percent > 100.: self.percent = 100.
+    if self.percent <   0.: self.percent =   0.
+    self.number.SetLabel("completed: {:5.1f}%".format(self.percent))
+    self.progress.SetValue(int(self.percent))
+    wx.Yield()
+
+  def incProgress(self, msg):
+    logging.insane('ProgressBox.incProgress')
+    try:
+      inc=float(msg)
+    except:
+      inc=0
+    self.percent += inc
+    if self.percent > 100.: self.percent = 100.
+    if self.percent <   0.: self.percent =   0.
+    self.number.SetLabel("completed: {:5.1f}%".format(self.percent))
+    self.progress.SetValue(int(self.percent))
+    wx.Yield()
 
   def setStage(self, msg):
     logging.insane('ProgressBox.SetStage')
     if msg in ec.stages:
       sn=r_labels[msg]
       st=ec.stages.index(msg)
-      per=0
+      per=0.
     elif msg in range(len(ec.stages)):
       sn=r_labels[ec.stages[msg]]
       st=msg
-      per=0
+      per=0.
     else:
       sn=''
       st=0
-      per=0
-    self.info.SetValue("Running stage: {:s}".format(sn))
+      per=0.
+    self.info.SetLabel("Running stage: {:s}".format(sn))
     self.stage.SetValue(st)
-    self.progress.SetValue(per)   
+    self.percent = per
+    self.number.SetLabel("completed: {:5.1f}%".format(self.percent))
+    self.progress.SetValue(int(self.percent))
+    wx.Yield()
 
   def Done(self):
     logging.insane('ProgressBox.Done')
-    self.EndModal(wx.ID_OK)
+    self.Destroy()
     
 class Run_Window(wx.Frame):
   #
@@ -2384,12 +2414,9 @@ class Run_Window(wx.Frame):
     if yesno:
       if have_com:
         thread = Thread(target=ecmain.process,kwargs=dict(conf=self.project.conf,startat=startat))
-        thread.start()
-        print 'eins'
         dlg = ProgressBox()
-        print 'zwei'
+        thread.start()
         dlg.ShowModal()
-        print 'drei'
       else:
         ecmain.process(self.project.conf,startat)
     self.Update()   

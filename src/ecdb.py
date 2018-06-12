@@ -16,7 +16,7 @@ from multiprocessing import Pool
 from collections import Counter
 
 import ecfile
-from ecutils import getfields,unquote
+import ecutils as ec
 
 #default values
 dbfile='database.sqlite'
@@ -199,7 +199,7 @@ def dbtable_name(station,table):
   logging.insane('dbtable: %s'%dbtable)
   return dbtable
          
-def ingest_toa5((infile,station_name,table_name,free_id)):
+def ingest_toa5((infile,station_name,table_name,free_id,progress)):
   conn=sqlite3.connect(dbfile, timeout=900)
   cur=conn.cursor()
   logging.debug('Probing file: %s'%infile)
@@ -387,10 +387,11 @@ def ingest_toa5((infile,station_name,table_name,free_id)):
         logging.debug('rows=%s'%rows)
         #
         conn.commit()
-        fields=getfields(fid.readline())
+#        fields=ec.getfields(fid.readline())
         logging.info('Procesed data lines: %i'%len(to_db))
   
     conn.close()
+    ec.progress_increment(progress)
   else:
     logging.error('error reading data from %s'%infile)
 
@@ -485,7 +486,7 @@ def ingest_df(df,station_name=None,table_name=None,time_column=None):
   conn.close()
 
 
-def ingest(infiles,force=False,nproc=0,station_name=None,table_name=None):
+def ingest(infiles,force=False,nproc=0,station_name=None,table_name=None,progress=100):
   # number of processes
   logging.normal('start ingesting data ino database {:s}'.format(dbfile))
   # verbose info
@@ -509,7 +510,8 @@ def ingest(infiles,force=False,nproc=0,station_name=None,table_name=None):
   for infile in sorted(infiles):
     free_id=get_free_index(cur,tab_file_name,'file_id',reserved_ids)
     reserved_ids.append(free_id)
-    pro_para.append((infile,station_name,table_name,free_id))
+    file_progress=float(progress)/float(len(infiles))
+    pro_para.append((infile,station_name,table_name,free_id,file_progress))
   #
   # close db for now
   #
@@ -793,7 +795,7 @@ def retrieve_df(station_name,table_name,columns=None,tbegin=None,tend=None):
   # convert to dataframe
   df = pd.DataFrame(response)
   df.columns=outcols
-  df = df.applymap(lambda x: unquote(x) if isinstance(x,(str,unicode)) else x)
+  df = df.applymap(lambda x: ec.unquote(x) if isinstance(x,(str,unicode)) else x)
 
   logging.insane(df.columns)
 #  if not 'time' in df.columns and 'TIMESTAMP' in df.columns:

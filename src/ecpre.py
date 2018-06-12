@@ -1424,7 +1424,7 @@ def intervals_to_file(conf,intervals):
 #  expand start date definitions to interval times
 #  return dataframe
 #  
-def process_slow(conf,intervals):
+def process_slow(conf,intervals,progress=100):
   #
   # construct names
   #
@@ -1441,12 +1441,14 @@ def process_slow(conf,intervals):
   date_end=dateutil.parser.parse(ecconfig.get(conf,'DateEnd',kind='str')+':00 UTC')
   di=ecdb.retrieve_df('raw','slow',columns,date_begin,date_end)
   di.index=di['TIMESTAMP']
+  ec.progress_increment(0.5*progress)
   #
   # make averages (resample)
   #
   rule='{:.0f}S'.format(ec.string_to_interval(ecconfig.get(conf,'AvgInterval',kind='str')))
   logging.debug('resampling rule: {:s}'.format(rule))
   do=di.resample(rule=rule,how='mean',closed='left',label='right')  
+  ec.progress_increment(0.25*progress)
   #
   # copy values to interval dataframe
   #
@@ -1470,6 +1472,7 @@ def process_slow(conf,intervals):
         intervals['s_qf']=0.622*e/intervals['s_pp']        # Pa -> kg/kg
       else:
         intervals[v]=do[colnam[v]].values
+  ec.progress_increment(0.25*progress)
   return intervals    
      
 
@@ -1901,7 +1904,7 @@ def flags1_to_file(conf,intervals):
 def process_fast_interval(args):
   #
   # unpack arguments
-  conf,interval=args
+  conf,interval,progress=args
   #
   # print interval
   logging.debug('process {:s} -- {:s}'.format(
@@ -1979,12 +1982,13 @@ def process_fast_interval(args):
   # print interval
   logging.debug('done    {:s} -- {:s}'.format(
                  str(interval['begin']),str(interval['end'])))
+  ec.progress_increment(progress)
   return interval
  
 
 # ----------------------------------------------------------------
 #
-def process_fast(conf,intervals):
+def process_fast(conf,intervals,progress=100.):
   logging.debug('start processing "fast" data')
   #
   # add colums for test flags
@@ -2015,9 +2019,12 @@ def process_fast(conf,intervals):
   elif nproc>1:
     pool = Pool(nproc)
   #
+  # progress per interval:
+  int_progress=float(progress)/float(len(intervals.index))
+  #
   # pack arguments and run thread(s)
   #  
-  args=[(conf,x) for x in intervals.to_dict(orient='rows')]
+  args=[(conf,x,int_progress) for x in intervals.to_dict(orient='rows')]
   if nproc == 1:
     #
     # execute serial
@@ -2025,6 +2032,7 @@ def process_fast(conf,intervals):
     for a in args:
       result=process_fast_interval(a)
       results.append(result)
+      ec.progress_increment(int_progress)
   else:
     #
     # execute parallel
@@ -2060,13 +2068,14 @@ def preprocessor(conf):
   logging.debug('start initializing interval data')
   intervals=init_intervals(conf)      
   logging.debug('done initializing interval data')
+  ec.progress_percent(5)
 
   logging.debug('start processing slow data')
-  intervals=process_slow(conf,intervals)
+  intervals=process_slow(conf,intervals,progress=5)
   logging.debug('done  processing slow data')
   
   logging.debug('start processing fast data')
-  intervals=process_fast(conf,intervals)
+  intervals=process_fast(conf,intervals,progress=90)
   logging.debug('done  processing fast data')
 
 #  dopf = ecconfig.get(conf,'DateBegin')

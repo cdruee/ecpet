@@ -180,6 +180,25 @@ def code_ap(i):
 #
 # ----------------------------------------------------------------
 #
+# anounce stage in gui progress dialog
+#
+def progress_stage(stage):
+  if have_com:
+    pub.sendMessage('stage',msg=stage)
+def progress_percent(perc):
+  if have_com:
+    pub.sendMessage('progress',msg=perc)
+def progress_increment(perc):
+  if have_com:
+    pub.sendMessage('increment',msg=perc)
+def progress_info(txt):
+  if have_com:
+    pub.sendMessage('info',msg=txt)
+def progress_done():
+  if have_com:
+    pub.sendMessage('done')
+  
+#
 # remove quotes around a string
 #
 def unquote(string):

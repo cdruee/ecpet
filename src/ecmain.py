@@ -152,11 +152,13 @@ def read_raw_data(conf):
     ff=ecconfig.get(conf,'RawFastData',kind='str')
     if len(ff) > 0:
       infiles=[os.path.join(fd,x) for x in ff]
-      ecdb.ingest(infiles,nproc=nproc,station_name='raw',table_name='fast')
+      ecdb.ingest(infiles,nproc=nproc,station_name='raw',table_name='fast',progress=90)
+    ec.progress_percent(95)
     fs=ecconfig.get(conf,'RawSlowData',kind='str')
     if len(fs) > 0:
       infiles=[os.path.join(fd,x) for x in fs]
-      ecdb.ingest(infiles,nproc=nproc,station_name='raw',table_name='slow')
+      ecdb.ingest(infiles,nproc=nproc,station_name='raw',table_name='slow',progress=4)
+    ec.progress_percent(99)
   else:
     logging.critical('RawFormat "{:s}" not implemented'.format(
                        ecconfig.get(conf,'RawFormat',kind='str')))
@@ -189,6 +191,7 @@ def collectdata(conf,fname):
     logging.info('auto-detected time range  "{:s}" - "{:s}"'.format(ecconfig.get(conf1,'DateBegin'),ecconfig.get(conf1,'DateEnd')))
   else:
     logging.info('requested data time range "{:s}" - "{:s}"'.format(ecconfig.get(conf1,'DateBegin'),ecconfig.get(conf1,'DateEnd')))
+  ec.progress_percent(1)
   
   # check if we hve the info we need
   conf2=check_raw_columns(conf1)
@@ -198,10 +201,12 @@ def collectdata(conf,fname):
 #    conf1=conf2
 #  else:
 #    conf1=conf.copy()
+  ec.progress_percent(5)
 
   
   # call the reading routine
   read_raw_data(conf2)
+  ec.progress_percent(100)
   
   return conf2
 

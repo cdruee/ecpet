@@ -226,6 +226,7 @@ def qc_mean_run(conf,intervals):
   for ival in ec.metvar:
     fkey='{:s}_{:s}'.format(ec.val[ival],'mnw')
     intervals[fkey] = flag
+  ec.progress_percent(30) 
 
   #! ii. integr. turb. characteristics after Foken & Wichura
   #  IF (.NOT.disable(itc)) THEN
@@ -400,6 +401,7 @@ def qc_mean_run(conf,intervals):
         intervals['qmitq']=ditc
       elif ival == 'ts':
         intervals['qmitt']=ditc
+      ec.progress_percent(35+10*ec.metvar.index(ival)/len(ec.metvar)) 
 
     # set flags  
     for ival in ec.metvar:
@@ -409,6 +411,7 @@ def qc_mean_run(conf,intervals):
       intervals.loc[ditc > itclim1     ,fkey] = 1
       intervals.loc[ditc > itclim2     ,fkey] = 2
 
+  ec.progress_percent(50) 
 
   # iii. excluded sector wind direction
   if not 'exs' in disable:
@@ -432,6 +435,8 @@ def qc_mean_run(conf,intervals):
   for ival in ec.metvar:
     fkey='{:s}_{:s}'.format(ec.val[ival],'exs')
     intervals[fkey] = flag
+
+  ec.progress_percent(60) 
 
 
   # iv. footprint model after Kormann & Meixner
@@ -474,6 +479,7 @@ def qc_mean_run(conf,intervals):
     fkey='{:s}_{:s}'.format(ec.val[ival],'fkm')
     intervals[fkey] = flag
 
+  ec.progress_percent(80) 
 
 
   #! iv. exessive error
@@ -534,6 +540,8 @@ def qc_mean_run(conf,intervals):
   for ival in ec.metvar:
     fkey='{:s}_{:s}'.format(ec.val[ival],'exe')
     intervals[fkey] = flag[ival]
+
+  ec.progress_percent(90) 
 
   return intervals
 
@@ -1268,17 +1276,20 @@ def postprocessor(conf,intervals):
   logging.debug('posprocessor is calling derived variable calculation')
   intervals=derived_variables(intervals)
   logging.debug('posprocessor returned from derived variable calculation')
+  ec.progress_percent(10)
 
   logging.debug('posprocessor is calling mean-value QC test')
   intervals=qc_mean_run(conf,intervals)
   logging.debug('posprocessor returned mean-value QC test')
-  
+  ec.progress_percent(90)
+
   logging.debug('posprocessor is calling flux flag application')
   intervals=apply_flags(conf,intervals)
   logging.debug('posprocessor returned flux flag application')
+  ec.progress_percent(100)
   
-  flags2_to_file(conf,intervals)
-  output_to_file(conf,intervals)
+#  flags2_to_file(conf,intervals)
+#  output_to_file(conf,intervals)
   
   return intervals  
 
