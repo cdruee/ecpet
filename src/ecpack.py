@@ -3086,7 +3086,7 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
 def process_flux_interval(args):
   #
   # unpack arguments
-  conf,interval=args
+  conf,interval,progress=args
   #
   # print interval
   logging.debug('process {:s} -- {:s}'.format(
@@ -3602,6 +3602,7 @@ def process_flux_interval(args):
   #      CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov, 
   #     &                MIndep,  CIndep)
 
+  ec.progress_increment(0.33*progress)
   logging.debug('apply all corrections')
   means,tolmean,covs,tolcov,webvel=cmain(conf,interval,means,tolmean,covs,tolcov)
 
@@ -3649,6 +3650,7 @@ def process_flux_interval(args):
   #      CALL EC_Ph_Flux(Mean,NMax,Cov,TolMean,TolCov,p,BadTc,
   #     &                QPhys, dQPhys, WebVel, DirYaw)
   
+  ec.progress_increment(0.33*progress)
   logging.debug('calculate fluxes')
   qphys,dqphys=flux(means,tolmean,covs,tolcov,badtc,
                            interval['s_pp'],webvel,diryaw)
@@ -3757,6 +3759,8 @@ def process_flux_interval(args):
     res['d{:s}'.format(k)]=v
   res['whichtemp']=ec.metvar.index(whichtemp)
 
+  ec.progress_increment(0.33*progress)
+
   return res
  
 
@@ -3764,13 +3768,6 @@ def process_flux_interval(args):
 #
 def process_flux(conf,intervals):
   logging.debug('start processing fluxes')
-  #
-  # add colums for quality measures
-  #
-#  for v in ec.ecvar:
-#    for q in ec.qmn:
-#      nam='_'.join([ec.val[v],q])
-#      intervals[nam]=np.nan
   #
   # define number of threads
   #
@@ -3781,9 +3778,14 @@ def process_flux(conf,intervals):
   elif nproc>1:
     pool = Pool(nproc)
   #
+  # progress per interval:
+  progress = 100.
+  int_progress=float(progress)/float(len(intervals.index))
+  #
   # pack arguments and run thread(s)
   #  
-  args=[(conf,x) for x in intervals.to_dict(orient='rows')]
+  
+  args=[(conf,x,int_progress) for x in intervals.to_dict(orient='rows')]
   if nproc == 1:
     #
     # execute serial

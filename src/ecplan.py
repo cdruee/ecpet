@@ -56,7 +56,7 @@ import ecutils as ec
 #   wbias: np.float64
 #     The bias in the vertical velocity
 #
-def planarfit_interval(dowbias,singlerun,interval):
+def planarfit_interval(dowbias,singlerun,interval,progress=100):
   #-----------------------------------------------------------------------
   logging.insane('planarfit calculation started')
 #  print interval[['f_ux', 'f_uy', 'f_uz']]
@@ -299,6 +299,7 @@ def planarfit_interval(dowbias,singlerun,interval):
   res.update(ad)  
 
   logging.insane('planarfit calculation done')
+  ec.progress_increment(progress)
   return res
 
 # ----------------------------------------------------------------
@@ -416,6 +417,8 @@ def planarfit(conf,intervals):
   #
   # get planarfit intervals
   pint=planarfit_times(conf,intervals)
+  ec.progress_percent(10.)
+
   #
   # apply planarfit intervals as grouping to averaging intervals 
   #
@@ -437,7 +440,7 @@ def planarfit(conf,intervals):
   # 
   # calculate planar fit for each planarfit interval
   plcalc=intervals.groupby(['plfitint']).apply( 
-            lambda x: planarfit_interval(False,False,x) )
+            lambda x: planarfit_interval(False,False,x,85) )
   # covert multi-index single column to multiple columns  
   planang=pd.DataFrame.from_records(plcalc.values)
   
@@ -462,5 +465,7 @@ def planarfit(conf,intervals):
 # 100       FORMAT(6(I8,1X),1X,13(F20.10,1X))
     planarfit_to_file(conf,planang)
   
+  ec.progress_percent(100)
+
   logging.insane('finished planarfit')
   return intervals

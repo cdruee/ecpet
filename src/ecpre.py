@@ -2032,7 +2032,6 @@ def process_fast(conf,intervals,progress=100.):
     for a in args:
       result=process_fast_interval(a)
       results.append(result)
-      ec.progress_increment(int_progress)
   else:
     #
     # execute parallel
