@@ -2168,10 +2168,20 @@ class Run_Window(wx.Frame):
     
     sizer.Add(self.pic, 0, wx.ALL, 5)    
 
-    self.console = wx.TextCtrl(self,wx.ID_ANY,
-                               style=wx.TE_MULTILINE | wx.TE_AUTO_SCROLL | wx.TE_RICH2,
+#    self.console = wx.TextCtrl(self,wx.ID_ANY,
+#                               style=wx.TE_MULTILINE | wx.TE_AUTO_SCROLL | wx.TE_RICH2,
+#                               size=(640,400))
+#    box.Add(self.console,0, wx.EXPAND|wx.ALL, 5)
+    self.conlist = wx.ListCtrl(self,wx.ID_ANY,
+                               style=wx.LC_REPORT,
                                size=(640,400))
-    box.Add(self.console,0, wx.EXPAND|wx.ALL, 5)
+    self.conlist.InsertColumn(0,'Group')
+    self.conlist.InsertColumn(1,'Token')
+    self.conlist.InsertColumn(2,'Value')
+    self.conlist.SetColumnWidth(0,80)
+    self.conlist.SetColumnWidth(1,80)
+    self.conlist.SetColumnWidth(2,480)
+    box.Add(self.conlist,0, wx.EXPAND|wx.ALL, 5)
 
     self.progress = wx.Gauge(self,wx.ID_ANY,
                              size=(640,20),
@@ -2219,30 +2229,61 @@ class Run_Window(wx.Frame):
   def Update(self):
     logging.debug('current dir: {:s}'.format(cwd))
     if self.project is None:
+      #
+      # disable controls
       self.m_close.Enable(False)
       self.m_import.Enable(False)
       self.m_create.Enable(False)
       self.m_store.Enable(False)
       self.m_modify.Enable(False)
       self.m_export.Enable(False)
+      #
+      # empty status bar
       self.statusbar.SetStatusText('no project', 1)
+      #
+      # empty process completeness
       self.progress.SetValue(0)
+      self.conlist.DeleteAllItems()
+      #
+      # disable start options
       for i in range(len(ec.stages)):
         self.radio.EnableItem(i,False)
       self.radio.Enable(False)
       self.btn_start.Enable(False)
     else:    
+      #
+      # enable controls
       self.m_close.Enable(True)
       self.m_import.Enable(True)
       self.m_create.Enable(True)
       self.m_modify.Enable(True)
       self.m_store.Enable(True)
       self.m_export.Enable(True)
+      #
+      # show name in status bar
       self.statusbar.SetStatusText(os.path.basename(self.project.file), 1)
+      #
+      # display config
+      i=0
+      sortconf={ k if ('.' in k) else '0.'+k:v for k,v in self.project.conf.items() }
+      for k in sorted(sortconf.keys()):
+        v=sortconf[k]
+        d=defaults[re.sub('^0\.','',k)]
+        g,t=k.split('.')
+        if g=='0': g=''
+        self.conlist.Append((g,t,v))
+        if v==d:
+          self.conlist.SetItemTextColour(i,wx.TheColourDatabase.Find('GREY'))
+        i+=1
+      del(sortconf)
+      #
+      # show process completeness
       perc=int(self.progress.GetRange()*( float(ec.stages.index(self.project.stage))
                                          /float(len(ec.stages)-1)) )
       logging.insane('percentage: {:d} ({:d}/{:d})'.format(perc,ec.stages.index(self.project.stage),len(ec.stages)-1))
       self.progress.SetValue(perc)
+      #
+      # enable start options
       self.radio.Enable(True)
       for i in range(len(ec.stages)):
         if ec.stages.index(self.project.stage) >= i-1:
@@ -2304,6 +2345,10 @@ class Run_Window(wx.Frame):
         if fileDialog.ShowModal() == wx.ID_CANCEL:
             return     # the user changed their mind
 
+        # if project is loaded, unload it first
+        self.project=None
+        self.Update()
+        
         # Proceed loading the file chosen by the user
         pathname = fileDialog.GetPath()
         try:
