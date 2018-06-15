@@ -1,10 +1,13 @@
-bin_SCRIPTS = ec-frame-run ec-frame-pre
+bin_PROGRAMS=ec-pet
+ec_pet_SOURCES=ec-pet.in
 
-dist_conf_DATA=default.conf
+dist_run_DATA=default.conf
 
-ec-frame-run: ec-frame-run.py
-	cp -p ec-frame-run.py ec-frame-run
+dist_run_SCRIPTS=*.py
 
-install-exec-hook:
-	cd $(DESTDIR)$(bindir) && \
-	  $(LN_S) ec-frame-run ec-pet
+rundir=${datarootdir}/${PACKAGE}
+
+
+ec-pet$(EXEEXT): ec-pet.in
+	sed -e 's,[@]pythondir[@],$(pythondir),g' $< > $@
+

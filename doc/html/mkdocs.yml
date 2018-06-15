@@ -1,0 +1,21 @@
+site_name: EC-PeT Help
+theme: readthedocs
+use_directory_urls: false
+
+# begin math support:
+#$ wget https://codeload.github.com/mitya57/python-markdown-math/zip/master
+#$ python3 setup.py install --user
+# add folowing code here:
+extra_javascript:
+    - https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.4/MathJax.js?config=TeX-MML-AM_CHTML
+markdown_extensions:
+    - math
+# end math support    
+    
+pages:
+    - General: index.md
+    - Installation: install.md
+    - Getting started: start.md
+    - Input files: input.md
+    - Output files: output.md
+    

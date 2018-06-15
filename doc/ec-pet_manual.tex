@@ -4,7 +4,10 @@
 \usepackage{graphicx}
 \usepackage{longtable}
 \usepackage{fancyvrb}
+\usepackage{hyperref}
 
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
 
 \renewcommand*\arraystretch{1.5}
 \setlength{\parindent}{0.33\parindent}
@@ -39,25 +42,32 @@
 \clearpage
 
 
-\section{General}
-\label{sec:general}
-The Package EC-Frame is intended to be used as a wrapper
-for for ECPACK, the eddy-correlation software by A. Moene
-and A. Van Dijk from Wageningen University \cite{vmd_04}.
+\input{./index.tex}
 
-ECPACK calculates fluxes and their errors similar to
-\citet{lmk_jaot94} for every requested
-interval and the selection of usable values is left to the
-user upon his needs.
+\section{Methods}
+\label{sec:general}
+EC-PeT uses two approaches to asses the quality of
+the resultinf fluxes:
+
+As EC-PACK does \cite{vmd_04}, EC-PeT calculates fluxes 
+and their errors similar to \citet{lmk_jaot94} for every
+requested interval. This allows  to quantify
+the uncertainty of each result which enables the user
+to select usable values upon his own needs or propagate
+the error in further calculations
+
 A different concept described by \citet{fow_aafm96a} and
 \citet{vim_jaot97} is to assign a quality index
-to each interval. Whereas \citeauthor{fow_aafm96a} use a
+to each interval. Each of these examines the data from
+each interval using a series of tests, whose reslts
+are then combined to a final verdict.
+Whereas \citeauthor{fow_aafm96a} use a
 quality scale based on personal experience,
-\citeauthor{vim_jaot97} use a simpler concept of flagging records.
+use a simpler concept of flagging records.
+EC-PeT uses the more simple concept by \citeauthor{vim_jaot97}
+using only three flag values: 
+$0\,=\,$good, $1\,=\,$suspicious, and $2\,=\,$bad.
 
-The present software uses the latter concept, i.e. each test
-applied results in a flag the can take the following values:
-$0\,=\,$good, $1\,=\,$suspicious, $2\,=\,$bad.
 \subsection{Tests}
 \label{sec:tests}
 The tests implemented fall into two categories.
@@ -395,67 +405,7 @@ error threshold (approached for large $\zeta$).
 A record is hard flagged, if the flux error $d\zeta$
 calculated by ECPACK exceeds $u_\mathrm{max}(\zeta)$.
 
-\subsection{Usage}
-\label{sec:usage}
-Full data processing is intended to be done in three
-steps: preprocessing, flux calculation and postprocessing.
-\begin{figure}
- \includegraphics[width=\textwidth]{file-structure.pdf}
-\caption{Graphic overview of work flow, file structure
-         and directories. Note that the use of
-         {\tt planang} is omitted for clarity.}
-\end{figure}
-\paragraph{Preprocessing}
-is done by the program \verb|ec_pre|.
-The calling sequence is
-\begin{verbatim}
- ec_pre
-      [-b <begin processing timestamp>]
-      [-e <end processing timestamp>]
-      [-a <averaging interval>]
-      [-o <output directory>]
-      [-s <slow data input files> ]
-      [-f <fast data input files> ]
-      [-q]
-      < configfile
-\end{verbatim}
-where all bracketed command line options are optional.
-The format of the argument(s) to each option
-are equal to the format of the options to the corresponding
-token in the main configuration file (section \ref{sec:mainformat})
-Command line options override settings in configuration files.
-Note that arguments - at least in a unix shell -
-allow file name substitution
-(for example \verb|-f fast_data.2010*.toa5| for
-``all fast data taken in 2010'').
-
-\paragraph{Flux calculation}
-is intended to be done by ECPACK. See its documentation
-for further detail. Usually the call would look like this
-\begin{verbatim}
- planang < configfile
- ec_netcdf < configfile
-\end{verbatim}
-
-\paragraph{Postprocessing}
-can be done upon successful compeletion of the flux calculation by
-\begin{verbatim}
- ec_post < configfile
-\end{verbatim}
-which does not take command line options.
-
-\subsection{Misc}
-EC-Frame uses some third-party routines, namely the quicksort
-from the SLATEC library \citep{vah_sn82},
-the is-position-in-polygon test
-from the NSWC library \citep{mor_93}.
-Both of them are public domain.
-The gamma function used in the footprint model after
-\citet{kom_bm01} was coded using the equation and
-coefficient mentioned by \citet{ptv_86}.
-
-
-
+\input{./start.tex}
 
 \section{Configuration}
 \subsection{Configuration file}
@@ -1427,6 +1377,6 @@ DOY Hr Mn DOY Hr Mn     UStar_qc        dUStar_qc       \mbox{\dots}
 
 
 \bibliographystyle{plainnat}
-\bibliography{ec-frame-manual}
+\bibliography{ec-pet_manual}
 
 \end{document}

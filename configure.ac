@@ -1,13 +1,42 @@
 #
 # $Id$
 #
-define([release],esyscmd([sh -c "dpkg-parsechangelog --show-field Version"]))
-AC_PREFIX_DEFAULT(.)
+define([release],esyscmd([sh -c "dpkg-parsechangelog --show-field Version| tr -d '\n'"]))
 AC_INIT([ec-pet], [release], [druee@uni-trier.de])
+AC_PREFIX_DEFAULT(.)
 #
 AC_CANONICAL_TARGET
 #
-AC_PROG_LN_S
+#AC_PROG_LN_S
+#
+echo "=========== check for Python ==============="
+#
+AM_PATH_PYTHON([2.7])
+#
+# http://ac-archive.sourceforge.net/ac-archive/ac_python_module.html
+#
+AC_DEFUN([AC_PYTHON_MODULE],[
+	AC_MSG_CHECKING(python module: $1)
+	python -c "import $1" 2>/dev/null
+	if test $? -eq 0;
+	then
+		AC_MSG_RESULT(yes)
+		eval AS_TR_CPP(HAVE_PYMOD_$1)=yes
+	else
+		AC_MSG_RESULT(no)
+		eval AS_TR_CPP(HAVE_PYMOD_$1)=no
+		#
+		if test -n "$2"
+		then
+			AC_MSG_ERROR(failed to find required module $1)
+			exit 1
+		fi
+	fi
+])
+#
+AC_PYTHON_MODULE([numpy])
+AC_PYTHON_MODULE([pandas])
+AC_PYTHON_MODULE([wx])
 #
 echo "=========== check for LaTeX ==============="
 #
@@ -23,53 +52,21 @@ fi
 AM_CONDITIONAL([HAVE_PDFLATEX], test -n "$PDFLATEX")
 #
 #
-echo "=========== check for Python ==============="
+echo "=========== check for mkdocs ==============="
 #
-AM_PATH_PYTHON([2.7])
-
-echo "=========== setup F90+ compiler ==============="
-## olny works autoconf > 2.69
-#AC_F77_PP_SRCEXT(f)
-#AC_FC_PP_SRCEXT(f90)
+AC_CHECK_PROG(MKDOCS, mkdocs, mkdocs)
+if test -z "$MKDOCS"; then
+  AC_MSG_WARN([Unable to create HTML version of the user manual.])
+fi
 #
-STACKSIZE=esyscmd([sh -c "ulimit -s| tr -d '\n'"])
-FCFLAGS="-g -fmax-stack-var-size=$STACKSIZE"
-echo "$FCFLAGS"
-AC_LANG([Fortran])
-AC_PROG_FC
-AC_FC_FREEFORM
-AC_FC_LIBRARY_LDFLAGS
-AC_FC_DUMMY_MAIN
-AC_FC_MAIN
-AC_FC_WRAPPERS
-AC_FC_FUNC
-#AC_FC_CHECK_BOUNDS
-AC_FC_MODULE_FLAG
-AC_OPENMP
-FCFLAGS="$FCFLAGS $OPENMP_FCFLAGS"
-FCFLAGS="$FCFLAGS -Wall -fbounds-check $FC_MODINC/usr/include"
-FCLIBS="$FCLIBS -static"
-
-echo "==> FCLIBS= $FCLIBS"
-echo "==> FCFLAGS= $FCFLAGS"
-
-echo "=========== test prerequisites ==============="
+AM_CONDITIONAL([HAVE_MKDOCS], test -n "$MKDOCS")
+#
+#AM_COND_IF([HAVE_MKDOCS], [
+#    AC_CONFIG_FILES([doc/html/mkdocs.yml])
+#])
+#
 echo "=========== host= $host ==============="
-
-
-libnetcdf_CFLAGS=$(pkg-config --variable=fflags netcdf)
-libnetcdf_LIBS=$(pkg-config --variable=flibs netcdf)
-AC_SUBST([libnetcdf_CFLAGS])
-AC_SUBST([libnetcdf_LIBS])
-
-AC_PROG_RANLIB
-PKG_CHECK_MODULES([libnetcdf], [netcdf])
-libnetcdf_CFLAGS="$libnetcdf_CFLAGS -L/usr/lib/$target_cpu-$target_os"
-libnetcdf_LIBS="$libnetcdf_LIBS  -lnetcdff"
-
-echo "==> libnetcdf_CFLAGS= $libnetcdf_CFLAGS"
-echo "==> libnetcdf_LIBS= $libnetcdf_LIBS"
-
-echo "=========== finish ==============="
+#
 AC_CONFIG_FILES([Makefile src/Makefile images/Makefile doc/Makefile])
+AM_INIT_AUTOMAKE([foreign])
 AC_OUTPUT
