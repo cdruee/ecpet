@@ -1858,7 +1858,7 @@ def flags1_to_file(conf,intervals):
   #
   # get file name from config
   #
-  flag1path=ecconfig.get(conf,'Parmdir')
+  flag1path=ecconfig.get(conf,'OutDir')
   flag1base='flags1.dat'
   flag1name=os.path.join(flag1path,flag1base)
   #

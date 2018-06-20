@@ -23,14 +23,14 @@
 \frenchspacing
 
 % Title Page
-\title{\bf EC-Frame user manual}
+\title{\bf EC-PeT user manual}
 \author{Clemens Drüe\\Umweltmeteorlogie, Universität Trier, Germany}
 \begin{document}
 
 \maketitle
 \begin{center}
 {\bf\large
-                    Version 0.1.135
+                    Version 0.1.0
 }
 \end{center}
 
@@ -42,10 +42,315 @@
 \clearpage
 
 
-\input{./index.tex}
+\section{EC-PeT}\label{ec-pet}
+
+\subsection{Introduction}\label{introduction}
+
+EC-PeT is a new software for processing turbulence measuremence from
+various different sonic anemometer and gas analyser combinations using
+the
+\href{https://en.wikipedia.org/wiki/Eddy_covariance}{eddy-covariance}
+method. The software is witten in
+\href{https://en.wikipedia.org/wiki/Python_(programming_language)}{Python}
+and offers both
+
+\begin{itemize}
+\tightlist
+\item
+  a command-line interface for the experienced user that allows easy
+  automation via scripting or planned tasks
+\item
+  a graphicas user interface for novice users and easy adjustment of the
+  most-used configuration parameters.
+\end{itemize}
+
+Its main engine is mostly a rewrite of the well known EC-PACK software.
+Hence, resluts are comparable to this software used in a large
+number of reaserch programs in the last two decades.
+
+EC-PeT reads Campbell Scientific TOA5 files and stores its results in
+the same file formats as EC-PACK and EC-frame do. Other file formats
+will be added in the future.
+
+During processing, data and configuration are stored in a project file
+that is a simple-structured
+\href{https://en.wikipedia.org/wiki/SQLite}{SQLite3} database. This
+allows easy export of the results, even if the desired output format is
+not yet supported by EC-PeT itself (e.g.~using
+\href{https://sqlitebrowser.org/}{sqlitebrowser}).
+
+\subsection{History}\label{history}
+
+\subsubsection{Predecessors}\label{predecessors}
+
+The Program EC-PeT is an eddy-correlation software developed from
+eddy-correlation library EC-PACK and the quality control and
+quality assessment wrapper EC-frame.
+
+\paragraph{EC-PACK}\label{ec-pack}
+was written by A. Moene and A. Van Dijk at the Royal
+Netherlands Meteorological Institute
+\href{https://www.knmi.nl/home}{(KNMI)}, Utrecht University
+\href{https://www.uu.nl/en/research/institute-for-marine-and-atmospheric-research-imau}{Institute
+for Marine and Atmospheric Research (IMAU)} and Wageningen University
+group for
+\href{https://www.wur.nl/nl/Onderzoek-Resultaten/Leerstoelgroepen/Omgevingswetenschappen/Meteorologie-en-Luchtkwaliteit.htm}{meteorology
+and air quality}. EC-PACK calculates fluxes and their errors for every
+requested interval and the selection of usable values is left to the
+user upon his needs. It configured by a number of plain text files as
+sole user interface and reads data from specially crafted
+\href{https://www.unidata.ucar.edu/netcdf/}{NetCDF} files.
+
+\paragraph{EC-frame}\label{ec-frame}
+was delepoed in the German project Terrestrrial
+Environmental Observatories \href{http://www.tereno.net}{(TERENO)} 
+in an effort to create an automated strategy for quality control 
+and quality assessment (QC/QA) of continuous eddy-covariance measurements
+\citep{mcd_aafm13}.
+It uses the concept to assign a quality index to the results calculated
+for each interval, i.e.~each result is marked by a flag the can take the
+following values:\\
+0 = good, 1 = suspicious, 2 = bad\\
+This scheme was implemented as a pre- and a postprocessor around
+EC-PACK, called EC-frame, by C. Drüe at University Trier chair for
+\href{http://klima.uni-trier.de}{environmental meteorology}, togehter
+with a slight modification of EC-PACK.
+
+\subsubsection{Need for something new}\label{need-for-something-new}
+
+Users, especially novices like students, are getting less and less
+fmiliar with working on the command line. In particular when four
+different executables and a number of required configuration files of
+different sytles have to be dealt with. In consequence, a graphical user
+interface allowing to customize the most common parts of the
+configuration was developed.
+
+At the same time, maintaining the code became increasingly tedious as
+EC-PACK and EC-frame are written in
+\href{https://en.wikipedia.org/wiki/Fortran}{FORTRAN}, partly in fixed
+form and partly in free from and the language standard varies between
+FORTRAN 77, Fortran 90, Fortran 95, and Fortran 2003.
+
+It turned out to be difficult in particular to parallelize the code
+to take advantage of for modern multi-core processors.
+
+In consequence it was decided to rewrite the entire code in Python 2/3
+code using - among others - multiprocessing, numpy and pandas libraries.
+
+\subsubsection{Name}\label{name}
+
+The acronym ''EC-PeT'' was chosen to sound similar to ist predecessor EC-PACK
+and to expand to a full name in Latin, which is
+\begin{quote}
+elaboratio concursuum perturbationum Treverensis
+\end{quote}
+It means ``eddy-covariance software from Trier''
+and is a refrence to the Roman roots of Trier,
+wich was founded 17 BC and is the oldest city in Germany.
+
+
+
+
+\section{Installation}\label{installtion}
+
+\subsection{Debian and Ubuntu}\label{debian-and-ubuntu}
+All Debian-based Linux distributions using APT (Advanced Packaging Tool);
+Also including: Linux Mint, elementaryOS, bash on Windows and others.
+
+EC-PeT is available from the repository at Universit\"at Trier. 
+For the time being you will need a password to access it.
+
+To add the certificate of the repository to your keyring use:
+\begin{verbatim}
+wget -qO - https://meteo.uni-trier.de/debian/keyFile | sudo apt-key add -
+\end{verbatim}
+
+Then download the reopsitory contents and install ec-pet:
+\begin{verbatim}
+sudo apt-get update
+sudo apt-get install -y ec-pet
+\end{verbatim}
+
+Available architectures:
+\begin{itemize}
+  \item i386 (32-bit Intel)
+  \item amd64 (64-bit Intel)
+  \item armhf (ARM 32-bit hard-float)
+\end{itemize}
+
+Supported Distributions:
+\begin{itemize}
+ \item Ubuntu 16.04 ''\textbf{Xenial} Xerus'', LTS, i386 \& amd64
+ \item Ubuntu 18.04 ''\textbf{Bionic} Beaver'', LTS, i386 \& amd64
+ \item Debian 8 ''\textbf{jessie}'', armhf only
+ \item Debian 9 ''\textbf{stretch}'', armhf only
+\end{itemize}
+
+
+\section{Quickstart Guide}\label{quickstart.guide}
+
+\subsection{Graphical user interface}\label{graphical-user-interface}
+
+If you start EC-PeT by (double) clicking the appropriate symbol or
+whatever, depending on your installtion, the intial screen will come up:
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.5\textwidth]{img/gui_start.png}
+\caption{graphical user interface}
+\end{figure}
+
+As a first step create a new project:
+
+\begin{itemize}
+\tightlist
+\item
+  Click \textbf{File} \textgreater{}\textgreater{} \textbf{New Project}
+\item
+  Select a folder, where you want to store the project file and a name
+  for the project file. Then click \textbf{Save}\\
+  Note that the project file will get rather large during processing, as
+  a rule of thumb, it will reach a similar size as the raw data.
+\item
+  Create a config by Clicking \textbf{Config}
+  \textgreater{}\textgreater{} \textbf{Create}.
+\item
+  The Create Wizard comes up and guides you adjusting the most important
+  settings. Click \textbf{Next} on each page and \textbf{Finish} on the
+  last.
+\item
+  Write the config to your project file by selecting \textbf{Config}
+  \textgreater{}\textgreater{} \textbf{Store} (this will actually create
+  the project file).
+\item
+  Click the \textbf{START} button, sit back and watch the progress bars
+  finish.
+\end{itemize}
+
+\subsection{Command-line interface}\label{command-line-interface}
+
+Assuming ec-pet is in your path, you can start EC-PeT by the command
+\texttt{ec-pet}.
+
+Incoking \texttt{ec-pet} without any argumnent brings up the graphical
+user interface. Just type `ec-pet -h' to get a simple help:
+
+\begin{verbatim}
+usage: ec-pet [-h] [-v | -q] {gui,run,update,make} ...
+
+EC-PeT -- elaboratio concursuum perturbationum Treverensis *)
+
+positional arguments:
+  {gui,run,update,make}
+    gui                 start graphic user interface (GUI)
+    run                 use existing configuration, create new project and run
+                        it
+    update              use existing configuration, alter it according to the
+                        command-line options, create new project and run it
+    make                generate a new default configuration file (including
+                        the command-line options)
+
+optional arguments:
+  -h, --help            show this help message and exit
+  -v                    increase output verbosity
+  -q                    decrease output verbosity
+
+*)= eddy-covariance software from Trier
+\end{verbatim}
+
+To get similar help for the subcommands gui, run, update, and make type
+for example \texttt{ec-pet\ run\ -h}.
+
+\subsubsection{Verbosity}\label{verbosity}
+
+The program normally tries to inform the user about the progress of the
+processing. To reduce the amount of output, use the \texttt{-q} option.
+Repeat up to four times to mute information, warnings, errors, or
+critical errors. Use \texttt{-v} to get more detailed information;
+repeat for more. Be warned `-vvv' gives an insane amount of output)
+
+
+\section{General workflow}\label{general-workflow}
+The general order of tasks performed during the processing of a dataset
+can be described briefly as follows. The workflow can be divided
+into a number of stages, that are mostly a reference to formerly
+independtent programs but are kept to help the user to keep track
+of the progress and to serve as starting points for a restart of
+processing in the event of an unforseen interruption 
+like a power interruption or for a reprocess with changed settings
+that only affect parts of the process.
+
+Before the actual processing, 
+the user creates a configuration, either by writing a configuration
+file or by creating a project and creating
+or importing a configuration (in the graphical user interface). 
+The actual processing is then started
+- by command or by pressing the ``START'' button - and runs without
+mandatory user interaction. Both the command-line and graphical interfaces
+will try to inform you about the progress.
+
+\subsection{Stages}\label{stages}
+\paragraph{Collect data}
+First all data files will be scanned to determine the time period covered
+and to check if the files are present and accessible. Subsequently the will
+be read and stored inside the project file, which is a plain SQLlite3
+database \citep{sqlite}. Note that this step eliminates all redundancies,
+i.e. input files that cover overlapping time periods are merged automatically.
+
+\paragraph{Preprocessor}
+First, the slow data (also called reference data) are processed, 
+i.e. averaged over the output intervals. 
+Then the fast data are converted using ``Gain'' and ``Offset'' values
+provided in the configuration, the quality tests for high-frequency
+raw data are applied, data are despiked, calibrated and mean values for
+each output interval are calculated. 
+
+\paragraph{Planar fit}
+Optionally,
+the planar-fit rotation angles are calulated for each planar-fit
+interval (a mutliple of output intervals usually several days).
+
+\paragraph{Flux calulation}
+All device-dependent and physical corrections are applied to
+the fast data and all mean covariances and their uncertainties are calulated
+for each output interval.
+The corrections are (optionally) iterated to accoutn for any interdependences.
+
+\paragraph{Postprocessor}
+The quality tests for the average values and fluxes are applied.
+From the results of all predecessor and postprocessor quality tests
+are combined to quality flags for each flus.
+
+\paragraph{Write output}
+The Averaged values, fluxes, quality flags and quality measures are
+written to one or multiple files of the desired output format(s).
+
+
+
+\subsection{Supported Devices}\label{supported-devices}
+
+now 12 types of sensors are known:
+\begin{enumerate}
+ \item Campbell Sonic (30 degree angle with vertical)
+ \item Thermo couple (undefined type)
+ \item Krypton hygrometer
+ \item PT100 thermometer
+ \item Psychrometer (used for what?)
+ \item wind tunnel calibrated sonic anemometer
+ \item Mierij Lymann-alpha
+ \item LiCor7500 IR H20/CO2 sensor
+ \item Kaijo Denki TR90 3-D sonic
+ \item Kaijo Denki TR61 3-D sonic
+ \item Gill Solent anomemeter (45 degree angle with vertical, wind direction might still be incorrect: not tested)
+ \item Generic sonic (specfici parameter are passed as extra calibration coefficients)
+
+\end{enumerate}
+
+
+
 
 \section{Methods}
-\label{sec:general}
+\subsection{QC/QA}\label{qcqa}
 EC-PeT uses two approaches to asses the quality of
 the resultinf fluxes:
 
@@ -67,8 +372,212 @@ use a simpler concept of flagging records.
 EC-PeT uses the more simple concept by \citeauthor{vim_jaot97}
 using only three flag values: 
 $0\,=\,$good, $1\,=\,$suspicious, and $2\,=\,$bad.
+\subsection{Details on specific
+sensors}\label{details-on-specific-sensors}
 
-\subsection{Tests}
+\subsubsection{Device calibration}\label{device-calibration}
+
+QQX, QQY, QQZ
+are used for frequency response corrections (note that the height is an absolute height above the surface (or better: above the displacement height)
+QQFunc
+Two types of fit functions are available
+1. Polynomial
+2. logarithmic polynomial
+QQExt1 to QQExt5
+These are used to specify calibration factors specific to a type of sensor . For QQType = 6, six extra calibration factors are available (QQExt6 to QQExt11) to define the wind tunnel calibration; see Wind tunnel calibrated sonic).
+For the generic sonic (QQType = 12) five extra additional calibration coefficients are defined (see Generic Sonic)
+
+The gain and offset are used for all apparatuses (it is done directly after reading the samples). The calibration curve is presently only used for the thermocouple (QQType = 2),  hygrometer (i.e. QQType is 3, 7 or 8) and the CO2 signal (QQType = 8). Make sure that -at least for those apparatuses where the calibration curve is used- you enter sensible  values for QQFunc, QQC0, QQC1 and QQOrder (for just a one-to-one conversion, enter 1, 0, 1 and 1, respectively).
+
+See section on Program internals on how gain, offset and calibration polynomials are treated.
+
+Note that sometimes on Windows machines the program fails to read the last line of the calibration file (due a difference in text file format between Unix and Windows). In that case it helps to add an empty line at the end of the calibration file.
+
+\subsubsection{Gain, offset etc.}
+The order in which the various gains, offsets and calibrations are applied to the data is as follows:  
+\begin{itemize}
+\item if scale\textunderscore factor present: sample = sample * scale\textunderscore factor
+\item if add\textunderscore offset present: sample = sample + add\textunderscore offset
+\item gain from calibration file: sample = sample / gain
+\item offset from calibration file: sample = sample + offset
+\item calibrtion curve : sample = calibration\textunderscore function(sample)
+\end{itemize}
+
+\subsubsection{Frequency response correction}
+Due to lack of information on the cospectra of u and v with scalars and of different scalars, the frequency respsonse correction is only applied to variances and to covariances of scalars with
+the vertical velocity w. Currently no information is used on the exact arrangement of the sonic tranducers
+
+\subsubsection{Thermo couple}\label{thermo-couple}
+
+If no name for a reference temperature variable is given in the main
+configuration file (i.e. \emph{Tref}\_var is empty) it is assumed that
+the variabele \emph{Tcouple\_var }contains the temperature itself (in
+deg Celsius)
+
+If a reference temperature \emph{is} given, it is assumed that the
+variables \emph{Tcouple\_var }contains a voltage, which is the voltage
+between the actual sensor and the reference junction. The temperature is
+then
+
+determined as:
+
+\emph{T = f(voltage + f\textsuperscript{-1}(reference T))}
+
+where \emph{f} is the calibration function given in the calibration
+file, and \emph{f\textsuperscript{-1}} is the inverse of the calibration
+function. It is assumed that the calibration function yields a
+temperature in degrees Celsius. The reference temperature is also
+supposed to be in degrees Celcius.
+
+This procedure is in accordance with what is done in the P14 instruction
+of the Campbell dataloggers.
+
+\subsubsection{Krypton hygrometer}\label{krypton-hygrometer}
+
+The calibration of the Krypton hygrometer as given in the manual of the
+instrument is not really compatible with the way in which calibrations
+are treated in the present program. According to the Krypton manual the
+calibration is:
+
+\emph{ln(V) = ln(V0) - rho x K}
+
+where \emph{V} is the output voltage, \emph{V0} is the voltage in
+absence of water vapour, \emph{x} is the path length and \emph{K} is the
+effective extinction coefficient. In order to convert this calibration
+to a (log) polynomial, the calibration curve has to be fitted to either
+model. This implies that when the path length is changed, a new
+calibration curve needs to be fitted (of course no recalibration
+needed). To cope with the 'wet' calibration and 'dry' calibration as
+suggested by Campbell a second order log-polynomial can be
+
+used.
+
+\subsubsection{LiCor 7500 IR hygrometer / CO2
+sensor}\label{licor-7500-ir-hygrometer-co2-sensor}
+
+You have a variety of choices in the output of this sensor.
+\emph{ec\_ncdf} wants densities in kg/m\textsuperscript{3}. You can
+either to the ppm to density conversion in the datalogger program, or in
+the calibration file of \emph{ec\_ncdf }(or even through the gain/offset
+mechanism of NetCDF, but this is less transparent).
+
+\subsubsection{Sonic temperature}\label{sonic-temperature}
+
+If no thermocouple is present, the sonic temperature is used for the
+calculations where a temperature is needed. But in order to derive
+specific humidty from either Krypton or Lymann-alpha data, one needs a
+temperature. On the other hand one part of the Schotanus et al.
+correction for the sonic temperature depends on specific humidity.
+Therefore, a temporary temperature is constructed with both parts of the
+Schotanus correction applied (where the humidity part is done
+iteratively: find the correct temperature and specific humidity for the
+given absolute humidity and sonic temperature). The resulting
+temperature is used to determine the specific humidity.
+
+The actual humidity part of the Schotanus correction is applied only to
+the
+
+averaged data, not to the raw data.
+
+\subsubsection{Wind tunnel calibrated
+sonic}\label{wind-tunnel-calibrated-sonic}
+
+At KNMI sonic anemometers are -sometimes- calibrated in a wind tunnel to
+determine the directional dependence of the signal. As of version 1.05
+of \emph{ec\_ncdf} this can be dealt with. For this purpose a new
+instrument type, \emph{QQType }= 6, has been introduced. For this type
+six extra extra
+
+calibration factors have to be defined in the calibration file (add six
+lines at the end for \emph{QQExt6} to \emph{QQExt11}).
+
+The method is based on a wind tunnel calibration of the sonic. The real
+velocity components can be derived from the measured components and the
+real azimuth and elevation angle. But the latter are not known and have
+to be determined iteratively from the measured components.
+
+The relationship between the real components and the measured components
+is:
+
+\emph{Ureal = Umeas/(UC1*(1 - 0.5* }
+
+\emph{ ((Azi + (Elev/0.5236)*UC2)*}
+
+\emph{ (1 - UC3*Abs(Elev/0.5236)))**2 ))}
+
+\emph{Vreal = Vmeas*(1 - VC1*Abs(Elev/0.5236))}
+
+\emph{Wreal = Wmeas/(WC1*(1 - 0.5*(Azi*WC2)**2)) }
+
+\emph{Azi = arctan(V/U)}
+
+\emph{Elev = arctan(W/sqrt(U**2 + V**2))}
+
+where \emph{UC1, UC2, UC3, VC1, WC1, WC2} are fitting coefficients
+(corresponding
+
+to \emph{QQExt6, QQExt7, QQExt8, QQExt9, QQExt10} and \emph{QQExt11},
+respectively).
+
+An azimuth angle of zero is supposed to refer to a wind direction from
+the most optimal direction (i.e. the 'open' side of a sonic). Samples
+with an absolute azimuth angle of more than 40 degrees are rejected.
+
+\subsubsection{Generic Sonic}\label{generic-sonic}
+
+In an attempt to make the software more flexible, a generic sonic has
+been defined, for which the most important coefficients can be set
+through the calibration file. To this end, five extra calibration
+coefficients are defined: \emph{QQExt5, QQExt6, QQExt7, QQExt8, QQExt9.}
+
+\paragraph{Side wind correction}\label{side-wind-correction}
+
+One of the instrument dependent corrections is the side-wind correction
+for the sonic temperature:
+
+\emph{Ts = T + (humidity correction) + Au\^{}2 + Bv\^{}2 + Cw\^{}2 }
+
+where\emph{ T }is the real air temperature, \emph{Ts} is the sonic
+temperature, and \emph{u, v} and \emph{w }are the instantaneous
+velocities. In \emph{ec\_ncdf} this correction is applied to the raw
+samples. The three coefficients \emph{A, B, } and \emph{C }are
+instrument-dependent and can be supplied through the calibration file as
+\emph{QQExt5, QQExt6, QQExt7}, respectively. See van Dijk et al, 2004
+(internal report 2004/1) on how to compute these factors. In summary:
+for a symmetric configuration \emph{A} and \emph{B} are equal to
+0.5*(1+cos\textsuperscript{2 }(alpha)) and \emph{C} =
+sin\textsuperscript{2 }(alpha), where alpha is the angle of the sonic
+path relative to the vertical. For a sonic with orthogonal axes of which
+one is vertical A, B and C are equal to 2/3.
+
+Note that for a CSAT these factor should be set to zero, since the
+correction is done internally in the sonic.
+
+\paragraph{Coordinate definition}\label{coordinate-definition}
+
+For the coordinate definition, two coefficients are defined:
+
+\begin{itemize}
+\tightlist
+\item
+  QQExt8: defines the handedness of the coordinate system(\emph{1} for
+  right handedness like the CSAT, and \emph{-1} for left handedness,
+  like the METEK USA-1)
+\item
+  QQExt9: extra rotation to be done (in degrees); this appeared to be
+  needed for the Kaijo Denkis
+\end{itemize}
+
+
+
+\subsection{Fluxes and uncertainties}
+\label{sec:tests}
+
+\subsection{Planar fit}
+\label{sec:tests}
+
+
+\subsection{Quality control tests}
 \label{sec:tests}
 The tests implemented fall into two categories.
 Test in the first one - the preprocessor test -
@@ -405,27 +914,23 @@ error threshold (approached for large $\zeta$).
 A record is hard flagged, if the flux error $d\zeta$
 calculated by ECPACK exceeds $u_\mathrm{max}(\zeta)$.
 
-\input{./start.tex}
 
-\section{Configuration}
-\subsection{Configuration file}
-\label{sec:mainformat}
-EC-Frame uses the same main configuration file as ECPACK.
-Not all, but some tokens used by ECPACK are also
-used by EC-Frame.
-In addition to these, EC-Frame introduces several extensions that
-should be ignored by ECPACK.
+\section{Configuration}\label{configuration}
+\subsection{Configuration file}\label{configuration-file}
+
+EC-PeT uses a single configuration file. The tokens
+are mostly identical to the ones used by EC-frame and
+modified EC-PACK.
+The tokens are organized in groups (corresponding to
+the different configuration files used by EC-PACK).
+The tokens in each group begin with a specific prefix,
+followed by a period and the actual token name.
 
 \paragraph{Comments:} In each line, any characters behind either
-a double slash (\verb|//|) ore a hash (\#) are ignored as comments.
+a hash (\#) are ignored as comments
+(the sequence \verb|//$| used by EC-PACK is not supported).
 
-The sequence \verb|//$|, however is ignored by EC-Frame, but not by ECPACK.
-This allows to prevent error messages from ECPACK about unknown
-extended tokens intended for the EC-Frame.
-
-\subsubsection{Shared tokens}
-Valid tokens shared between EC-Frame and ECPACK are (as defined) by the ECPACK user manual are listed in the following table.
-Note changed or additional meanings marked in bold:
+\subsubsection{Main group}
 \setlength\LTleft{0pt}
 \setlength\LTright{0pt}
 \begin{longtable}{@{\extracolsep\fill}|p{0.20\textwidth}|p{0.70\textwidth}|}
@@ -434,11 +939,11 @@ Note changed or additional meanings marked in bold:
   \hline
   \multicolumn{2}{|c|}{\bf Files and directories}\\
   \hline
-  DatDir & directory for data files \\
-  \hline
   OutDir & directory for output files
     (flux files, intermediate result file, flags files),
                \textbf{will be overridden by command line arguments}\\
+  \hline
+  DatDir & directory for data files \\
   \hline
   Parmdir & directory for parameter file
     (processing parameters, calibration files, interval files)\\
@@ -489,7 +994,15 @@ Note changed or additional meanings marked in bold:
   \hline
   sec\_var & name of seconds variable in NetCDF \\
   \hline
-  \multicolumn{2}{|c|}{\bf Device calibration and positioning}\\
+\end{longtable}
+
+\subsubsection{Group Device information}
+\label{sec:exttok}
+\setlength\LTleft{0pt}
+\setlength\LTright{0pt}
+\begin{longtable}{@{\extracolsep\fill}|p{0.20\textwidth}|p{0.70\textwidth}|}
+  \hline
+  {\bf Token} & {\bf meaning} \endhead
   \hline
   SonCal.QQX & Sonic x position (eastward) in m \\
   \hline
@@ -504,19 +1017,6 @@ Note changed or additional meanings marked in bold:
   HygCal.QQY & Hygrometer y position (northward) in m \\
   \hline
   HygCal.QQZ & Hygrometer z position (above ground) in m \\
-  \hline
-\end{longtable}
-
-\subsubsection{Extended tokens}
-\label{sec:exttok}
-Extended tokens must be hidden from ECPACK up to version 2.5.23 by prefixing lines containing
-such tokens with the sequence \verb|//$|.
-Valid tokens introduced by EC-Frame are listed in the following tables:
-\setlength\LTleft{0pt}
-\setlength\LTright{0pt}
-\begin{longtable}{@{\extracolsep\fill}|p{0.20\textwidth}|p{0.70\textwidth}|}
-  \hline
-  {\bf Token} & {\bf meaning} \endhead
   \hline
   \multicolumn{2}{|c|}{\bf File names and format descriptions}\\
   \hline
@@ -710,16 +1210,9 @@ Note that the rules are applied in the order they are
 stated in the configuration.
 
 
-\subsubsection{Input file format definition}
+
+\subsubsection{Group: Fast-data input file format}
 \label{sec:coltok}
-The following settings for the quality tests
-contained in EC-Frame allow fine tuning of the tests applied.
-It should be noted that if these values are
-changed, the user is not actually applying the
-tests as documented in literature.
-{\bf
-Note the prefixes.
-}
 
 \begin{longtable}{@{\extracolsep\fill}|p{0.25\textwidth}|p{0.65\textwidth}|}
   \hline
@@ -743,6 +1236,14 @@ Note the prefixes.
   \hline
   FastFmt.agc\_col& LiCor diagnostic word\\
   \hline
+\end{longtable}
+
+\subsubsection{Group: Slow-data input file format}
+\label{sec:coltok}
+
+\begin{longtable}{@{\extracolsep\fill}|p{0.25\textwidth}|p{0.65\textwidth}|}
+  \hline
+  {\bf Token} & {\bf meaning} \endhead
   \hline
   \multicolumn{2}{|c|}{\bf Slow-reference raw data}\\
   \hline
@@ -1015,127 +1516,6 @@ of the data. Values not meeting these criteria are treated as missing.\\
 \end{tabular*}
 
 
-\subsection{Traditional multi-file configuration}
-
-Currently EC-Frame supports both unified-file and traditional 
-multi-file configuration. Both are however mutually exclusive.
-If any valid prefix and a declaration of one of the
-traditional-style files described in this section are 
-found in the (main) configuration file, processing
-will be aborted.
-
-\subsubsection{Main configuration file}
-If the traditional multi-file configuration used by ECPACK Version 2.5.23 
-and lower is used, the main cofiguration file additionally has to provide
-the names of the other files. These are assigned via the following
-additional tokens:
-\begin{longtable}{@{\extracolsep\fill}|p{0.20\textwidth}|p{0.70\textwidth}|}
-  \hline
-  {\bf Token} & {\bf meaning} \endhead
-  \hline
-  \multicolumn{2}{|c|}{Shared tokens}\\
-  \hline
-  SonName & name of sonic calibration file\\
-  \hline
-  \multicolumn{2}{|c|}{Extended tokens}\\
-  \hline
-  QCConf& quality-control settings file
-         (see section \ref{sec:qccformat}),
-         expected in the directory specified by ``Parmdir``\\
-  \hline
-  RawSlowFormat& format description file valid for
-         slow reference raw data,
-         expected in the directory specified by ``Parmdir``,
-         (see section \ref{sec:rawformat})\\
-  \hline
-  RawFastFormat& format description file valid for
-         fast sensor raw data,
-         expected in the directory specified by ``Parmdir``,
-         (see section \ref{sec:rawformat})\\
-  \hline
-\end{longtable}
-
-\subsubsection{Quality-check configuration file}
-\label{sec:qccformat}
-The quality-check configuration file contains
-all configurable settings for the quality tests
-contained in EC-Frame.
-It should be noted that if these values are
-changed, the user is not actually applying the
-tests as documented in literature.
-
-\paragraph{Comments:} Lines starting with a hash sign (\verb|#|)
-or any characters follwing a hash sign are ignored as comments.
-
-\paragraph{Statements:} Each line contains one assigment,
-consisting of one of the tokens listed in \ref{sec:qcctok}
-and the corresponding value, sepatarated by at least one
-blank.
-
-\paragraph{Example:}
-\begin{Verbatim}[frame=single,commandchars=\\\{\}]
-#
-# preprocessor settings
-#
-# instrument flags
-csatmask   61440 # bits that must me lo
-irgamask   240   # bits that must be hi
-agclimit   70.   # max acceptable auto-gain control value
-\mbox{\vdots}
-# value representing nans in despiked output
-outnan     -9999.
-#
-# postprocessor settings
-#
-# i. mean vertical wind
-wlimit     5.
-\mbox{\vdots}
-\end{Verbatim}
-
-\subsubsection{Raw data format file}
-\label{sec:rawformat}
-EC-Frame parses format description files used for \verb|csi2ncdf|
-by Arnold Moene from Wangingen university.
-For documentation see
-\verb|http://www.met.wau.nl/projects/csi2ncdf/|.
-
-EC-Frame essentially pareses only the tokens
-\verb|col_num|, \verb|var_name|, and \verb|units|.
-Variable names have to correspond to the names supplied
-in the main configuration file.
-
-\paragraph{Comments}: Lines starting not containing
-the tokens \verb|col_num|, \verb|name|, and \verb|units|
-are ignored by EC-Frame.
-
-\paragraph{Example} for fast measurements data:
-\begin{Verbatim}[frame=single]
-id = 100 timevar="clock" long_var_name="decimal hour of day"
-id = 100 col_num = 1 var_name="year" units="-"
-id = 100 col_num = 2 var_name="doy" units="-"
-id = 100 col_num = 3 var_name="hour_min" units="-" time_mult=1.0 time_csi_hm=1
-id = 100 col_num = 4 var_name="sec" units="-" time_mult=2.777e-04
-id = 100 col_num = 6 var_name="Ux" units="m/s"
-id = 100 col_num = 7 var_name="Uy" units="m/s"
-id = 100 col_num = 8 var_name="Uz" units="m/s"
-id = 100 col_num = 9 var_name="co2" units="mg/m^3"
-id = 100 col_num = 10 var_name="h2o" units="g/m^3"
-id = 100 col_num = 11 var_name="Ts" units="C"
-id = 100 col_num = 12 var_name="press" units="kPa"
-id = 100 col_num = 13 var_name="diag_csat" units="-"
-\end{Verbatim}
-
-\paragraph{Example} for slow reference data:
-\begin{Verbatim}[frame=single]
-id = 100 timevar="clock" long_var_name="decimal hour of day"
-id = 100 col_num = 1 var_name="year" units="-"
-id = 100 col_num = 2 var_name="doy" units="-"
-id = 100 col_num = 3 var_name="hour_min" units="-" time_mult=1.0 time_csi_hm=1
-id = 100 col_num = 4 var_name="sec" units="-" time_mult=2.777e-04
-id = 100 col_num = 6 var_name="AirTC" units="C"
-id = 100 col_num = 7 var_name="RH" units="%"
-id = 100 col_num = 9 var_name="BP_mbar" units="hPa"
-\end{Verbatim}
 
 \subsection{Area-of-interest file}
 \label{sec:area}
@@ -1157,9 +1537,8 @@ or any characters follwing a hash sign are ignored as comments.
 
 \end{Verbatim}
 
-\section{Output files}
-\subsection{Preprocessor test results}
-\label{sec:preout}
+\section{Output files}\label{output-files}
+\subsection{Preprocessor test results}\label{preprocessor-test-results}
 The preprocessor test output results are written into one
 file. Each line corresponds to one record.
 Apart from the headers, each line in this file corresponds
@@ -1281,7 +1660,7 @@ The quality measures output are:
    (produced by \verb|srv|)
 \end{description}
 
-\paragraph{Example:}
+\textbf{Example:}
 \begin{Verbatim}[frame=single,commandchars=\\\{\}]
  doy1 h1 m1 doy2 h2 m2 ux__spk uy__spk uz__spk \mbox{\dots} ux__qmspk uy__qmspk \mbox{\dots}
 180 12 00 180 12 30  0 0 0 \mbox{\dots}  0.1944E-03  0.000      \mbox{\dots}
@@ -1290,8 +1669,7 @@ The quality measures output are:
 \mbox{\vdots}
 \end{Verbatim}
 
-\subsection{Postprocessor test results}
-\label{sec:postout}
+\subsection{Postprocessor test results}\label{postprocessor-test-results}
 The format is the same as for the preprocessor
 test results, except that test results are
 not grouped by individual variables
@@ -1338,7 +1716,7 @@ The quality measures output are:
    (produced by \verb|fkm|)
 \end{description}
 
-\paragraph{Example:}
+\textbf{Example:}
 \begin{Verbatim}[frame=single,commandchars=\\\{\}]
  doy1 h1 m1 doy2 h2 m2 tau_mnw h_0_mnw e_0_mnw \mbox{\dots} qmmnw qmitt \mbox{\dots}
 180 12 00 180 12 30  0 0 0 \mbox{\dots}  0.1943E-16   0.000       \mbox{\dots}
@@ -1363,7 +1741,7 @@ its uncertainty (denoted by prefixing the name with ``d'').
 Some quantities are output once in the unit used by ECPACK
 and once in a unit more common in literature.
 
-\paragraph{Example:}
+\textbf{Example:}
 \begin{Verbatim}[frame=single,commandchars=\\\{\}]
 DOY Hr Mn DOY Hr Mn     UStar_qc        dUStar_qc       \mbox{\dots}
 -   -  -  -   -  -      [m/s]           [m/s]           \mbox{\dots}

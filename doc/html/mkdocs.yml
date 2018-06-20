@@ -14,8 +14,9 @@ markdown_extensions:
     
 pages:
     - General: index.md
-    - Installation: install.md
-    - Getting started: start.md
-    - Input files: input.md
-    - Output files: output.md
-    
+    - About: sect-ec-pet.md
+    - Installation: sect-installation.md
+    - Getting started: sect-quickstart-guide.md
+    - General Workflow: sect-general-workflow.md
+    - Output: sect-output-files.md
+    - References: sect-references.md

@@ -1,6 +1,27 @@
 
 EXTRA_DIST =
 CLEANFILES = 
+MANNAME = ec-pet_manual
+
+if HAVE_PDFLATEX
+
+dist_doc_DATA = $(MANNAME).pdf
+
+EXTRA_DIST += $(MANNAME).bib
+
+CLEANFILES += $(MANNAME).pdf $(MANNAME).log $(MANNAME).idx $(MANNAME).out \
+ $(MANNAME).toc $(MANNAME).aux $(MANNAME).bbl
+
+SUFFIXES: .tex
+.tex.pdf:
+	$(PDFLATEX) $*
+	$(BIBTEX) $*
+	$(PDFLATEX) $*
+	$(PDFLATEX) $*
+
+$(MANNAME).pdf: $(MANNAME).tex latex.stamp
+
+endif
 
 if HAVE_MKDOCS
 
@@ -14,8 +35,8 @@ EXTRA_DIST += \
 
 directory = $(srcdir)/html/site
 
-mkdocs.stamp:
-	cd html && $(MKDOCS) build -d "../$(directory)"
+mkdocs.stamp: $(MANNAME).tex
+	./tex2mkdocs.sh
 	echo STAMP > mkdocs.stamp
 
 CLEANFILES += mkdocs.stamp
@@ -35,33 +56,3 @@ clean-local:
 	
 endif
 
-if HAVE_PDFLATEX
-
-MANNAME = ec-pet_manual
-
-dist_doc_DATA = $(MANNAME).pdf
-
-EXTRA_DIST += $(MANNAME).bib
-
-CLEANFILES += $(MANNAME).pdf $(MANNAME).log $(MANNAME).idx $(MANNAME).out \
- $(MANNAME).toc $(MANNAME).aux $(MANNAME).bbl
-
-latex.stamp:
-	for f in html/docs/*.md; do \
-	  pandoc -r markdown -w latex -o $$(basename $$f .md).tex $$f ; \
-	done
-	cp -pr html/docs/img ./
-	echo STAMP > latex.stamp
-
-CLEANFILES += latex.stamp img/*
-
-SUFFIXES: .tex
-.tex.pdf:
-	$(PDFLATEX) $*
-	$(BIBTEX) $*
-	$(PDFLATEX) $*
-	$(PDFLATEX) $*
-
-$(MANNAME).pdf: $(MANNAME).tex latex.stamp
-
-endif
