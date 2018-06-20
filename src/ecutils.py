@@ -295,7 +295,7 @@ def string_to_interval(string):
     #weeks
     factor=7*86400
   else: 
-    print 's',suffix
+    logging.insane ('s',suffix)
     raise ValueError('unkown time unit "%s" in time interval string: %s'%(suffix,string))
   return factor*interval
 

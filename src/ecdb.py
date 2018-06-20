@@ -199,7 +199,10 @@ def dbtable_name(station,table):
   logging.insane('dbtable: %s'%dbtable)
   return dbtable
          
-def ingest_toa5((infile,station_name,table_name,free_id,progress)):
+def ingest_toa5(params):
+  #unpack params
+  infile,station_name,table_name,free_id,progress=params
+  
   conn=sqlite3.connect(dbfile, timeout=900)
   cur=conn.cursor()
   logging.debug('Probing file: %s'%infile)

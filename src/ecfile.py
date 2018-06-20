@@ -160,7 +160,7 @@ def toa5_get_times(filename,count=False):
 #
 #
 def get_time_range(d,fl):
-  time_range=[dt.datetime.now(pytz.UTC),dt.datetime(1970,01,01,00,00,00,00,pytz.UTC)]
+  time_range=[dt.datetime.now(pytz.UTC),dt.datetime(1970,1,1,0,0,0,0,pytz.UTC)]
   files=[os.path.join(d,x) for x in fl]
   for f in files:
     fs=toa5_get_times(f)

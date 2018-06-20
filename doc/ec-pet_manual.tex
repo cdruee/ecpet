@@ -186,6 +186,11 @@ Supported Distributions:
  \item Debian 9 ''\textbf{stretch}'', armhf only
 \end{itemize}
 
+\subsection{Windows}\label{windows}
+Windows support via the \href{https://www.anaconda.com/what-is-anaconda/}{
+Anaconda Python Distribution} is planned as soon as wxPtyhon 4.0 has become
+mature enough to allow seampless porting of the code to Python 3.
+
 
 \section{Quickstart Guide}\label{quickstart.guide}
 
@@ -300,26 +305,41 @@ i.e. input files that cover overlapping time periods are merged automatically.
 \paragraph{Preprocessor}
 First, the slow data (also called reference data) are processed, 
 i.e. averaged over the output intervals. 
-Then the fast data are converted using ``Gain'' and ``Offset'' values
-provided in the configuration, the quality tests for high-frequency
-raw data are applied, data are despiked, calibrated and mean values for
+
+Raw fast values are from the database are converted using 
+gain and offset values provided in the calibration
+information for each sensor. 
+Known constant delays between the different values are
+compensated by accordinly shifting the values in time.
+Then, the quality tests for high-frequency raw data are applied,
+and spikes are removed according to the selected despiking method.
+Last, the values are calibrated using the known calibration
+coefficients mean values for
 each output interval are calculated. 
+
+(Optionally, despiked but not calibrated data in raw-data format (TOA5)
+may be written after this step. This is for users that want to use
+legacy unmodified EC-PACK.)
 
 \paragraph{Planar fit}
 Optionally,
 the planar-fit rotation angles are calulated for each planar-fit
 interval (a mutliple of output intervals usually several days).
 
+(Optionally, plana fit results in EC-PACK format
+may be written after this step. This is for users that want to use
+legacy unmodified EC-PACK.)
+
 \paragraph{Flux calulation}
 All device-dependent and physical corrections are applied to
 the fast data and all mean covariances and their uncertainties are calulated
 for each output interval.
-The corrections are (optionally) iterated to accoutn for any interdependences.
+The corrections are optionally iterated to account for any interdependences.
 
 \paragraph{Postprocessor}
 The quality tests for the average values and fluxes are applied.
 From the results of all predecessor and postprocessor quality tests
-are combined to quality flags for each flus.
+are combined to quality flags for each flux.
 
 \paragraph{Write output}
 The Averaged values, fluxes, quality flags and quality measures are
@@ -327,6 +347,7 @@ written to one or multiple files of the desired output format(s).
 
 
 
+\section{Methods}
 \subsection{Supported Devices}\label{supported-devices}
 
 now 12 types of sensors are known:
@@ -345,35 +366,6 @@ now 12 types of sensors are known:
  \item Generic sonic (specfici parameter are passed as extra calibration coefficients)
 
 \end{enumerate}
-
-
-
-
-\section{Methods}
-\subsection{QC/QA}\label{qcqa}
-EC-PeT uses two approaches to asses the quality of
-the resultinf fluxes:
-
-As EC-PACK does \cite{vmd_04}, EC-PeT calculates fluxes 
-and their errors similar to \citet{lmk_jaot94} for every
-requested interval. This allows  to quantify
-the uncertainty of each result which enables the user
-to select usable values upon his own needs or propagate
-the error in further calculations
-
-A different concept described by \citet{fow_aafm96a} and
-\citet{vim_jaot97} is to assign a quality index
-to each interval. Each of these examines the data from
-each interval using a series of tests, whose reslts
-are then combined to a final verdict.
-Whereas \citeauthor{fow_aafm96a} use a
-quality scale based on personal experience,
-use a simpler concept of flagging records.
-EC-PeT uses the more simple concept by \citeauthor{vim_jaot97}
-using only three flag values: 
-$0\,=\,$good, $1\,=\,$suspicious, and $2\,=\,$bad.
-\subsection{Details on specific
-sensors}\label{details-on-specific-sensors}
 
 \subsubsection{Device calibration}\label{device-calibration}
 
@@ -570,12 +562,28 @@ For the coordinate definition, two coefficients are defined:
 
 
 
-\subsection{Fluxes and uncertainties}
-\label{sec:tests}
+\subsection{QC/QA}\label{qcqa}
+EC-PeT uses two approaches to asses the quality of
+the resulting fluxes:
 
-\subsection{Planar fit}
-\label{sec:tests}
+As EC-PACK does \cite{vmd_04}, EC-PeT calculates fluxes 
+and their errors similar to \citet{lmk_jaot94} for every
+requested interval. This allows  to quantify
+the uncertainty of each result which enables the user
+to select usable values upon his own needs or propagate
+the error in further calculations
 
+A different concept described by \citet{fow_aafm96a} and
+\citet{vim_jaot97} is to assign a quality index
+to each interval. Each of these examines the data from
+each interval using a series of tests, whose reslts
+are then combined to a final verdict.
+Whereas \citeauthor{fow_aafm96a} use a
+quality scale based on personal experience,
+use a simpler concept of flagging records.
+EC-PeT uses the more simple concept by \citeauthor{vim_jaot97}
+using only three flag values: 
+$0\,=\,$good, $1\,=\,$suspicious, and $2\,=\,$bad.
 
 \subsection{Quality control tests}
 \label{sec:tests}
@@ -590,8 +598,6 @@ The tests are gathered from various authors
 under development. Tests not taken from
 in literature are described after the test overview list.
 
-\subsubsection{Overview}
-\label{sec:testlist}
 The tests implemented in the preprocessor are:
 \setlength\LTleft{0pt}
 \setlength\LTright{0pt}
@@ -913,6 +919,93 @@ error threshold (approached for large $\zeta$).
 
 A record is hard flagged, if the flux error $d\zeta$
 calculated by ECPACK exceeds $u_\mathrm{max}(\zeta)$.
+
+
+\subsection{Planar fit}
+\label{sec:tests}
+
+\subsection{Fluxes and uncertainties}
+\label{sec:tests}
+
+\subsubsection{Recipe for flux calculation}
+Following \citet{vmd_04} the sequence of working steps can 
+be summarized as follows:
+
+\begin{enumerate}
+  \item Sonic anemometer wind speed (vector)
+  temperature Measuremntsdata are corrected by removing
+  known bias values (not yet covered by the calibration)applying
+  velocity bias following the procedure given in section 3.3.1 and the sonic
+  temperature estimates are corrected for side-wind via the procedure
+  in section 3.3.2. In the second iteration of this recipe, tilt
+  corrections are applied to the raw data as part of the calibration.
+  In both calibration iterations all velocity vectors are corrected
+  for flow-distortion via matrix $\bar{\bar{W}}_\mathrm{dist}$. 
+  
+  \item  Provisional mean quantities are calculated via the procedure
+  in section 3.4. 
+  
+  \item Slow measurements of a wet bulb system are used to assess whether
+  the optical hygrometer suffers from calibration drift. The procedure
+  in section 3.3.3 is used to correct for this drift. 
+  
+  \item For each run the mean and (co-)variances of the calibrated
+  quantities are estimated via the procedure in section 3.4. 
+  
+  \item  Variances and covariances are corrected for linear 
+  additive trends follo wing the procedure of section 3.5
+  
+  \item The effects of mis-alignment of the set-up on the mean quantities
+  and on the (co-)v ariances is corrected for via either of the following
+  tilt-corrections: 
+  \begin{enumerate}
+    \item Yaw, pitch and roll-corrections according to the procedures 
+    outlined in sections 3.6.1, 3.6.2 and 3.6.3. The assumptions are that
+    the mean velocity per run cannot have a vertical component and that
+    lateral velocity correlations must vanish. 
+    
+    \item The Planar Fit Method presented in section 3.6.4. This method
+    assumes that the set-up has a stationary misalignment. 
+    This misalignment is estimated from the collection of run-mean 
+    velocity vectors. The planar fit method can be extended to effectively
+    reproduce the results of the triple-tilt-correction in the former
+    suggestion, with the advantage that now the angles of different runs
+    and of dif ferent set-ups are comparable, which was not the case
+    with the yaw, pitch and roll-angles of the triple tilt. 
+    Both tilt-corrections involve simple matrix-multiplications on
+    the mean quantities and on the (co-)v ariances. 
+  \end{enumerate}
+
+  \item Now that the tilt-angles are known, all previous steps 
+  (except for the first two steps) in this data-reduction recipe are
+  repeated, but now the tilt-corrections are carried out on the raw data.
+  In this second iteration tolerance estimates are generated for both
+  mean quantities and for all (co-)v ariances using the method given
+  in section 3.11. To correctly perform tilt-corrections one would
+  have had to record all possible third- and fourth-order correlations.
+  Application of a second iteration eliminates the necessity for
+  tilting of tolerances of covariances, because the tilting
+  is now performed on the raw data. 
+  
+  \item All mean values and (co-)v ariances which involv e the sonic temperature 
+  are corrected for humidity effects via the relations given in section 3.7. This 
+  correction is not applied to the raw data in the calibration- process, because 
+  in practice the hygrometer may drop out for certain samples or even during 
+  (short) periods. Skipping the bad samples of the hygrometer will still permit 
+  for the reliable estimation of mean humidity and of covariances with humidity . 
+  Therefore humidity corrections which rely on these estimates can still be used, 
+  whereas indi vidual samples can no longer be corrected. 
+  
+  \item After correction of the sonic temperature for humidity , the mean sonic 
+  temperature T s is compared with the mean thermocouple temperature T c .  The 
+  sonic temperature relies on a single calibration constant: the acoustic 
+  pathlength. A small error in the estimation of the acoustic pathlength can 
+  easily lead to a systematic error in the sonic temperature of Kelvins. Possible 
+  errors in the estimate for the acoustic pathlength are eliminated by mapping T s 
+  on T c . This is done by multiplication of all factors T s in the (co-)v 
+  ariances with a factor T c = T s :
+  
+\end{enumerate}
 
 
 \section{Configuration}\label{configuration}
