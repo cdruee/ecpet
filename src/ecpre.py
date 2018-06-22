@@ -73,9 +73,9 @@ def vmspike (conf,dat,dt):
       trfac = (limit+inc*float(it))
       # cycle through values, initialize fast variance
       mean=pd.Series(pd.rolling_mean(res[v],wid,center=True)
-                     ).interpolate(limit=wid/2,limit_direction='both')
+                     ).interpolate(limit=int(wid/2),limit_direction='both')
       stdv=pd.Series(pd.rolling_std(res[v],wid,center=True)
-                     ).interpolate(limit=wid/2,limit_direction='both')
+                     ).interpolate(limit=int(wid/2),limit_direction='both')
       # flag values
       thresh = trfac*stdv
       spike=(np.abs(res[v]-mean) > thresh)*1 # True -> 1, False -> 0
@@ -1372,8 +1372,13 @@ def docovmax(conf,dat,dt):
 def init_intervals(conf):
   db = ecconfig.get(conf,'DateBegin',kind="str")+':00 UTC'
   de = ecconfig.get(conf,'DateEnd',kind="str")+':00 UTC'
-  date_begin=dateutil.parser.parse(db)
-  date_end=dateutil.parser.parse(de)
+#  date_begin=dateutil.parser.parse(db)
+#  date_end=dateutil.parser.parse(de)
+  date_begin=pd.to_datetime(db)
+  date_end=pd.to_datetime(de)
+  
+  print (date_begin.tz,date_end.tz)
+  
   date_intv='{:d}s'.format(int(ec.string_to_interval(ecconfig.get(conf,'AvgInterval',kind='str'))))
   #
   begins=pd.date_range(start=date_begin,end=date_end,freq=date_intv,
@@ -1415,7 +1420,7 @@ def intervals_to_file(conf,intervals):
 #        invarr(4,1),invarr(5,1), doy(invarr(1,2),invarr(2,2),invarr(3,2)),  &
 #        invarr(4,2),invarr(5,2), s_qf(intv),s_pp(intv),  &
 #        trim(ofname(ofidx(intv)))//'.nc',trim(ofname(ofidx(intv)))//'.imed'
-    interfile.write(unicode(line))
+    interfile.write(str(line))
     
   interfile.close()
 
@@ -1436,7 +1441,7 @@ def process_slow(conf,intervals,progress=100):
   #
   # get slow data
   # 
-  columns=filter(lambda x: len(x) != 0, colnam.values())
+  columns=list(filter(lambda x: len(x) != 0, colnam.values()))
   date_begin=dateutil.parser.parse(ecconfig.get(conf,'DateBegin',kind='str')+':00 UTC')
   date_end=dateutil.parser.parse(ecconfig.get(conf,'DateEnd',kind='str')+':00 UTC')
   di=ecdb.retrieve_df('raw','slow',columns,date_begin,date_end)
@@ -1868,7 +1873,7 @@ def flags1_to_file(conf,intervals):
         ' '.join(['_'.join([ec.val[v],q]) for q in ec.qmn for v in ec.metvar])+
         '\n'
        ) 
-  flag1file.write(unicode(line))
+  flag1file.write(line.encode())
   fmt= '{:5d} {:02d} {:02d} {:5d} {:02d} {:02d}'
   fmt+=' {:01d}'*(len(ec.metvar)*len(ec.tst))
   fmt+=' {:11.4g}'*(len(ec.metvar)*len(ec.qmn))
@@ -1895,7 +1900,7 @@ def flags1_to_file(conf,intervals):
           print(i[key])
           print(' {:11.4g}'.format(i[key]))
       raise ValueError
-    flag1file.write(unicode(line))
+    flag1file.write(line.encode())
 
   flag1file.close()
 
@@ -1950,7 +1955,7 @@ def process_fast_interval(args):
 
   #
   # calibrate and store mean values
-  #
+  # 
 # ??? should be done before QC but is done here for
 #     backward consistency
   #
@@ -2034,6 +2039,8 @@ def process_fast(conf,intervals,progress=100.):
       results.append(result)
   else:
     #
+    # make progressbar spin
+    ec.progress_pulse()
     # execute parallel
     results = pool.map(process_fast_interval,args)
   #

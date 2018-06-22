@@ -357,16 +357,20 @@ def ingest_toa5(params):
       #
       with io.open(infile,'rb') as fid:
         # skip header
-        fid.next()
-        fid.next()
-        fid.next()
-        fid.next()
+#        fid.next()
+#        fid.next()
+#        fid.next()
+#        fid.next()
+        fid.readline()
+        fid.readline()
+        fid.readline()
+        fid.readline()
         #
         # fix "_csv.Error: line contains NULL byte"
         # see: http://stackoverflow.com/a/27121288
         # "fid" -> "(line.replace('\0','') for line in fid)" 
         #
-        incsv = csv.DictReader( (line.replace('\0','') for line in fid) , fieldnames=dbcolumns)
+        incsv = csv.DictReader( (line.decode().replace('\0','') for line in fid) , fieldnames=dbcolumns)
         nl=0
         to_db=[]
         for row in incsv:
@@ -446,7 +450,7 @@ def ingest_df(df,station_name=None,table_name=None,time_column=None):
         values.append('null')
       elif col == 'file_id':
         values.append('null')
-      elif isinstance(row[col],(str,unicode)):
+      elif isinstance(row[col],(str,bytes)):
         values.append(row[col])
       elif isinstance(row[col],(dt.datetime,dt.date,dt.time,pd.datetime,pd.Timestamp,np.datetime64)):
         try:
@@ -770,14 +774,14 @@ def retrieve_df(station_name,table_name,columns=None,tbegin=None,tend=None):
   if tbegin is not None:
     if isinstance(tbegin,pd.Timestamp):
       tbegin=tbegin.to_pydatetime()
-    elif isinstance(tbegin,(str,unicode)):
+    elif isinstance(tbegin,(str,bytes)):
       tbegin=dt.datetime.strptime(tbegin,tfmt)
     begin_str=timestamp_fill(dt.datetime.strftime(tbegin,tfmt))
     condition.append( '"TIMESTAMP" >= "%s" '%(begin_str) )
   if tend is not None:
     if isinstance(tend,pd.Timestamp):
       tend=tend.to_pydatetime()
-    elif isinstance(tend,(str,unicode)):
+    elif isinstance(tend,(str,bytes)):
       tend=dt.datetime.strptime(tend,tfmt)
     end_str=timestamp_fill(dt.datetime.strftime(tend,tfmt))
     condition.append( '"TIMESTAMP" < "%s" '%(end_str) )
@@ -798,7 +802,7 @@ def retrieve_df(station_name,table_name,columns=None,tbegin=None,tend=None):
   # convert to dataframe
   df = pd.DataFrame(response)
   df.columns=outcols
-  df = df.applymap(lambda x: ec.unquote(x) if isinstance(x,(str,unicode)) else x)
+  df = df.applymap(lambda x: ec.unquote(x) if isinstance(x,(str,bytes)) else x)
 
   logging.insane(df.columns)
 #  if not 'time' in df.columns and 'TIMESTAMP' in df.columns:
@@ -806,9 +810,9 @@ def retrieve_df(station_name,table_name,columns=None,tbegin=None,tend=None):
   for c in df:
     if df.dtypes[c] != 'float64':
       try:
-        df[c] =  pd.to_datetime(df[c])
+        df[c] =  pd.to_datetime(df[c],utc=True)
       except:
-        df[[c]] = pd.to_numeric(df[c], errors='coerce')
+        df[c] = pd.to_numeric(df[c], errors='coerce')
   #
   # clean up
   conn.close()

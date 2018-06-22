@@ -180,11 +180,11 @@ def averag(df):
       pswap[c] =  2.*nminus[c]*nplus[c] / (nminus[c]+nplus[c])**2 
     else:
       pswap[c] = np.nan
-    if pswap[c] != 0.:
+    if np.isfinite(nchange[c]/pswap[c]):
       mindep[c] = np.max([ round(nchange[c]/pswap[c]) - 1 , 1 ])
     else:
       mindep[c] = np.nan
-    if mindep[c] != 0.:
+    if np.isfinite(covs.loc[c,c]/mindep[c]):
       tolmean[c] = 2.*np.sqrt(covs.loc[c,c]/mindep[c])
     else:
       tolmean[c] = np.nan
@@ -331,9 +331,9 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
       #     Error(V) = (.TRUE.)
       #     Error(W) = (.TRUE.)
       #   ENDIF
-      if ( raw.ix[i,'ux'].isnull() or 
-           raw.ix[i,'uy'].isnull() or
-           raw.ix[i,'uz'].isnull() ):
+      if ( pd.isnull(raw.ix[i,'ux']) or 
+           pd.isnull(raw.ix[i,'uy']) or
+           pd.isnull(raw.ix[i,'uz']) ):
         raw.ix[i,'ux']=np.nan
         raw.ix[i,'uy']=np.nan
         raw.ix[i,'uz']=np.nan
@@ -806,8 +806,8 @@ def detrend(x):
       A = np.array([ nr[ok], np.ones(len(y))])
       try:
         (m,b) = np.linalg.lstsq(A.T,y)[0]
-      except  ValueError:
-        pass
+      except:
+        o[c] = x[c]
       else:
         o[c] = ( x[c] - (m*nr + b) ) + x[c].mean(skipna=True)
     
@@ -3177,7 +3177,9 @@ def process_flux_interval(args):
   elif any(np.isfinite(sample['tcoup'])):
      whichtemp = 'tcoup'
   else:
-     whichtemp = None
+#???     whichtemp = None
+    whichtemp = 'ts'
+
   logging.debug('chose as temperature: '+str(whichtemp))
 
   #C
@@ -3282,7 +3284,7 @@ def process_flux_interval(args):
   means,tolmean,covs,tolcov,mindep,cindep = averag(sample)
   if not np.isfinite(means['h2o']):
     means['h2o'] = interval['s_rhov']
-    means['q'] = ec.spechum(interval['s_rhov'],means[whichtemp],means['s_pp'])
+    means['q'] = ec.spechum(interval['s_rhov'],means[whichtemp],interval['s_pp'])
 
   #
   #C

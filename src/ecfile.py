@@ -9,10 +9,8 @@ import os
 import logging
 import glob
 import re
-import datetime as dt
-import dateutil.parser
-import pytz
 import hashlib
+import pandas as pd
 import csv
 from ecutils import getfields
 
@@ -73,7 +71,7 @@ def toa5_check(filename):
     result=False
   else:
     if magic != 'TOA5':
-      logging.debug('expected "TOA5", got %s'%unicode(magic))
+      logging.debug('expected "TOA5", got %s'%str(magic))
       logging.warning('not a TOA5 file: '+filename)
       result=False
     else:
@@ -130,11 +128,11 @@ def toa5_get_times(filename,count=False):
     # skip header
     for i in range(4):
       fid.readline()
-    first_line=fid.readline()
+    first_line=fid.readline().decode()
     if count:
       n=1
       for l in fid.readlines():
-        last_line=l
+        last_line=l.decode()
         n+=1
     else:
       last_line=None
@@ -143,7 +141,7 @@ def toa5_get_times(filename,count=False):
           fid.seek(offs, os.SEEK_END)
           lines = fid.readlines()
           if len(lines)>1:
-              last_line = lines[-1]
+              last_line = lines[-1].decode()
           else:
             offs *= 2
     first=getfields(first_line)[0]
@@ -160,11 +158,11 @@ def toa5_get_times(filename,count=False):
 #
 #
 def get_time_range(d,fl):
-  time_range=[dt.datetime.now(pytz.UTC),dt.datetime(1970,1,1,0,0,0,0,pytz.UTC)]
+  time_range=[pd.Timestamp.now(tz='UTC'),pd.to_datetime('1970-01-01 00:00:00',utc=True)]
   files=[os.path.join(d,x) for x in fl]
   for f in files:
     fs=toa5_get_times(f)
-    ft=[ dateutil.parser.parse(x[0:16]+':00 UTC') for x in fs ]
+    ft=[ pd.to_datetime(x[0:16]+':00',utc=True) for x in fs ]
     time_range[0]=min(time_range[0],ft[0])
     time_range[1]=max(time_range[1],ft[1])
   return time_range
@@ -186,13 +184,13 @@ def toa5_put_header(file,header):
               header['logger_prog'],
               header['logger_sig'],
               header['table_name']]
-      csvwriter.writerow([unicode(f) for f in fields])
+      csvwriter.writerow([str(f) for f in fields])
       # read header line 2
-      csvwriter.writerow([unicode(f) for f in header['column_names']])
+      csvwriter.writerow([str(f) for f in header['column_names']])
       # read header line 3
-      csvwriter.writerow([unicode(f) for f in header['column_units']])
+      csvwriter.writerow([str(f) for f in header['column_units']])
       # read header line 4
-      csvwriter.writerow([unicode(f) for f in header['column_sampling']])
+      csvwriter.writerow([str(f) for f in header['column_sampling']])
 
 
 # ----------------------------------------------------------------
@@ -200,9 +198,9 @@ def toa5_put_header(file,header):
 # format numbers in Campbell Scientific TOA style
 #
 def cs_style(v):
-  if type(v)==str:
-    s='"'+unicode(v).rstrip('0').rstrip('.')+'"'
-  elif type(v)==unicode:
+  if type(v)==bytes:
+    s='"'+str(v).rstrip('0').rstrip('.')+'"'
+  elif type(v)==str:
     s='"'+v.rstrip('0').rstrip('.')+'"'
   elif type(v)==float:
     if (abs(v) < 0.001):

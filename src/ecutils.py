@@ -188,6 +188,9 @@ def progress_stage(stage):
 def progress_percent(perc):
   if have_com:
     pub.sendMessage('progress',msg=perc)
+def progress_pulse():
+  if have_com:
+    pub.sendMessage('pulse')
 def progress_increment(perc):
   if have_com:
     pub.sendMessage('increment',msg=perc)
@@ -253,7 +256,7 @@ def getfields(line):
   #
   #  split line read from file into fields
   #
-  line=line.replace('\n', '')
+  line=str(line).replace('\n', '')
   fields=line.split(',')
   for i in range(0, len(fields)):
       fields[i]=fields[i].replace('"', '')

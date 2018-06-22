@@ -404,7 +404,7 @@ def planarfit_to_file(conf,intervals):
 #     &           (StopTime(i),i=1,3), Alpha, Beta, Gamma, WBias,
 #     &           ((Apf(i,j),i=1,3),j=1,3)
 # 100       FORMAT(6(I8,1X),1X,13(F20.10,1X))
-    plfitfile.write(unicode(line))
+    plfitfile.write(str(line))
     
   plfitfile.close()
 
@@ -428,6 +428,7 @@ def planarfit(conf,intervals):
   # evaluate times
   for ii,i in intervals.iterrows():
     for pi,p in pint.iterrows():
+      print (i['begin'].tz,p['end'].tz)
       if ( i['begin'] < p['end'] and i['end'] >= p['begin']  ):
         intervals.loc[ii,'plfitint']=pi
     

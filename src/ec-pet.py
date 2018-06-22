@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
 # ##############################################################
@@ -16,7 +16,6 @@ import dateutil.parser
 import sys
 import re
 import os
-import subprocess
 #
 # improved logging
 #
@@ -41,10 +40,10 @@ if not hasattr(logging, 'NORMAL'):
 #
 try:
   import wx
-  import wx.wizard
-  import wx.calendar
+  import wx.adv
   from wx.lib.masked import TimeCtrl
   import wx.lib.agw.pygauge
+  import wx.lib.mixins.listctrl  as  listmix
   have_wx=True
   global imagepath
 except:
@@ -260,12 +259,12 @@ if (have_wx):
       return ip
   
   # ----------------------------------------------------------------
-  class Page_Welcome(wx.wizard.WizardPageSimple):
+  class Page_Welcome(wx.adv.WizardPageSimple):
   
     #----------------------------------------------------------------------
     def __init__(self, parent):
       """Constructor"""
-      wx.wizard.WizardPageSimple.__init__(self, parent)
+      wx.adv.WizardPageSimple.__init__(self, parent)
       self.wizard=parent    
    
       # define the elements
@@ -292,12 +291,12 @@ if (have_wx):
       pass
     
   #----------------------------------------------------------------------
-  class Page_Dirs(wx.wizard.WizardPageSimple):
+  class Page_Dirs(wx.adv.WizardPageSimple):
   
     #----------------------------------------------------------------------
     def __init__(self, parent):
       # call generic constructor
-      wx.wizard.WizardPageSimple.__init__(self, parent)
+      wx.adv.WizardPageSimple.__init__(self, parent)
       self.wizard=parent    
       
       # define the elements
@@ -377,7 +376,7 @@ if (have_wx):
       self.Bind(wx.EVT_BUTTON, self.rawdir_browse, self.rawdir_btn)   
       self.Bind(wx.EVT_BUTTON, self.datir_browse, self.datir_btn)   
       self.Bind(wx.EVT_BUTTON, self.outdir_browse, self.outdir_btn)   
-      self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGED, self.Enter)
       
       
   
@@ -417,12 +416,12 @@ if (have_wx):
   
   
   #----------------------------------------------------------------------
-  class Page_Files(wx.wizard.WizardPageSimple):
+  class Page_Files(wx.adv.WizardPageSimple):
   
     #----------------------------------------------------------------------
     def __init__(self, parent):
       # call generic constructor
-      wx.wizard.WizardPageSimple.__init__(self, parent)
+      wx.adv.WizardPageSimple.__init__(self, parent)
       self.wizard=parent    
    
       # define the elements
@@ -476,8 +475,8 @@ if (have_wx):
       self.Bind(wx.EVT_BUTTON, self.patfast_browse, self.patfast_btn)   
       self.Bind(wx.EVT_BUTTON, self.patslow_browse, self.patslow_btn)   
       self.Bind(wx.EVT_CHECKBOX, self.rawslow_toggle, self.rawslow_chk)
-      self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Update)
-      self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGED, self.Update)
+      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGING, self.Leave)
       
       # fill in initially
       self.Update()
@@ -589,12 +588,12 @@ if (have_wx):
         pass
       
   #----------------------------------------------------------------------
-  class Page_Columns(wx.wizard.WizardPageSimple):
+  class Page_Columns(wx.adv.WizardPageSimple):
   
     #----------------------------------------------------------------------
     def __init__(self, parent):
       # call generic constructor
-      wx.wizard.WizardPageSimple.__init__(self, parent)
+      wx.adv.WizardPageSimple.__init__(self, parent)
       self.wizard=parent    
   
       #definitions
@@ -668,10 +667,10 @@ if (have_wx):
       self.tit_col.SetFont(Font_bf())
       
       # event bindings
-      self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGED, self.Enter)
       for i in self.ivars:
         self.Bind(wx.EVT_COMBOBOX, self.check_double, self.box_col[i])
-      self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGING, self.Leave)
       
       # fill in initially
   
@@ -810,12 +809,12 @@ if (have_wx):
     wx.DateTime.ParseFormat(wxt,string,fmt)
     return wxt
   #----------------------------------------------------------------------
-  class Page_Time(wx.wizard.WizardPageSimple):
+  class Page_Time(wx.adv.WizardPageSimple):
   
     #----------------------------------------------------------------------
     def __init__(self, parent):
       # call generic constructor
-      wx.wizard.WizardPageSimple.__init__(self, parent)
+      wx.adv.WizardPageSimple.__init__(self, parent)
       self.wizard=parent    
   
       #definitions
@@ -831,7 +830,7 @@ if (have_wx):
       self.bsz_time = wx.StaticBoxSizer(self.box_time,wx.VERTICAL)
       self.grd_time = wx.FlexGridSizer(rows=3, cols=2, hgap=25, vgap=10)
       self.txtstart = wx.StaticText(self, wx.ID_ANY, 'Processing begin date')
-      self.calstart = wx.calendar.CalendarCtrl(self, wx.ID_ANY,
+      self.calstart = wx.adv.CalendarCtrl(self, wx.ID_ANY,
            date=wx.DateTime.Now(),
            style=wx.calendar.CAL_MONDAY_FIRST|wx.calendar.CAL_SEQUENTIAL_MONTH_SELECTION)
       self.time_sizer_start = wx.BoxSizer(wx.HORIZONTAL)
@@ -845,7 +844,7 @@ if (have_wx):
            displaySeconds = False,
            spinButton = self.spbstart)
       self.txtstop = wx.StaticText(self, wx.ID_ANY, 'Processing end date')
-      self.calstop = wx.calendar.CalendarCtrl(self, wx.ID_ANY,
+      self.calstop = wx.adv.CalendarCtrl(self, wx.ID_ANY,
            date=wx.DateTime.Now(),
            style=wx.calendar.CAL_MONDAY_FIRST|wx.calendar.CAL_SEQUENTIAL_MONTH_SELECTION)
       self.time_sizer_stop = wx.BoxSizer(wx.HORIZONTAL)
@@ -904,11 +903,11 @@ if (have_wx):
       self.title.SetFont(Font_Title())
       
       # event bindings
-      self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Enter)
-      self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGING, self.Leave)
       self.Bind(wx.EVT_RADIOBOX,self.onRadioBox,self.radio_auto)
-      self.Bind(wx.calendar.EVT_CALENDAR_SEL_CHANGED,self.time_check,self.calstart)
-      self.Bind(wx.calendar.EVT_CALENDAR_SEL_CHANGED,self.time_check,self.calstop)
+      self.Bind(wx.adv.CalendarEvent.EVT_CALENDAR_SEL_CHANGED,self.time_check,self.calstart)
+      self.Bind(wx.adv.CalendarEvent.EVT_CALENDAR_SEL_CHANGED,self.time_check,self.calstop)
       self.Bind(wx.lib.masked.EVT_TIMEUPDATE,self.time_check,self.timstart)
       self.Bind(wx.lib.masked.EVT_TIMEUPDATE,self.time_check,self.timstop)
       self.Bind(wx.EVT_BUTTON,self.time_guess,self.btn_time_guess)
@@ -1083,7 +1082,7 @@ if (have_wx):
         event.Veto()
       
           
-  class Page_Location(wx.wizard.WizardPageSimple):
+  class Page_Location(wx.adv.WizardPageSimple):
   
     lat=None
     lon=None
@@ -1091,7 +1090,7 @@ if (have_wx):
     #----------------------------------------------------------------------
     def __init__(self, parent):
       # call generic constructor
-      wx.wizard.WizardPageSimple.__init__(self, parent)
+      wx.adv.WizardPageSimple.__init__(self, parent)
       self.wizard=parent    
   
       #definitions
@@ -1194,8 +1193,8 @@ if (have_wx):
       self.title.SetFont(Font_Title())
       
       # event bindings
-      self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Enter)
-      self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGING, self.Leave)
       if have_mpl:
         self.Bind(wx.EVT_SPIN, self.OnZoom, self.spin_nav_zoom)
         self.Bind(wx.EVT_BUTTON, self.OnMoveU, self.btn_nav_move_u)
@@ -1330,12 +1329,12 @@ if (have_wx):
       self.wizard.guilist['InstLatLon']=latlon
           
   #----------------------------------------------------------------------
-  class Page_Apparatus(wx.wizard.WizardPageSimple):
+  class Page_Apparatus(wx.adv.WizardPageSimple):
   
     #----------------------------------------------------------------------
     def __init__(self, parent):
       # call generic constructor
-      wx.wizard.WizardPageSimple.__init__(self, parent)
+      wx.adv.WizardPageSimple.__init__(self, parent)
       self.wizard=parent    
   
       #definitions
@@ -1467,8 +1466,8 @@ if (have_wx):
       self.title.SetFont(Font_Title())
       
       # event bindings
-      self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Enter)
-      self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGING, self.Leave)
       self.Bind(wx.EVT_CHOICE, self.OnSelection, self.cho_sonic)
       self.Bind(wx.EVT_CHOICE, self.OnSelection, self.cho_thermo)
       self.Bind(wx.EVT_CHOICE, self.OnSelection, self.cho_hygro)
@@ -1641,7 +1640,7 @@ if (have_wx):
   
   
   #----------------------------------------------------------------------
-  class Page_Intervals(wx.wizard.WizardPageSimple):
+  class Page_Intervals(wx.adv.WizardPageSimple):
   
     interval_avg=None
     interval_plfit=None
@@ -1651,7 +1650,7 @@ if (have_wx):
     #----------------------------------------------------------------------
     def __init__(self, parent):
       # call generic constructor
-      wx.wizard.WizardPageSimple.__init__(self, parent)
+      wx.adv.WizardPageSimple.__init__(self, parent)
       self.wizard=parent    
   
       # define the elements
@@ -1702,8 +1701,8 @@ if (have_wx):
       self.title.SetFont(Font_Title())
       
       # event bindings
-      self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Enter)
-      self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGING, self.Leave)
       self.Bind(wx.EVT_TEXT, self.OnEdit, self.txc_averaging)
       self.Bind(wx.EVT_TEXT, self.OnEdit, self.txc_planarfit)
       self.Bind(wx.EVT_COMBOBOX, self.OnUnit, self.cbx_averaging)
@@ -1830,12 +1829,12 @@ if (have_wx):
         event.Veto()
   
   #----------------------------------------------------------------------
-  class Page_Confirm(wx.wizard.WizardPageSimple):
+  class Page_Confirm(wx.adv.WizardPageSimple):
   
     #----------------------------------------------------------------------
     def __init__(self, parent):
       # call generic constructor
-      wx.wizard.WizardPageSimple.__init__(self, parent)
+      wx.adv.WizardPageSimple.__init__(self, parent)
       self.wizard=parent    
   
       # define the elements
@@ -1877,8 +1876,8 @@ if (have_wx):
       
       # event bindings
       self.Bind(wx.EVT_RADIOBOX, self.Update, self.rbx_defs)
-      self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGED, self.Enter)
-      self.Bind(wx.wizard.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGING, self.Leave)
       
       
       # fill in initially
@@ -1900,19 +1899,19 @@ if (have_wx):
   
   #----------------------------------------------------------------------
      
-  class Wizard(wx.wizard.Wizard):
+  class Wizard(wx.adv.Wizard):
     action=None
     def __init__(self, parent, id=wx.ID_ANY, title=wx.EmptyString, 
                  bitmap=wx.NullBitmap, pos=wx.DefaultPosition, 
                  style=wx.DEFAULT_DIALOG_STYLE, pars={}):
       # original constructor
-      wx.wizard.Wizard.__init__(self, parent, id, title, bitmap, pos, style)
+      wx.adv.Wizard.__init__(self, parent, id, title, bitmap, pos, style)
       # custom additions
       self.guilist=pars
       for k,v in self.guilist.items():
         logging.insane('old value: {:s} = {:s}'.format(k,v))
       # catch the events
-      self.Bind(wx.wizard.EVT_WIZARD_CANCEL, self.on_cancel) 
+      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_CANCEL, self.on_cancel) 
     
     def on_cancel(self, evt):
       # Cancel button has been pressed
@@ -1933,14 +1932,14 @@ if (have_wx):
     page8 = Page_Intervals(wizard)
     page9 = Page_Confirm(wizard)
    
-    wx.wizard.WizardPageSimple.Chain(page1, page2)
-    wx.wizard.WizardPageSimple.Chain(page2, page3)
-    wx.wizard.WizardPageSimple.Chain(page3, page4)
-    wx.wizard.WizardPageSimple.Chain(page4, page5)
-    wx.wizard.WizardPageSimple.Chain(page5, page6)
-    wx.wizard.WizardPageSimple.Chain(page6, page7)
-    wx.wizard.WizardPageSimple.Chain(page7, page8)
-    wx.wizard.WizardPageSimple.Chain(page8, page9)
+    wx.adv.WizardPageSimple.Chain(page1, page2)
+    wx.adv.WizardPageSimple.Chain(page2, page3)
+    wx.adv.WizardPageSimple.Chain(page3, page4)
+    wx.adv.WizardPageSimple.Chain(page4, page5)
+    wx.adv.WizardPageSimple.Chain(page5, page6)
+    wx.adv.WizardPageSimple.Chain(page6, page7)
+    wx.adv.WizardPageSimple.Chain(page7, page8)
+    wx.adv.WizardPageSimple.Chain(page8, page9)
     wizard.FitToPage(page1)
    
     wizard.RunWizard(page1)
@@ -2008,21 +2007,27 @@ if (have_wx):
       sizer = wx.BoxSizer(wx.VERTICAL)
       sizer.AddStretchSpacer()
       sizer.Add(self.info, 0, wx.EXPAND)
-      sizer.AddSpacer((-1,10))
+      sizer.AddSpacer(10)
       sizer.Add(self.stage, 0, wx.EXPAND)
-      sizer.AddSpacer((-1,20))
+      sizer.AddSpacer(20)
       sizer.Add(self.number, 0, wx.EXPAND)
-      sizer.AddSpacer((-1,10))
+      sizer.AddSpacer(10)
       sizer.Add(self.progress, 0, wx.EXPAND)
       self.SetSizer(sizer)
       sizer.Layout()
       
       # create a pubsub receiver
+      pub.subscribe(self.noProgress,  "pulse")
       pub.subscribe(self.setProgress, "progress")
       pub.subscribe(self.incProgress, "increment")
       pub.subscribe(self.setStage,    "stage")
       pub.subscribe(self.Done,        "done")
    
+    def noProgress(self):
+      logging.insane('ProgressBox.Pulse')
+      self.progress.Pulse()
+      wx.Yield()
+
     def setProgress(self, msg):
       logging.insane('ProgressBox.SetProgress')
       try:
@@ -2042,6 +2047,8 @@ if (have_wx):
       except:
         inc=0
       self.percent += inc
+      logging.insane(str(self))
+      logging.insane('percent: {:5.2f}% ( + {:.2f}% )'.format(self.percent,inc))
       if self.percent > 100.: self.percent = 100.
       if self.percent <   0.: self.percent =   0.
       self.number.SetLabel("completed: {:5.1f}%".format(self.percent))
@@ -2073,7 +2080,75 @@ if (have_wx):
       logging.insane('ProgressBox.Done')
       self.Destroy()
       
+
+#----------------------------------------------------------------------
+
+  class EditableListCtrl(wx.ListCtrl, listmix.TextEditMixin):
+    ''' TextEditMixin allows any column to be edited. '''
+
+    def __init__(self, parent, ID=wx.ID_ANY, pos=wx.DefaultPosition,
+               size=wx.DefaultSize, style=0):
+      """Constructor"""
+      wx.ListCtrl.__init__(self, parent, ID, pos, size, style)
+      listmix.TextEditMixin.__init__(self)
+      self.Bind(wx.EVT_SCROLLWIN,self.OnScroll)
+
+    def OpenEditor(self, col, row):
+      """allow only editing of column #2 (Values)"""
+      logging.insane('CLICK column {:d}, row {:d}'.format(col,row))
+      print('CLICK column {:d}, row {:d}'.format(col,row))
+      if col != 3:
+        logging.insane('column {:d}, row {:d} not editable'.format(col,row))
+        print('column {:d}, row {:d} not editable'.format(col,row))
+        return
+
+      ## orginal code follows here
+
+      # give the derived class a chance to Allow/Veto this edit.
+      evt = wx.ListEvent(wx.wxEVT_COMMAND_LIST_BEGIN_LABEL_EDIT, self.GetId())
+      evt.Index = row
+      evt.Column = col
+      item = self.GetItem(row, col)
+      evt.Item.SetId(item.GetId())
+      evt.Item.SetColumn(item.GetColumn())
+      evt.Item.SetData(item.GetData())
+      evt.Item.SetText(item.GetText())
+      ret = self.GetEventHandler().ProcessEvent(evt)
+      if ret and not evt.IsAllowed():
+          return   # user code doesn't allow the edit.
+
+      if self.GetColumn(col).Align != self.col_style:
+          self.make_editor(self.GetColumn(col).Align)
+
+      editor = self.editor
+      # orgiginal code  causes GTK warning and no editor is shown
+      # this is the hack:
+      rect=wx.Rect()
+      void=self.GetSubItemRect(row, col,rect)
+      editor.SetSize(rect)
+      # end hack
+      
+      editor.SetValue(self.GetItem(row, col).GetText())
+      editor.Show()
+      editor.Raise()
+      editor.SetSelection(-1,-1)
+      editor.SetFocus()
+
+      self.curRow = row
+      self.curCol = col
+
+    def OnScroll(self,event):
+      ''' lock scrolling during editing. '''
+      if hasattr(self, 'editor') and self.editor.Shown == True:
+        pass
+      else:
+        event.Skip()
+
+#----------------------------------------------------------------------
+#----------------------------------------------------------------------
+
   class Run_Window(wx.Frame):
+    ''' EC-PeT main mindow. '''
     #
     # 
     def __init__(self, parent, id=-1, title=wx.EmptyString, 
@@ -2130,15 +2205,18 @@ if (have_wx):
   #                               style=wx.TE_MULTILINE | wx.TE_AUTO_SCROLL | wx.TE_RICH2,
   #                               size=(640,400))
   #    box.Add(self.console,0, wx.EXPAND|wx.ALL, 5)
-      self.conlist = wx.ListCtrl(self,wx.ID_ANY,
+      self.conlist = EditableListCtrl(self,wx.ID_ANY,
                                  style=wx.LC_REPORT,
                                  size=(640,400))
       self.conlist.InsertColumn(0,'Group')
       self.conlist.InsertColumn(1,'Token')
-      self.conlist.InsertColumn(2,'Value')
+      self.conlist.InsertColumn(2,'*')
+      self.conlist.InsertColumn(3,'Value')
       self.conlist.SetColumnWidth(0,80)
       self.conlist.SetColumnWidth(1,80)
-      self.conlist.SetColumnWidth(2,480)
+      self.conlist.SetColumnWidth(2,15)
+      self.conlist.SetColumnWidth(3,465)
+      self.conlist.Bind(wx.EVT_LIST_END_LABEL_EDIT, self.OnEndEdit)
       box.Add(self.conlist,0, wx.EXPAND|wx.ALL, 5)
   
       self.progress = wx.Gauge(self,wx.ID_ANY,
@@ -2174,8 +2252,8 @@ if (have_wx):
   
       # startup  
       self.options=opts
-      if 'project' in self.options and self.options['Project'] is not None:
-        self.project=Project(self.options['Project'])
+      if 'project' in self.options and self.options['project'] is not None:
+        self.project=Project(self.options['project'])
       else:
         self.project=None
       
@@ -2229,9 +2307,12 @@ if (have_wx):
           d=defaults[re.sub('^0\.','',k)]
           g,t=k.split('.')
           if g=='0': g=''
-          self.conlist.Append((g,t,v))
           if v==d:
+            self.conlist.Append((g,t,'',v))
             self.conlist.SetItemTextColour(i,wx.TheColourDatabase.Find('GREY'))
+          else:
+            self.conlist.Append((g,t,'*',v))
+            self.conlist.SetItemTextColour(i,wx.TheColourDatabase.Find('BLACK'))
           i+=1
         del(sortconf)
         #
@@ -2261,7 +2342,22 @@ if (have_wx):
       else:
         return True
   
+    def OnEndEdit(self,event):  
+      row_id = event.GetIndex() #Get the current row
+#      col_id = event.GetColumn () #Get the current column
+      new_data = event.GetLabel() #Get the changed data
       
+      # construct key of changed value
+      g=self.conlist.GetItem(row_id, 0).GetText()
+      t=self.conlist.GetItem(row_id, 1).GetText()
+      if g != '':
+        key = '.'.join(g,t)
+      else:
+        key = t
+      old_data = self.project.conf[key]
+      self.project.conf[key] = new_data 
+      logging.debug('config value "{:s}" changed from "{:s}" to "{:s}"'.format(key,old_data,new_data))
+      self.Update()
       
     def OnExit(self,event):
       if self.ImSure():
@@ -2436,7 +2532,7 @@ def graphical_interface(options):
   gui_image=os.path.join(imagepath,'gui-image_text.png')
 
   app = wx.App(False)
-  top = Run_Window(None,title='EC-PeT - Main window')
+  top = Run_Window(None,title='EC-PeT - Main window',opts=options)
   top.Show()
   app.MainLoop()
   app.Destroy()
@@ -2448,9 +2544,9 @@ def graphical_interface(options):
 #
 def commandline_interface():
 
-  all_values=['AvgInterval','ConfName','DateBegin','DateEnd',
-            'RawDir','RawFastData','RawSlowData',
-            'OutDir','PlfitInterval']
+#  all_values=['AvgInterval','ConfName','DateBegin','DateEnd',
+#            'RawDir','RawFastData','RawSlowData',
+#            'OutDir','PlfitInterval']
   options={'command':None,
            'project':None,
            'config':None
@@ -2553,7 +2649,9 @@ def commandline_interface():
 
   
   # collect the conf values among the arguments
-  values={ k: v for k, v in arglist.iteritems() if k in all_values }
+  print(arglist)
+  values={ k: v for k, v in arglist.items()} # if k in all_values }
+  print(values)
   
 
   logging_levels=[logging.CRITICAL,logging.ERROR,logging.WARNING,
@@ -2595,9 +2693,10 @@ def commandline_interface():
     values['PlfitInterval']=None    
 
   # make sure only set values are there
-  for k,v in values.items():
+  for k,v in list(values.items()):
     if v is None:
       del values[k]
+      logging.insane('values: %s deleted'%(k))
     else:
       logging.debug('values: %s = %s'%(k,v))
 
@@ -2636,7 +2735,7 @@ def processing_console(values,options):
       options['ConfName']=ecconfig.get(defaults,'ConfName')
     #
     if options['stage'] is not None:
-      startat = options['stage']
+      startat = ec.stages.index(options['stage'])
     else:
       startat = None
     
@@ -2656,6 +2755,8 @@ def user_interface():
     # if command line arguments are present, get them
     values,options = commandline_interface()
   else:
+    values={}
+    options={}
     if not (have_wx):
       # quit if no graphic environment is available
       logging.critical('only command-line interface availabe.')
@@ -2669,6 +2770,8 @@ def user_interface():
   logging.debug('selected command: {:s}'.format(options['command']))
   # create a complete config with all the user settings
   if options['command'] == 'gui':
+    if 'project' in values.keys():
+      options['project']=values['project']
     graphical_interface(options)
   else:
     processing_console(values,options)

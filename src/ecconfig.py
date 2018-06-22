@@ -323,7 +323,7 @@ def get(conf,name,group='',kind=None):
     logging.error('not in configuration: {:s}'.format(token))
     raise KeyError
   # split multiple values:
-  if isinstance(val,(str,unicode)):
+  if isinstance(val,(str,bytes)):
     ## NOT aware of quotes:
     # field=val.split()
     ## THIS is aware of quotes:
@@ -353,10 +353,10 @@ def get(conf,name,group='',kind=None):
         raise ValueError
     elif kind == 'bool':
       try:
-        if (isinstance(val,(str,unicode)) and
+        if (isinstance(val,(str,bytes)) and
             str(val).upper() in ['Y','YES','T','TRUE','.TRUE.']):
           val=True
-        elif (isinstance(val,(str,unicode)) and
+        elif (isinstance(val,(str,bytes)) and
              str(val).upper() in ['N','NO','F','FALSE','.FALSE.']):
           val=False
         else:            
