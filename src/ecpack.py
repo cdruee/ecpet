@@ -3105,7 +3105,7 @@ def process_flux_interval(args):
   #
   # get the data
   logging.debug('getting raw data')
-  rawsampl=ecdb.retrieve_df('raw','fast',
+  rawsampl=ecdb.retrieve_df('uncal','fast',
                        tbegin=interval['begin'],
                        tend=interval['end'])
   sample=ecdb.retrieve_df('calib','fast',

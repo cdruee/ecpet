@@ -410,7 +410,7 @@ def ingest_df(df,station_name=None,table_name=None,time_column=None):
     if not col in df.columns:
       if col == 'TIMESTAMP':
         if time_column is not None and time_column in df.columns:
-          df['TIMESTAMP']=df[time_column].apply(lambda x: x.strftime('%Y-%m-%d %H:%M:%S.%f'))
+          df['TIMESTAMP']=df[time_column].apply(lambda x: timestamp_fill(x.strftime('%Y-%m-%d %H:%M:%S.%f')))
         else:
           logging.error('dataframe to ingest must either have TIMESTAMP or time_column mut be a valid column')
           raise ValueError
@@ -808,7 +808,7 @@ def retrieve_df(station_name,table_name,columns=None,tbegin=None,tend=None):
 #  if not 'time' in df.columns and 'TIMESTAMP' in df.columns:
 #    df['time']=pd.to_datetime(df['TIMESTAMP'])
   for c in df:
-    if df.dtypes[c] != 'float64':
+    if not pd.api.types.is_numeric_dtype(df.dtypes[c]):
       try:
         df[c] =  pd.to_datetime(df[c],utc=True)
       except:

@@ -1959,13 +1959,11 @@ def process_fast_interval(args):
 # ??? should be done before QC but is done here for
 #     backward consistency
   #
-  #C Apply gain and offset given in calibration file
-  dat=ecpack.convert(conf,dat)
-  #
-  #C Do calibration
-  # i.e. do Devic-specific corrections
   logging.debug('calibrating values')
-  cal=ecpack.calibrat(conf,dat,interval['s_pp'],tref=interval['s_tc'])
+  #C Apply gain and offset given in calibration file
+  uncal=ecpack.convert(conf,dat)
+  #C Do calibration i.e. do Devic-specific corrections
+  cal=ecpack.calibrat(conf,uncal,interval['s_pp'],tref=interval['s_tc'])
   #
   # add calibrated averages to intervals dataframe
   logging.debug('got calibrated values '+','.join(cal.columns))
@@ -1981,7 +1979,7 @@ def process_fast_interval(args):
 #  if pof in ['NetCDF','TOA5']:
 #    pass
 #  else:
-  ecdb.ingest_df(dat,station_name='raw',table_name='fast')
+  ecdb.ingest_df(uncal,station_name='uncal',table_name='fast')
   ecdb.ingest_df(cal,station_name='calib',table_name='fast')
 
   # print interval
