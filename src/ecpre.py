@@ -302,8 +302,8 @@ def limit(conf,dat):
       flags[tv]=2
       logging.debug('[limit] {:s} outside [{:f},{:f}] C'.format(ec.stem[tv],pv['limtl'],pv['limth']))
 
-  if (np.amin(np.absolute(dat['qec'])) < pv['limql'] or
-      np.amax(np.absolute(dat['qec'])) > pv['limqh'] ):
+  if (np.amin(np.absolute(dat['q'])) < pv['limql'] or
+      np.amax(np.absolute(dat['q'])) > pv['limqh'] ):
     flags['h2o']=2
     logging.debug('[limit] q outside [{:f},{:f}] g/kg'.format(pv['limql'],pv['limqh']))
 
@@ -1517,7 +1517,7 @@ def qc_raw_init(conf,interval,dat):
   rho=t_pp/(ec.r_l*(ec.Kelvin+t_tc))               # kg/m^3
   #
   # specific humidity
-  dat['qec']=dat['h2o']*0.001/rho                  #  mg/m^3   -> g/kg      
+  dat['q']=dat['h2o']*0.001/rho                  #  mg/m^3   -> g/kg      
   #
   # specific co2 concentration
   dat['ppm']=(dat['co2']/44.)*8.314 *(t_tc+273.15)/(t_pp/1000.)
@@ -1545,7 +1545,7 @@ def qc_raw_init(conf,interval,dat):
     # pretend everything is normal
     dat['diag_irga']=249
     # flag unrealitsic humidities
-    ratio=dat['qec']/interval['s_qf']
+    ratio=dat['q']/interval['s_qf']
     dat.loc[(ratio < 0.75)|(ratio > 1.5),'diag_irga']=0
     logging.info('mean q ratio {:f}, irga flagged {:f}'.format(
       np.mean(ratio),(dat.loc[:,'diag_irga']==0).count()))
@@ -1881,8 +1881,8 @@ def flags1_to_file(conf,intervals):
   for i in intervals.to_dict(orient='rows'):
     try:
       line=fmt.format( 
-         *[i['begin'].dayofyear+i['begin'].year*1000,i['begin'].hour,i['begin'].minute,
-           i['end'].dayofyear+i['end'].year*1000,i['end'].hour,i['end'].minute]+
+         *[i['begin'].dayofyear+(i['begin'].year%100)*1000,i['begin'].hour,i['begin'].minute,
+           i['end'].dayofyear+(i['end'].year%100)*1000,i['end'].hour,i['end'].minute]+
           [ ec.fint(i['_'.join([ec.val[v],t])]) for t in ec.tst for v in ec.metvar]+
           [ i['_'.join([ec.val[v],q])] for q in ec.qmn for v in ec.metvar]
          ).replace('nan','NaN')

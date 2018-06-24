@@ -8,6 +8,8 @@ Created on Thu Apr 12 16:57:17 2018
 import logging
 import pandas as pd
 import numpy as np
+import os
+import io
 from multiprocessing import Pool
 
 import ecconfig 
@@ -17,31 +19,33 @@ import ecutils as ec
 # ----------------------------------------------------------------
 #
 def averag(df):
-#
-#C From large time-series we extract mean quantities and co-variances.
-#C For both mean values and for covariances the tolerances are estimated.
-#C NAME ECPACk
-#C     EC_M_Averag
-#C INPUTS
-#C     x      : Array with calibrated samples.
-#C               First index counts quantities; second counter
-#C               counts samples. Only the first N quantities
-#C               and the first M samples are used.
-#C OUTPUTS
-#C     Mean   : The average value array x. Only samples with Flag = 0 
-#C              are used.
-#C     TolMean: tolerance of Mean, defined as 2 * sigma / sqrt(NIndep)
-#C              where sigma is the standarddeviation of the quantities
-#C              and where the number of independent samples is estimated
-#C              as twice the number of sign-changes of the fluctuations
-#C              of the respective quantities around their means.
-#C     Cov    : covariances
-#C     TolCov : tolerances of Cov, estimated in same way as tolerances 
-#C              of mean.
-#C     MIndep : Number of independent samples in time series from
-#C              which means are calculated
-#C     CIndep : Number of independent samples in time series from 
-#C              which covariances are calculated
+  '''
+ 
+  From large time-series we extract mean quantities and co-variances.
+  For both mean values and for covariances the tolerances are estimated.
+  NAME ECPACk
+      EC_M_Averag
+  INPUTS
+      x      : Array with calibrated samples.
+                First index counts quantities; second counter
+                counts samples. Only the first N quantities
+                and the first M samples are used.
+  OUTPUTS
+      Mean   : The average value array x. Only samples with Flag = 0 
+               are used.
+      TolMean: tolerance of Mean, defined as 2 * sigma / sqrt(NIndep)
+               where sigma is the standarddeviation of the quantities
+               and where the number of independent samples is estimated
+               as twice the number of sign-changes of the fluctuations
+               of the respective quantities around their means.
+      Cov    : covariances
+      TolCov : tolerances of Cov, estimated in same way as tolerances 
+               of mean.
+      MIndep : Number of independent samples in time series from
+               which means are calculated
+      CIndep : Number of independent samples in time series from 
+               which covariances are calculated
+  '''
   #C
   #C Initialise the arrays
   #C
@@ -176,17 +180,17 @@ def averag(df):
   mindep = {}
   tolmean = {}
   for c in x.columns:
-    if nminus[c]+nplus[c] > 0:
+    try:
       pswap[c] =  2.*nminus[c]*nplus[c] / (nminus[c]+nplus[c])**2 
-    else:
+    except:
       pswap[c] = np.nan
-    if np.isfinite(nchange[c]/pswap[c]):
+    try:
       mindep[c] = np.max([ round(nchange[c]/pswap[c]) - 1 , 1 ])
-    else:
+    except:
       mindep[c] = np.nan
-    if np.isfinite(covs.loc[c,c]/mindep[c]):
+    try:
       tolmean[c] = 2.*np.sqrt(covs.loc[c,c]/mindep[c])
-    else:
+    except:
       tolmean[c] = np.nan
   #C
   #C Find tolerances for (co-)variances
@@ -256,13 +260,8 @@ def averag(df):
 # ----------------------------------------------------------------
 #
 def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.nan):
+  '''
   #C Input : raw : Raw, uncalibrated sample from file
-  # create copy so we can modify it without altering the 
-  # funtion parameter value (dat)
-  # in EC-Pack a second field (error) contains a mask
-  # that marks invalid data, here we set values is raw to np.nan,
-  # instead
-  raw=dat.copy()
   #C         pres        : Atmospheric pressure [Pa]
   #C         cormean  : REAL*8(N) : Correction terms for calibrated quantities
   #C                    especially implemented to allow for correction of
@@ -276,6 +275,13 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
   #C         Have_Uncal: flag whether we have a certain uncalibrated variable
   #C         SampNum  : Sample number (needed to make fake time column)
   #C OutPut: Sample: Calibrated sample
+  '''
+  # create copy so we can modify it without altering the 
+  # funtion parameter value (dat)
+  # in EC-Pack a second field (error) contains a mask
+  # that marks invalid data, here we set values is raw to np.nan,
+  # instead
+  raw=dat.copy()
   # defaults to input values (i.e. no calubration needed)
   sample=raw.copy()
 
@@ -699,11 +705,11 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
 # ----------------------------------------------------------------
 #
 def convert(conf,dat):
-  #
-  #  apply gain and offset given in device calibration (e.g. for unit conversion)
-  #C At reading time all channels are corrected by mapping:
-  #C                x --> (x/Gain) + Offset
-  #  
+  '''
+  apply gain and offset given in device calibration (e.g. for unit conversion)
+  At reading time all channels are corrected by mapping:
+                 x --> (x/Gain) + Offset
+  '''  
   Delay ={x:0. for x in ec.metvar}
   Gain  ={x:1. for x in ec.metvar}
   Offset={x:0. for x in ec.metvar}
@@ -773,14 +779,14 @@ def convert(conf,dat):
 #-----------------------------------------------------------------------
 #
 def detrend(x):
-  #
-  # Construct a linearly detrended dataset from a given dataset
-  # but do NOT remove mean (!)
-  # Inputs
-  #      x    : pandas DataFrame or Series with samples
-  # Returns
-  #      o    : pandas DataFrame or Series with detrended columns
-  #
+  '''
+  Construct a linearly detrended dataset from a given dataset
+  but do NOT remove mean (!)
+  Inputs
+       x    : pandas DataFrame or Series with samples
+  Returns
+       o    : pandas DataFrame or Series with detrended columns
+  '''
   logging.insane('detrending')
   if isinstance(x,pd.DataFrame):
     # normal input
@@ -820,16 +826,17 @@ def detrend(x):
 #-----------------------------------------------------------------------
 #
 def errfisi(val):
-  #C FUNCTION
-  #C     From the given set of calibrated samples, calculate the averages,
-  #C     variances, covariances and their tolerances.
-  #C NAME ECPACK
-  #C     EC_Ph_ErrFiSi
-  #C INPUTS
-  #C     Val    : Array with calibrated samples.
-  #C OUTPUTS
-  #C     sigma  : covariance erroro matrix
-
+  '''
+  FUNCTION
+      From the given set of calibrated samples, calculate the averages,
+      variances, covariances and their tolerances.
+  NAME ECPACK
+      EC_Ph_ErrFiSi
+  INPUTS
+      Val    : Array with calibrated samples.
+  OUTPUTS
+      sigma  : covariance erroro matrix
+  '''
   #C
   #C     Calculate cross-correlations using the Convolution theorem
   #C
@@ -950,38 +957,40 @@ def errfisi(val):
 
 # -----------------------------------------------------------------------
 #
-#C     Calculate frequency response corrections for sensor response, path
-#C     length averaging, sensor separation, signal processing and dampening
-#C     of fluctuations in a tube. Based on publications in SEE ALSO.
-#C NAME ECPACK
-#C     EC_C_F01
-#C     EC_C_F02
-#C INPUTS
-#      Conf    : Configuration dict
-#C     Means   :Array of mean values of the quantities in
-#C              this experiment (only the first N quantities are used).
-#C     Covs    : covariances of the fluctuations.
-#C     TolCov  : Tolerances in covariances of all calibrated signals
-#C     WhichTemp: Which temperature to use: thermocouple (Tcouple)
-#C              or sonic (TSOnic)
-#C OUTPUT
-#C     OCovs    : covariances of the fluctuations.
-#C     OTolCov  : Tolerances in covariances of all calibrated signals
-#C BUGS
-#C     In the present configuration, only correction factors are computed
-#C     for the variances and for the covariances involving the vertical
-#C     velocity. Other covariances get a factor of 1.
-#C SEE ALSO
-#C Moore, C.J. (1986): 'Frequency Response Corrections for Eddy
-#C Correlation Systems'. Boundary Layer Met. 37: 17-35.
-#C
-#C Philip, J.R. (1963): 'The Damping of Fluctuating Concentration
-#C by Continuous Sampling Through a tube' Aust. J. Phys. 16: 454-463.
-#C
-#C Leuning, R. and K.M. King (1991): 'Comparison of Eddy-Covariance
-#C Measurements of CO2 Fluxes by open- and closed-path CO2 analysers'
-#C (unpublished)
 def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
+  '''
+      Calculate frequency response corrections for sensor response, path
+      length averaging, sensor separation, signal processing and dampening
+      of fluctuations in a tube. Based on publications in SEE ALSO.
+  NAME ECPACK
+      EC_C_F01
+      EC_C_F02
+  INPUTS
+      Conf    : Configuration dict
+      Means   :Array of mean values of the quantities in
+               this experiment (only the first N quantities are used).
+      Covs    : covariances of the fluctuations.
+      TolCov  : Tolerances in covariances of all calibrated signals
+      WhichTemp: Which temperature to use: thermocouple (Tcouple)
+               or sonic (TSOnic)
+  OUTPUT
+      OCovs    : covariances of the fluctuations.
+      OTolCov  : Tolerances in covariances of all calibrated signals
+  BUGS
+      In the present configuration, only correction factors are computed
+      for the variances and for the covariances involving the vertical
+      velocity. Other covariances get a factor of 1.
+  SEE ALSO
+  Moore, C.J. (1986): 'Frequency Response Corrections for Eddy
+  Correlation Systems'. Boundary Layer Met. 37: 17-35.
+
+  Philip, J.R. (1963): 'The Damping of Fluctuating Concentration
+  by Continuous Sampling Through a tube' Aust. J. Phys. 16: 454-463.
+
+  Leuning, R. and K.M. King (1991): 'Comparison of Eddy-Covariance
+  Measurements of CO2 Fluxes by open- and closed-path CO2 analysers'
+  (unpublished)
+  '''
   #
   #C
   #C-- Declarations of constants ----------------------------------------
@@ -1753,41 +1762,41 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
 # ----------------------------------------------------------------
 #
 def mapmtx(a,b):
-  #
-  #C     Calculates the image of "b" under the map "a"; y(i) = a(ij)b(j)
-  #C NAME ECPACK
-  #C     EC_M_MapMtx
-  #C INPUTS
-  #C     a      : the mapping matrix
-  #C     b      : the vector to be mapped
-  #C OUTPUT 
-  #C     y      : the image of the map
-
-   return b.apply(lambda x: np.array(a).dot(x), axis=1,raw=True) 
+  '''
+      Calculates the image of "b" under the map "a"; y(i) = a(ij)b(j)
+  NAME ECPACK
+      EC_M_MapMtx
+  INPUTS
+      a      : the mapping matrix
+      b      : the vector to be mapped
+  OUTPUT 
+      y      : the image of the map
+  '''
+  return b.apply(lambda x: np.array(a).dot(x), axis=1,raw=True) 
 
   
 # ----------------------------------------------------------------
 #
 def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
-  #
-  #C FUNCTION
-  #C     Construct estimates for surface fluxes from mean values and covariances
-  #C NAME ECPACK
-  #C     EC_Ph_Flux
-  #C INPUTS
-  #C     Means  : Means of all variables
-  #C     TolMean: Tolerances in means of all variables
-  #C     Covs   : Covariances of all variables
-  #C     TolCov : Tolerances in covariances of all variables
-  #C     p      : atmosperic pressure (Pa)
-  # #C     BadTc  : indicator whether thermocouple temperature is corrupt
-  #C     WebVel : Webb velocity (m/s)
-  #C     DirYaw : Yaw rotation angle (degrees)
-  #C OUTPUT
-  #C     QPhys  : array with physical quantities   
-  #C     dQPhys : array with tolerances in physical quantities   
-  #C              tolerance in sensible heat flux with sonic temperature (W/m^2)
-
+  '''
+  FUNCTION
+      Construct estimates for surface fluxes from mean values and covariances
+  NAME ECPACK
+      EC_Ph_Flux
+  INPUTS
+      Means  : Means of all variables
+      TolMean: Tolerances in means of all variables
+      Covs   : Covariances of all variables
+      TolCov : Tolerances in covariances of all variables
+      p      : atmosperic pressure (Pa)
+  #     BadTc  : indicator whether thermocouple temperature is corrupt
+      WebVel : Webb velocity (m/s)
+      DirYaw : Yaw rotation angle (degrees)
+  OUTPUT
+      QPhys  : array with physical quantities   
+      dQPhys : array with tolerances in physical quantities   
+               tolerance in sensible heat flux with sonic temperature (W/m^2)
+  '''
   #C
   #C Air density (sonic T)
   #C
@@ -2155,19 +2164,21 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
 ## ----------------------------------------------------------------
 #
 def obukhov(Ustar, Tstar, Qstar,MeanT):
-  #C FUNCTION
-  #C     Calculate Obukhov length (taking into account buoyancy effect of
-  #C     water vapour)
-  #C NAME ECPACK
-  #C     EC_Ph_Obukhov
-  #C INPUTS
-  #C     Ustar   :  u* (m/s) 
-  #C     Tstar   :  T* (K) 
-  #C     Qstar   :  q* (kg/kg)
-  #C     MeanT   :  mean temperature (K)
-  #C                actual number of meaningful samples in array Sample.
-  #C RETURNS 
-  #C     obukhov length (m)
+  '''
+  FUNCTION
+      Calculate Obukhov length (taking into account buoyancy effect of
+      water vapour)
+  NAME ECPACK
+      EC_Ph_Obukhov
+  INPUTS
+      Ustar   :  u* (m/s) 
+      Tstar   :  T* (K) 
+      Qstar   :  q* (kg/kg)
+      MeanT   :  mean temperature (K)
+                 actual number of meaningful samples in array Sample.
+  RETURNS 
+      obukhov length (m)
+  '''
   L = (MeanT/(ec.kappa*ec.g)) * Ustar**2/(Tstar + 0.61*MeanT*Qstar)
   return L
 
@@ -2176,28 +2187,31 @@ def obukhov(Ustar, Tstar, Qstar,MeanT):
 ## ----------------------------------------------------------------
 #
 def oxygen(MeanT,Covin,P,HygType,WhichTemp):
-  #C Contribution of other gases especially oxygen absorb
-  #C some of the radiation at the wavelengths at which the
-  #C hygrometer works.
-  #C NAME ECPACK
-  #C     EC_C_Oxygen1
-  #C     EC_C_Oxygen2
-  #C INPUTS
-  #C     MeanT     : Mean temperature (Kelvin)
-  #C     Covs      : Covariances
-  #C     P         : Atmospheric pressure (Pa)
-  #C     HygType   : Type of hygrometer (see parcnst.inc for codes)
-  #C     WhichTemp : Use thermocouple temperature or sonic temperature ?
-  #C                 ('tcoup' or TSonic, codes in parcnst.inc)
-  #C OUTPUT
-  #C     Cov       : [REAL*8(Nmax,Nmax)] (in/out)
-  #C                 Covariances
-  #C NOTES
-  #C     Currently this routine knows about three types of hygrometer:
-  #C        ApCampKrypton : the KH20 krypton hygrometer from Campbell Sci.
-  #C        ApMierijLyma  : the Lymann-alpha hygrometer from Mierij Meteo
-  #C        ApLiCor7500   : the LiCor IR  hygrometer (not sensitive to O2)
-
+  '''
+  FUNCTION
+  Contribution of other gases especially oxygen absorb
+  some of the radiation at the wavelengths at which the
+  hygrometer works.
+  NAME ECPACK
+      EC_C_Oxygen1
+      EC_C_Oxygen2
+  INPUTS
+      MeanT     : Mean temperature (Kelvin)
+      Covs      : Covariances
+      P         : Atmospheric pressure (Pa)
+      HygType   : Type of hygrometer (see parcnst.inc for codes)
+      WhichTemp : Use thermocouple temperature or sonic temperature ?
+                  ('tcoup' or TSonic, codes in parcnst.inc)
+  OUTPUT
+      Cov       : [REAL*8(Nmax,Nmax)] (in/out)
+                  Covariances
+  NOTES
+      Currently this routine knows about three types of hygrometer:
+         ApCampKrypton : the KH20 krypton hygrometer from Campbell Sci.
+         ApMierijLyma  : the Lymann-alpha hygrometer from Mierij Meteo
+         ApLiCor7500   : the LiCor IR  hygrometer (not sensitive to O2)
+  '''
+  
   #C Intialize GenKo eand GenKw
   #      GenKo = 0.0D0
   #      GenKw = 1.0D0
@@ -2263,35 +2277,34 @@ def oxygen(MeanT,Covin,P,HygType,WhichTemp):
 ## ----------------------------------------------------------------
 #
 def scal(conf,raw):
-  #
-  #
-  #  To calibrate a sonic signal according to wind tunnel
-  #  calibration (for the moment this works for apparatus 6,
-  #  i.e. a wind tunnel calibrated sonic)
-  #
-  #
-  #C NOTES
-  #C     The method is based on a wind tunnel calibration of the sonic
-  #C     The real velocity components can be derived from the
-  #C     measured components and the real azimuth and elevation angle.
-  #C     But the latter are not known and have to be determined
-  #C     iteratively from the measured components. The relationship
-  #C     between the real components and the measured components is:
-  #C
-  #C     Ureal =  Umeas/(UC1*(1 - 0.5*
-  #C                   ((Azi + (Elev/0.5236)*UC2)*
-  #C                    (1 - UC3*Abs(Elev/0.5236)))**2 ))
-  #C     Vreal =  Vmeas*(1 - VC1*Abs(Elev/0.5236))
-  #C     Wreal =  Wmeas/(WC1*(1 - 0.5*(Azi*WC2)**2))
-  #C     and
-  #C     Azi = arctan(V/U)
-  #C     Elev = arctan(W/sqrt(U**2 + V**2))
-  #C
-  #C     where UC1, UC2, UC3, VC1, WC1, WC2 are fitting coefficients.
-  #C     An azimuth angle of zero is supposed to refer to a wind
-  #C     direction from the most optimal direction (i.e. the 'open'
-  #C     side of a sonic). Samples with an absolute azimuth angle of
-  #C     more than 40 degrees are rejected.
+  '''
+  FUNCTION
+     To calibrate a sonic signal according to wind tunnel
+    calibration (for the moment this works for apparatus 6,
+    i.e. a wind tunnel calibrated sonic)
+  NOTES
+      The method is based on a wind tunnel calibration of the sonic
+      The real velocity components can be derived from the
+      measured components and the real azimuth and elevation angle.
+      But the latter are not known and have to be determined
+      iteratively from the measured components. The relationship
+      between the real components and the measured components is:
+        
+      Ureal =  Umeas/(UC1*(1 - 0.5*
+                    ((Azi + (Elev/0.5236)*UC2)*
+                     (1 - UC3*Abs(Elev/0.5236)))**2 ))
+      Vreal =  Vmeas*(1 - VC1*Abs(Elev/0.5236))
+      Wreal =  Wmeas/(WC1*(1 - 0.5*(Azi*WC2)**2))
+      and
+      Azi = arctan(V/U)
+      Elev = arctan(W/sqrt(U**2 + V**2))
+  
+      where UC1, UC2, UC3, VC1, WC1, WC2 are fitting coefficients.
+      An azimuth angle of zero is supposed to refer to a wind
+      direction from the most optimal direction (i.e. the 'open'
+      side of a sonic). Samples with an absolute azimuth angle of
+      more than 40 degrees are rejected.
+  '''
   #
   #
   #      UC1 = Cal(QQExt6)
@@ -2405,22 +2418,25 @@ def scal(conf,raw):
 #-----------------------------------------------------------------------
 #
 def schotanus1(MeanQ,MeanTSon,Covin):
-  #C     Compute correction factor for partial Schotanus et al. 
-  #C     Apply correction factor for humidity of sonic temperature, 
-  #C     and of all covariances with sonic temperature.
-  #C     Sidewind-correction has already been applied in the
-  #C     routine where the sonic signal is calibrated.
-  #C NAME ECPACK
-  #C     EC_C_Schot1
-  #C     EC_C_Schot2
-  #C INPUTS
-  #C     MeanQ    : mean specific humidity  (kg/kg)
-  #C     MeanTSon : mean sonic temperature (Kelvin)
-  #C     Cov      : covariance matrix of calibrated signals
-  #C OUTPUT
-  #C     Cov      : [REAL*8(NMax,NMax)] (in/out)
-  #C                covariance matrix of calibrated signals
-
+  '''
+  FUNCTION
+      Compute correction factor for partial Schotanus et al. 
+      Apply correction factor for humidity of sonic temperature, 
+      and of all covariances with sonic temperature.
+      Sidewind-correction has already been applied in the
+      routine where the sonic signal is calibrated.
+  NAME ECPACK
+      EC_C_Schot1
+      EC_C_Schot2
+  INPUTS
+      MeanQ    : mean specific humidity  (kg/kg)
+      MeanTSon : mean sonic temperature (Kelvin)
+      Cov      : covariance matrix of calibrated signals
+  OUTPUT
+      Cov      : [REAL*8(NMax,NMax)] (in/out)
+                 covariance matrix of calibrated signals
+  '''
+  
   #      DO i = 1,N
   #        Factor(i) = 1.D0 - 0.51D0*MeanQ
   #     &      -0.51D0*MeanTSon*Cov(i,SpecHum)/Cov(i,TSonic)
@@ -2455,24 +2471,25 @@ def schotanus1(MeanQ,MeanTSon,Covin):
 # ----------------------------------------------------------------
 #
 def schotanus3(temp,rhov,press):
-  #
-  # To do humidity part of Schotanus et al. correction on a
-  # raw sample of sonic temperature, while specific humidity is not
-  # yet known: to get specific humidity from the measured
-  # Rhov one needs a temperature: if no thermocouple available
-  # the only temperature is the sonic temperature.
-  # (TSonic depends on specific humidity, to compute specific
-  # humidity, one needs a temperature, Tsonics depends on
-  # specific humidity ....etc.)
-  # Sidewind-correction has already been applied in the
-  # routine where the sonic signal is calibrated.
-  #
-  # Input
-  #     temp    : Sonic temperature (without hyumidity correction) (Kelvin)
-  #     rhov    : absolute humidity (kg/m^3)
-  #     press   : atmospheric pressure (Pa)
-  # Returns:      corrected sonic temperature (Kelvin)
-
+  '''
+  FUNCTION
+    To do humidity part of Schotanus et al. correction on a
+    raw sample of sonic temperature, while specific humidity is not
+    yet known: to get specific humidity from the measured
+    Rhov one needs a temperature: if no thermocouple available
+    the only temperature is the sonic temperature.
+    (TSonic depends on specific humidity, to compute specific
+    humidity, one needs a temperature, Tsonics depends on
+    specific humidity ....etc.)
+    Sidewind-correction has already been applied in the
+    routine where the sonic signal is calibrated.
+  
+  Input
+        temp    : Sonic temperature (without hyumidity correction) (Kelvin)
+        rhov    : absolute humidity (kg/m^3)
+        press   : atmospheric pressure (Pa)
+  Returns:      corrected sonic temperature (Kelvin)
+  '''
   #      IF (TEMP.NE.DUMMY) THEN
   #        IF (RHOV.NE.DUMMY.AND.Press.NE.DUMMY) THEN
   #          SPHUM = EC_Ph_Q(Temp, Rhov, Press)
@@ -2509,16 +2526,17 @@ def schotanus3(temp,rhov,press):
 # ----------------------------------------------------------------
 #
 def tilt_matrix_pitch(Direction):
-  #
-  #C Give matrix for rotation about a KNOWN pitch-angle
-  #C around vector (0,1,0).
-  #C ECPACK NAME
-  #C     EC_C_T08 
-  #C INPUTS
-  #C     Direction : pitch angle
-  #C OUTPUT
-  #C     Pitch     : rotation tensor
-
+  '''
+  FUNCTION
+  Give matrix for rotation about a KNOWN pitch-angle
+  around vector (0,1,0).
+  ECPACK NAME
+      EC_C_T08 
+  INPUTS
+      Direction : pitch angle
+  OUTPUT
+      Pitch     : rotation tensor
+  '''
   #
   #      SinTheta = SIN(PI*Direction/180.D0)
   #      CosTheta = COS(PI*Direction/180.D0)
@@ -2543,16 +2561,17 @@ def tilt_matrix_pitch(Direction):
 # ----------------------------------------------------------------
 #
 def tilt_matrix_roll(Direction):
-  #
-  #C Give matrix for rotation about a KNOWN pitch-angle
-  #C around vector (0,1,0).
-  #C ECPACK NAME
-  #C     EC_C_T10
-  #C INPUTS
-  #C     Direction : pitch angle
-  #C OUTPUT
-  #C     Roll      : rotation tensor
-  #
+  '''
+  FUNCTION
+      Give matrix for rotation about a KNOWN pitch-angle
+      around vector (0,1,0).
+  ECPACK NAME
+      EC_C_T10
+  INPUTS
+      Direction : pitch angle
+  OUTPUT
+      Roll      : rotation tensor
+  '''
 
   #      SinRoll = SIN(PI*Direction/180.D0)
   #      CosRoll = COS(PI*Direction/180.D0)
@@ -2578,16 +2597,18 @@ def tilt_matrix_roll(Direction):
 # ----------------------------------------------------------------
 #
 def tilt_matrix_yaw(Direction):
-  #
-  #C Give matrix for rotation about a KNOWN pitch-angle
-  #C around vector (0,1,0).
-  #C ECPACK NAME
-  #C     EC_C_T06
-  #C INPUTS
-  #C     Direction : yaw angle
-  #C OUTPUT
-  #C     Pitch     : rotation tensor
-
+  '''
+  FUNCTION
+  Give matrix for rotation about a KNOWN pitch-angle
+  around vector (0,1,0).
+  ECPACK NAME
+      EC_C_T06
+  INPUTS
+      Direction : yaw angle
+  OUTPUT
+      Pitch     : rotation tensor
+  '''
+      
   #      SinPhi = SIN(PI*Direction/180.D0)
   #      CosPhi = COS(PI*Direction/180.D0)
   singamma = np.sin(Direction*ec.deg2rad)
@@ -2611,16 +2632,19 @@ def tilt_matrix_yaw(Direction):
 # ----------------------------------------------------------------
 #
 def tilt_mean_dir(MeanU, MeanV):
-  #C Give yaw-angle to transform coordinate system such that
-  #C v_mean = 0 (no mean lateral horizontal velocity component)
-  #C NAME ECPACK
-  #C     EC_C_T07
-  #C INPUTS
-  #C     MeanU     : mean u-velocity
-  #C     MeanV     : mean v-velocity
-  #C OUTPUT
-  #C     Direction : yaw angle (degree)
-
+  '''
+  FUNCTION
+      Give yaw-angle to transform coordinate system such that
+      v_mean = 0 (no mean lateral horizontal velocity component)
+  NAME ECPACK
+      EC_C_T07
+  INPUTS
+      MeanU     : mean u-velocity
+      MeanV     : mean v-velocity
+  OUTPUT
+      Direction : yaw angle (degree)
+  '''
+  
   #      UHor = (MeanU**2+MeanV**2)**0.5D0
   #      SinPhi = MeanV/UHor
   #      CosPhi = MeanU/UHor
@@ -2637,19 +2661,21 @@ def tilt_mean_dir(MeanU, MeanV):
 # ----------------------------------------------------------------
 #
 def tilt_mean_roll(CovVV, CovVW, CovWW):
-  #C Give roll angle to transform coordinate system such
-  #C that Cov(V,W) = 0  (vertical velocity fluctuations are
-  #C independent from horizontal fluctuations)
-  #C
-  #C NAME ECPACK
-  #C     EC_C_T11
-  #C INPUTS
-  #C     CovVV     : vv-covariance
-  #C     CovVW     : vw-covariance
-  #C     CovWW     : ww-covariance
-  #C OUTPUT
-  #C     Direction : roll angle (degree)
-
+  '''
+  FUNCTION
+    Give roll angle to transform coordinate system such
+    that Cov(V,W) = 0  (vertical velocity fluctuations are
+    independent from horizontal fluctuations)
+  NAME ECPACK
+      EC_C_T11
+  INPUTS
+      CovVV     : vv-covariance
+      CovVW     : vw-covariance
+      CovWW     : ww-covariance
+  OUTPUT
+      Direction : roll angle (degree)
+  '''
+  
   #
   #      Arg1 = 2*CovVW
   #      Arg2 = -CovVV+CovWW
@@ -2673,15 +2699,18 @@ def tilt_mean_roll(CovVV, CovVW, CovWW):
 # ----------------------------------------------------------------
 #
 def tilt_mean_vert(MeanU,MeanW):
-  #C     Give pitch angle to transform coordinate system such
-  #c     that w_mean = 0 (no mean vertical velocity component)
-  #C NAME ECPACK
-  #C     EC_C_T09
-  #C INPUTS
-  #C     MeanU     : mean u-velocity
-  #C     MeanV     : mean W-velocity
-  #C OUTPUT
-  #C     Direction : pitch angle (degree)
+  '''
+  FUNCTION
+      Give pitch angle to transform coordinate system such
+      that w_mean = 0 (no mean vertical velocity component)
+  NAME ECPACK
+      EC_C_T09
+  INPUTS
+      MeanU     : mean u-velocity
+      MeanV     : mean W-velocity
+  OUTPUT
+      Direction : pitch angle (degree)
+  '''
 
   #      UTot = (MeanU**2+MeanW**2)**0.5D0
   #      SinTheta = MeanW/UTot
@@ -2695,23 +2724,26 @@ def tilt_mean_vert(MeanU,MeanW):
 # ----------------------------------------------------------------
 #
 def tilt_rot_mean(Meani, Covi, Map):
-  #C     Routine to change coordinate system according to tensor "Map".
-  #C     This routine is called by all tilt-correction procedures.
-  #C     Both the mean velocity and the Reynoldsstresses and the
-  #C     covariances of all velocity components with other quantities
-  #C     are rotated.
-  #C NAME ECPACK
-  #C     EC_C_T05
-  #C     EC_C_T03
-  #C     EC_C_T04
-  #C INPUTS
-  #C     Meani   : means of all variables
-  #C     Covi    : covariances of all variables
-  #C     Map     : rotation tensor
-  #C OUTPUT
-  #C     Meano   : means of all variables
-  #C     Covo    : covariances of all variables
-
+  '''
+  FUNCTION
+      Routine to change coordinate system according to tensor "Map".
+      This routine is called by all tilt-correction procedures.
+      Both the mean velocity and the Reynoldsstresses and the
+      covariances of all velocity components with other quantities
+      are rotated.
+  NAME ECPACK
+      EC_C_T05
+      EC_C_T03
+      EC_C_T04
+  INPUTS
+      Meani   : means of all variables
+      Covi    : covariances of all variables
+      Map     : rotation tensor
+  OUTPUT
+      Meano   : means of all variables
+      Covo    : covariances of all variables
+  '''
+  
   #      CALL EC_C_T03(Mean,NMax,N,Cov,Speed,Stress,DumVecs,NNMax)
     #      DO i = U,W
     #        Speed(i) = Mean(i)
@@ -2766,14 +2798,17 @@ def tilt_rot_mean(Meani, Covi, Map):
 # ----------------------------------------------------------------
 #
 def tilt_rot_speed(Sample, Map):
-  #C     Routine to change coordinate system according to tensor "Map".
-  #C     This routine is called by all tilt-correction procedures.
-  #C     Only the raw velocity is rotated.
-  #C INPUTS
-  #C     Sample   : samples of all variables
-  #C     Map     : rotation tensor
-  #C OUTPUT
-  #C     Rotated : samples of all variables
+  '''
+  FUNCTION
+      Routine to change coordinate system according to tensor "Map".
+      This routine is called by all tilt-correction procedures.
+      Only the raw velocity is rotated.
+  INPUTS
+      Sample   : samples of all variables
+      Map     : rotation tensor
+  OUTPUT
+      Rotated : samples of all variables
+  '''
 
   xyz=['ux','uy','uz']
   Speed=Sample[xyz]
@@ -2786,19 +2821,21 @@ def tilt_rot_speed(Sample, Map):
 # ----------------------------------------------------------------
 #
 def webb(Means,Covs,P, WhichTemp):
-  #
-  #C     Mean vertical velocity according to Webb, Pearman and Leuning
-  #C NAME ECPACK
-  #C     EC_C_Webb
-  #C INPUTS
-  #C     Means    : mean of all variables
-  #C     Covs     : covariance of all variables
-  #C     P        : atmospheric pressure
-  #C     WhichTemp: Use thermocouple temperature or sonic temperature ?
-  #C                (Tcouple or TSonic, codes in parcnst.inc)
-  #C OUTPUT
-  #C     WebVel   : Webb velocity (m/s)
-
+  '''
+  FUNCTION
+      Mean vertical velocity according to Webb, Pearman and Leuning
+  NAME ECPACK
+      EC_C_Webb
+  INPUTS
+      Means    : mean of all variables
+      Covs     : covariance of all variables
+      P        : atmospheric pressure
+      WhichTemp: Use thermocouple temperature or sonic temperature ?
+                 (Tcouple or TSonic, codes in parcnst.inc)
+  OUTPUT
+      WebVel   : Webb velocity (m/s)
+  '''
+  
   #C
   #C Ratio of mean densities of water vapour and dry air
   #C
@@ -2816,6 +2853,209 @@ def webb(Means,Covs,P, WhichTemp):
            + mu*Sigma*Covs.loc['uz','h2o']/Means['h2o'] )
 
   return WebVel
+
+
+def flux_to_file(conf,intervals):
+  '''
+  FUNCTION
+      Routine to write results
+  NAME EC-PACK
+      EC_F_WFlux
+  INPUTS
+      conf: dict
+          configuration
+      intervals: dp.DataFrame
+          mean valeus per averaging interval
+  '''
+  #
+  # header
+  #  
+  line1=''.join((
+    '  DOY Hr Mn  ',
+    '  DOY Hr Mn ',
+    '#samples',
+    '  #U     #V     #W  #TSon  #TCop  #RhoV     #q  #time   ',
+    'Dir d(dir)   ',
+    'Mean(vectorU)  dMean(vectorU)   ',
+    'Mean(TSon)     dMean(TSon)      ',
+    'Mean(TCop)     dMean(TCop)      ',
+    'Mean(q)        dMean(q)         ',
+    'sigma(TSon)    dsigma(TSon)     ',
+    'sigma(TCop)    dsigma(TCop)     ',
+    'sigma(q)       dsigma(q)        ',
+    'sigma(u)       dsigma(u)        ',
+    'sigma(v)       dsigma(v)        ',
+    'sigma(w)       dsigma(w)        ',
+    'cov(TSon,q)    dcov(TSon,q)     ',
+    'cov(TCop,q)    dcov(TCop,q)     ',
+    'cov(TSon,U)    dcov(TSon,U)     ',
+    'cov(TCop,U)    dcov(TCop,U)     ',
+    'cov(q,U)       dcov(q,U)        ',
+    'H(Sonic)       Tol(HSonic)      ',
+    'H(TCouple)     Tol(HTCouple     ',
+    'LvECov         dLvECov          ',
+    'LvEWebb        dLvEWebb         ',
+    'LvE            dLvE             ',
+    'UStar          dUStar           ',
+    'Tau            dTau             ',
+    'R(delay)       dR               ',
+    'CTSon2         dCTSon2          ',
+    'CTCop2         dCTCop2          ',
+    'Cq2            dCq2             ',
+    'CTSonq         dCTSonq          ',
+    'CTCopq         dCTCopq          ',
+    'MeanW          dMeanW           ',
+    '#CO2           ',
+    'MeanCO2        dMeanCO2         ',
+    'MeanspecCO2    dMeanspecCO2     ',
+    'stdCO2         dstdCO2          ',
+    'stdspecCO2     dstdspecCO2      ',
+    'FCO2Cov        dFCO2Cov         ',
+    'FCO2Webb       dFCO2Webb        ',
+    'FCO2           dFCO2            ',
+    '#DeltaTemp     #PoorSignalLock  ',
+    '#AmplHigh      #AmplLow         ',
+    'Mean(U)        Mean(V)          ',
+    'Mean(W)        Cov(U,U)         ',
+    'Cov(U,V)       Cov(U,W)         ',
+    'Cov(V,U)       Cov(V,V)         ',
+    'Cov(V,W)       Cov(W,U)         ',
+    'Cov(W,V)       Cov(W,W)         ',
+    '\n'))
+  line2=''.join((
+    '  -  -  -   ',
+    '  -  -  -  ',
+    '[-]     ',
+    '  [-]    [-]    [-] [-]    [-]    [-]       [-] [-]     ',
+    '[degr] [degr]',
+    ' [m/s]         [m/s]            ',
+    '[K]            [K]              ',
+    '[K]            [K]              ',
+    '[kg/kg]        [kg/kg]          ',
+    '[K]            [K]              ',
+    '[K]            [K]              ',
+    '[kg/kg]        [kg/kg]          ',
+    '[m/s]          [m/s]            ',
+    '[m/s]          [m/s]            ',
+    '[m/s]          [m/s]            ',
+    '[K*kg/kg]      [K*kg/kg]        ',
+    '[K*kg/kg]      [K*kg/kg]        ',
+    '[K*m/s]        [K*m/s]          ',
+    '[K*m/s]        [K*m/s]          ',
+    '[kg/kg*m/s]    [kg/kg*m/s]      ',
+    '[W/m^2]        [W/m^2]          ',
+    '[W/m^2]        [W/m^2]          ',
+    '[W/m^2]        [W/m^2]          ',
+    '[W/m^2]        [W/m^2]          ',
+    '[W/m^2]        [W/m^2]          ',
+    '[m/s]          [m/s]            ',
+    '[N/m^2]        [N/m^2]          ',
+    '[m]            [m]              ',
+    '[K^2/m^2/3]    [K^2/m^2/3]      ',
+    '[K^2/m^2/3]    [K^2/m^2/3]      ',
+    '[1/m^2/3]      [1/m^2/3]        ',
+    '[K*kg/kg/m^2/3] [K*kg/kg/m^2/3] ',
+    '[K*kg/kg/m^2/3] [K*kg/kg/m^2/3] ',
+    '[m/s]          [m/s]            ',
+    '[-]            ',
+    '[kg/m^3]       [kg/m^3]         ',
+    '[kg/kg]        [kg/kg]          ',
+    '[kg/m^3]       [kg/m^3]         ',
+    '[kg/kg]        [kg/kg]          ',
+    '[kg/m^2/s^1]   [kg/m^2/s^1]     ',
+    '[kg/m^2/s^1]   [kg/m^2/s^1]     ',
+    '[kg/m^2/s^1]   [kg/m^2/s^1]     ',
+    '[-]            [-]              ',
+    '[-]            [-]              ',
+    '[m/s]          [m/s]            ',
+    '[m/s]          [m/s]**2         ',
+    '[m/s]**2       [m/s]**2         ',
+    '[m/s]**2       [m/s]**2         ',     
+    '[m/s]**2       [m/s]**2         ',
+    '[m/s]**2       [m/s]**2         ',
+    '\n'))
+  #
+  # line format
+  #
+  # 55   FORMAT(2(I3,1X,2(I2,1X)),9(I6,1X),2(I5,1X),
+  #     &        29(2(G15.5:,1X)),
+  #     &        I13,  1X,
+  #     &        7(2(G15.5:,1X)), 4(I15,1X), 12(G15.5:,1X))
+  fmt= '{:5d} {:02d} {:02d} {:5d} {:02d} {:02d} '
+  fmt+='{:6d} '*9
+  fmt+='{:5d} '*2
+  fmt+='{:15.5G} '*29*2
+  fmt+='{:13d} '
+  fmt+='{:15.5G} '*7*2
+  fmt+='{:15d} '*4
+  fmt+='{:15.5G} '*12
+  fmt+='\n'
+  #
+  # get file name from config
+  #
+  fluxpath=ecconfig.get(conf,'OutDir')
+  fluxbase=ecconfig.get(conf,'FluxName')
+  fluxname=os.path.join(fluxpath,fluxbase)
+  #
+  fluxfile=io.open(fluxname, 'w+b')
+  fluxfile.write(line1.encode())
+  fluxfile.write(line2.encode())
+  
+  for i in intervals.to_dict(orient='rows'):
+    line=fmt.format( 
+         *[i['begin'].dayofyear+(i['begin'].year%100)*1000,i['begin'].hour,i['begin'].minute,
+           i['end'].dayofyear+(i['end'].year%100)*1000,i['end'].hour,i['end'].minute]+ [
+      -1,-1,-1,-1,-1,-1,-1,-1,-1,     #     &       M,(Mok(i),i=1,7), Mok(TTime),
+      round(i['dirfrom']),round(i['ddirfrom']),              #     &       NINT(Phys(QPDirFrom)), NINT(dPhys(QPDirFrom)),
+      i['vectwind'],i['dvectwind'],              #     &       Phys(QPVectWind), dPhys(QPVectWind),
+      i['mean_ts'],i['dmean_ts'],              #     &       Mean(TSonic),dMean(TSonic),
+      i['mean_tcoup'],i['dmean_tcoup'],              #     &       Mean(TCouple),dMean(TCouple),
+      i['mean_q'],i['dmean_q'],              #     &       Mean(SpecHum),dMean(SpecHum),
+      i['std_ts'],i['dstd_ts'],              #     &       Std(Tsonic), dStd(TSonic),
+      i['std_tcoup'],i['dstd_tcoup'],            #     &       Std(Tcouple), dStd(Tcouple),
+      i['std_q'],i['dstd_q'],            #     &       Std(SpecHum), dStd(SpecHum),
+      i['std_ux'],i['dstd_ux'],            #     &       Std(U), dStd(U),
+      i['std_uy'],i['dstd_uy'],            #     &       Std(V), dStd(V),
+      i['std_uz'],i['dstd_uz'],          #     &       Std(W), dStd(W),
+      i['cov_ts_q'],i['dcov_ts_q'],          #     &       Cov(TSonic,SpecHum),dCov(TSonic,SpecHum),
+      i['cov_tcoup_q'],i['dcov_tcoup_q'],          #     &       Cov(TCouple,SpecHum),dCov(TCouple,SpecHum),
+      i['cov_ts_ux'],i['dcov_ts_ux'],        #     &       Cov(TSonic,U),dCov(TSonic,U),
+      i['cov_tcoup_ux'],i['dcov_tcoup_ux'],        #     &       Cov(TCouple,U),dCov(TCouple,U),
+      i['cov_q_ux'],i['cov_q_ux'],      #     &       Cov(SpecHum,U),dCov(SpecHum,U),
+      i['hson'],i['dhson'],    #     &       Phys(QPHSonic),dPhys(QPHSonic),
+      i['hcoup'],i['dhcoup'],    #     &       Phys(QPHTc),dPhys(QPHTc),
+      i['ecov'],i['decov'],    #     &       Phys(QPLvE),dPhys(QPLvE),
+      i['ewebb'],i['dewebb'],  #     &       Phys(QPLvEWebb),dPhys(QPLvEWebb),
+      i['esum'],i['desum'],    #     &       Phys(QPSumLvE), dPhys(QPSumLvE),
+      i['ustar'],i['dustar'],    #     &       Phys(QPUstar),dPhys(QPUstar),
+      i['tausum'],i['dtausum'],    #     &       Phys(QPTau),dPhys(QPTau),
+      np.nan,np.nan,      #     &       R,dR,
+      np.nan,np.nan,  #     &       Struct(TSonic,TSonic), dStruct(TSonic,TSonic),
+      np.nan,np.nan,    #     &       Struct(TCouple,TCouple), dStruct(TCouple,TCouple),
+      np.nan,np.nan,    #     &       Struct(SpecHum,SpecHum), dStruct(SpecHum,SpecHum),
+      np.nan,np.nan,    #     &       Struct(TSonic,SpecHum), dStruct(TSonic,SpecHum),
+      np.nan,np.nan,    #     &       Struct(TCouple,SpecHum), dStruct(TCouple,SpecHum),
+      i['mean_uz'],i['dmean_uz'],  #     &       Phys(QPMeanW),dPhys(QPMeanW),
+      -1,    #     &       Mok(CO2),
+      i['mean_co2'],i['dmean_co2'],  #     &       Mean(CO2), dMean(CO2),
+      i['mean_qco2'],i['dmean_qco2'],  #     &       Mean(specCO2), dMean(specCO2),
+      i['std_co2'],i['dstd_co2'],    #     &       Std(CO2), dStd(CO2),
+      i['std_qco2'],i['dstd_qco2'],    #     &       Std(specCO2), dStd(specCO2),
+      i['fco2'],i['dfco2'],    #     &       Phys(QPFCO2),dPhys(QPFCO2),
+      i['fco2webb'],i['dfco2webb'],    #     &       Phys(QPFCO2Webb),dPhys(QPFCO2Webb),
+      i['fco2sum'],i['dfco2sum'],    #     &       Phys(QPSumFCO2), dPhys(QPSumFCO2),
+      -1,-1,      #     &       DiagFlag(QDDelta), DiagFlag(QDLock), 
+      -1,-1,      #     &       DiagFlag(QDHigh), DiagFlag(QDLow),
+      i['mean_ux'],i['mean_uy'],
+      i['mean_uz'],i['cov_ux_ux'],
+      i['cov_ux_uy'],i['cov_ux_uz'],
+      i['cov_uy_ux'],i['cov_uy_uy'],
+      i['cov_uy_uz'],i['cov_uz_ux'],
+      i['cov_uz_uy'],i['cov_uz_uz']
+      ]   ).replace('nan','NaN')
+    fluxfile.write(line.encode())
+
+
 
 # ----------------------------------------------------------------
 # --- driving routines follow here
@@ -3741,13 +3981,13 @@ def process_flux_interval(args):
   # re-organize values into columns in "intervals" dataframe
 
   res=interval.copy()
-  for k,v in means.iteritems():
+  for k,v in means.items():
     res['mean_{:s}'.format(k)]=v
-  for k,v in tolmean.iteritems():
+  for k,v in tolmean.items():
     res['dmean_{:s}'.format(k)]=v
-  for k,v in std.iteritems():
+  for k,v in std.items():
     res['std_{:s}'.format(k)]=v
-  for k,v in dstd.iteritems():
+  for k,v in dstd.items():
     res['dstd_{:s}'.format(k)]=v
   for i in covs.columns:
     for j in covs.index:

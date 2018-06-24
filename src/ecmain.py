@@ -214,7 +214,9 @@ def collectdata(conf,fname):
 #
 def write_output(conf,intervals):
   ecpre.flags1_to_file(conf, intervals)
+  ecpack.flux_to_file(conf, intervals)
   ecpost.flags2_to_file(conf, intervals)
+  ecpost.output_to_file(conf, intervals)
 
 #----------------------------------------------------------------
 #

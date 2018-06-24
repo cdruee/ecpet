@@ -933,7 +933,7 @@ def flags2_to_file(conf,intervals):
         ' '.join(['_'.join([ec.val[v],q]) for q in ec.q2n for v in ec.metvar])+
         '\n'
        ) 
-  flag2file.write(str(line))
+  flag2file.write(line.encode())
   fmt= '{:5d} {:02d} {:02d} {:5d} {:02d} {:02d}'
   fmt+=' {:01d}'*(len(ec.metvar)*len(ec.pts))
   fmt+=' {:11.4G}'*(1*len(ec.q2n))
@@ -948,8 +948,8 @@ def flags2_to_file(conf,intervals):
 #    print '==='
     try:
       line=fmt.format( 
-         *[i['begin'].dayofyear+i['begin'].year*1000,i['begin'].hour,i['begin'].minute,
-           i['end'].dayofyear+i['end'].year*1000,i['end'].hour,i['end'].minute]+
+         *[i['begin'].dayofyear+(i['begin'].year%100)*1000,i['begin'].hour,i['begin'].minute,
+           i['end'].dayofyear+(i['end'].year%100)*1000,i['end'].hour,i['end'].minute]+
           [ ec.fint(i['_'.join([ec.val[v],t])]) for t in ec.pts for v in ec.metvar]+
           [ i[q] for q in ec.q2n ]
          ).replace('nan','NaN')
@@ -965,7 +965,7 @@ def flags2_to_file(conf,intervals):
           print(key, i[key])
           print(' {:11.4G}'.format(i[key]))
       raise ValueError
-    flag2file.write(str(line))
+    flag2file.write(line.encode())
 
   flag2file.close()
 
@@ -1034,7 +1034,7 @@ def output_to_file(conf,intervals):
   qcfluxfile=io.open(qcfluxname, 'w+b')
   datestr=pd.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
   line='# EC-PET version {:s} generated {:s}'.format(ec.version,datestr)
-  qcfluxfile.write(str(line))
+  qcfluxfile.write(line.encode())
 
   line=('DOY Hr Mn '+ 
         'DOY Hr Mn     '+ 'UStar_qc        dUStar_qc       '+ 
@@ -1045,7 +1045,7 @@ def output_to_file(conf,intervals):
         'Dir             Mean(vectorU)   '+ 'Thetason        Mean(q)         '+ 
         'CO2Mixr         dCO2Mixr        '+ 'rho             LStar           '+ 
         'FPTarget        '+ 'pres            ')
-  qcfluxfile.write(str(line))
+  qcfluxfile.write(line.encode())
   
   line=('-   -  -  '+ 
         '-   -  -      '+ '[m/s]           [m/s]           '+ 
@@ -1056,7 +1056,7 @@ def output_to_file(conf,intervals):
         '[deg]           [m/s]           '+ '[K]             [kg/kg]         '+ 
         '[umol/mol]      [umol/mol]      '+ '[kg/m^3]        [m]             '+ 
         '[percent]       '+ '[hPa]           ')
-  qcfluxfile.write(str(line))
+  qcfluxfile.write(line.encode())
   keys=['ustar','dustar','flag_tau',  
         'h_0','dh_0','flag_h_0',
         'e_0','de_0','flag_e_0',
@@ -1072,13 +1072,13 @@ def output_to_file(conf,intervals):
   for i in intervals.to_dict(orient='rows'):
     try:
       line=fmt.format( 
-         *[i['begin'].dayofyear+i['begin'].year*1000,i['begin'].hour,i['begin'].minute,
-           i['end'].dayofyear+i['end'].year*1000,i['end'].hour,i['end'].minute]+
+         *[i['begin'].dayofyear+(i['begin'].year%100)*1000,i['begin'].hour,i['begin'].minute,
+           i['end'].dayofyear+(i['end'].year%100)*1000,i['end'].hour,i['end'].minute]+
           [ i[k] for k in keys ]
          ).replace('nan','NaN')
     except ValueError:
       line='oups'
-    qcfluxfile.write(str(line))
+    qcfluxfile.write(line.encode())
 
   qcfluxfile.close()
 
