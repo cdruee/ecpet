@@ -450,13 +450,14 @@ def ingest_df(df,station_name=None,table_name=None,time_column=None):
         values.append('null')
       elif col == 'file_id':
         values.append('null')
-      elif isinstance(row[col],(str,bytes)):
+#      elif isinstance(row[col],(str,bytes)):
+      elif pd.api.types.is_string_dtype(row[col]):
         values.append(row[col])
       elif isinstance(row[col],(dt.datetime,dt.date,dt.time,pd.datetime,pd.Timestamp,np.datetime64)):
         try:
-          values.append(pd.Timestamp(row[col]).strftime("%Y-%m-%d %H:%M:%S.%f"))
+          values.append(timestamp_fill(pd.Timestamp(row[col]).strftime("%Y-%m-%d %H:%M:%S.%f")))
         except:
-          pass
+          values.append('null')
       else:
         try:
           if np.isfinite(row[col]):
@@ -464,6 +465,7 @@ def ingest_df(df,station_name=None,table_name=None,time_column=None):
           else:
             values.append('null')
         except TypeError:
+          print(type(row[col]),row[col])
           logging.warning('unknown value to ingest into database: {:s} ({:s})'.format(str(row[col]),type(row[col]))) 
           values.append('null')
             
