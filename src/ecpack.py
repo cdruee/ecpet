@@ -895,9 +895,15 @@ def errfisi(val):
   #        CALL RFFTF1 (M, XR, CH, WA, IFAC)
   #        F(I1,1:M)=XR
   #      ENDDO
-
-  f =   pd.DataFrame.from_dict({ c:np.real(np.fft.rfft(x[c])) for c in x.columns })
   
+  print('x',len(x.index))
+  flen = (len(x.index))//2 + 1
+  print('flen',flen)
+  f = pd.DataFrame(np.nan,columns=x.columns,index=range(flen))
+  for c in x.columns:
+    print(c,len(np.fft.rfft(x[c])))
+    f[c] = np.fft.rfft(x[c]) 
+    
   #C     High-pass Filter (set first three frequence zero) 
   #      DO I1=1,N
   #        DO IM=1,3
@@ -940,15 +946,30 @@ def errfisi(val):
   #      END SUBROUTINE
   #      
   
-  sigma=pd.DataFrame(np.nan,columns=x.columns,index=x.columns)
-  xp=np.empty([len(x.columns),len(x.columns),len(x.index)])
+#  xp=np.empty([len(x.columns),len(x.columns),len(x.index)])
+#  for i in range(len(x.columns)):
+#    for j in range(len(x.columns)):
+#      # Products of Fourier Transforms
+#      fp = f.ix[:,i]*f.ix[:,j]
+#      # Backward Transform of Products
+#      xp[i,j,:] = np.fft.irfft(fp,len(x.index))
+
+  rlen=len(x.index)-len(x.index)%2
+  rf = pd.DataFrame(np.nan,columns=x.columns,index=x.index[range(rlen)])
+  print('rlen',rlen)
+  for c in x.columns:
+    print (c,len(np.fft.irfft(f[c])))
+    rf[c] = np.fft.irfft(f[c]) 
+
+
+  xp=np.empty([len(x.columns),len(x.columns),rlen])
   for i in range(len(x.columns)):
     for j in range(len(x.columns)):
-      # Products of Fourier Transforms
-      fp = f.ix[:,i]*f.ix[:,j]
-      # Backward Transform of Products
-      xp[i,j,:] = np.fft.irfft(fp,len(x.index))
+      xp[i,j,:] = rf.ix[:,i]*rf.ix[:,j]
+    
+
   # covariance error
+  sigma=pd.DataFrame(np.nan,columns=x.columns,index=x.columns)
   for i in range(len(x.columns)):
     for j in range(len(x.columns)):
       sigma.ix[i,j]=np.sqrt(np.nanmean(xp[i,i,:]*xp[j,j,:] + xp[i,j,:]*xp[j,i,:]))      
