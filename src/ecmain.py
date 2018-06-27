@@ -1,7 +1,6 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
 
-
 import argparse
 import os
 #
@@ -206,7 +205,7 @@ def collectdata(conf,fname):
   
   # call the reading routine
   read_raw_data(conf2)
-  ec.progress_percent(100)
+  ec.progress_percent(99)
   
   return conf2
 
@@ -214,9 +213,13 @@ def collectdata(conf,fname):
 #
 def write_output(conf,intervals):
   ecpre.flags1_to_file(conf, intervals)
+  ec.progress_percent(25)
   ecpack.flux_to_file(conf, intervals)
+  ec.progress_percent(50)
   ecpost.flags2_to_file(conf, intervals)
+  ec.progress_percent(75)
   ecpost.output_to_file(conf, intervals)
+  ec.progress_percent(99)
 
 #----------------------------------------------------------------
 #

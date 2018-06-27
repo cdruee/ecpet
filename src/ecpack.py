@@ -163,10 +163,6 @@ def averag(df):
   #        ENDIF
   #      ENDDO
 
-  # count sign changes
-  nminus=     { c:sum(np.sign(x[c]) < 0) for c in x.columns}
-  nplus =     { c:sum(np.sign(x[c]) > 0) for c in x.columns}
-  nchange = { c:sum(np.sign(x[c]).diff() != 0) for c in x.columns}
   # substract mean from each column (except text cols)
   prime = x.copy()
   for c in prime:
@@ -174,6 +170,10 @@ def averag(df):
       prime.loc[:,c] = prime.loc[:,c]  - prime[c].mean()
     except TypeError:
       pass
+  # count sign changes
+  nminus=     { c:sum(np.sign(prime[c]) < 0) for c in prime.columns}
+  nplus =     { c:sum(np.sign(prime[c]) > 0) for c in prime.columns}
+  nchange = { c:sum(np.sign(prime[c]).diff() != 0) for c in prime.columns}
   #ist ok:   https://github.com/pandas-dev/pandas/issues/16837
   covs = prime.cov()
   pswap = {}
@@ -896,7 +896,7 @@ def errfisi(val):
   #        F(I1,1:M)=XR
   #      ENDDO
 
-  f =   pd.DataFrame.from_dict({ c:np.fft.rfft(x[c]) for c in x.columns })
+  f =   pd.DataFrame.from_dict({ c:np.real(np.fft.rfft(x[c])) for c in x.columns })
   
   #C     High-pass Filter (set first three frequence zero) 
   #      DO I1=1,N
@@ -1941,10 +1941,10 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
   if ( np.isfinite(webvel) and 
        np.isfinite(means['h2o']) and 
        np.isfinite(tolmean['h2o']) ):
-    qphys['ewebb'] = l_v*webvel*means('h2o')
+    qphys['ewebb'] = l_v*webvel*means['h2o']
     frac1 = 0.
-    frac2 = np.abs(tolmean('h2o')/means('h2o'))
-    dqphys['ewebb'] = qphys('ewebb') * np.sqrt(frac1**2 + frac2**2 )
+    frac2 = np.abs(tolmean['h2o']/means['h2o'])
+    dqphys['ewebb'] = qphys['ewebb'] * np.sqrt(frac1**2 + frac2**2 )
   else:
     qphys['ewebb'] = np.nan
     dqphys['ewebb'] = np.nan    
@@ -3437,7 +3437,7 @@ def process_flux_interval(args):
   #     &      Have_Uncal, FirstDay, i)
   #        ENDDO
   #      ENDIF
-  badtc = ( sum(np.isfinite(sample['tcoup'])) > len(sample.index)/2 )
+  badtc = ( sum(pd.isnull(sample['tcoup'])) > len(sample.index)/2 )
   if (badtc) :
     # calibrate again, with badtc=True
     sample=calibrat(conf,rawsampl,interval['s_pp'],badtc=True,tref=interval['s_tc'])

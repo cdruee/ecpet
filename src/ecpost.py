@@ -1028,12 +1028,12 @@ def output_to_file(conf,intervals):
   # get file name from config
   #
   qcfluxpath=ecconfig.get(conf,'Outdir')
-  qcfluxbase='flags2.dat'
+  qcfluxbase=ecconfig.get(conf,'QCOutName')
   qcfluxname=os.path.join(qcfluxpath,qcfluxbase)
   #
   qcfluxfile=io.open(qcfluxname, 'w+b')
   datestr=pd.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-  line='# EC-PET version {:s} generated {:s}'.format(ec.version,datestr)
+  line='# EC-PET version {:s} generated {:s}\n'.format(ec.version,datestr)
   qcfluxfile.write(line.encode())
 
   line=('DOY Hr Mn '+ 
@@ -1044,7 +1044,8 @@ def output_to_file(conf,intervals):
         'FCO2_flag       '+ 'FmolCO2_qc      dFmolCO2        '+ 
         'Dir             Mean(vectorU)   '+ 'Thetason        Mean(q)         '+ 
         'CO2Mixr         dCO2Mixr        '+ 'rho             LStar           '+ 
-        'FPTarget        '+ 'pres            ')
+        'FPTarget        '+ 'pres            '+
+        '\n')
   qcfluxfile.write(line.encode())
   
   line=('-   -  -  '+ 
@@ -1055,7 +1056,8 @@ def output_to_file(conf,intervals):
         '[index]         '+ '[umol/m^2]      [umol/m^2]      '+ 
         '[deg]           [m/s]           '+ '[K]             [kg/kg]         '+ 
         '[umol/mol]      [umol/mol]      '+ '[kg/m^3]        [m]             '+ 
-        '[percent]       '+ '[hPa]           ')
+        '[percent]       '+ '[hPa]           '+
+        '\n')
   qcfluxfile.write(line.encode())
   keys=['ustar','dustar','flag_tau',  
         'h_0','dh_0','flag_h_0',
