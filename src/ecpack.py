@@ -894,16 +894,19 @@ def errfisi(val):
   for x in spl.columns:
     for y in spl.columns:
       if ( x in only and y in only) or x == y:
-        # inspired by statsmodel's ccovf
-        # (http://www.statsmodels.org/devel/_modules/statsmodels/tsa/stattools.html#ccovf)      sum=0.
-        # this was the fastest for long time series:      
-        ccxx=(np.correlate(rf[x],rf[x],'full')/(n))[n-m-1:n+m-1]
-        ccyy=(np.correlate(rf[y],rf[y],'full')/(n))[n-m-1:n+m-1]
-        ccxy=(np.correlate(rf[x],rf[y],'full')/(n))[n-m-1:n+m-1]
-        #ccyx=(np.correlate(rf[y],rf[x],'full')/(n))[n-m-1:n+m-1]
-        ccyx=ccxy[::-1]
-        #
-        sigma.loc[x,y]=np.sqrt( (sum(ccxx*ccyy)+sum(ccxy*ccyx)) / np.float(n))
+        if np.isfinite(sigma.loc[y,x]):
+          sigma.loc[x,y]=sigma.loc[y,x]
+        else:
+          # inspired by statsmodel's ccovf
+          # (http://www.statsmodels.org/devel/_modules/statsmodels/tsa/stattools.html#ccovf)      sum=0.
+          # this was the fastest for long time series:      
+          ccxx=(np.correlate(rf[x],rf[x],'full')/(n))[n-m-1:n+m-1]
+          ccyy=(np.correlate(rf[y],rf[y],'full')/(n))[n-m-1:n+m-1]
+          ccxy=(np.correlate(rf[x],rf[y],'full')/(n))[n-m-1:n+m-1]
+          #ccyx=(np.correlate(rf[y],rf[x],'full')/(n))[n-m-1:n+m-1]
+          ccyx=ccxy[::-1]
+          #
+          sigma.loc[x,y]=np.sqrt( (sum(ccxx*ccyy)+sum(ccxy*ccyx)) / np.float(n))
         
         # keep the impatient user informed:
         isig += 1
