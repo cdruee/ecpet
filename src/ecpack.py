@@ -167,7 +167,9 @@ def averag(df):
   prime = x.copy()
   for c in prime:
     try:
-      prime.loc[:,c] = prime.loc[:,c]  - prime[c].mean()
+      #prime.loc[:,c] = prime.loc[:,c]  - prime[c].mean()
+      # faster:
+      prime.loc[:,c] = prime.loc[:,c]  - means[c]
     except TypeError:
       pass
   # count sign changes
@@ -825,6 +827,22 @@ def detrend(x):
 
 #-----------------------------------------------------------------------
 #
+def crosscorr(datax, datay, lag=0):
+  '''
+  FUNCTION
+      Calculate cross correlation at lag. 
+  NAME ECPACK
+      N/A
+  INPUTS
+      lag    : int, default 0
+      datax, datay : pandas.Series objects of equal length
+  OUTPUTS
+      crosscorr : float
+  '''
+  return datax.corr(datay.shift(lag))
+
+#-----------------------------------------------------------------------
+#
 def errfisi(val):
   '''
   FUNCTION
@@ -837,142 +855,62 @@ def errfisi(val):
   OUTPUTS
       sigma  : covariance erroro matrix
   '''
-  #C
-  #C     Calculate cross-correlations using the Convolution theorem
-  #C
-  #C     dereference and set flagged values to dummy
-  #      X=DUMMY
-  #      DO I1=1,N
-  #        DO IM=1,M
-  #          IF (.NOT.FLAG(I1,IM)) THEN
-  #            X(I1,IM)=REAL(VAL(I1,IM))
-  #          ENDIF
-  #        ENDDO
-  #      ENDDO
-
-  x = val.select_dtypes(include=[np.number])
-  
+  #
+  # select only numeric values
+  spl = val.select_dtypes(include=[np.number])
+  #  
   #C     linear interpolate data gaps
-  #      DO I1=1,N
-  #        IF (X(I1,1).EQ.DUMMY) THEN
-  #          DO J=2,M
-  #            IF (X(I1,J).NE.DUMMY) THEN
-  #              X(I1,1:J-1)=X(I1,J)
-  #              EXIT
-  #            ENDIF
-  #          ENDDO
-  #        ENDIF
-  #        IF (X(I1,M).EQ.DUMMY) THEN
-  #          DO J=M-1,1,-1
-  #            IF (X(I1,J).NE.DUMMY) THEN
-  #              X(I1,J+1:M)=X(I1,J)
-  #              EXIT
-  #            ENDIF
-  #          ENDDO
-  #        ENDIF
-  #        DO IM=2,M-1
-  #          IF (X(I1,IM).EQ.DUMMY) THEN
-  #            DO J=IM+1,M
-  #              IF (X(I1,J).NE.DUMMY) THEN
-  #                DO K=IM,J-1
-  #                 X(I1,K)=REAL(K-IM+1)*(X(I1,J)-X(I1,IM-1))/REAL(J-IM+1)
-  #                 EXIT
-  #                ENDDO
-  #              ENDIF
-  #            ENDDO
-  #          ENDIF
-  #        ENDDO
-  #      ENDDO
-  
-  x = x.interpolate(method='linear', axis=0, limit_direction='both')
-  
+  spl = spl.interpolate(method='linear', axis=0, limit_direction='both')
+  logging.debug('... filled gaps')
+  #
   #C     Calculate Fourier Transforms of all quantities
-  #      F=0
-  #      CALL RFFTI1 (M, WA, IFAC)
-  #      DO I1=1,N
-  #        XR=0
-  #        XR=x(I1,1:M)
-  #        CALL RFFTF1 (M, XR, CH, WA, IFAC)
-  #        F(I1,1:M)=XR
-  #      ENDDO
-  
-  print('x',len(x.index))
-  flen = (len(x.index))//2 + 1
-  print('flen',flen)
-  f = pd.DataFrame(np.nan,columns=x.columns,index=range(flen))
-  for c in x.columns:
-    print(c,len(np.fft.rfft(x[c])))
-    f[c] = np.fft.rfft(x[c]) 
-    
+  #      to remove trend
+  flen = (len(spl.index))//2 + 1
+  f = pd.DataFrame(np.nan,columns=spl.columns,index=range(flen))
+  for c in spl.columns:
+    f[c] = np.fft.rfft(spl[c]) 
+  #  
   #C     High-pass Filter (set first three frequence zero) 
-  #      DO I1=1,N
-  #        DO IM=1,3
-  #          F(I1,M)=0.
-  #        ENDDO
-  #      ENDDO
-  
   f.loc[0:3,:] = 0.  
-  
-  #C     Calculate Products of Fourier Transforms
-  #      DO I1=1,N
-  #        DO I2=1,N
-  #          DO IM=1,M
-  #            FP(I1,I2,IM)=F(I1,IM)*F(I2,IM)
-  #          ENDDO
-  #        ENDDO
-  #      ENDDO
-  #C     Backward Transforms of Products
-  #      DO I1=1,N
-  #        DO I2=1,N
-  #          XR=0
-  #          XR=FP(I1,I2,1:M)
-  #          CALL RFFTB1 (M, XR, CH, WA, IFAC)
-  #          XP(I1,I2,1:M)=XR
-  #        ENDDO
-  #      ENDDO
-  #C
-  #C     Calculate covariance errors
-  #C
-  #      DO I1=1,N
-  #        DO I2=1,N
-  #          SUMM=0.D00
-  #          DO IM=1,M/2
-  #            SUMM=SUMM+DBLE(XP(I1,I1,IM)*XP(I2,I2,IM)
-  #     &                    +XP(I1,I2,IM)*XP(I2,I1,IM))
-  #          ENDDO
-  #          SIGMA(I1,I2)=SQRT((1./DBLE(M))*SUMM)
-  #        ENDDO
-  #      ENDDO
-  #      END SUBROUTINE
-  #      
-  
-#  xp=np.empty([len(x.columns),len(x.columns),len(x.index)])
-#  for i in range(len(x.columns)):
-#    for j in range(len(x.columns)):
-#      # Products of Fourier Transforms
-#      fp = f.ix[:,i]*f.ix[:,j]
-#      # Backward Transform of Products
-#      xp[i,j,:] = np.fft.irfft(fp,len(x.index))
-
-  rlen=len(x.index)-len(x.index)%2
-  rf = pd.DataFrame(np.nan,columns=x.columns,index=x.index[range(rlen)])
-  print('rlen',rlen)
-  for c in x.columns:
-    print (c,len(np.fft.irfft(f[c])))
+  #
+  #     inverse FFT to reconstruct detrended tiem series
+  rlen=len(spl.index)-len(spl.index)%2
+  rf = pd.DataFrame(np.nan,columns=spl.columns,index=spl.index[range(rlen)])
+  for c in spl.columns:
     rf[c] = np.fft.irfft(f[c]) 
-
-
-  xp=np.empty([len(x.columns),len(x.columns),rlen])
-  for i in range(len(x.columns)):
-    for j in range(len(x.columns)):
-      xp[i,j,:] = rf.ix[:,i]*rf.ix[:,j]
+  logging.debug('... removed means')
     
+  # covariance error:
+  # create empty array
+  sigma = pd.DataFrame(np.nan,columns=spl.columns,index=spl.columns)
+  # short hands for length
+  n = len(rf.index)
+  m = n//2
+  # we need just the autocovariances except for these:
+  only=['ux','uy','uz','ts','tcoup','q','qco2']
+  # keep the impatient user informed (count sigmas to calculate):
+  nsig=len(only)*len(only)+len(spl.columns)-len(only)
+  isig=0
+  for x in spl.columns:
+    for y in spl.columns:
+      if ( x in only and y in only) or x == y:
+        # inspired by statsmodel's ccovf
+        # (http://www.statsmodels.org/devel/_modules/statsmodels/tsa/stattools.html#ccovf)      sum=0.
+        # this was the fastest for long time series:      
+        ccxx=(np.correlate(rf[x],rf[x],'full')/(n))[n-m-1:n+m-1]
+        ccyy=(np.correlate(rf[y],rf[y],'full')/(n))[n-m-1:n+m-1]
+        ccxy=(np.correlate(rf[x],rf[y],'full')/(n))[n-m-1:n+m-1]
+        #ccyx=(np.correlate(rf[y],rf[x],'full')/(n))[n-m-1:n+m-1]
+        ccyx=ccxy[::-1]
+        #
+        sigma.loc[x,y]=np.sqrt( (sum(ccxx*ccyy)+sum(ccxy*ccyx)) / np.float(n))
+        
+        # keep the impatient user informed:
+        isig += 1
+        logging.debug('... sigma {:d}/{:d}'.format(isig,nsig))
+      
+  logging.debug('... done')
 
-  # covariance error
-  sigma=pd.DataFrame(np.nan,columns=x.columns,index=x.columns)
-  for i in range(len(x.columns)):
-    for j in range(len(x.columns)):
-      sigma.ix[i,j]=np.sqrt(np.nanmean(xp[i,i,:]*xp[j,j,:] + xp[i,j,:]*xp[j,i,:]))      
   
   return sigma
 
@@ -1952,19 +1890,19 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
   else:
     l_v = ec.lvt(means['ts'])
 
-  if ( np.isfinite(covs.loc['uz','h2o']) ):
-    qphys['ecov'] = l_v*covs.loc['uz','h2o']
-    dqphys['ecov'] = l_v*tolcov.loc['uz','h2o']
+  if ( np.isfinite(covs.loc['uz','q']) ):
+    qphys['ecov'] = l_v*covs.loc['uz','q']
+    dqphys['ecov'] = l_v*tolcov.loc['uz','q']
   else:
     qphys['ecov'] = np.nan
     dqphys['ecov'] = np.nan    
 
   if ( np.isfinite(webvel) and 
-       np.isfinite(means['h2o']) and 
-       np.isfinite(tolmean['h2o']) ):
-    qphys['ewebb'] = l_v*webvel*means['h2o']
+       np.isfinite(means['q']) and 
+       np.isfinite(tolmean['q']) ):
+    qphys['ewebb'] = l_v*webvel*means['q']
     frac1 = 0.
-    frac2 = np.abs(tolmean['h2o']/means['h2o'])
+    frac2 = np.abs(tolmean['q']/means['q'])
     dqphys['ewebb'] = qphys['ewebb'] * np.sqrt(frac1**2 + frac2**2 )
   else:
     qphys['ewebb'] = np.nan
@@ -2077,20 +2015,20 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
   #          QPhys(QPSumFCO2) = DUMMY
   #          dQPhys(QPSumFCO2) = DUMMY
 
-  if ( np.isfinite(covs.loc['uz','co2']) ):
-    qphys['fco2'] = covs.loc['uz','co2']
-    dqphys['fco2'] = tolcov.loc['uz','co2']
+  if ( np.isfinite(covs.loc['uz','qco2']) ):
+    qphys['fco2'] = covs.loc['uz','qco2']
+    dqphys['fco2'] = tolcov.loc['uz','qco2']
   else:
     qphys['fco2'] = np.nan
     dqphys['fco2'] = np.nan
 
   if ( np.isfinite(webvel) and
-       np.isfinite(means['co2']) ):
-    qphys['fco2webb'] = webvel * means['co2']
+       np.isfinite(means['qco2']) ):
+    qphys['fco2webb'] = webvel * means['qco2']
     #C Frac1 is set to zero, assuming no error in W (else error in 
     #C Webb term would be enormous
     frac1 = 0.
-    frac2 = np.abs(tolmean['co2']/means['co2'])
+    frac2 = np.abs(tolmean['qco2']/means['qco2'])
     qphys['fco2webb'] =  qphys['fco2webb'] * np.sqrt(frac1**2 + frac2**2)
   else:
     qphys['fco2webb'] = np.nan
