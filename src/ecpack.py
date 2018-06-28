@@ -891,6 +891,9 @@ def errfisi(val):
   # keep the impatient user informed (count sigmas to calculate):
   nsig=len(only)*len(only)+len(spl.columns)-len(only)
   isig=0
+  ccf=dict()
+  for x in spl.columns:
+    ccf[x]=(np.correlate(rf[x],rf[x],'full')/(n))[n-m-1:n+m-1]
   for x in spl.columns:
     for y in spl.columns:
       if ( x in only and y in only) or x == y:
@@ -900,9 +903,14 @@ def errfisi(val):
           # inspired by statsmodel's ccovf
           # (http://www.statsmodels.org/devel/_modules/statsmodels/tsa/stattools.html#ccovf)      sum=0.
           # this was the fastest for long time series:      
-          ccxx=(np.correlate(rf[x],rf[x],'full')/(n))[n-m-1:n+m-1]
-          ccyy=(np.correlate(rf[y],rf[y],'full')/(n))[n-m-1:n+m-1]
-          ccxy=(np.correlate(rf[x],rf[y],'full')/(n))[n-m-1:n+m-1]
+          #ccxx=(np.correlate(rf[x],rf[x],'full')/(n))[n-m-1:n+m-1]
+          #ccyy=(np.correlate(rf[y],rf[y],'full')/(n))[n-m-1:n+m-1]
+          ccxx=ccf[x]
+          ccyy=ccf[y]
+          if x==y:
+            ccxy=ccf[x]
+          else:
+            ccxy=(np.correlate(rf[x],rf[y],'full')/(n))[n-m-1:n+m-1]
           #ccyx=(np.correlate(rf[y],rf[x],'full')/(n))[n-m-1:n+m-1]
           ccyx=ccxy[::-1]
           #
@@ -2967,7 +2975,9 @@ def flux_to_file(conf,intervals):
     line=fmt.format( 
          *[i['begin'].dayofyear+(i['begin'].year%100)*1000,i['begin'].hour,i['begin'].minute,
            i['end'].dayofyear+(i['end'].year%100)*1000,i['end'].hour,i['end'].minute]+ [
-      -1,-1,-1,-1,-1,-1,-1,-1,-1,     #     &       M,(Mok(i),i=1,7), Mok(TTime),
+      i['samples'],i['ok_ux'],i['ok_uy'],i['ok_uz'],
+        i['ok_ts'],i['ok_tcoup'],i['ok_h2o'],i['ok_q'],
+        i['samples'],                            #     &       M,(Mok(i),i=1,7), Mok(TTime),
       round(i['dirfrom']),round(i['ddirfrom']),              #     &       NINT(Phys(QPDirFrom)), NINT(dPhys(QPDirFrom)),
       i['vectwind'],i['dvectwind'],              #     &       Phys(QPVectWind), dPhys(QPVectWind),
       i['mean_ts'],i['dmean_ts'],              #     &       Mean(TSonic),dMean(TSonic),
@@ -3884,6 +3894,10 @@ def process_flux_interval(args):
 
   # --end-- EC_G_Main --end-- the original subroutine exits here
 
+  # count values
+  interval['samples']=len(sample.index)
+  for c in ec.ecvar:
+    interval['ok_{:s}'.format(c)]=sum(np.isfinite(sample[c]))
 
   #C
   #C Calculate structure parameters
