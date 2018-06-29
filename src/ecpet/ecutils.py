@@ -8,8 +8,8 @@ Created on Thu Feb 22 21:31:22 2018
 
 import numpy as np
 import logging
-import git
 import datetime
+import os
 #
 #  optional : inter-tread communication
 #
@@ -21,15 +21,12 @@ except:
 #
 # globals
 #
-def gitdate():
-  repo = git.Repo('../.git')
-  date = ''
-  for c in repo.iter_commits():
-    pass
-  date=datetime.datetime.fromtimestamp(c.committed_date).strftime('%Y%m%d_%H%M')
+def srcdate():
+  dirdate=os.path.getmtime('.')
+  date=datetime.datetime.fromtimestamp(dirdate).strftime('%Y%m%d_%H%M')
   return date
 
-version='2.0.0_dev_'+gitdate()
+version='2.0.0_dev_'+srcdate()
 #
 # project stages:
 stages=['start','pre', 'plan', 'flux','post','out']
