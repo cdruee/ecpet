@@ -1,0 +1,28 @@
+package:
+  name: ec-pet
+  version: "0.1.0_dev"
+
+requirements:
+  build:
+    - python
+    - setuptools
+  run:
+    - python
+    - numpy
+    - scipy
+    - pandas
+    - matplotlib
+    - basemap
+    - wxpython
+    - sqlite
+    - gitpython
+    - netcdf4
+
+source:
+    path: .
+    
+
+about:
+  home: https://meteo.uni-trier.de/ec-pet
+#  license: proprietary
+#  license_file: LICENSE
