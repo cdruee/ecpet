@@ -9,8 +9,8 @@ import os
 import sys
 import logging
 
-import ecfile
-from ecutils import uncomment,unquote,sub_dict
+from . import ecfile
+from .ecutils import uncomment,unquote,sub_dict
 
 
 home= os.path.expanduser("~")

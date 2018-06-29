@@ -73,11 +73,11 @@ except:
 #
 # import common modules
 #
-import ecutils as ec
-import ecfile
-import ecconfig 
-import ecdb
-import ecmain
+from . import ecutils as ec
+from . import ecfile
+from . import ecconfig 
+from . import ecdb
+from . import ecengine
 
 verb=logging.NORMAL
 logging.basicConfig(level=verb)
@@ -2512,12 +2512,12 @@ if (have_wx):
       dlg.Destroy()                   
       if yesno:
         if have_com:
-          thread = Thread(target=ecmain.process,kwargs=dict(conf=self.project.conf,startat=startat))
+          thread = Thread(target=ecengine.process,kwargs=dict(conf=self.project.conf,startat=startat))
           dlg = ProgressBox()
           thread.start()
           dlg.ShowModal()
         else:
-          ecmain.process(self.project.conf,startat)
+          ecengine.process(self.project.conf,startat)
       self.Update()   
 
 # end "if have_wx" -------------------------------------------
@@ -2740,7 +2740,7 @@ def processing_console(values,options):
       startat = None
     
     ecdb.conf_to_db(conf)
-    ecmain.process(conf,startat)
+    ecengine.process(conf,startat)
   else:
     raise ValueError('unknown command "%s"'%options['command'])
 

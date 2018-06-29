@@ -12,9 +12,9 @@ import os
 import io
 from multiprocessing import Pool
 
-import ecconfig 
-import ecdb
-import ecutils as ec
+from . import ecconfig 
+from . import ecdb
+from . import ecutils as ec
 
 # ----------------------------------------------------------------
 #

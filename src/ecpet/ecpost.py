@@ -12,8 +12,8 @@ import numpy as np
 import pandas as pd
 
 
-import ecconfig
-import ecutils as ec
+from . import ecconfig
+from . import ecutils as ec
 
 
 

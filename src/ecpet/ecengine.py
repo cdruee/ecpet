@@ -30,14 +30,14 @@ logging.basicConfig(format="%(levelname)s:%(funcName)s:%(message)s")
 #
 # import common modules
 #
-import ecfile
-import ecconfig 
-import ecdb
-import ecpre
-import ecplan
-import ecpack
-import ecpost
-import ecutils as ec
+from . import ecfile
+from . import ecconfig 
+from . import ecdb
+from . import ecpre
+from . import ecplan
+from . import ecpack
+from . import ecpost
+from . import ecutils as ec
 
 
 # ----------------------------------------------------------------

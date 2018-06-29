@@ -15,8 +15,8 @@ import datetime as dt
 from multiprocessing import Pool
 from collections import Counter
 
-import ecfile
-import ecutils as ec
+from . import ecfile
+from . import ecutils as ec
 
 #default values
 dbfile='database.sqlite'

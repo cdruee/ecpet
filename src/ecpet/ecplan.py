@@ -11,8 +11,8 @@ import dateutil
 import io
 import os
 
-import ecconfig
-import ecutils as ec
+from . import ecconfig
+from . import ecutils as ec
 
 #-----------------------------------------------------------------------
 #

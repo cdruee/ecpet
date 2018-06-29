@@ -14,11 +14,11 @@ import os
 import netCDF4 as nc
 from multiprocessing import Pool
 
-import ecconfig
-import ecdb
-import ecfile
-import ecpack
-import ecutils as ec
+from . import ecconfig
+from . import ecdb
+from . import ecfile
+from . import ecpack
+from . import ecutils as ec
 
 # ----------------------------------------------------------------
 #

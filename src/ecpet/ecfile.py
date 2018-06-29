@@ -12,7 +12,7 @@ import re
 import hashlib
 import pandas as pd
 import csv
-from ecutils import getfields
+from .ecutils import getfields
 
 
 # ----------------------------------------------------------------
