@@ -1,13 +1,18 @@
-bin_PROGRAMS=ec-pet
-ec_pet_SOURCES=ec-pet.in
 
-dist_run_DATA=default.conf
+all-local:
+	$(PYTHON) setup.py build
+	
+install-exec-local:
+	$(PYTHON) setup.py install \
+	--prefix $(DESTDIR)$(prefix) \
+	--single-version-externally-managed \
+	--record $(DESTDIR)$(pkgpythondir)/install_files.txt \
+	--verbose
+	
+	
+uninstall-local:
+	cat $(DESTDIR)$(pkgpythondir)/install_files.txt | xargs rm -rf
+	rm -rf $(DESTDIR)$(pkgpythondir)
 
-dist_run_SCRIPTS=*.py
-
-rundir=${datarootdir}/${PACKAGE}
-
-
-ec-pet$(EXEEXT): ec-pet.in
-	sed -e 's,[@]pythondir[@],$(pythondir),g' $< > $@
-
+clean-local:
+	rm -rf build

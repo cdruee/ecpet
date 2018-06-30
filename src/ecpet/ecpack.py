@@ -2040,7 +2040,7 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
     #C Webb term would be enormous
     frac1 = 0.
     frac2 = np.abs(tolmean['qco2']/means['qco2'])
-    qphys['fco2webb'] =  qphys['fco2webb'] * np.sqrt(frac1**2 + frac2**2)
+    dqphys['fco2webb'] =  qphys['fco2webb'] * np.sqrt(frac1**2 + frac2**2)
   else:
     qphys['fco2webb'] = np.nan
     dqphys['fco2webb'] = np.nan
@@ -3008,7 +3008,7 @@ def flux_to_file(conf,intervals):
       np.nan,np.nan,    #     &       Struct(TSonic,SpecHum), dStruct(TSonic,SpecHum),
       np.nan,np.nan,    #     &       Struct(TCouple,SpecHum), dStruct(TCouple,SpecHum),
       i['mean_uz'],i['dmean_uz'],  #     &       Phys(QPMeanW),dPhys(QPMeanW),
-      -1,    #     &       Mok(CO2),
+      i['ok_qco2'],    #     &       Mok(CO2),
       i['mean_co2'],i['dmean_co2'],  #     &       Mean(CO2), dMean(CO2),
       i['mean_qco2'],i['dmean_qco2'],  #     &       Mean(specCO2), dMean(specCO2),
       i['std_co2'],i['dstd_co2'],    #     &       Std(CO2), dStd(CO2),

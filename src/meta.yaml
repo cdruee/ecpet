@@ -13,10 +13,11 @@ requirements:
     - pandas
     - matplotlib
     - basemap
-    - wxpython
     - sqlite
     - gitpython
     - netcdf4
+    - wxpython
+    - glib
 
 source:
     path: .
