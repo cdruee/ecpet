@@ -653,7 +653,7 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
     
   else:      
     logging.insane('co2 function type 0 (None) or no reference temperature')
-    sample['co2']=raw['h2o']
+    sample['co2']=raw['co2']
   #C
   #C Calculate specific CO2 associated with this absolute CO2 concentration
   #C

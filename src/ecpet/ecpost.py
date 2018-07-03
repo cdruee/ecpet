@@ -34,16 +34,19 @@ def derived_variables(intervals):
   intervals['dh_0'] = np.nan
   for i in intervals.index:
     if intervals.loc[i,'whichtemp'] == ec.metvar.index('ts'):
+      logging.insane('whichtemp = ts -> hson selected')
       tl[i]                   = intervals.loc[i,'mean_ts']
-      intervals.loc[i,'h_0']  = intervals.loc[i,'h_0']
-      intervals.loc[i,'dh_0'] = intervals.loc[i,'dh_0']
+      intervals.loc[i,'hson']  = intervals.loc[i,'hson']
+      intervals.loc[i,'dhson'] = intervals.loc[i,'dhson']
     elif intervals[i,'whichtemp'] == ec.metvar.index('tcoup'):
+      logging.insane('whichtemp = tcoup -> hcoup selected')
       tl[i]                   = intervals.loc[i,'mean_tcoup']
       intervals.loc[i,'h_0']  = intervals.loc[i,'hcoup']
       intervals.loc[i,'dh_0'] = intervals.loc[i,'dhcoup']
     else:
       logging.critical('internal error: unknown whichtemp')
-  
+      raise ValueError
+      
   #! derived variables
   #      IF (notnan(tl(nd)).AND.notnan(pp(nd))) THEN
   #        theta(nd)=tl(nd)*(pnull/pp(nd))**(r_l/cp)
