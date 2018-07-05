@@ -5,4 +5,4 @@
 
 from . import ecmain
 
-main=ecmain.user_interface()
+main=ecmain.user_interface

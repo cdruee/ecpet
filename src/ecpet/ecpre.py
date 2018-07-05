@@ -1374,8 +1374,8 @@ def init_intervals(conf):
   de = ecconfig.get(conf,'DateEnd',kind="str")+':00 UTC'
 #  date_begin=dateutil.parser.parse(db)
 #  date_end=dateutil.parser.parse(de)
-  date_begin=pd.to_datetime(db)
-  date_end=pd.to_datetime(de)
+  date_begin=pd.to_datetime(db,utc=True)
+  date_end=pd.to_datetime(de,utc=True)
   
   print (date_begin.tz,date_end.tz)
   

@@ -7,6 +7,7 @@ Created on Thu Feb 22 21:28:40 2018
 import re
 import os
 import sys
+import site
 import logging
 
 from . import ecfile
@@ -14,7 +15,7 @@ from .ecutils import uncomment,unquote,sub_dict
 
 
 home= os.path.expanduser("~")
-package_name='ec-frame'
+package_name='ec-pet'
 cwd= os.getcwd()
 prefix=os.path.dirname(os.path.dirname(os.path.realpath(sys.argv[0])))
 
@@ -93,7 +94,9 @@ def default():
   dp=[os.path.join(cwd,'default.conf'),
       os.path.join(home,'.'+package_name),
       os.path.join('/etc',package_name+'.conf'),
-      os.path.join(prefix,'share',package_name,'default.conf'),
+      os.path.join(prefix,'share',package_name,'default.conf')]+[
+      os.path.join(x,package_name,'default.conf') for x in site.getusersitepackages()]+[
+      os.path.join(x,package_name,'default.conf') for x in site.getsitepackages()]+[
       os.path.join(mydir,'default.conf')
      ]
   df=None

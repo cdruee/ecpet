@@ -37,6 +37,6 @@ setup(
     ],
     scripts=['ec-pet'],
     data_files=[
-        ('etc', ['default.conf']),
+        ('ec-pet', ['default.conf']),
     ]
 )
