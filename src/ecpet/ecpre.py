@@ -1382,9 +1382,9 @@ def init_intervals(conf):
   date_intv='{:d}s'.format(int(ec.string_to_interval(ecconfig.get(conf,'AvgInterval',kind='str'))))
   #
   begins=pd.date_range(start=date_begin,end=date_end,freq=date_intv,
-                            closed='left')
+                            tz='UTC',closed='left')
   ends=pd.date_range(start=date_begin,end=date_end,freq=date_intv,
-                            closed='right')
+                            tz='UTC',closed='right')
   r=pd.DataFrame(data={'begin':begins, 'end':ends},index=ends)
   return r
 

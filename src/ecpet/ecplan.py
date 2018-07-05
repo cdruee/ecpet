@@ -356,11 +356,11 @@ def planarfit_times(conf,intervals):
   #
   freq='{:d}{:s}'.format(int(v),u)
   #
-  breaks=pd.date_range(date_begin,date_end,freq=freq)
+  breaks=pd.date_range(date_begin,date_end,tz='UTC',freq=freq)
   #
   # replace last value by end of processing interval
   # https://stackoverflow.com/a/44263575
-  breaks=breaks[:-1].union(pd.date_range(date_end,periods=1))
+  breaks=breaks[:-1].union(pd.date_range(date_end,tz='UTC',periods=1))
   #
   # make dataframe witch columns for start/end of each 
   # planar fit interval
