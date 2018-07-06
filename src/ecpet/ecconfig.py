@@ -16,8 +16,6 @@ from .ecutils import uncomment,unquote,sub_dict
 
 home= os.path.expanduser("~")
 package_name='ec-pet'
-cwd= os.getcwd()
-prefix=os.path.dirname(os.path.dirname(os.path.realpath(sys.argv[0])))
 
 # ----------------------------------------------------------------
 #
@@ -66,10 +64,11 @@ def write_file(f,conf):
 #
 def find_imagepath():
   home= os.path.expanduser("~")
-  pp=[os.path.join(prefix,'share',package_name,'images'),
-      os.path.join(home,package_name,'images'),
-      os.path.join(cwd,'..','images')
-      ]
+  pp=[os.path.join(home,package_name,'images'),
+      os.path.join(sys.prefix,'share',package_name,'images')]+[
+      os.path.join(x,package_name,'images') for x in site.getsitepackages()]+[
+      os.path.join(os.getcwd(),'images')
+     ]
   ip=None
   for p in pp:
     logging.debug('probing image path %s'%p)
@@ -90,14 +89,13 @@ def find_imagepath():
 #
 #
 def default():
-  mydir=os.path.dirname(os.path.realpath(__file__))
-  dp=[os.path.join(cwd,'default.conf'),
-      os.path.join(home,'.'+package_name),
-      os.path.join('/etc',package_name+'.conf'),
-      os.path.join(prefix,'share',package_name,'default.conf')]+[
-      os.path.join(x,package_name,'default.conf') for x in site.getusersitepackages()]+[
+  #mydir=os.path.dirname(os.path.realpath(__file__))
+  exedir=os.path.abspath(os.path.dirname(sys.argv[0]))
+  print(exedir)
+  dp=[os.path.join(home,'.'+package_name),
+      os.path.join(sys.prefix,'share',package_name,'default.conf')]+[
       os.path.join(x,package_name,'default.conf') for x in site.getsitepackages()]+[
-      os.path.join(mydir,'default.conf')
+      os.path.join(exedir,'default.conf')
      ]
   df=None
   for p in dp:

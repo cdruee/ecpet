@@ -1,5 +1,5 @@
 
-SUBDIRS = src images doc
+SUBDIRS = src icons doc
 
 desktopdir = $(datadir)/applications
 desktopfiles = ec-pet.desktop

@@ -2387,7 +2387,7 @@ fi
 #
 echo "=========== host= $host ==============="
 #
-ac_config_files="$ac_config_files Makefile src/Makefile images/Makefile doc/Makefile"
+ac_config_files="$ac_config_files Makefile src/Makefile icons/Makefile doc/Makefile"
 
 am__api_version='1.15'
 
@@ -3695,7 +3695,7 @@ do
   case $ac_config_target in
     "Makefile") CONFIG_FILES="$CONFIG_FILES Makefile" ;;
     "src/Makefile") CONFIG_FILES="$CONFIG_FILES src/Makefile" ;;
-    "images/Makefile") CONFIG_FILES="$CONFIG_FILES images/Makefile" ;;
+    "icons/Makefile") CONFIG_FILES="$CONFIG_FILES icons/Makefile" ;;
     "doc/Makefile") CONFIG_FILES="$CONFIG_FILES doc/Makefile" ;;
 
   *) as_fn_error $? "invalid argument: \`$ac_config_target'" "$LINENO" 5;;

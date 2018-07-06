@@ -235,28 +235,6 @@ if (have_wx):
     font.SetWeight(wx.FONTWEIGHT_BOLD)
     return font
      
-  # ----------------------------------------------------------------
-  #
-  # find GUI images
-  #
-  #
-  def find_imagepath():
-    pp=[os.path.join(ecconfig.prefix,'share',ecconfig.package_name,'images'),
-        os.path.join(ecconfig.home,ecconfig.package_name,'images'),
-        os.path.join(ecconfig.cwd,'..','images')
-        ]
-    ip=None
-    for p in pp:
-      logging.debug('probing image path %s'%p)
-      if ip is None and os.path.isdir(p):
-        if os.path.isfile(os.path.join(p,'gui-image_text.png')):
-          logging.debug('probing image %s'%os.path.join(p,'gui-image_text.png'))
-          logging.debug('images path found')
-          ip=p
-    if ip is None:
-      raise  EnvironmentError
-    else:
-      return ip
   
   # ----------------------------------------------------------------
   class Page_Welcome(wx.adv.WizardPageSimple):
@@ -2527,7 +2505,7 @@ if (have_wx):
 def graphical_interface(options):
   
   global imagepath
-  imagepath=find_imagepath()
+  imagepath=ecconfig.find_imagepath()
   global gui_image
   gui_image=os.path.join(imagepath,'gui-image_text.png')
 

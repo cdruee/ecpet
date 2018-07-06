@@ -67,6 +67,6 @@ AM_CONDITIONAL([HAVE_MKDOCS], test -n "$MKDOCS")
 #
 echo "=========== host= $host ==============="
 #
-AC_CONFIG_FILES([Makefile src/Makefile images/Makefile doc/Makefile])
+AC_CONFIG_FILES([Makefile src/Makefile icons/Makefile doc/Makefile])
 AM_INIT_AUTOMAKE([foreign])
 AC_OUTPUT
