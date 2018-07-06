@@ -16,6 +16,7 @@ from .ecutils import uncomment,unquote,sub_dict
 
 home= os.path.expanduser("~")
 package_name='ec-pet'
+cwd=os.getcwd()
 
 # ----------------------------------------------------------------
 #
@@ -67,7 +68,7 @@ def find_imagepath():
   pp=[os.path.join(home,package_name,'images'),
       os.path.join(sys.prefix,'share',package_name,'images')]+[
       os.path.join(x,package_name,'images') for x in site.getsitepackages()]+[
-      os.path.join(os.getcwd(),'images')
+      os.path.join(cwd,'images')
      ]
   ip=None
   for p in pp:

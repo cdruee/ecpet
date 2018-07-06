@@ -221,16 +221,16 @@ if (have_wx):
     dlg.Destroy()
     return ( result == wx.ID_OK )
   def Font_Title():
-    font=wx.SystemSettings_GetFont(wx.SYS_SYSTEM_FONT)
+    font=wx.SystemSettings.GetFont(wx.SYS_SYSTEM_FONT)
     font.SetPointSize(18)
     font.SetWeight(wx.BOLD)
     return font
   def Font_bf():
-    font=wx.SystemSettings_GetFont(wx.SYS_SYSTEM_FONT)
+    font=wx.SystemSettings.GetFont(wx.SYS_SYSTEM_FONT)
     font.SetWeight(wx.FONTWEIGHT_BOLD)
     return font
   def Font_em():
-    font=wx.SystemSettings_GetFont(wx.SYS_SYSTEM_FONT)
+    font=wx.SystemSettings.GetFont(wx.SYS_SYSTEM_FONT)
     font.SetStyle(wx.FONTSTYLE_SLANT)
     font.SetWeight(wx.FONTWEIGHT_BOLD)
     return font
@@ -258,9 +258,9 @@ if (have_wx):
       # assemble the page    
       self.SetSizer(self.right_sizer)
       self.right_sizer.Add(self.title, 0, wx.ALIGN_CENTRE|wx.ALL, 5)
-      self.right_sizer.AddSpacer((-1,20))
+      self.right_sizer.AddSpacer(20)
       self.right_sizer.Add(self.info, 0, wx.EXPAND|wx.ALL, 5)
-      self.right_sizer.AddSpacer((-1,20))
+      self.right_sizer.AddSpacer(20)
   
       # event bindings
     
@@ -327,21 +327,21 @@ if (have_wx):
       self.right_sizer.Add(self.rawdir_bsz, 0, wx.EXPAND|wx.ALL, 5)
       self.rawdir_bsz.Add(self.rawdir_desc, 0, wx.EXPAND|wx.ALL, 5)
       self.rawdir_bsz.Add(self.rawdir_sizer, 0, wx.EXPAND|wx.ALL, 5)
-  #    self.rawdir_sizer.AddSpacer((120,-1))
+  #    self.rawdir_sizer.AddSpacer(120)
       self.rawdir_sizer.Add(self.rawdir_txt, 0, wx.EXPAND|wx.ALL, 5)
       self.rawdir_sizer.Add(self.rawdir_btn, 0, wx.ALL, 5)
   
       self.right_sizer.Add(self.datdir_bsz, 0, wx.EXPAND|wx.ALL, 5)
       self.datdir_bsz.Add(self.datdir_desc, 0, wx.EXPAND|wx.ALL, 5)
       self.datdir_bsz.Add(self.datdir_sizer, 0, wx.EXPAND|wx.ALL, 5)
-  #    self.datdir_sizer.AddSpacer((120,-1))
+  #    self.datdir_sizer.AddSpacer(120)
       self.datdir_sizer.Add(self.datir_txt, 0, wx.EXPAND|wx.ALL, 5)
       self.datdir_sizer.Add(self.datir_btn, 0, wx.ALL, 5)
   
       self.right_sizer.Add(self.outdir_bsz, 0, wx.EXPAND|wx.ALL, 5)
       self.outdir_bsz.Add(self.outdir_desc, 0, wx.EXPAND|wx.ALL, 5)
       self.outdir_bsz.Add(self.outdir_sizer, 0, wx.EXPAND|wx.ALL, 5)
-  #    self.outdir_sizer.AddSpacer((120,-1))
+  #    self.outdir_sizer.AddSpacer(120)
       self.outdir_sizer.Add(self.outdir_txt, 0, wx.EXPAND|wx.ALL, 5)
       self.outdir_sizer.Add(self.outdir_btn, 0, wx.ALL, 5)
       self.right_sizer.Add(wx.StaticLine(self, -1), 0, wx.EXPAND|wx.ALL, 5)
@@ -354,7 +354,7 @@ if (have_wx):
       self.Bind(wx.EVT_BUTTON, self.rawdir_browse, self.rawdir_btn)   
       self.Bind(wx.EVT_BUTTON, self.datir_browse, self.datir_btn)   
       self.Bind(wx.EVT_BUTTON, self.outdir_browse, self.outdir_btn)   
-      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
       
       
   
@@ -429,15 +429,15 @@ if (have_wx):
       self.SetSizer(self.right_sizer)
       self.right_sizer.Add(self.title, 0, wx.ALIGN_CENTRE|wx.ALL, 5)
       self.right_sizer.Add(self.patfast_sizer)
-      self.patfast_sizer.AddSpacer((120,-1))
+      self.patfast_sizer.AddSpacer(120)
       self.patfast_sizer.Add(self.patfast_lbl, 0, wx.ALL, 5)
       self.patfast_sizer.Add(self.patfast_txt, 0, wx.EXPAND|wx.ALL, 5)
       self.patfast_sizer.Add(self.patfast_btn, 0, wx.ALL, 5)
       self.right_sizer.Add(self.rawfast_sizer)
-      self.rawfast_sizer.AddSpacer((120,-1))
+      self.rawfast_sizer.AddSpacer(120)
       self.rawfast_sizer.Add(self.rawfast_list, 0, wx.EXPAND|wx.ALL, 5)
       self.right_sizer.Add(self.patslow_sizer)
-      self.patslow_sizer.AddSpacer((120,-1))
+      self.patslow_sizer.AddSpacer(120)
       self.patslow_sizer.Add(self.patslow_lbl, 0, wx.ALL, 5)
       self.patslow_sizer.Add(self.patslow_txt, 0, wx.EXPAND|wx.ALL, 5)
       self.patslow_sizer.Add(self.patslow_btn, 0, wx.ALL, 5)
@@ -453,8 +453,8 @@ if (have_wx):
       self.Bind(wx.EVT_BUTTON, self.patfast_browse, self.patfast_btn)   
       self.Bind(wx.EVT_BUTTON, self.patslow_browse, self.patslow_btn)   
       self.Bind(wx.EVT_CHECKBOX, self.rawslow_toggle, self.rawslow_chk)
-      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGED, self.Update)
-      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Update)
+      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
       
       # fill in initially
       self.Update()
@@ -533,12 +533,12 @@ if (have_wx):
           logging.debug('rawslow_chk.IsChecked'+str(self.rawslow_chk.IsChecked()))
           if self.rawslow_chk.IsChecked():
             self.rawslow_list.Enable(True)
-            self.rawslow_list.SetTextColour(wx.SystemSettings_GetColour(wx.SYS_COLOUR_WINDOWTEXT))
+            self.rawslow_list.SetTextColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT))
             self.patslow_txt.Enable(True)
             self.patslow_btn.Enable(True)
           else:  
             self.rawslow_list.Enable(False)
-            self.rawslow_list.SetTextColour(wx.SystemSettings_GetColour(wx.SYS_COLOUR_GRAYTEXT))
+            self.rawslow_list.SetTextColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT))
             self.patslow_txt.Enable(False)
             self.patslow_btn.Enable(False)
           self.rawslow_list.Refresh()
@@ -645,10 +645,10 @@ if (have_wx):
       self.tit_col.SetFont(Font_bf())
       
       # event bindings
-      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
       for i in self.ivars:
         self.Bind(wx.EVT_COMBOBOX, self.check_double, self.box_col[i])
-      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
       
       # fill in initially
   
@@ -810,7 +810,7 @@ if (have_wx):
       self.txtstart = wx.StaticText(self, wx.ID_ANY, 'Processing begin date')
       self.calstart = wx.adv.CalendarCtrl(self, wx.ID_ANY,
            date=wx.DateTime.Now(),
-           style=wx.calendar.CAL_MONDAY_FIRST|wx.calendar.CAL_SEQUENTIAL_MONTH_SELECTION)
+           style=wx.adv.CAL_MONDAY_FIRST|wx.adv.CAL_SEQUENTIAL_MONTH_SELECTION)
       self.time_sizer_start = wx.BoxSizer(wx.HORIZONTAL)
       self.tx2start = wx.StaticText(self, wx.ID_ANY, 'begin time: ')
       self.spbstart = wx.SpinButton( self, wx.ID_ANY, style=wx.SP_VERTICAL )
@@ -824,7 +824,7 @@ if (have_wx):
       self.txtstop = wx.StaticText(self, wx.ID_ANY, 'Processing end date')
       self.calstop = wx.adv.CalendarCtrl(self, wx.ID_ANY,
            date=wx.DateTime.Now(),
-           style=wx.calendar.CAL_MONDAY_FIRST|wx.calendar.CAL_SEQUENTIAL_MONTH_SELECTION)
+           style=wx.adv.CAL_MONDAY_FIRST|wx.adv.CAL_SEQUENTIAL_MONTH_SELECTION)
       self.time_sizer_stop = wx.BoxSizer(wx.HORIZONTAL)
       self.tx2stop = wx.StaticText(self, wx.ID_ANY, 'end time: ')
       self.spbstop = wx.SpinButton( self, wx.ID_ANY, style=wx.SP_VERTICAL )
@@ -852,7 +852,7 @@ if (have_wx):
   
       self.right_sizer.Add(self.title, flag=wx.ALIGN_CENTRE|wx.ALL, border=5)
       self.right_sizer.Add(self.radio_auto, flag=wx.EXPAND)
-      self.right_sizer.AddSpacer((15,15))
+      self.right_sizer.AddSpacer(15)
       self.right_sizer.Add(self.bsz_time, flag=wx.EXPAND)
       self.bsz_time.Add(self.grd_time, 0, wx.EXPAND|wx.ALL, 5)
       self.grd_time.Add(self.txtstart)
@@ -870,7 +870,7 @@ if (have_wx):
       self.bsz_time.Add(self.low_time, flag=wx.EXPAND)
       self.low_time.Add(self.btn_time_guess, flag=wx.ALIGN_CENTRE|wx.ALL)    
   
-      self.right_sizer.AddSpacer((15,15))
+      self.right_sizer.AddSpacer(15)
       self.right_sizer.Add(self.bsz_freq, flag=wx.EXPAND)
       self.bsz_freq.Add(self.lbl_freq, flag=wx.EXPAND|wx.ALL, border=15)
       self.bsz_freq.Add(self.txt_freq, flag=wx.EXPAND|wx.ALL, border=15)
@@ -881,11 +881,11 @@ if (have_wx):
       self.title.SetFont(Font_Title())
       
       # event bindings
-      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGED, self.Enter)
-      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
       self.Bind(wx.EVT_RADIOBOX,self.onRadioBox,self.radio_auto)
-      self.Bind(wx.adv.CalendarEvent.EVT_CALENDAR_SEL_CHANGED,self.time_check,self.calstart)
-      self.Bind(wx.adv.CalendarEvent.EVT_CALENDAR_SEL_CHANGED,self.time_check,self.calstop)
+      self.Bind(wx.adv.EVT_CALENDAR_SEL_CHANGED,self.time_check,self.calstart)
+      self.Bind(wx.adv.EVT_CALENDAR_SEL_CHANGED,self.time_check,self.calstop)
       self.Bind(wx.lib.masked.EVT_TIMEUPDATE,self.time_check,self.timstart)
       self.Bind(wx.lib.masked.EVT_TIMEUPDATE,self.time_check,self.timstop)
       self.Bind(wx.EVT_BUTTON,self.time_guess,self.btn_time_guess)
@@ -1139,10 +1139,10 @@ if (have_wx):
         self.sizer_nav.Add(self.sizer_nav_zoom)
         self.sizer_nav_zoom.Add(self.label_nav_zoom,0,wx.EXPAND|wx.ALL,5)
         self.sizer_nav_zoom.Add(self.spin_nav_zoom,0,wx.EXPAND|wx.ALL,5)
-        self.sizer_nav.AddSpacer((-1,25))
+        self.sizer_nav.AddSpacer(25)
   
-        self.sizer_nav.AddSpacer(self.label_nav_move,0,wx.EXPAND|wx.ALL,5)
-        self.sizer_nav.AddSpacer((-1,10))
+        self.sizer_nav.Add(self.label_nav_move,0,wx.EXPAND|wx.ALL,5)
+        self.sizer_nav.AddSpacer(10)
         self.sizer_nav.Add(self.btn_nav_move_u,0,wx.CENTER|wx.ALL,5)
         self.sizer_nav.Add(self.sizer_nav_move,0,wx.EXPAND|wx.ALL,5)
         self.sizer_nav_move.Add(self.btn_nav_move_l,0,wx.CENTER|wx.ALL,5)
@@ -1171,8 +1171,8 @@ if (have_wx):
       self.title.SetFont(Font_Title())
       
       # event bindings
-      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGED, self.Enter)
-      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
       if have_mpl:
         self.Bind(wx.EVT_SPIN, self.OnZoom, self.spin_nav_zoom)
         self.Bind(wx.EVT_BUTTON, self.OnMoveU, self.btn_nav_move_u)
@@ -1392,7 +1392,7 @@ if (have_wx):
       self.right_sizer.Add(self.title, flag=wx.ALIGN_CENTRE|wx.ALL, border=5)
       self.right_sizer.Add(self.select_sizer, flag=wx.EXPAND)
   
-      self.select_sizer.AddSpacer((15,-1))
+      self.select_sizer.AddSpacer(15)
       self.select_sizer.Add(self.bsz_sonic, flag=wx.EXPAND)
       self.bsz_sonic.Add(self.cho_sonic, 0, wx.EXPAND|wx.ALL, 5)
       self.bsz_sonic.Add(self.bmp_sonic, 0, wx.EXPAND|wx.ALL, 5)
@@ -1408,7 +1408,7 @@ if (have_wx):
         self.szr_sonic_pos[i].Add(self.lbl_sonic_pos[i])
         self.szr_sonic_pos[i].Add(self.txc_sonic_pos[i], flag=wx.EXPAND)
       
-      self.select_sizer.AddSpacer((15,-1))
+      self.select_sizer.AddSpacer(15)
       self.select_sizer.Add(self.bsz_thermo, flag=wx.EXPAND)
       self.bsz_thermo.Add(self.cho_thermo, 0, wx.EXPAND|wx.ALL, 5)
       self.bsz_thermo.Add(self.bmp_thermo, 0, wx.EXPAND|wx.ALL, 5)
@@ -1424,7 +1424,7 @@ if (have_wx):
         self.szr_thermo_pos[i].Add(self.lbl_thermo_pos[i])
         self.szr_thermo_pos[i].Add(self.txc_thermo_pos[i], flag=wx.EXPAND)
   
-      self.select_sizer.AddSpacer((15,-1))
+      self.select_sizer.AddSpacer(15)
       self.select_sizer.Add(self.bsz_hygro, flag=wx.EXPAND)
       self.bsz_hygro.Add(self.cho_hygro, 0, wx.EXPAND|wx.ALL, 5)
       self.bsz_hygro.Add(self.bmp_hygro, 0, wx.EXPAND|wx.ALL, 5)
@@ -1444,8 +1444,8 @@ if (have_wx):
       self.title.SetFont(Font_Title())
       
       # event bindings
-      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGED, self.Enter)
-      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
       self.Bind(wx.EVT_CHOICE, self.OnSelection, self.cho_sonic)
       self.Bind(wx.EVT_CHOICE, self.OnSelection, self.cho_thermo)
       self.Bind(wx.EVT_CHOICE, self.OnSelection, self.cho_hygro)
@@ -1663,14 +1663,14 @@ if (have_wx):
       
       self.right_sizer.Add(self.bsz_averaging, flag=wx.EXPAND|wx.ALL, border=5)
       self.bsz_averaging.Add(self.txt_averaging, flag=wx.EXPAND|wx.ALL, border=10)
-      self.bsz_averaging.AddSpacer((10,-1))
+      self.bsz_averaging.AddSpacer(10)
       self.bsz_averaging.Add(self.txc_averaging, flag=wx.EXPAND|wx.ALL, border=10)
       self.bsz_averaging.Add(self.cbx_averaging, 
                              flag=wx.EXPAND|wx.TOP|wx.RIGHT|wx.BOTTOM, border=10)
   
       self.right_sizer.Add(self.bsz_planarfit, flag=wx.EXPAND|wx.ALL, border=5)
       self.bsz_planarfit.Add(self.txt_planarfit, flag=wx.EXPAND|wx.ALL, border=10)
-      self.bsz_planarfit.AddSpacer((10,-1))
+      self.bsz_planarfit.AddSpacer(10)
       self.bsz_planarfit.Add(self.txc_planarfit, flag=wx.EXPAND|wx.ALL, border=10)
       self.bsz_planarfit.Add(self.cbx_planarfit, 
                              flag=wx.EXPAND|wx.TOP|wx.RIGHT|wx.BOTTOM, border=10)
@@ -1679,8 +1679,8 @@ if (have_wx):
       self.title.SetFont(Font_Title())
       
       # event bindings
-      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGED, self.Enter)
-      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
       self.Bind(wx.EVT_TEXT, self.OnEdit, self.txc_averaging)
       self.Bind(wx.EVT_TEXT, self.OnEdit, self.txc_planarfit)
       self.Bind(wx.EVT_COMBOBOX, self.OnUnit, self.cbx_averaging)
@@ -1845,17 +1845,17 @@ if (have_wx):
       self.right_sizer.Add(self.bsz_ready, flag=wx.EXPAND|wx.ALL, border=5)
       self.bsz_ready.Add(self.txt_ready, flag=wx.EXPAND|wx.ALL, border=10)
   
-      self.right_sizer.AddSpacer((-1,10))
+      self.right_sizer.AddSpacer(10)
       self.right_sizer.Add(self.rbx_defs, 0, wx.EXPAND|wx.ALL, 5)
-      self.right_sizer.AddSpacer((-1,10))
+      self.right_sizer.AddSpacer(10)
   
       # set design
       self.title.SetFont(Font_Title())
       
       # event bindings
       self.Bind(wx.EVT_RADIOBOX, self.Update, self.rbx_defs)
-      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGED, self.Enter)
-      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
       
       
       # fill in initially
@@ -1889,7 +1889,7 @@ if (have_wx):
       for k,v in self.guilist.items():
         logging.insane('old value: {:s} = {:s}'.format(k,v))
       # catch the events
-      self.Bind(wx.adv.WizardEvent.EVT_WIZARD_CANCEL, self.on_cancel) 
+      self.Bind(wx.adv.EVT_WIZARD_CANCEL, self.on_cancel) 
     
     def on_cancel(self, evt):
       # Cancel button has been pressed
@@ -2212,12 +2212,6 @@ if (have_wx):
       self.btn_start=wx.Button(self,wx.ID_ANY,label="START")
       self.Bind(wx.EVT_BUTTON, self.OnRun, self.btn_start)
       szr_buttons.Add(self.btn_start,flag=wx.ALIGN_CENTRE_VERTICAL)
-  #
-  #    szr_buttons.AddSpacer( ( 0, 0), 1, wx.EXPAND, 0 )
-  #
-  #    btn_close = wx.Button(panel,wx.ID_ANY,'Close')
-  #    self.Bind(wx.EVT_BUTTON, self.OnExit, btn_close)
-  #    szr_buttons.Add(btn_close)
   
       box.Add(szr_buttons,0, wx.EXPAND|wx.ALL, 5)
   
