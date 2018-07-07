@@ -2061,16 +2061,19 @@ if (have_wx):
 
 #----------------------------------------------------------------------
 
-  class EditableListCtrl(wx.ListCtrl, listmix.TextEditMixin):
-    ''' TextEditMixin allows any column to be edited. '''
-
+  class EditableListCtrl(wx.ListCtrl, listmix.TextEditMixin, listmix.ColumnSorterMixin):
+    ''' 
+    TextEditMixin allows any column to be edited. 
+    '''
     def __init__(self, parent, ID=wx.ID_ANY, pos=wx.DefaultPosition,
                size=wx.DefaultSize, style=0):
       """Constructor"""
+
       wx.ListCtrl.__init__(self, parent, ID, pos, size, style)
       listmix.TextEditMixin.__init__(self)
       self.Bind(wx.EVT_SCROLLWIN,self.OnScroll)
-
+      
+      
     def OpenEditor(self, col, row):
       """allow only editing of column #2 (Values)"""
       logging.insane('CLICK column {:d}, row {:d}'.format(col,row))
@@ -2121,6 +2124,8 @@ if (have_wx):
         pass
       else:
         event.Skip()
+
+
 
 #----------------------------------------------------------------------
 #----------------------------------------------------------------------
@@ -2179,10 +2184,6 @@ if (have_wx):
       
       sizer.Add(self.pic, 0, wx.ALL, 5)    
   
-  #    self.console = wx.TextCtrl(self,wx.ID_ANY,
-  #                               style=wx.TE_MULTILINE | wx.TE_AUTO_SCROLL | wx.TE_RICH2,
-  #                               size=(640,400))
-  #    box.Add(self.console,0, wx.EXPAND|wx.ALL, 5)
       self.conlist = EditableListCtrl(self,wx.ID_ANY,
                                  style=wx.LC_REPORT,
                                  size=(640,400))
@@ -2194,7 +2195,10 @@ if (have_wx):
       self.conlist.SetColumnWidth(1,80)
       self.conlist.SetColumnWidth(2,15)
       self.conlist.SetColumnWidth(3,465)
+      self.conlist.SetColumnCount(4)
       self.conlist.Bind(wx.EVT_LIST_END_LABEL_EDIT, self.OnEndEdit)
+      self.conlist.Bind(wx.EVT_LIST_COL_CLICK, self.OnColClick)
+
       box.Add(self.conlist,0, wx.EXPAND|wx.ALL, 5)
   
       self.progress = wx.Gauge(self,wx.ID_ANY,
@@ -2229,6 +2233,8 @@ if (have_wx):
       else:
         self.project=None
       
+      self.sortby=[2,1]
+      
       self.Update()
     
     #---------------
@@ -2251,7 +2257,10 @@ if (have_wx):
         #
         # empty process completeness
         self.progress.SetValue(0)
+        #
+        # empty config display
         self.conlist.DeleteAllItems()
+        self.sortby=[2,1]
         #
         # disable start options
         for i in range(len(ec.stages)):
@@ -2272,21 +2281,7 @@ if (have_wx):
         self.statusbar.SetStatusText(os.path.basename(self.project.file), 1)
         #
         # display config
-        i=0
-        sortconf={ k if ('.' in k) else '0.'+k:v for k,v in self.project.conf.items() }
-        for k in sorted(sortconf.keys()):
-          v=sortconf[k]
-          d=defaults[re.sub('^0\.','',k)]
-          g,t=k.split('.')
-          if g=='0': g=''
-          if v==d:
-            self.conlist.Append((g,t,'',v))
-            self.conlist.SetItemTextColour(i,wx.TheColourDatabase.Find('GREY'))
-          else:
-            self.conlist.Append((g,t,'*',v))
-            self.conlist.SetItemTextColour(i,wx.TheColourDatabase.Find('BLACK'))
-          i+=1
-        del(sortconf)
+        self.DisplayConfig()
         #
         # show process completeness
         perc=int(self.progress.GetRange()*( float(ec.stages.index(self.project.stage))
@@ -2313,7 +2308,49 @@ if (have_wx):
           return True
       else:
         return True
-  
+      
+    def DisplayConfig(self):
+      row=0
+      sortarray=[]
+      for k,v in self.project.conf.items():
+        if '.' in k:
+          group,token = k.split('.', 1) # get characters before '.'
+        else:
+          group = ''              # sort blank at one end
+          token = k
+        if (v == defaults[k]):
+          isdefault = 1
+        else:
+          isdefault = 0
+        sortarray.append((group,token,isdefault,v))
+      for by in self.sortby:
+        # by is 1-based, negative means reversed sort
+        sortarray=sorted(sortarray, key=lambda x: x[abs(by)-1], reverse=(by<0))
+      # (re) fill listctrl  
+      self.conlist.DeleteAllItems()
+      for k in sortarray:
+        g,t,d,v = k
+        if d==1:
+          self.conlist.Append((g,t,'',v))
+          self.conlist.SetItemTextColour(row,wx.TheColourDatabase.Find('GREY'))
+        else:
+          self.conlist.Append((g,t,'*',v))
+          self.conlist.SetItemTextColour(row,wx.TheColourDatabase.Find('BLACK'))
+        row+=1
+
+    def OnColClick(self,event):
+      # Get the column clicked (values in array are 1-based to have a meaningful sign)
+      col = event.GetColumn() + 1
+      # reverse sort order if column is clicked again 
+      if abs(col) == abs(self.sortby[-1]):
+        self.sortby[-1] = -self.sortby[-1]
+      else:
+        self.sortby.append(col)
+      # limit length of arry
+      if len(self.sortby) > 4:
+        self.sortby = self.sortby[-4:]
+      self.Update()
+      
     def OnEndEdit(self,event):  
       row_id = event.GetIndex() #Get the current row
 #      col_id = event.GetColumn () #Get the current column
