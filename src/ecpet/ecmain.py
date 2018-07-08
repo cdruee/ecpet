@@ -413,6 +413,8 @@ if (have_wx):
       self.rawfast_list = wx.ListCtrl(self,wx.ID_ANY,size=(360,180),
                                     style=wx.LC_REPORT)
       self.rawfast_list.InsertColumn(0,'Fast raw data files',width=360)
+      self.files_slow_chk = wx.CheckBox(self,wx.ID_ANY,size=(120,-1), label='Use individual\nfile names')
+
       self.patslow_sizer = wx.BoxSizer(wx.HORIZONTAL)
       self.patslow_lbl = wx.StaticText(self, wx.ID_ANY, 'Filter:')
       self.patslow_txt = wx.TextCtrl(self,wx.ID_ANY,size=(300,-1))
@@ -423,9 +425,11 @@ if (have_wx):
       self.rawslow_list = wx.ListCtrl(self,wx.ID_ANY,size=(360,180),
                                     style=wx.LC_REPORT)
       self.rawslow_list.InsertColumn(0,'Slow raw data files',width=360)
+      self.files_fast_chk = wx.CheckBox(self,wx.ID_ANY,size=(120,-1), label='Use individual\nfile names')
   
       # assemble the page    
       self.SetSizer(self.right_sizer)
+      
       self.right_sizer.Add(self.title, 0, wx.ALIGN_CENTRE|wx.ALL, 5)
       self.right_sizer.Add(self.patfast_sizer)
       self.patfast_sizer.AddSpacer(120)
@@ -435,6 +439,8 @@ if (have_wx):
       self.right_sizer.Add(self.rawfast_sizer)
       self.rawfast_sizer.AddSpacer(120)
       self.rawfast_sizer.Add(self.rawfast_list, 0, wx.EXPAND|wx.ALL, 5)
+      self.rawfast_sizer.Add(self.files_fast_chk)
+      
       self.right_sizer.Add(self.patslow_sizer)
       self.patslow_sizer.AddSpacer(120)
       self.patslow_sizer.Add(self.patslow_lbl, 0, wx.ALL, 5)
@@ -443,148 +449,247 @@ if (have_wx):
       self.right_sizer.Add(self.rawslow_sizer)
       self.rawslow_sizer.Add(self.rawslow_chk)
       self.rawslow_sizer.Add(self.rawslow_list, 0, wx.EXPAND|wx.ALL, 5)
+      self.rawslow_sizer.Add(self.files_slow_chk)
       self.right_sizer.Add(wx.StaticLine(self, -1), 0, wx.EXPAND|wx.ALL, 5)
   
       # set design
       self.title.SetFont(Font_Title())
       
       # event bindings
-      self.Bind(wx.EVT_BUTTON, self.patfast_browse, self.patfast_btn)   
-      self.Bind(wx.EVT_BUTTON, self.patslow_browse, self.patslow_btn)   
-      self.Bind(wx.EVT_CHECKBOX, self.rawslow_toggle, self.rawslow_chk)
+      self.Bind(wx.EVT_BUTTON, self.patfast_apply, self.patfast_btn)   
+      self.Bind(wx.EVT_BUTTON, self.patslow_apply, self.patslow_btn)   
+      self.Bind(wx.EVT_CHECKBOX, self.check_toggle)
       self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
       self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
       
       # fill in initially
+      self.filter_fast=''
+      self.files_fast=[]
+      self.filter_slow=''
+      self.files_slow=[]
   
     
-    def rawfast_find(self):
+    def rawfast_find(self,pattern):
+      logging.debug('Page_Files:rawfast_find')
       sandclock = wx.BusyCursor()
-      files=ecfile.find(self.wizard.guilist['RawDir'],self.wizard.guilist['RawFastData'].split(' '))
-      self.rawfast_list.DeleteAllItems()
-      for i in range(len(files)):
-        logging.debug('rawfast_list:'+sorted(files)[i])
-        self.rawfast_list.InsertStringItem(0,sorted(files)[i])    
-        self.rawfast_list.Select(0,True)    
-#      self.rawfast_list.SetColumnWidth(0,wx.LIST_AUTOSIZE)  
-      self.rawfast_list.Refresh()
+      self.files_fast=ecfile.find(self.wizard.guilist['RawDir'],pattern.split(' '))
       del sandclock
   
-    def rawslow_find(self):
+    def rawslow_find(self,pattern):
+      logging.debug('Page_Files:rawslow_find')
       sandclock = wx.BusyCursor()
-      files=ecfile.find(self.wizard.guilist['RawDir'],self.wizard.guilist['RawSlowData'].split(' '))
-      self.rawslow_list.DeleteAllItems()
-      for i in range(len(files)):
-        logging.debug('rawslow_list:'+sorted(files)[i])
-        self.rawslow_list.InsertStringItem(0,sorted(files)[i])    
-        self.rawslow_list.Select(0,True)    
-#      self.rawslow_list.SetColumnWidth(0,wx.LIST_AUTOSIZE)  
-      self.rawslow_list.Refresh()
+      self.files_slow=ecfile.find(self.wizard.guilist['RawDir'],pattern.split(' '))
       del sandclock
   
     def store_files(self):
       logging.debug('Page_Files:store_files')
-#      nf=self.rawfast_list.GetSelectedItemCount()
-#      ns=self.rawfast_list.GetSelectedItemCount()
-#      logging.debug('fast files selcted: '+str(nf))
-#      files=[]
-#      for i in range( self.rawfast_list.GetItemCount() ):
-#        if  self.rawfast_list.IsSelected(i):
-#          files.append(self.rawfast_list.GetItemText(i))
-#      self.wizard.guilist['RawFastData']=' '.join(files)
-#      logging.debug('slow files selcted: '+str(ns))
-#      files=[]
-#      for i in range( self.rawslow_list.GetItemCount() ):
-#        if  self.rawslow_list.IsSelected(i):
-#          files.append(self.rawslow_list.GetItemText(i))
-#      self.wizard.guilist['RawSlowData']=' '.join(files)
       
-    def rawslow_toggle(self, event):
-      checked=self.rawslow_chk.IsChecked()
-      if not checked:
-        self.wizard.guilist['RawSlowData']=self.wizard.guilist['RawFastData']
+      # store fast file list
+      if self.files_fast_chk.IsChecked():
+        # selected to store individual files
+        nf=self.rawfast_list.GetSelectedItemCount()
+        logging.debug('fast files selcted: '+str(nf))
+        files=[]
+        for i in range( self.rawfast_list.GetItemCount() ):
+          if  self.rawfast_list.IsSelected(i):
+            files.append(self.rawfast_list.GetItemText(i))
+        self.wizard.guilist['RawFastData']=' '.join(files)
+      else:
+        # selected to store pattern
+        self.wizard.guilist['RawFastData']=self.filter_fast
+        
+      # store fast file list
+      if self.files_slow_chk.IsChecked():
+        # selected to store individual files
+        ns=self.rawslow_list.GetSelectedItemCount()
+        logging.debug('slow files selcted: '+str(ns))
+        files=[]
+        for i in range( self.rawslow_list.GetItemCount() ):
+          if  self.rawslow_list.IsSelected(i):
+            files.append(self.rawslow_list.GetItemText(i))
+        self.wizard.guilist['RawSlowData']=' '.join(files)
+      else:
+        # selected to store pattern
+        self.wizard.guilist['RawSlowData']=self.filter_slow
+      
+    def check_toggle(self, event):
+      logging.debug('Page_Files:check_toggle')
+      # empty list if one of the files_*_chk was unchecked
+      origin=event.GetEventObject()
+      if origin == self.files_fast_chk and event.IsChecked() == False:
+        self.rawfast_find(self.filter_fast)
+      if origin == self.files_slow_chk and event.IsChecked() == False:
+        self.rawslow_find(self.filter_slow)
+      # show new state
       self.Update()  
+
   
-    def patfast_browse(self, event):
-      logging.debug('Page_Files:patfast_browse')
-      self.wizard.guilist['RawFastData']=self.patfast_txt.GetValue()
+    def patfast_apply(self, event):
+      logging.debug('Page_Files:patfast_apply')
+      self.filter_fast=self.patfast_txt.GetValue()
+      self.rawfast_find(self.filter_fast)
       self.Update()
   
-    def patslow_browse(self, event):
-      logging.debug('Page_Files:patslow_browse')
-      self.wizard.guilist['RawSlowData']=self.patslow_txt.GetValue()
+    def patslow_apply(self, event):
+      logging.debug('Page_Files:patslow_apply')
+      self.filter_slow=self.patslow_txt.GetValue()
+      self.rawslow_find(self.filter_slow)
       self.Update()
   
     def Enter(self,event):
       logging.debug('Page_Files:Enter')
-      self.Update(event)
-      
+
+      # fill the controls for fast files
+      if ec.isglob(self.wizard.guilist['RawFastData']):
+        self.files_fast_chk.SetValue(False)
+        self.filter_fast=self.wizard.guilist['RawFastData']
+        self.rawfast_find(self.filter_fast)
+      elif self.wizard.guilist['RawFastData']=='': 
+        self.files_fast_chk.SetValue(False)
+        self.filter_fast='*'
+        self.rawfast_find(self.filter_fast)
+      else:
+        self.files_fast_chk.SetValue(True)
+        self.filter_fast=''
+        self.rawfast_find(self.wizard.guilist['RawFastData'])
+
+      # disable seperate list if file list/pattern are identdical
+      if self.wizard.guilist['RawSlowData'] == self.wizard.guilist['RawFastData']:
+        self.rawslow_chk.SetValue(False)
+        self.patslow_txt.ChangeValue('')
+        self.files_slow=[]
+
+      # fill the controls for (separate) slow files
+      else:
+        if ec.isglob(self.wizard.guilist['RawSlowData']):
+          self.files_slow_chk.SetValue(False)
+          self.filter_slow=self.wizard.guilist['RawSlowData']
+          self.rawslow_find(self.filter_slow)
+        elif self.wizard.guilist['RawSlowData']=='': 
+          self.files_slow_chk.SetValue(False)
+          self.filter_slow='*'
+          self.rawslow_find(self.filter_slow)
+        else:
+          self.files_slow_chk.SetValue(True)
+          self.patslow_txt.ChangeValue('')
+          self.rawslow_find(self.wizard.guilist['RawSlowData'])
+          
+      # display everything
+      self.Update()  
+     
     def Update(self, event=0):
       logging.debug('Page_Files:Update')
       logging.debug('RawDir'+str(self.wizard.guilist['RawDir']))
       logging.debug('rawslow_chk.IsChecked'+str(self.rawslow_chk.IsChecked()))
 
-      # populate fast file list
-      if ec.isglob(self.wizard.guilist['RawFastData']):
-        self.patfast_txt.ChangeValue(self.wizard.guilist['RawFastData'])
-      elif self.wizard.guilist['RawFastData']=='': 
-        self.patfast_txt.ChangeValue('*')
-      else:
-        self.patslow_txt.ChangeValue('')
-      self.rawfast_find()
-      
       if self.rawslow_chk.IsChecked():
-        # populate slow file list
-        if ec.isglob(self.wizard.guilist['RawSlowData']):
-          self.patslow_txt.ChangeValue(self.wizard.guilist['RawSlowData'])
-        elif self.wizard.guilist['RawSlowData']=='': 
-          self.patslow_txt.ChangeValue('*')
-        else:
-          self.patfast_txt.ChangeValue('')
-        self.rawslow_find()
-
-        # enable controls
-        self.rawslow_list.Enable(True)
-        self.rawslow_list.SetTextColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT))
-        self.patslow_txt.Enable(True)
-        self.patslow_btn.Enable(True)
+        # slow files seperatly controlled
+        self.patslow_txt.Enabled = True
+        self.patslow_btn.Enabled = True
+        self.files_slow_chk.Enabled = True
       else:  
-#        # populate slow file list
-#        self.rawslow_list.DeleteAllItems()
-#
-        # disable controls
-        self.rawslow_list.Enable(False)
+        # slow files identical to fast files
+        self.rawslow_list.Enabled = False
+        self.patslow_txt.Enabled = False
+        self.patslow_btn.Enabled = False
+        self.files_slow_chk.Enabled = False
+        self.filter_slow = ''
+        self.files_slow = self.files_fast
+
+
+      # fill files lists
+      self.rawslow_list.DeleteAllItems()
+      for i in range(len(self.files_slow)):
+        logging.debug('rawslow_list:'+sorted(self.files_slow)[i])
+        self.rawslow_list.InsertItem(0,sorted(self.files_slow)[i])    
+      self.rawslow_list.Refresh()
+      #
+      self.rawfast_list.DeleteAllItems()
+      for i in range(len(self.files_fast)):
+        logging.debug('rawfast_list:'+sorted(self.files_fast)[i])
+        self.rawfast_list.InsertItem(0,sorted(self.files_fast)[i])    
+      self.rawfast_list.Refresh()
+
+      # select display mode
+      if self.files_fast_chk.IsChecked():
+        # individual files selected
+        self.rawfast_list.Enabled = True
+        for i in range(len(self.files_fast)):
+          self.rawfast_list.Select(i,True)
+        self.filter_fast = ''
+      else:
+        # pattern selected
+        self.rawfast_list.Enabled = False
+      #
+      if self.rawslow_chk.IsChecked():
+        # slow files seperatly controlled
+        if self.files_slow_chk.IsChecked():
+          # individual files selected
+          self.rawslow_list.Enabled = True
+          for i in range(len(self.files_fast)):
+            self.rawslow_list.Select(i,True)
+            self.filter_slow = ''
+        else:
+          # pattern selected
+          self.rawslow_list.Enabled = False
+
+      # display filter  values
+      self.patfast_txt.ChangeValue(self.filter_fast)
+      self.patslow_txt.ChangeValue(self.filter_slow)
+
+
+      # make list text grey if list is disabled
+      if self.rawfast_list.IsEnabled():
+        self.rawfast_list.SetTextColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT))
+      else:
+        self.rawfast_list.SetTextColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT))
+      #
+      if self.rawslow_list.IsEnabled():
+        self.rawslow_list.SetTextColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT))
+      else:
         self.rawslow_list.SetTextColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT))
-        self.patslow_txt.Enable(False)
-        self.patslow_btn.Enable(False)
-#      self.rawslow_list.Refresh()
-#      
-#      self.store_files()
+
+
   
     def Leave(self, event):
       logging.debug('Page_Files:Leave')
       
-#      if event.GetDirection() == True:
-#        # only brag around if were going foreward
-#        nf=self.rawfast_list.GetSelectedItemCount()
-#        ns=self.rawfast_list.GetSelectedItemCount()
-#        if nf == 0 or ns == 0:
-#          dlg = wx.MessageDialog(self,'No file(s) selected',
-#                                 style=wx.OK)
-#          # why does ShowModal raise an exeption here
-#          # although it works fine ???
-#          try:
-#            dlg.ShowModal()
-#          except:
-#            pass
-#          dlg.Destroy()
-#          event.Veto()
-#          logging.debug('wizard page next blocked')
-#        else:
-#          logging.debug('files selected: {:d} fast, {:d} slow'.format(nf,ns))
-##          self.store_files()
-#      else:
-#        pass
+      # do nothing if we're going backward
+      if event.GetDirection() == False:
+        return
+      
+      # check if selection contains files
+      if self.files_fast_chk.IsChecked():
+        # count files selected if files are selected
+        nf=self.rawfast_list.GetSelectedItemCount()
+      else:  
+        # count files found if pattern are selected
+        nf=len(self.files_fast)
+      if self.files_slow_chk.IsChecked():
+        # count files selected if files are selected
+        ns=self.rawfast_list.GetSelectedItemCount()
+      else:
+        # count files found if pattern selected
+        nf=len(self.files_slow)
+
+      # contact user if no files are in selection
+      if nf == 0 or ns == 0:
+        dlg = wx.MessageDialog(self,'No file(s) selected',
+                               style=wx.OK)
+        # why does ShowModal raise an exeption here
+        # although it works fine ???
+        try:
+          dlg.ShowModal()
+        except:
+          pass
+        dlg.Destroy()
+        event.Veto()
+        logging.debug('wizard page next blocked')
+        return
+      
+      # store selection  
+      logging.debug('files selected: {:d} fast, {:d} slow'.format(nf,ns))
+      self.store_files()
       
   #----------------------------------------------------------------------
   class Page_Columns(wx.adv.WizardPageSimple):
@@ -2265,12 +2370,12 @@ if (have_wx):
       if self.project is None:
         #
         # disable controls
-        self.m_close.Enable(False)
-        self.m_import.Enable(False)
-        self.m_create.Enable(False)
-        self.m_store.Enable(False)
-        self.m_modify.Enable(False)
-        self.m_export.Enable(False)
+        self.m_close.Enabled = False
+        self.m_import.Enabled = False
+        self.m_create.Enabled = False
+        self.m_store.Enabled = False
+        self.m_modify.Enabled = False
+        self.m_export.Enabled = False
         #
         # empty status bar
         self.statusbar.SetStatusText('no project', 1)
@@ -2285,17 +2390,17 @@ if (have_wx):
         # disable start options
         for i in range(len(ec.stages)):
           self.radio.EnableItem(i,False)
-        self.radio.Enable(False)
-        self.btn_start.Enable(False)
+        self.radio.Enabled = False
+        self.btn_start.Enabled = False
       else:    
         #
         # enable controls
-        self.m_close.Enable(True)
-        self.m_import.Enable(True)
-        self.m_create.Enable(True)
-        self.m_modify.Enable(True)
-        self.m_store.Enable(True)
-        self.m_export.Enable(True)
+        self.m_close.Enabled = True
+        self.m_import.Enabled = True
+        self.m_create.Enabled = True
+        self.m_modify.Enabled = True
+        self.m_store.Enabled = True
+        self.m_export.Enabled = True
         #
         # show name in status bar
         self.statusbar.SetStatusText(os.path.basename(self.project.file), 1)
@@ -2310,13 +2415,13 @@ if (have_wx):
         self.progress.SetValue(perc)
         #
         # enable start options
-        self.radio.Enable(True)
+        self.radio.Enabled = True
         for i in range(len(ec.stages)):
           if ec.stages.index(self.project.stage) >= i-1:
             self.radio.EnableItem(i,True)
           else:
             self.radio.EnableItem(i,False)
-        self.btn_start.Enable(True)
+        self.btn_start.Enabled = True
       wx.Yield()
       
     def ImSure(self):
