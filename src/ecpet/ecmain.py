@@ -201,7 +201,6 @@ gui_set=[
   'Co2Cal.QQPath',
   ]
 defaults=ecconfig.read_file(ecconfig.default())
-cwd=os.getcwd()
  
 # ----------------------------------------------------------------
 #
@@ -286,7 +285,7 @@ if (have_wx):
       self.curdir_bsz = wx.StaticBoxSizer(self.curdir_box,wx.VERTICAL)
       self.curdir_desc = wx.StaticText(self, wx.ID_ANY, 
           'All paths below are relative to this directory.')
-      self.curdir_txt = wx.StaticText(self,wx.ID_ANY,ecconfig.cwd)
+      self.curdir_txt = wx.StaticText(self,wx.ID_ANY,os.getcwd())
   
   
       self.rawdir_box = wx.StaticBox(self, wx.ID_ANY,label="RawDir")
@@ -360,31 +359,31 @@ if (have_wx):
   
     def rawdir_browse(self, event):
       dlg = wx.DirDialog(self, message="Choose a directory", \
-                          defaultPath=os.path.join(cwd,self.wizard.guilist['RawDir']))
+                          defaultPath=os.path.join(os.getcwd(),self.wizard.guilist['RawDir']))
       if dlg.ShowModal() == wx.ID_OK:
-          self.wizard.guilist['RawDir'] = os.path.relpath(dlg.GetPath(),cwd)
+          self.wizard.guilist['RawDir'] = os.path.relpath(dlg.GetPath(),os.getcwd())
       dlg.Destroy()  # best to do this sooner than later
       self.Update()
   
     def datir_browse(self, event):
       dlg = wx.DirDialog(self, message="Choose a directory", \
-                          defaultPath=os.path.join(cwd,self.wizard.guilist['DatDir']))
+                          defaultPath=os.path.join(os.getcwd(),self.wizard.guilist['DatDir']))
       if dlg.ShowModal() == wx.ID_OK:
-          self.wizard.guilist['DatDir'] = os.path.relpath(dlg.GetPath(),cwd)
+          self.wizard.guilist['DatDir'] = os.path.relpath(dlg.GetPath(),os.getcwd())
       dlg.Destroy()  # best to do this sooner than later
       self.Update()
   
     def outdir_browse(self, event):
       dlg = wx.DirDialog(self, message="Choose a directory", \
-                          defaultPath=os.path.join(cwd,self.wizard.guilist['OutDir']))
+                          defaultPath=os.path.join(os.getcwd(),self.wizard.guilist['OutDir']))
       if dlg.ShowModal() == wx.ID_OK:
-          self.wizard.guilist['OutDir'] = os.path.relpath(dlg.GetPath(),cwd)
+          self.wizard.guilist['OutDir'] = os.path.relpath(dlg.GetPath(),os.getcwd())
       dlg.Destroy()  # best to do this sooner than later
       self.Update()
   
     def Enter(self, event=0):
-      logging.debug('Actual working directory:'+str(os.getcwd()))
-      self.curdir_txt.SetLabel(cwd)
+      logging.debug('actual working directory:'+str(os.getcwd()))
+      self.curdir_txt.SetLabel(os.getcwd())
       self.Update()
       
     def Update(self, event=0):
@@ -453,11 +452,11 @@ if (have_wx):
       self.Bind(wx.EVT_BUTTON, self.patfast_browse, self.patfast_btn)   
       self.Bind(wx.EVT_BUTTON, self.patslow_browse, self.patslow_btn)   
       self.Bind(wx.EVT_CHECKBOX, self.rawslow_toggle, self.rawslow_chk)
-      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Update)
+      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
       self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
       
       # fill in initially
-      self.Update()
+      #self.Update()
   
     
     def rawfast_find(self):
@@ -484,7 +483,7 @@ if (have_wx):
       self.rawslow_list.Refresh()
       del sandclock
   
-    def store_files(self,event):
+    def store_files(self):
       nf=self.rawfast_list.GetSelectedItemCount()
       ns=self.rawfast_list.GetSelectedItemCount()
       logging.debug('fast files selcted: '+str(nf))
@@ -514,36 +513,53 @@ if (have_wx):
       self.wizard.guilist['RawSlowData']=self.patslow_txt.GetValue()
       self.Update()
   
+    def Enter(self,event):
+      logging.debug('Enter Page_Files')      
+      self.Update(event)
+      
     def Update(self, event=0):
-          logging.debug('RawDir'+str(self.wizard.guilist['RawDir']))
-          if ec.isglob(self.wizard.guilist['RawFastData']):
-            self.patfast_txt.ChangeValue(self.wizard.guilist['RawFastData'])
-          elif self.wizard.guilist['RawFastData']=='': 
-            self.patfast_txt.ChangeValue('*')
-          else:
-            self.patslow_txt.ChangeValue('')
-          if ec.isglob(self.wizard.guilist['RawSlowData']):
-            self.patslow_txt.ChangeValue(self.wizard.guilist['RawSlowData'])
-          elif self.wizard.guilist['RawSlowData']=='': 
-            self.patslow_txt.ChangeValue('*')
-          else:
-            self.patfast_txt.ChangeValue('')
-          self.rawfast_find()
-          self.rawslow_find()
-          logging.debug('rawslow_chk.IsChecked'+str(self.rawslow_chk.IsChecked()))
-          if self.rawslow_chk.IsChecked():
-            self.rawslow_list.Enable(True)
-            self.rawslow_list.SetTextColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT))
-            self.patslow_txt.Enable(True)
-            self.patslow_btn.Enable(True)
-          else:  
-            self.rawslow_list.Enable(False)
-            self.rawslow_list.SetTextColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT))
-            self.patslow_txt.Enable(False)
-            self.patslow_btn.Enable(False)
-          self.rawslow_list.Refresh()
+      logging.debug('RawDir'+str(self.wizard.guilist['RawDir']))
+      logging.debug('rawslow_chk.IsChecked'+str(self.rawslow_chk.IsChecked()))
+
+      # populate fast file list
+      if ec.isglob(self.wizard.guilist['RawFastData']):
+        self.patfast_txt.ChangeValue(self.wizard.guilist['RawFastData'])
+      elif self.wizard.guilist['RawFastData']=='': 
+        self.patfast_txt.ChangeValue('*')
+      else:
+        self.patslow_txt.ChangeValue('')
+      self.rawfast_find()
+      
+      if self.rawslow_chk.IsChecked():
+        # populate slow file list
+        if ec.isglob(self.wizard.guilist['RawSlowData']):
+          self.patslow_txt.ChangeValue(self.wizard.guilist['RawSlowData'])
+        elif self.wizard.guilist['RawSlowData']=='': 
+          self.patslow_txt.ChangeValue('*')
+        else:
+          self.patfast_txt.ChangeValue('')
+        self.rawslow_find()
+
+        # enable controls
+        self.rawslow_list.Enable(True)
+        self.rawslow_list.SetTextColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT))
+        self.patslow_txt.Enable(True)
+        self.patslow_btn.Enable(True)
+      else:  
+        # populate slow file list
+        self.rawslow_list.DeleteAllItems()
+
+        # disable controls
+        self.rawslow_list.Enable(False)
+        self.rawslow_list.SetTextColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT))
+        self.patslow_txt.Enable(False)
+        self.patslow_btn.Enable(False)
+      self.rawslow_list.Refresh()
+      
+      self.store_files()
   
     def Leave(self, event):
+      logging.debug('Leave Page_Files')      
       if event.GetDirection() == True:
         # only brag around if were going foreward
         nf=self.rawfast_list.GetSelectedItemCount()
@@ -561,7 +577,8 @@ if (have_wx):
           event.Veto()
           logging.debug('wizard page next blocked')
         else:
-          self.store_files(event)
+          logging.debug('files selected: {:d} fast, {:d} slow'.format(nf,ns))
+#          self.store_files()
       else:
         pass
       
@@ -2195,7 +2212,6 @@ if (have_wx):
       self.conlist.SetColumnWidth(1,80)
       self.conlist.SetColumnWidth(2,15)
       self.conlist.SetColumnWidth(3,465)
-      self.conlist.SetColumnCount(4)
       self.conlist.Bind(wx.EVT_LIST_END_LABEL_EDIT, self.OnEndEdit)
       self.conlist.Bind(wx.EVT_LIST_COL_CLICK, self.OnColClick)
 
@@ -2241,7 +2257,7 @@ if (have_wx):
     # object methods
     #
     def Update(self):
-      logging.debug('current dir: {:s}'.format(cwd))
+      logging.debug('current dir: {:s}'.format(os.getcwd()))
       if self.project is None:
         #
         # disable controls
@@ -2376,21 +2392,32 @@ if (have_wx):
       self.statusbar.PushStatusText('OnNew')
       if self.ImSure():
         # ask the user what new file to open
-        with wx.FileDialog(self, "Open project file", wildcard="sqlite3 files (*.sqlite)|*.sqlite",
-                         style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as fileDialog:
+        wildcard='EC-PeT project (.ecp)|*.ecp|SQLite3 files (.sqlite)|*.sqlite'
+        with wx.FileDialog(self, "Open project file", 
+                           wildcard=wildcard,
+                           style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as fileDialog:
   
           if fileDialog.ShowModal() == wx.ID_CANCEL:
               return     # the user changed their mind
   
-          # Proceed loading the file chosen by the user
+          # file chosen by the user
           pathname = fileDialog.GetPath()
-        global cwd
-        cwd=os.path.dirname(pathname)
+          
+          # every second elemnt from wilcdard string is an extension
+          ext = wildcard.replace('*','').split( '|' )[1::2]
+          # get the extension chosen by user
+          iext = fileDialog.GetFilterIndex()
+          # make sure pathname ends with a proper extension:
+          if not pathname.endswith(ext[iext]):
+            pathname = pathname+ext[iext]
+          
+          
+        os.chdir(os.path.dirname(pathname))
         self.project=Project()
         ecdb.dbfile=pathname
         self.project.file=pathname
         self.project.conf=defaults
-        logging.insane(type(self.project))
+        logging.insane('new project filename: {:s}'.format(self.project.file))
         self.project.changed=False
         self.project.stage='start'
         self.Update()
@@ -2402,7 +2429,8 @@ if (have_wx):
       self.statusbar.PushStatusText('OnOpen')
       if self.ImSure():
         # ask the user what new file to open
-        with wx.FileDialog(self, "Open project file", wildcard="sqlite3 files (*.sqlite)|*.sqlite",
+        wildcard='EC-PeT project (.ecp)|*.ecp|SQLite3 files (.sqlite)|*.sqlite|All files|*'
+        with wx.FileDialog(self, "Open project file", wildcard=wildcard,
                          style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST) as fileDialog:
   
           if fileDialog.ShowModal() == wx.ID_CANCEL:
@@ -2419,8 +2447,7 @@ if (have_wx):
           except IOError:
               wx.LogError("Cannot open file '%s'." % pathname)
           else:
-            global cwd
-            cwd=os.path.dirname(pathname)
+            os.chdir(os.path.dirname(pathname))
             self.Update()
       self.statusbar.PopStatusText()
     
@@ -2437,7 +2464,7 @@ if (have_wx):
       self.statusbar.PushStatusText('OnImport')
       if self.ImSure():
         # ask the user what new file to open
-        with wx.FileDialog(self, "Open config file", wildcard="config files (*.conf)|*.conf",
+        with wx.FileDialog(self, "Open config file", wildcard="config files (*.conf)|*.conf|All files|*",
                          style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST) as fileDialog:
   
           if fileDialog.ShowModal() == wx.ID_CANCEL:
@@ -2458,7 +2485,7 @@ if (have_wx):
     def OnCreate(self,event):
       self.statusbar.PushStatusText('OnCreate')
       if self.ImSure():
-        guilist={ k: v  for k,v in defaults.items() if k in gui_set}
+        guilist={ k:ec.unquote(v)  for k,v in defaults.items() if k in gui_set}
         guilist,action=setup_wizard(guilist)
         for k,v in guilist.items():
           if k not in defaults.keys():
@@ -2503,6 +2530,8 @@ if (have_wx):
   
           # Proceed loading the file chosen by the user
           pathname = fileDialog.GetPath()
+          if not pathname.endswith('.conf'):
+            pathname = pathname + '.conf'
           arglist=ecconfig.reduce(defaults,self.project.conf)
           try:
             ecconfig.write_file(pathname,arglist)
