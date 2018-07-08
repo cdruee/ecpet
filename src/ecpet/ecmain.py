@@ -412,7 +412,7 @@ if (have_wx):
       self.rawfast_sizer = wx.BoxSizer(wx.HORIZONTAL)
       self.rawfast_list = wx.ListCtrl(self,wx.ID_ANY,size=(360,180),
                                     style=wx.LC_REPORT)
-      self.rawfast_list.InsertColumn(0,'Fast raw data files',wx.LIST_AUTOSIZE)
+      self.rawfast_list.InsertColumn(0,'Fast raw data files',width=360)
       self.patslow_sizer = wx.BoxSizer(wx.HORIZONTAL)
       self.patslow_lbl = wx.StaticText(self, wx.ID_ANY, 'Filter:')
       self.patslow_txt = wx.TextCtrl(self,wx.ID_ANY,size=(300,-1))
@@ -422,7 +422,7 @@ if (have_wx):
       self.rawslow_sizer = wx.BoxSizer(wx.HORIZONTAL)
       self.rawslow_list = wx.ListCtrl(self,wx.ID_ANY,size=(360,180),
                                     style=wx.LC_REPORT)
-      self.rawslow_list.InsertColumn(0,'Slow raw data files',wx.LIST_AUTOSIZE)
+      self.rawslow_list.InsertColumn(0,'Slow raw data files',width=360)
   
       # assemble the page    
       self.SetSizer(self.right_sizer)
@@ -456,7 +456,6 @@ if (have_wx):
       self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
       
       # fill in initially
-      #self.Update()
   
     
     def rawfast_find(self):
@@ -467,7 +466,7 @@ if (have_wx):
         logging.debug('rawfast_list:'+sorted(files)[i])
         self.rawfast_list.InsertStringItem(0,sorted(files)[i])    
         self.rawfast_list.Select(0,True)    
-      self.rawfast_list.SetColumnWidth(0,wx.LIST_AUTOSIZE)  
+#      self.rawfast_list.SetColumnWidth(0,wx.LIST_AUTOSIZE)  
       self.rawfast_list.Refresh()
       del sandclock
   
@@ -479,25 +478,26 @@ if (have_wx):
         logging.debug('rawslow_list:'+sorted(files)[i])
         self.rawslow_list.InsertStringItem(0,sorted(files)[i])    
         self.rawslow_list.Select(0,True)    
-      self.rawslow_list.SetColumnWidth(0,wx.LIST_AUTOSIZE)  
+#      self.rawslow_list.SetColumnWidth(0,wx.LIST_AUTOSIZE)  
       self.rawslow_list.Refresh()
       del sandclock
   
     def store_files(self):
-      nf=self.rawfast_list.GetSelectedItemCount()
-      ns=self.rawfast_list.GetSelectedItemCount()
-      logging.debug('fast files selcted: '+str(nf))
-      files=[]
-      for i in range( self.rawfast_list.GetItemCount() ):
-        if  self.rawfast_list.IsSelected(i):
-          files.append(self.rawfast_list.GetItemText(i))
-      self.wizard.guilist['RawFastData']=' '.join(files)
-      logging.debug('slow files selcted: '+str(ns))
-      files=[]
-      for i in range( self.rawslow_list.GetItemCount() ):
-        if  self.rawslow_list.IsSelected(i):
-          files.append(self.rawslow_list.GetItemText(i))
-      self.wizard.guilist['RawSlowData']=' '.join(files)
+      logging.debug('Page_Files:store_files')
+#      nf=self.rawfast_list.GetSelectedItemCount()
+#      ns=self.rawfast_list.GetSelectedItemCount()
+#      logging.debug('fast files selcted: '+str(nf))
+#      files=[]
+#      for i in range( self.rawfast_list.GetItemCount() ):
+#        if  self.rawfast_list.IsSelected(i):
+#          files.append(self.rawfast_list.GetItemText(i))
+#      self.wizard.guilist['RawFastData']=' '.join(files)
+#      logging.debug('slow files selcted: '+str(ns))
+#      files=[]
+#      for i in range( self.rawslow_list.GetItemCount() ):
+#        if  self.rawslow_list.IsSelected(i):
+#          files.append(self.rawslow_list.GetItemText(i))
+#      self.wizard.guilist['RawSlowData']=' '.join(files)
       
     def rawslow_toggle(self, event):
       checked=self.rawslow_chk.IsChecked()
@@ -506,18 +506,21 @@ if (have_wx):
       self.Update()  
   
     def patfast_browse(self, event):
+      logging.debug('Page_Files:patfast_browse')
       self.wizard.guilist['RawFastData']=self.patfast_txt.GetValue()
       self.Update()
   
     def patslow_browse(self, event):
+      logging.debug('Page_Files:patslow_browse')
       self.wizard.guilist['RawSlowData']=self.patslow_txt.GetValue()
       self.Update()
   
     def Enter(self,event):
-      logging.debug('Enter Page_Files')      
+      logging.debug('Page_Files:Enter')
       self.Update(event)
       
     def Update(self, event=0):
+      logging.debug('Page_Files:Update')
       logging.debug('RawDir'+str(self.wizard.guilist['RawDir']))
       logging.debug('rawslow_chk.IsChecked'+str(self.rawslow_chk.IsChecked()))
 
@@ -546,41 +549,42 @@ if (have_wx):
         self.patslow_txt.Enable(True)
         self.patslow_btn.Enable(True)
       else:  
-        # populate slow file list
-        self.rawslow_list.DeleteAllItems()
-
+#        # populate slow file list
+#        self.rawslow_list.DeleteAllItems()
+#
         # disable controls
         self.rawslow_list.Enable(False)
         self.rawslow_list.SetTextColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT))
         self.patslow_txt.Enable(False)
         self.patslow_btn.Enable(False)
-      self.rawslow_list.Refresh()
-      
-      self.store_files()
+#      self.rawslow_list.Refresh()
+#      
+#      self.store_files()
   
     def Leave(self, event):
-      logging.debug('Leave Page_Files')      
-      if event.GetDirection() == True:
-        # only brag around if were going foreward
-        nf=self.rawfast_list.GetSelectedItemCount()
-        ns=self.rawfast_list.GetSelectedItemCount()
-        if nf == 0 or ns == 0:
-          dlg = wx.MessageDialog(self,'No file(s) selected',
-                                 style=wx.OK)
-          # why does ShowModal raise an exeption here
-          # although it works fine ???
-          try:
-            dlg.ShowModal()
-          except:
-            pass
-          dlg.Destroy()
-          event.Veto()
-          logging.debug('wizard page next blocked')
-        else:
-          logging.debug('files selected: {:d} fast, {:d} slow'.format(nf,ns))
-#          self.store_files()
-      else:
-        pass
+      logging.debug('Page_Files:Leave')
+      
+#      if event.GetDirection() == True:
+#        # only brag around if were going foreward
+#        nf=self.rawfast_list.GetSelectedItemCount()
+#        ns=self.rawfast_list.GetSelectedItemCount()
+#        if nf == 0 or ns == 0:
+#          dlg = wx.MessageDialog(self,'No file(s) selected',
+#                                 style=wx.OK)
+#          # why does ShowModal raise an exeption here
+#          # although it works fine ???
+#          try:
+#            dlg.ShowModal()
+#          except:
+#            pass
+#          dlg.Destroy()
+#          event.Veto()
+#          logging.debug('wizard page next blocked')
+#        else:
+#          logging.debug('files selected: {:d} fast, {:d} slow'.format(nf,ns))
+##          self.store_files()
+#      else:
+#        pass
       
   #----------------------------------------------------------------------
   class Page_Columns(wx.adv.WizardPageSimple):

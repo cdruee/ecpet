@@ -169,18 +169,22 @@ def read_raw_data(conf):
 ## ----------------------------------------------------------------
 
 def collectdata(conf,fname):
-  #  
-  # read all data files given in config into database file
-  # this makes finding, sorting and deduplicating of the
-  # data obsolete (done by the database)
+  '''
+  read all data files given in config into database file
+  this makes finding, sorting and deduplicating of the
+  data obsolete (done by the database)
+  '''
 
-#  conf1=conf.copy()
   # expand filenam globbing patterns (e.g. "*ts*")
   conf1=ecconfig.glob(conf)
+  
+  # try to get get time interval to process
   db = ecconfig.get(conf1,'DateBegin',kind="str")
   de = ecconfig.get(conf1,'DateEnd',kind="str")
   logging.debug('DateBegin:  "{:s}"'.format(db))
   logging.debug('DateEnd  :  "{:s}"'.format(de))
+
+  # autodetect time interval to process if it is not specified
   if len(db)==0 or len(de)==0:
     time_range=ecfile.get_time_range(ecconfig.get(conf1,'RawDir'),ecconfig.get(conf1,'RawFastData'))
     if len(db) == 0 :
@@ -190,21 +194,18 @@ def collectdata(conf,fname):
     logging.info('auto-detected time range  "{:s}" - "{:s}"'.format(ecconfig.get(conf1,'DateBegin'),ecconfig.get(conf1,'DateEnd')))
   else:
     logging.info('requested data time range "{:s}" - "{:s}"'.format(ecconfig.get(conf1,'DateBegin'),ecconfig.get(conf1,'DateEnd')))
+  # set progress display
   ec.progress_percent(1)
   
   # check if we hve the info we need
   conf2=check_raw_columns(conf1)
-#  if conf2 != conf:
-#    defaults=ecconfig.read_file(ecconfig.default())
-#    ecconfig.write(defaults,conf2,ConfName=fname,full=False)
-#    conf1=conf2
-#  else:
-#    conf1=conf.copy()
+  # set progress display
   ec.progress_percent(5)
 
   
   # call the reading routine
   read_raw_data(conf2)
+  # set progress display
   ec.progress_percent(99)
   
   return conf2
@@ -212,6 +213,9 @@ def collectdata(conf,fname):
 #----------------------------------------------------------------
 #
 def write_output(conf,intervals):
+  '''
+  write output to separate text files
+  '''
   ecpre.flags1_to_file(conf, intervals)
   ec.progress_percent(25)
   ecpack.flux_to_file(conf, intervals)
@@ -223,15 +227,16 @@ def write_output(conf,intervals):
 
 #----------------------------------------------------------------
 #
-# main driver routine
-#
 def process(conf,startat):
-  #
-  # run main routine
+  '''
+  main driver routine for data processing
+  '''
+  
+  # get the number of processes to run
   nproc=ecconfig.get(conf,'nproc',kind='int')
   logging.info('using {:d} parallel processes'.format(nproc))
-  #
-    #
+
+  # start processing at the desired stage 
   if startat <= 0:
     logging.info('calling collectdata')
     if ec.have_com:
@@ -304,7 +309,7 @@ def cli():
 
   
   parser = argparse.ArgumentParser(
-    description='EC-PeT Preprocessor')
+    description='EC-PeT Engine')
   parser.add_argument('-p','--processes',dest='nproc', metavar='NUM',
                      nargs='?',default=0,
                      help='number of parallel processes to run [0=auto]')
