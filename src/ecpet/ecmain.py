@@ -162,19 +162,19 @@ gui_set=[
   'PlfitInterval',
   'RawDir','DatDir','OutDir',
   'RawFastData','RawSlowData',
-  'fastfmt.U_col',
-  'fastfmt.V_col',
-  'fastfmt.W_col',
-  'fastfmt.Tsonic_col',
-  'fastfmt.Tcouple_col',
-  'fastfmt.Humidity_col',
-  'fastfmt.CO2_col',
-  'fastfmt.Press_col',
-  'fastfmt.diag_col',
-  'fastfmt.agc_col',
-  'slowfmt.Tref_col',
-  'slowfmt.RelHum_col',
-  'slowfmt.Pref_col',
+  'fastfmt.U_nam',
+  'fastfmt.V_nam',
+  'fastfmt.W_nam',
+  'fastfmt.Tsonic_nam',
+  'fastfmt.Tcouple_nam',
+  'fastfmt.Humidity_nam',
+  'fastfmt.CO2_nam',
+  'fastfmt.Press_nam',
+  'fastfmt.diag_nam',
+  'fastfmt.agc_nam',
+  'slowfmt.Tref_nam',
+  'slowfmt.RelHum_nam',
+  'slowfmt.Pref_nam',
   'DateBegin','DateEnd',
   'Par.FREQ',
   'InstLatLon',
@@ -494,9 +494,11 @@ if (have_wx):
           if  self.rawfast_list.IsSelected(i):
             files.append(self.rawfast_list.GetItemText(i))
         self.wizard.guilist['RawFastData']=' '.join(files)
+        self.wizard.storage['SampleFileFast']=files[0]
       else:
         # selected to store pattern
         self.wizard.guilist['RawFastData']=self.filter_fast
+        self.wizard.storage['SampleFileFast']=self.files_fast[0]
         
       # store fast file list
       if self.files_slow_chk.IsChecked():
@@ -508,9 +510,11 @@ if (have_wx):
           if  self.rawslow_list.IsSelected(i):
             files.append(self.rawslow_list.GetItemText(i))
         self.wizard.guilist['RawSlowData']=' '.join(files)
+        self.wizard.storage['SampleFileSlow']=files[0]
       else:
         # selected to store pattern
         self.wizard.guilist['RawSlowData']=self.filter_slow
+        self.wizard.storage['SampleFileSlow']=self.files_slow[0]
       
     def check_toggle(self, event):
       logging.debug('Page_Files:check_toggle')
@@ -649,7 +653,6 @@ if (have_wx):
       else:
         self.rawslow_list.SetTextColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT))
 
-
   
     def Leave(self, event):
       logging.debug('Page_Files:Leave')
@@ -670,7 +673,7 @@ if (have_wx):
         ns=self.rawfast_list.GetSelectedItemCount()
       else:
         # count files found if pattern selected
-        nf=len(self.files_slow)
+        ns=len(self.files_slow)
 
       # contact user if no files are in selection
       if nf == 0 or ns == 0:
@@ -722,7 +725,7 @@ if (have_wx):
                      'reference relative himidity',
                      'reference barometric pressure']
       self.ivars=range(len(self.vars))
-      self.var_para=[ self.var_type[i]+'fmt.'+self.vars[i]+'_col'
+      self.var_para=[ self.var_type[i]+'fmt.'+self.vars[i]+'_nam'
                       for i in self.ivars]
       self.fastcols=[]
       self.slowcols=[]
@@ -734,16 +737,16 @@ if (have_wx):
       self.tit_var=wx.StaticText(self, wx.ID_ANY, 'Symbol:')
       self.tit_typ=wx.StaticText(self, wx.ID_ANY, 'Type:')
       self.tit_dsc=wx.StaticText(self, wx.ID_ANY, 'Description:')
-      self.tit_col=wx.StaticText(self, wx.ID_ANY, 'Select column:')
+      self.tit_nam=wx.StaticText(self, wx.ID_ANY, 'Select column:')
       self.txt_var=[]
       self.txt_typ=[]
       self.txt_dsc=[]
-      self.box_col=[]
+      self.box_nam=[]
       for i in self.ivars:
         self.txt_var.append(wx.StaticText(self, wx.ID_ANY, self.vars[i])) 
         self.txt_typ.append(wx.StaticText(self, wx.ID_ANY, self.var_type[i])) 
         self.txt_dsc.append(wx.StaticText(self, wx.ID_ANY, self.var_desc[i])) 
-        self.box_col.append(wx.ComboBox(self,   wx.ID_ANY,
+        self.box_nam.append(wx.ComboBox(self,   wx.ID_ANY,
                                                choices=[],
                                                style=wx.CB_DROPDOWN|wx.CB_READONLY )) 
   
@@ -755,12 +758,12 @@ if (have_wx):
       self.grid.Add(self.tit_var, 0, wx.ALIGN_LEFT|wx.ALL, 0)
       self.grid.Add(self.tit_typ, 0, wx.ALIGN_LEFT|wx.ALL, 0)
       self.grid.Add(self.tit_dsc, 0, wx.ALIGN_LEFT|wx.ALL, 0)
-      self.grid.Add(self.tit_col, 0, wx.ALIGN_LEFT|wx.ALL, 0)
+      self.grid.Add(self.tit_nam, 0, wx.ALIGN_LEFT|wx.ALL, 0)
       for i in self.ivars:
         self.grid.Add(self.txt_var[i], 0, wx.ALIGN_LEFT|wx.ALL, 0)
         self.grid.Add(self.txt_typ[i], 0, wx.ALIGN_LEFT|wx.ALL, 0)
         self.grid.Add(self.txt_dsc[i], 0, wx.ALIGN_LEFT|wx.ALL, 0)
-        self.grid.Add(self.box_col[i], 0, wx.ALIGN_LEFT|wx.ALL, 0)
+        self.grid.Add(self.box_nam[i], 0, wx.ALIGN_LEFT|wx.ALL, 0)
       self.right_sizer.Add(wx.StaticLine(self, -1), 0, wx.EXPAND|wx.ALL, 5)
   
       # set design
@@ -768,12 +771,12 @@ if (have_wx):
       self.tit_var.SetFont(Font_bf())
       self.tit_typ.SetFont(Font_bf())
       self.tit_dsc.SetFont(Font_bf())
-      self.tit_col.SetFont(Font_bf())
+      self.tit_nam.SetFont(Font_bf())
       
       # event bindings
       self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
       for i in self.ivars:
-        self.Bind(wx.EVT_COMBOBOX, self.check_double, self.box_col[i])
+        self.Bind(wx.EVT_COMBOBOX, self.Update, self.box_nam[i])
       self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
       
       # fill in initially
@@ -781,67 +784,78 @@ if (have_wx):
   
     def get_column_info(self):
       cols={}
-      files=self.wizard.guilist['RawFastData'].split(' ')
-      header=ecfile.toa5_get_header(os.path.join(self.wizard.guilist['RawDir'],files[0]))
+      # get header of fast sample file
+      file=self.wizard.storage['SampleFileFast']
+      header=ecfile.toa5_get_header(os.path.join(self.wizard.guilist['RawDir'],file))
       cols['namefast']=header['column_names']
       cols['unitfast']=header['column_units']
       cols['smplfast']=header['column_sampling']
       cols['num_fast']=header['column_count']
-      files=self.wizard.guilist['RawSlowData'].split(' ')
-      header=ecfile.toa5_get_header(os.path.join(self.wizard.guilist['RawDir'],files[0]))
+      
+      # get header  of slow sample file
+      file=self.wizard.storage['SampleFileSlow']
+      header=ecfile.toa5_get_header(os.path.join(self.wizard.guilist['RawDir'],file))
       cols['nameslow']=header['column_names']
       cols['unitslow']=header['column_units']
       cols['smplslow']=header['column_sampling']
       cols['num_slow']=header['column_count']
+      
+      # extract columns from fast sample file header
       self.fastcols=[]
       for c in range(cols['num_fast']):
-        self.fastcols.append('%02i: '%(c+1)+cols['namefast'][c])
+        self.fastcols.append('{:s}:{:s}:{:s}'.format(
+            cols['namefast'][c],cols['unitfast'][c],cols['smplfast'][c]))
       self.fastcols.append('(not present)')
+      
+      # extract columns from slow sample file header
       self.slowcols=[]
       for c in range(cols['num_slow']):
-        self.slowcols.append('%02i: '%(c+1)+cols['nameslow'][c])
+        self.slowcols.append('{:s}:{:s}:{:s}'.format(
+            cols['nameslow'][c],cols['unitslow'][c],cols['smplslow'][c]))
       self.slowcols.append('(not present)')
       
     def get_settings(self):
+      text=[]
+      # loop variables
       for i in self.ivars:
-        param_name=self.var_para[i]
-        # must be zero based here !!
-        setting=int(self.wizard.guilist[param_name])-1
+        # get config value
+        setting=self.wizard.guilist[self.var_para[i]]
         if self.var_type[i]=='fast':
-          if setting <= 0:
-            text=self.fastcols[-1]
+          if setting in self.fastcols:
+            text.append(setting)
           else:
-            text=self.fastcols[setting]
+            text.append(self.fastcols[-1])  # not present
         elif self.var_type[i]=='slow':
-          if setting <= 0:
-            text=self.slowcols[-1]
+          if setting in self.slowcols:
+            text.append(setting)
           else:
-            text=self.slowcols[setting]
+            text.append(self.slowcols[-1])  # not present
         else:
           raise TypeError
-        self.box_col[i].SetValue(text)
+          
+      return text
+#        self.box_nam[i].SetValue(text)
   
     def store_settings(self):
+      # loop variables
       for i in self.ivars:
-        param_name=self.var_para[i]
-        # must be zero based here !!
-        setting=int(self.wizard.guilist[param_name])-1
+        # get config value
         if self.var_type[i]=='fast':
-          text=self.box_col[i].GetValue()
+          text=self.box_nam[i].GetValue()
           if text == self.fastcols[-1]:
-            setting = -1
+            setting = ''
           else:
-            setting=self.fastcols.index(text)+1
+            setting = text
         elif self.var_type[i]=='slow':
-          text=self.box_col[i].GetValue()
+          text=self.box_nam[i].GetValue()
           if text == self.slowcols[-1]:
-            setting = -1
+            setting = ''
           else:
-            setting=self.slowcols.index(text)+1
+            setting = text
         else:
           raise TypeError
-        self.wizard.guilist[param_name]=str(setting)
-        logging.debug(' '.join(['stored',param_name,str(setting)]))
+        self.wizard.guilist[self.var_para[i]]=str(setting)
+        logging.debug(' '.join(['stored',self.var_para[i],str(setting)]))
   
     def check_double(self,event=0):
       double=False
@@ -849,7 +863,7 @@ if (have_wx):
         selected=[]
         for i in self.ivars:
           if self.var_type[i] == t:
-            b = self.box_col[i]
+            b = self.box_nam[i]
             selected.append(b.GetValue())
           else:
             selected.append(None)
@@ -857,32 +871,38 @@ if (have_wx):
           if selected[i] is None:
             pass
           elif selected.count(selected[i]) > 1:
-            self.box_col[i].SetBackgroundColour(wx.RED)
+            self.box_nam[i].SetBackgroundColour(wx.RED)
             double=True
             logging.debug('column selection not unique '+selected[i])
           else:
-            self.box_col[i].SetBackgroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
+            self.box_nam[i].SetBackgroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
       return double    
   
           
     def Enter(self,event):
+      # get values to choose from
       self.get_column_info()
+      # pot them into each combobox
       for i in self.ivars:
-        self.box_col[i].Clear()
+        self.box_nam[i].Clear()
         if self.var_type[i]=='fast':
           for c in self.fastcols:
-            self.box_col[i].Append(c)
+            self.box_nam[i].Append(c)
         elif self.var_type[i]=='slow':
           for c in self.slowcols:
-            self.box_col[i].Append(c)
+            self.box_nam[i].Append(c)
         else:
           raise TypeError
-      self.get_settings()        
+      # get previous values
+      text=self.get_settings()
+      print(text)
+      for i in self.ivars:
+        self.box_nam[i].SetValue(text[i])
+      self.Update()
   
-    def Update(self, event):
-      # get data
-      self.get_settings()
-   
+    def Update(self, event=0):
+      self.check_double(event)
+      
     def Leave(self, event):
       if event.GetDirection() == True:
         # only brag around if were going foreward
@@ -2012,6 +2032,7 @@ if (have_wx):
       wx.adv.Wizard.__init__(self, parent, id, title, bitmap, pos, style)
       # custom additions
       self.guilist=pars
+      self.storage=dict()
       for k,v in self.guilist.items():
         logging.insane('old value: {:s} = {:s}'.format(k,v))
       # catch the events

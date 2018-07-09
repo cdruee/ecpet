@@ -53,11 +53,11 @@ def check_raw_columns(conf_in):
     #
     slownams=[ec.sccprefix+ec.refstem[x]+'_nam' for x in ec.refvar]
     fastnams=[ec.fccprefix+ec.stem[x]+'_nam' for x in ec.var]
-    print(slownams+fastnams)
+#    print(slownams+fastnams)
     numnams=sum([len(ecconfig.get(conf,x)) != 0 for x in  slownams+fastnams])
     slowcols=[ec.sccprefix+ec.refstem[x]+'_col' for x in ec.refvar]
     fastcols=[ec.fccprefix+ec.stem[x]+'_col' for x in ec.var]
-    print(slowcols+fastcols)
+#    print(slowcols+fastcols)
     numcols=sum([len(ecconfig.get(conf,x)) != 0 for x in  slowcols+fastcols])
     #
     if numnams > 0 and numcols == 0:
