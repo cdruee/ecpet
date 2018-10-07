@@ -18,9 +18,10 @@ awk '{
   } }' ec-pet_manual.tex
 
 for t in sect-*tex ; do
+  echo "converting $t"
   pandoc  -r latex -w markdown $t > html/docs/${t/.tex/.md}
 done
 
-pandoc -t markdown_strict --filter=pandoc-citeproc --standalone mybib.md -o html/docs/sect-references.md
+pandoc -t markdown_strict --filter=pandoc-citeproc --standalone html/mybib.md -o html/docs/sect-references.md
 
 #rm sect*tex  

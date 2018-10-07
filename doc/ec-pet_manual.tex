@@ -9,6 +9,21 @@
 \providecommand{\tightlist}{%
   \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
 
+\providecommand{\ltcolstwo}{%
+  @{\extracolsep\fill}|p{0.20\textwidth}|p{0.70\textwidth}|}
+
+\providecommand{\ltcolstwolong}{%
+  @{\extracolsep\fill}|p{0.25\textwidth}|p{0.65\textwidth}|}
+
+\providecommand{\ltcolsthree}{%
+  @{\extracolsep\fill}|p{0.05\textwidth}|p{0.05\textwidth}
+   |p{0.25\textwidth}|p{0.50\textwidth}| }
+
+\providecommand{\ltcolsthreelong}{%
+  @{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+   
+   
+   
 \renewcommand*\arraystretch{1.5}
 \setlength{\parindent}{0.33\parindent}
 
@@ -349,23 +364,47 @@ written to one or multiple files of the desired output format(s).
 
 \section{Methods}
 \subsection{Supported Devices}\label{supported-devices}
+currently, 12 types of sensors are known:
+\begin{longtable}{\ltcolstwo}
+  \hline
+  {\bf Code} & {\bf Device} \endhead
+  \hline
+   1 & Campbell Sonic (30 degree angle with vertical) \\
+  \hline
+   2 & Thermo couple (undefined type) \\
+  \hline
+   3 & Krypton hygrometer \\
+  \hline
+   4 & PT100 thermometer \\
+  \hline
+   5 & Psychrometer (used for what?) \\
+  \hline
+   6 & wind tunnel calibrated sonic anemometer \\
+  \hline
+   7 & Mierij Lymann-alpha \\
+  \hline
+   8 & LiCor7500 IR H20/CO2 sensor \\
+  \hline
+   9 & Kaijo Denki TR90 3-D sonic \\
+  \hline
+  10 & Kaijo Denki TR61 3-D sonic \\
+  \hline
+  11 & Gill Solent anomemeter (45 degree angle with vertical, wind direction might still be incorrect: not tested) \\
+  \hline
+  12 & Generic sonic (specfici parameter are passed as extra calibration coefficients) \\
+  \hline
+\end{longtable}
 
-now 12 types of sensors are known:
-\begin{enumerate}
- \item Campbell Sonic (30 degree angle with vertical)
- \item Thermo couple (undefined type)
- \item Krypton hygrometer
- \item PT100 thermometer
- \item Psychrometer (used for what?)
- \item wind tunnel calibrated sonic anemometer
- \item Mierij Lymann-alpha
- \item LiCor7500 IR H20/CO2 sensor
- \item Kaijo Denki TR90 3-D sonic
- \item Kaijo Denki TR61 3-D sonic
- \item Gill Solent anomemeter (45 degree angle with vertical, wind direction might still be incorrect: not tested)
- \item Generic sonic (specfici parameter are passed as extra calibration coefficients)
+\subsubsection{Gain, offset etc.}
+The order in which the various gains, offsets and calibrations are applied to the data is as follows:  
+\begin{itemize}
+\item if scale\textunderscore factor present: sample = sample * scale\textunderscore factor
+\item if add\textunderscore offset present: sample = sample + add\textunderscore offset
+\item gain from calibration file: sample = sample / gain
+\item offset from calibration file: sample = sample + offset
+\item calibrtion curve : sample = calibration\textunderscore function(sample)
+\end{itemize}
 
-\end{enumerate}
 
 \subsubsection{Device calibration}\label{device-calibration}
 
@@ -385,15 +424,6 @@ See section on Program internals on how gain, offset and calibration polynomials
 
 Note that sometimes on Windows machines the program fails to read the last line of the calibration file (due a difference in text file format between Unix and Windows). In that case it helps to add an empty line at the end of the calibration file.
 
-\subsubsection{Gain, offset etc.}
-The order in which the various gains, offsets and calibrations are applied to the data is as follows:  
-\begin{itemize}
-\item if scale\textunderscore factor present: sample = sample * scale\textunderscore factor
-\item if add\textunderscore offset present: sample = sample + add\textunderscore offset
-\item gain from calibration file: sample = sample / gain
-\item offset from calibration file: sample = sample + offset
-\item calibrtion curve : sample = calibration\textunderscore function(sample)
-\end{itemize}
 
 \subsubsection{Frequency response correction}
 Due to lack of information on the cospectra of u and v with scalars and of different scalars, the frequency respsonse correction is only applied to variances and to covariances of scalars with
@@ -601,8 +631,7 @@ in literature are described after the test overview list.
 The tests implemented in the preprocessor are:
 \setlength\LTleft{0pt}
 \setlength\LTright{0pt}
-\begin{longtable}%
-  {@{\extracolsep\fill}|p{0.05\textwidth}|p{0.05\textwidth}|p{0.25\textwidth}|p{0.50\textwidth}|}
+\begin{longtable}{\ltcolsthree}
   \hline
   {\bf Nr}&{\bf code}&{\bf Test}&{\bf Description} \endhead
   \hline
@@ -703,9 +732,7 @@ The tests implemented in the preprocessor are:
 The postprocessor tests are:
 \setlength\LTleft{0pt}
 \setlength\LTright{0pt}
-\begin{longtable}%
-  {@{\extracolsep\fill}|p{0.05\textwidth}|p{0.05\textwidth}
-   |p{0.25\textwidth}|p{0.50\textwidth}|}
+\begin{longtable}{\ltcolsthree}
   \hline
   {\bf Nr}&{\bf code}&{\bf Test}&{\bf Description} \\
   \hline
@@ -1026,7 +1053,7 @@ a hash (\#) are ignored as comments
 \subsubsection{Main group}
 \setlength\LTleft{0pt}
 \setlength\LTright{0pt}
-\begin{longtable}{@{\extracolsep\fill}|p{0.20\textwidth}|p{0.70\textwidth}|}
+\begin{longtable}{\ltcolstwo}
   \hline
   {\bf Token} & {\bf meaning} \endhead
   \hline
@@ -1093,7 +1120,7 @@ a hash (\#) are ignored as comments
 \label{sec:exttok}
 \setlength\LTleft{0pt}
 \setlength\LTright{0pt}
-\begin{longtable}{@{\extracolsep\fill}|p{0.20\textwidth}|p{0.70\textwidth}|}
+\begin{longtable}{\ltcolstwo}
   \hline
   {\bf Token} & {\bf meaning} \endhead
   \hline
@@ -1307,7 +1334,7 @@ stated in the configuration.
 \subsubsection{Group: Fast-data input file format}
 \label{sec:coltok}
 
-\begin{longtable}{@{\extracolsep\fill}|p{0.25\textwidth}|p{0.65\textwidth}|}
+\begin{longtable}{\ltcolstwolong}
   \hline
   {\bf Token} & {\bf meaning} \endhead
   \hline
@@ -1334,7 +1361,7 @@ stated in the configuration.
 \subsubsection{Group: Slow-data input file format}
 \label{sec:coltok}
 
-\begin{longtable}{@{\extracolsep\fill}|p{0.25\textwidth}|p{0.65\textwidth}|}
+\begin{longtable}{\ltcolstwolong}
   \hline
   {\bf Token} & {\bf meaning} \endhead
   \hline
@@ -1365,7 +1392,7 @@ with the string ``QCConf.''.
 \paragraph{Instrument flags}~\\*[2ex]
 Error flags raised by the instruments usually void usability
 of the data. Values not meeting these criteria are treated as missing.\\
-\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\begin{tabular*}{\textwidth}{\ltcolsthreelong}
   \hline
   {\bf Parameter}&{\bf Default} & {\bf Meaning} \\
   \hline
@@ -1377,7 +1404,7 @@ of the data. Values not meeting these criteria are treated as missing.\\
   \hline
 \end{tabular*}
 \paragraph{Value representing nans in despiked output}~\\*[2ex]
-\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\begin{tabular*}{\textwidth}{\ltcolsthreelong}
   \hline
   outnan&NaN & produces ``Nan'' in TOA5 and missing value in NetCDF.
                Other values may be selected if needed.\\
@@ -1387,7 +1414,7 @@ of the data. Values not meeting these criteria are treated as missing.\\
   \hline
 \end{tabular*}
 \paragraph{1 spikes}~\\*[2ex]
-\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\begin{tabular*}{\textwidth}{\ltcolsthreelong}
   \hline
   L1&300. & averaging subrecord width in s\\
   \hline
@@ -1401,7 +1428,7 @@ of the data. Values not meeting these criteria are treated as missing.\\
   \hline
 \end{tabular*}
 \paragraph{2 amplitude resolution}~\\*[2ex]
-\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\begin{tabular*}{\textwidth}{\ltcolsthreelong}
   \hline
   widampres&1000 & averaging subrecord width in data points\\
   \hline
@@ -1409,7 +1436,7 @@ of the data. Values not meeting these criteria are treated as missing.\\
   \hline
 \end{tabular*}
 \paragraph{3 dropouts}~\\*[2ex]
-\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\begin{tabular*}{\textwidth}{\ltcolsthreelong}
   \hline
   widdropout&1000 &  averaging subrecord width in data points\\
   \hline
@@ -1423,7 +1450,7 @@ of the data. Values not meeting these criteria are treated as missing.\\
   \hline
 \end{tabular*}
 \paragraph{4 absolute limits}~\\*[2ex]
-\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\begin{tabular*}{\textwidth}{\ltcolsthreelong}
   \hline
   limu&30.  & mean wind limit in m\,s$^{-1}$\\
   \hline
@@ -1443,7 +1470,7 @@ of the data. Values not meeting these criteria are treated as missing.\\
   \hline
 \end{tabular*}
 \paragraph{5 higher moments}~\\*[2ex]
-\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\begin{tabular*}{\textwidth}{\ltcolsthreelong}
   \hline
   maxskew\_1 &1 & skewness threshold for soft flag\\
   \hline
@@ -1459,13 +1486,13 @@ of the data. Values not meeting these criteria are treated as missing.\\
   \hline
 \end{tabular*}
 \paragraph{6 discontinuities}~\\*[2ex]
-\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\begin{tabular*}{\textwidth}{\ltcolsthreelong}
   \hline
   L1&300. & averaging subrecord width in s\\
   \hline
 \end{tabular*}
 \paragraph{7 nonstationarity}~\\*[2ex]
-\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\begin{tabular*}{\textwidth}{\ltcolsthreelong}
   \hline
   minred&0.9 & min. acceptable reduction of mean wind vector amound
                compared to mean wind speed\\
@@ -1474,13 +1501,13 @@ of the data. Values not meeting these criteria are treated as missing.\\
   \hline
 \end{tabular*}
 \paragraph{8 lag correlation}~\\*[2ex]
-\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\begin{tabular*}{\textwidth}{\ltcolsthreelong}
   \hline
   L2&2. & lag search window in s\\
   \hline
 \end{tabular*}
 \paragraph{9 change rate spikes}~\\*[2ex]
-\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\begin{tabular*}{\textwidth}{\ltcolsthreelong}
   \hline
   chr\_u&5.    & max. horizontal wind change in m\,s$^{-1}$ \\
   \hline
@@ -1500,7 +1527,7 @@ of the data. Values not meeting these criteria are treated as missing.\\
   \hline
 \end{tabular*}
 \paragraph{10 mad spikes}~\\*[2ex]
-\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\begin{tabular*}{\textwidth}{\ltcolsthreelong}
   \hline
   madth&5.18 & threshold for spike detection in median absolute deviations (MAD)
                Note: for normal distribution 1.48 MAD correspond to 1 stdev.\\
@@ -1509,7 +1536,7 @@ of the data. Values not meeting these criteria are treated as missing.\\
   \hline
 \end{tabular*}
 \paragraph{11 stationariry after Foken \& Wichura}~\\*[2ex]
-\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\begin{tabular*}{\textwidth}{\ltcolsthreelong}
   \hline
   fwsub&6 & number of subrecords\\
   \hline
@@ -1518,14 +1545,14 @@ of the data. Values not meeting these criteria are treated as missing.\\
   \hline
 \end{tabular*}
 \paragraph{12 stationarity from flux by linear trend}~\\*[2ex]
-\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\begin{tabular*}{\textwidth}{\ltcolsthreelong}
   \hline
   cotlimit&0.30 & max. acceptable relative difference between
                  covariances with and without detrending\\
   \hline
 \end{tabular*}
 \paragraph{13 Higher moments compared to beta distribution}~\\*[2ex]
-\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\begin{tabular*}{\textwidth}{\ltcolsthreelong}
   \hline
   bettol&1. & max. tolerated deviation from borderline beta / gamma distribution\\
   \hline
@@ -1533,7 +1560,7 @@ of the data. Values not meeting these criteria are treated as missing.\\
   \hline
 \end{tabular*}
 \paragraph{14 Stationarity of variance}~\\*[2ex]
-\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\begin{tabular*}{\textwidth}{\ltcolsthreelong}
   \hline
   L1&300. & averaging subrecord width in s\\
   \hline
@@ -1541,7 +1568,7 @@ of the data. Values not meeting these criteria are treated as missing.\\
   \hline
 \end{tabular*}
 \paragraph{15 Fraction of turbulence}~\\*[2ex]
-\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\begin{tabular*}{\textwidth}{\ltcolsthreelong}
   \hline
   Lf    &75   & seconds subwindow length\\
   \hline
@@ -1553,7 +1580,7 @@ of the data. Values not meeting these criteria are treated as missing.\\
   \hline
 \end{tabular*}
 \paragraph{16 Surviving values}~\\*[2ex]
-\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\begin{tabular*}{\textwidth}{\ltcolsthreelong}
   \hline
   msurv1&0.99 & min. acceptable fraction of surviving values
                 before raising a soft flag\\
@@ -1563,13 +1590,13 @@ of the data. Values not meeting these criteria are treated as missing.\\
   \hline
 \end{tabular*}
 \paragraph{i. mean vertical wind}~\\*[2ex]
-\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\begin{tabular*}{\textwidth}{\ltcolsthreelong}
   \hline
   wlimit&5. & max. acceptable magnitude of mean vertical wind\\
   \hline
 \end{tabular*}
 \paragraph{ii. integr. turb. characteristics after Foken \& Wichura}~\\*[2ex]
-\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\begin{tabular*}{\textwidth}{\ltcolsthreelong}
   \hline
   itclimit&0.3 & max. acceptable relative difference between measured and modeled
                  integr. turb. characteristics (ITC)\\
@@ -1578,13 +1605,13 @@ of the data. Values not meeting these criteria are treated as missing.\\
 \paragraph{iii. excluded sector wind direction}~\\*[2ex]
   no configurable parameters (sectors are defined in main configuration file).
 \paragraph{iv. footprint model after Kormann \& Meixner}~\\*[2ex]
-\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\begin{tabular*}{\textwidth}{\ltcolsthreelong}
   \hline
   minfoot&0.75 & min. acceptable fraction of footprint in the area of interest\\
   \hline
 \end{tabular*}
 \paragraph{iv. exessive error}~\\*[2ex]
-\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+\begin{tabular*}{\textwidth}{\ltcolsthreelong}
   \hline
   Herrmin&15. & max. acceptable absolute error in sensible heat flux
                 in W\,m$^{-2}$\\

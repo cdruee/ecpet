@@ -19,7 +19,7 @@ SUFFIXES: .tex
 	$(PDFLATEX) $*
 	$(PDFLATEX) $*
 
-$(MANNAME).pdf: $(MANNAME).tex latex.stamp
+$(MANNAME).pdf: $(MANNAME).tex #latex.stamp
 
 endif
 

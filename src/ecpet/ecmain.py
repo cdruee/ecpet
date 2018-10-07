@@ -224,6 +224,10 @@ if (have_wx):
     font.SetPointSize(18)
     font.SetWeight(wx.BOLD)
     return font
+  def Font_Welcome():
+    font=wx.SystemSettings.GetFont(wx.SYS_SYSTEM_FONT)
+    font.SetPointSize(round(wx.SystemSettings.GetFont(wx.SYS_SYSTEM_FONT).GetPointSize()*1.25))
+    return font
   def Font_bf():
     font=wx.SystemSettings.GetFont(wx.SYS_SYSTEM_FONT)
     font.SetWeight(wx.FONTWEIGHT_BOLD)
@@ -246,13 +250,14 @@ if (have_wx):
    
       # define the elements
       self.right_sizer = wx.BoxSizer(wx.VERTICAL)
-      self.title = wx.StaticText(self, wx.ID_ANY, 'Weclome to EC-PeT')
+      self.title = wx.StaticText(self,wx.ID_ANY,'Weclome to EC-PeT')
       self.title.SetFont(Font_Title())
+      self.title.Size=wx.Size(-1, int(Font_Title().GetPointSize()*1.2))
+
       self.info = wx.StaticText(self, wx.ID_ANY, 'This wizard will guide you '+
         'creating or editing a configuration.\n'+
         'Please press "Next".')
-      self.info.SetFont(wx.Font(12, wx.SWISS, wx.NORMAL, wx.NORMAL))
-      
+      self.info.SetFont(Font_Welcome())
       
       # assemble the page    
       self.SetSizer(self.right_sizer)
@@ -279,13 +284,17 @@ if (have_wx):
       # define the elements
       self.right_sizer = wx.BoxSizer(wx.VERTICAL)
   
-      self.title = wx.StaticText(self, wx.ID_ANY, 'Step1: Select directories')
+      self.title = wx.StaticText(self, wx.ID_ANY, 'Step1: Select directories',
+                                 style=wx.ALIGN_CENTRE,
+                                 size=(-1,Font_Title().GetPointSize()*2))
+      self.title.SetFont(Font_Title())
   
       self.curdir_box = wx.StaticBox(self, wx.ID_ANY,label="Working Directory")
       self.curdir_bsz = wx.StaticBoxSizer(self.curdir_box,wx.VERTICAL)
       self.curdir_desc = wx.StaticText(self, wx.ID_ANY, 
           'All paths below are relative to this directory.')
       self.curdir_txt = wx.StaticText(self,wx.ID_ANY,os.getcwd())
+      self.curdir_txt.SetFont(Font_em())
   
   
       self.rawdir_box = wx.StaticBox(self, wx.ID_ANY,label="RawDir")
@@ -317,7 +326,7 @@ if (have_wx):
   
       # assemble the page    
       self.SetSizer(self.right_sizer)
-      self.right_sizer.Add(self.title, 0, wx.ALIGN_CENTRE|wx.ALL, 5)
+      self.right_sizer.Add(self.title, 0, wx.EXPAND|wx.ALL, 5)
       self.right_sizer.Add(self.curdir_bsz, 0, wx.EXPAND|wx.ALL, 5)
       self.curdir_bsz.Add(self.curdir_txt, 0, wx.EXPAND|wx.ALL, 5)
       self.curdir_bsz.Add(self.curdir_desc, 0, wx.EXPAND|wx.ALL, 5)
@@ -326,36 +335,32 @@ if (have_wx):
       self.right_sizer.Add(self.rawdir_bsz, 0, wx.EXPAND|wx.ALL, 5)
       self.rawdir_bsz.Add(self.rawdir_desc, 0, wx.EXPAND|wx.ALL, 5)
       self.rawdir_bsz.Add(self.rawdir_sizer, 0, wx.EXPAND|wx.ALL, 5)
-  #    self.rawdir_sizer.AddSpacer(120)
+      #
       self.rawdir_sizer.Add(self.rawdir_txt, 0, wx.EXPAND|wx.ALL, 5)
       self.rawdir_sizer.Add(self.rawdir_btn, 0, wx.ALL, 5)
   
       self.right_sizer.Add(self.datdir_bsz, 0, wx.EXPAND|wx.ALL, 5)
       self.datdir_bsz.Add(self.datdir_desc, 0, wx.EXPAND|wx.ALL, 5)
       self.datdir_bsz.Add(self.datdir_sizer, 0, wx.EXPAND|wx.ALL, 5)
-  #    self.datdir_sizer.AddSpacer(120)
+      #
       self.datdir_sizer.Add(self.datir_txt, 0, wx.EXPAND|wx.ALL, 5)
       self.datdir_sizer.Add(self.datir_btn, 0, wx.ALL, 5)
   
       self.right_sizer.Add(self.outdir_bsz, 0, wx.EXPAND|wx.ALL, 5)
       self.outdir_bsz.Add(self.outdir_desc, 0, wx.EXPAND|wx.ALL, 5)
       self.outdir_bsz.Add(self.outdir_sizer, 0, wx.EXPAND|wx.ALL, 5)
-  #    self.outdir_sizer.AddSpacer(120)
+      #
       self.outdir_sizer.Add(self.outdir_txt, 0, wx.EXPAND|wx.ALL, 5)
       self.outdir_sizer.Add(self.outdir_btn, 0, wx.ALL, 5)
       self.right_sizer.Add(wx.StaticLine(self, -1), 0, wx.EXPAND|wx.ALL, 5)
   
       # set design
-      self.title.SetFont(Font_Title())
-      self.curdir_txt.SetFont(Font_em())
       
       # event bindings
       self.Bind(wx.EVT_BUTTON, self.rawdir_browse, self.rawdir_btn)   
       self.Bind(wx.EVT_BUTTON, self.datir_browse, self.datir_btn)   
       self.Bind(wx.EVT_BUTTON, self.outdir_browse, self.outdir_btn)   
       self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
-      
-      
   
     def rawdir_browse(self, event):
       dlg = wx.DirDialog(self, message="Choose a directory", \
@@ -404,7 +409,10 @@ if (have_wx):
       # define the elements
       self.right_sizer = wx.BoxSizer(wx.VERTICAL)
   
-      self.title = wx.StaticText(self, wx.ID_ANY, 'Step2: Select raw data files')
+      self.title = wx.StaticText(self, wx.ID_ANY, 
+                                 'Step2: Select raw data files',
+                                 style=wx.ALIGN_CENTRE,
+                                 size=(-1,Font_Title().GetPointSize()*2))
       self.patfast_sizer = wx.BoxSizer(wx.HORIZONTAL)
       self.patfast_lbl = wx.StaticText(self, wx.ID_ANY, 'Filter:')
       self.patfast_txt = wx.TextCtrl(self,wx.ID_ANY,size=(300,-1))
@@ -732,7 +740,10 @@ if (have_wx):
   
       # define the elements
       self.right_sizer = wx.BoxSizer(wx.VERTICAL)
-      self.title = wx.StaticText(self, wx.ID_ANY, 'Step3: Select data columns')
+      self.title = wx.StaticText(self, wx.ID_ANY,
+                                 'Step3: Select data columns',
+                                 style=wx.ALIGN_CENTRE,
+                                 size=(-1,Font_Title().GetPointSize()*2))
       self.grid = wx.FlexGridSizer(rows=len(self.vars)+1, cols=4, hgap=5, vgap=5)
       self.tit_var=wx.StaticText(self, wx.ID_ANY, 'Symbol:')
       self.tit_typ=wx.StaticText(self, wx.ID_ANY, 'Type:')
@@ -778,9 +789,7 @@ if (have_wx):
       for i in self.ivars:
         self.Bind(wx.EVT_COMBOBOX, self.Update, self.box_nam[i])
       self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
-      
-      # fill in initially
-  
+ 
   
     def get_column_info(self):
       cols={}
@@ -834,7 +843,6 @@ if (have_wx):
           raise TypeError
           
       return text
-#        self.box_nam[i].SetValue(text)
   
     def store_settings(self):
       # loop variables
@@ -895,7 +903,6 @@ if (have_wx):
           raise TypeError
       # get previous values
       text=self.get_settings()
-      print(text)
       for i in self.ivars:
         self.box_nam[i].SetValue(text[i])
       self.Update()
@@ -945,7 +952,10 @@ if (have_wx):
   
       # define the elements
       self.right_sizer = wx.BoxSizer(wx.VERTICAL)
-      self.title = wx.StaticText(self, wx.ID_ANY, 'Step4: Select time to process')
+      self.title = wx.StaticText(self, wx.ID_ANY, 
+                                 'Step4: Select time to process',
+                                 style=wx.ALIGN_CENTRE,
+                                 size=(-1,Font_Title().GetPointSize()*2))
       self.radio_auto = wx.RadioBox(self, label='Processing begin/end times',
            choices=['automatic','set manually'], 
            majorDimension=1,
@@ -1038,10 +1048,6 @@ if (have_wx):
       self.Bind(wx.EVT_TEXT,self.freq_check,self.txt_freq)
       self.Bind(wx.EVT_BUTTON,self.freq_guess,self.btn_freq_guess)
       
-      # fill in initially
-      #self.radio_auto.SetSelection(0)
-      #self.onRadioBox(0)
-  
     def time_check(self,event=0):
       ok=None
       DateTimestart = self.calstart.GetDate()
@@ -1217,11 +1223,12 @@ if (have_wx):
       wx.adv.WizardPageSimple.__init__(self, parent)
       self.wizard=parent    
   
-      #definitions
-  
       # define the elements
       self.right_sizer = wx.BoxSizer(wx.VERTICAL)
-      self.title = wx.StaticText(self, wx.ID_ANY, 'Step5: Specify sensor locations')
+      self.title = wx.StaticText(self, wx.ID_ANY, 
+                                 'Step5: Specify sensor locations',
+                                 style=wx.ALIGN_CENTRE,
+                                 size=(-1,Font_Title().GetPointSize()*2))
   
       self.box_loc= wx.StaticBox(self, wx.ID_ANY, label="Measurement Location")
       self.bsz_loc = wx.StaticBoxSizer(self.box_loc,wx.HORIZONTAL)
@@ -1482,8 +1489,10 @@ if (have_wx):
       # define the elements
       self.right_sizer = wx.BoxSizer(wx.VERTICAL)
       self.select_sizer = wx.BoxSizer(wx.HORIZONTAL)
-      self.title = wx.StaticText(self, wx.ID_ANY, 'Step6: Select devices')
-      
+      self.title = wx.StaticText(self, wx.ID_ANY, 
+                                 'Step6: Select devices',
+                                 style=wx.ALIGN_CENTRE,
+                                 size=(-1,Font_Title().GetPointSize()*2))
       self.box_sonic = wx.StaticBox(self, wx.ID_ANY,label="Anemometer")
       self.bsz_sonic = wx.StaticBoxSizer(self.box_sonic,wx.VERTICAL)
       lst_sonic=['Not present']+[ x for x in ApCodes if ApType[x] == 'Sonic' ]
@@ -1600,7 +1609,6 @@ if (have_wx):
         self.Bind(wx.EVT_TEXT, self.OnEdit, self.txc_thermo_pos[i])
         self.Bind(wx.EVT_TEXT, self.OnEdit, self.txc_hygro_pos[i])
       
-      # fill in initially
   
     def get_settings(self):
       try:
@@ -1712,7 +1720,6 @@ if (have_wx):
         self.txc_sonic_path.SetEditable(True)
       else:
         self.txc_sonic_path.SetEditable(False)
-      #self.txc_thermo_path is only placeholder
       self.txc_hygro_path.SetValue(str(ApPath[self.code_hygro]))
       if self.code_hygro in ['MierijLyma']:
         self.txc_hygro_path.SetEditable(True)
@@ -1779,7 +1786,10 @@ if (have_wx):
   
       # define the elements
       self.right_sizer = wx.BoxSizer(wx.VERTICAL)
-      self.title = wx.StaticText(self, wx.ID_ANY, 'Step7: Select intervals')
+      self.title = wx.StaticText(self, wx.ID_ANY, 
+                                 'Step7: Select intervals',
+                                 style=wx.ALIGN_CENTRE,
+                                 size=(-1,Font_Title().GetPointSize()*2))
       
       self.box_averaging = wx.StaticBox(self, wx.ID_ANY,label="Averaging interval")
       self.bsz_averaging = wx.StaticBoxSizer(self.box_averaging,wx.HORIZONTAL)
@@ -1831,9 +1841,6 @@ if (have_wx):
       self.Bind(wx.EVT_TEXT, self.OnEdit, self.txc_planarfit)
       self.Bind(wx.EVT_COMBOBOX, self.OnUnit, self.cbx_averaging)
       self.Bind(wx.EVT_COMBOBOX, self.OnUnit, self.cbx_planarfit)
-      
-      
-      # fill in initially
   
     def get_settings(self):
       # get value 
@@ -1963,7 +1970,10 @@ if (have_wx):
   
       # define the elements
       self.right_sizer = wx.BoxSizer(wx.VERTICAL)
-      self.title = wx.StaticText(self, wx.ID_ANY, 'Step8: Confirm')
+      self.title = wx.StaticText(self, wx.ID_ANY,
+                                 'Step8: Confirm',
+                                 style=wx.ALIGN_CENTRE,
+                                 size=(-1,Font_Title().GetPointSize()*2))
       
       self.box_ready = wx.StaticBox(self, wx.ID_ANY,label="Ready to go")
       self.bsz_ready = wx.StaticBoxSizer(self.box_ready,wx.HORIZONTAL)
@@ -2100,10 +2110,6 @@ if (have_wx):
         self.stage='plan'
       elif 'pre:intervals' in tables:
         self.stage='pre'
-  #    elif ('calib:fast' in tables and 
-  #          'raw:fast' in tables and 
-  #          'raw:slow' in tables ):
-  #      self.stage='read'
       else:
         self.stage='start'
       logging.insane(self.stage)
