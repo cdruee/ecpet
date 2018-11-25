@@ -105,12 +105,12 @@ def derived_variables(intervals):
          np.isfinite(intervals.loc[i,'a_theta']) and
          np.isfinite(intervals.loc[i,'e_0']) and
          np.isfinite(intervals.loc[i,'rho']) ):
-      intervals.loc[i,'l_st'] = (
-                       -(intervals['ustar']**3*intervals['theta_v'])/  
+      intervals.loc[i,'lstar'] = (
+                       -(intervals.loc[i,'ustar']**3*intervals.loc[i,'theta_v'])/  
                           (ec.kappa*ec.g*
-                            (intervals['h_0']+
-                              intervals['a_theta']*intervals['e_0'])/
-                            (intervals['rho']*ec.cp)
+                            (intervals.loc[i,'h_0']+
+                              intervals.loc[i,'a_theta']*intervals.loc[i,'e_0'])/
+                            (intervals.loc[i,'rho']*ec.cp)
                           )
                       )
     elif ( np.isfinite(intervals.loc[i,'ustar']) and
@@ -118,11 +118,11 @@ def derived_variables(intervals):
          np.isfinite(intervals.loc[i,'h_0']) and
          np.isfinite(intervals.loc[i,'rho']) ):
       # calculate Obukhov lenght for dry air if humidity measurement missing
-      intervals.loc[i,'l_st'] = (
-                       -(intervals['ustar']**3*intervals['theta'])/  
+      intervals.loc[i,'lstar'] = (
+                       -(intervals.loc[i,'ustar']**3*intervals.loc[i,'theta'])/  
                           (ec.kappa*ec.g*
-                            (intervals['h_0']+ 0.07 * 0.)/
-                            (intervals['rho']*ec.cp)
+                            (intervals.loc[i,'h_0']+ 0.07 * 0.)/
+                            (intervals.loc[i,'rho']*ec.cp)
                           )
                       )
     else:

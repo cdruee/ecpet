@@ -22,7 +22,7 @@
 \providecommand{\ltcolsthreelong}{%
   @{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
    
-   
+% \newcommand{\co2}{CO$_\mathrm{2}$}   
    
 \renewcommand*\arraystretch{1.5}
 \setlength{\parindent}{0.33\parindent}
@@ -36,6 +36,8 @@
 \setlength{\headsep}{+1.cm}
 \pagenumbering{arabic}
 \frenchspacing
+
+
 
 % Title Page
 \title{\bf EC-PeT user manual}
@@ -360,11 +362,125 @@ are combined to quality flags for each flux.
 The Averaged values, fluxes, quality flags and quality measures are
 written to one or multiple files of the desired output format(s).
 
+\section{Configuration}\label{configuration}
+\subsection{Configuration file}\label{configuration-file}
+
+EC-PeT uses a single configuration file. The tokens
+are mostly identical to the ones used by EC-frame and
+modified EC-PACK.
+The tokens are organized in groups (corresponding to
+the different configuration files used by EC-PACK).
+The tokens in each group begin with a specific prefix,
+followed by a period and the actual token name.
+
+\paragraph{Comments:} In each line, any characters behind either
+a hash (\#) are ignored as comments
+(the sequence \verb|//$| used by EC-PACK is not supported).
+
+\subsubsection{Main group}
+\setlength\LTleft{0pt}
+\setlength\LTright{0pt}
+\begin{longtable}{\ltcolstwo}
+  \hline
+  {\bf Token} & {\bf meaning} \endhead
+  \hline
+  \multicolumn{2}{|c|}{\bf Files and directories}\\
+  \hline
+  OutDir & directory for output files
+    (flux files, intermediate result file, flags files),
+               \textbf{will be overridden by command line arguments}\\
+  \hline
+  DatDir & directory for data files \\
+  \hline
+  Parmdir & directory for parameter file
+    (processing parameters, calibration files, interval files)\\
+  \hline
+  InterName & name of interval file\\
+  \hline
+  FluxName & name of ECPACK flux output file\\
+  \hline
+  \multicolumn{2}{|c|}{\bf Variable names}\\
+  \hline
+  U\_var & name of u-velocity variable in
+          \textbf{TOA5 column definition, will be used also for the}
+          NetCDF file\\
+  \hline
+  V\_var & name of v-velocity variable in
+          \textbf{TOA5 column definition, will be used also for the}
+          NetCDF file\\
+  \hline
+  W\_var & name of w-velocity variable in
+          \textbf{TOA5 column definition, will be used also for the}
+          NetCDF file\\
+  \hline
+  CO2\_var & name of CO2 variables in
+         \textbf{TOA5 column definition, will be used also for the}
+         NetCDF file
+           (CO2 concentration should be in kg/m3
+           or the calibration file should take care of that)\\
+  \hline
+  Humidity\_var & name of humidity variable in
+         \textbf{TOA5 column definition, will be used also for the}
+         NetCDF file
+           (H2O concentration should be in kg/m3
+           or the calibration file should take care of that)\\
+  \hline
+  Tsonic\_var & name of sonic temperature variable in
+          \textbf{TOA5 column definition, will be used also for the}
+          NetCDF file\\
+  \hline
+  diag\_var & name of seconds variable
+          \textbf{TOA5 column definition, will be used also for the}
+          in NetCDF\\
+  \hline
+  Doy\_var & name of day of year variable in NetCDF file\\
+  \hline
+  Hourmin\_var & name of hour/minute variable in NetCDF file
+               (presently this should be a la the Campbell
+               hour/minutes: e.g. 1845 means 18:45 \\
+  \hline
+  sec\_var & name of seconds variable in NetCDF \\
+  \hline
+\end{longtable}
 
 
 \section{Methods}
 \subsection{Supported Devices}\label{supported-devices}
-currently, 12 types of sensors are known:
+EC-PeT supports up to four different devices taking measurements 
+at high frequency (referenced as \em{fast data}): 
+\begin{itemize}
+ \item a three-dimensional sonic anemometer, 
+ \item a separate fast thermometer, 
+ \item a fast Hygrometer, and 
+ \item a fast CO$_\mathrm{2}$ sensor,
+\end{itemize}
+as well as up tho three conventional sensors that can be used
+to provide potentially more stable reference values for mean
+values (referenced as \em{slow data}):
+\begin{itemize}
+ \item a thermometer, 
+ \item a barometer, and 
+ \item a hygrometer.
+\end{itemize}
+Each sesnsor is optional, except for the anemometer. If mulitple of these  measurements are taken by the same device (for exapmle: humidity and  CO$_\mathrm{2}$), they are configured as if the were taken by indiviual devices.
+
+
+Information about the four fast sensors is provided in a group:
+\begin{longtable}{\ltcolstwo}
+  \hline
+  {\bf Prefix} & {\bf Device} \endhead
+  \hline
+   SonCal & sonic anemometer\\
+  \hline
+   TcoupCal & fast thermometer (also referred to as thermocouple)\\
+  \hline
+   HygCal & fast hygrometer\\
+  \hline
+   Co2Cal & CO$_\mathrm{2}$ sensor \\
+  \hline
+\end{longtable}
+
+A total of 12 types of sensors is known, so far:
 \begin{longtable}{\ltcolstwo}
   \hline
   {\bf Code} & {\bf Device} \endhead
@@ -1035,86 +1151,6 @@ be summarized as follows:
 \end{enumerate}
 
 
-\section{Configuration}\label{configuration}
-\subsection{Configuration file}\label{configuration-file}
-
-EC-PeT uses a single configuration file. The tokens
-are mostly identical to the ones used by EC-frame and
-modified EC-PACK.
-The tokens are organized in groups (corresponding to
-the different configuration files used by EC-PACK).
-The tokens in each group begin with a specific prefix,
-followed by a period and the actual token name.
-
-\paragraph{Comments:} In each line, any characters behind either
-a hash (\#) are ignored as comments
-(the sequence \verb|//$| used by EC-PACK is not supported).
-
-\subsubsection{Main group}
-\setlength\LTleft{0pt}
-\setlength\LTright{0pt}
-\begin{longtable}{\ltcolstwo}
-  \hline
-  {\bf Token} & {\bf meaning} \endhead
-  \hline
-  \multicolumn{2}{|c|}{\bf Files and directories}\\
-  \hline
-  OutDir & directory for output files
-    (flux files, intermediate result file, flags files),
-               \textbf{will be overridden by command line arguments}\\
-  \hline
-  DatDir & directory for data files \\
-  \hline
-  Parmdir & directory for parameter file
-    (processing parameters, calibration files, interval files)\\
-  \hline
-  InterName & name of interval file\\
-  \hline
-  FluxName & name of ECPACK flux output file\\
-  \hline
-  \multicolumn{2}{|c|}{\bf Variable names}\\
-  \hline
-  U\_var & name of u-velocity variable in
-          \textbf{TOA5 column definition, will be used also for the}
-          NetCDF file\\
-  \hline
-  V\_var & name of v-velocity variable in
-          \textbf{TOA5 column definition, will be used also for the}
-          NetCDF file\\
-  \hline
-  W\_var & name of w-velocity variable in
-          \textbf{TOA5 column definition, will be used also for the}
-          NetCDF file\\
-  \hline
-  CO2\_var & name of CO2 variables in
-         \textbf{TOA5 column definition, will be used also for the}
-         NetCDF file
-           (CO2 concentration should be in kg/m3
-           or the calibration file should take care of that)\\
-  \hline
-  Humidity\_var & name of humidity variable in
-         \textbf{TOA5 column definition, will be used also for the}
-         NetCDF file
-           (H2O concentration should be in kg/m3
-           or the calibration file should take care of that)\\
-  \hline
-  Tsonic\_var & name of sonic temperature variable in
-          \textbf{TOA5 column definition, will be used also for the}
-          NetCDF file\\
-  \hline
-  diag\_var & name of seconds variable
-          \textbf{TOA5 column definition, will be used also for the}
-          in NetCDF\\
-  \hline
-  Doy\_var & name of day of year variable in NetCDF file\\
-  \hline
-  Hourmin\_var & name of hour/minute variable in NetCDF file
-               (presently this should be a la the Campbell
-               hour/minutes: e.g. 1845 means 18:45 \\
-  \hline
-  sec\_var & name of seconds variable in NetCDF \\
-  \hline
-\end{longtable}
 
 \subsubsection{Group Device information}
 \label{sec:exttok}

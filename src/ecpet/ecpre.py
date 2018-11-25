@@ -1468,10 +1468,11 @@ def process_slow(conf,intervals,progress=100):
         intervals['s_pp']=do[colnam[v]].values*100.         # hPa -> Pa
       elif v=='tc':
         intervals['s_tc']=do[colnam[v]].values              # °C
-      elif v=='rf':
+      elif v=='rh':
         est=100.*6.112*np.exp(17.62*intervals['s_tc']/
                               (243.12 + intervals['s_tc'])) # Pa
-        e=est*intervals['rf']/100                          # % -> Pa
+        
+        e=est*do[colnam[v]]/100                          # % -> Pa
         intervals['s_rhov']=e/(ec.r_v*
                                (ec.Kelvin+intervals['s_tc']))  # Pa -> kg m^{-3}
         intervals['s_qf']=0.622*e/intervals['s_pp']        # Pa -> kg/kg

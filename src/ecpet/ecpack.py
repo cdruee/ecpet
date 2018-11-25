@@ -2390,21 +2390,21 @@ def scal(conf,raw):
 def schotanus1(MeanQ,MeanTSon,Covin):
   '''
   FUNCTION
-      Compute correction factor for partial Schotanus et al. 
-      Apply correction factor for humidity of sonic temperature, 
-      and of all covariances with sonic temperature.
+      Compute correction factor for partial Schotanus et al. correction.
+      for humidity of sonic temperature, and of all covariances with
+      sonic temperature.
       Sidewind-correction has already been applied in the
       routine where the sonic signal is calibrated.
   NAME ECPACK
       EC_C_Schot1
-      EC_C_Schot2
   INPUTS
       MeanQ    : mean specific humidity  (kg/kg)
       MeanTSon : mean sonic temperature (Kelvin)
       Cov      : covariance matrix of calibrated signals
   OUTPUT
-      Cov      : [REAL*8(NMax,NMax)] (in/out)
-                 covariance matrix of calibrated signals
+      Factor   : correction factor for the covariances with specific
+                 humidity
+      TSonFact : correction factor for sonic temperature
   '''
   
   #      DO i = 1,N
@@ -2421,7 +2421,32 @@ def schotanus1(MeanQ,MeanTSon,Covin):
     if v=='ts':
       factor[v] =  factor[v]**2           
   TSonFact = 1./(1. + 0.51 * MeanQ)   
+
+  return factor,TSonFact
   
+#-----------------------------------------------------------------------
+#
+def schotanus2(factor,TSonFact,MeanTSon,Covin):
+  '''
+  FUNCTION
+      Apply correction factor for partial Schotanus et al. correction
+      as computed in shotanus1
+      for humidity of sonic temperature, and of all covariances with
+      sonic temperature.
+      Sidewind-correction has already been applied in the
+      routine where the sonic signal is calibrated.
+  NAME ECPACK
+      EC_C_Schot2
+  INPUTS
+      Factor   : correction factor for the covariances with specific
+                 humidity
+      TSonFact : correction factor for sonic temperature
+      MeanTSon : mean sonic temperature (Kelvin)
+      Cov      : covariance matrix of calibrated signals
+  OUTPUT
+      Cov      : [REAL*8(NMax,NMax)] (in/out)
+                 covariance matrix of calibrated signals
+  '''
   #      DO i = 1,N
   #         Cov(i,TSonic) = Factor(i)*Cov(i,TSonic)
   #         Cov(TSonic,i) = Cov(i,TSonic)
@@ -2953,11 +2978,11 @@ def flux_to_file(conf,intervals):
   #     &        7(2(G15.5:,1X)), 4(I15,1X), 12(G15.5:,1X))
   fmt= '{:5d} {:02d} {:02d} {:5d} {:02d} {:02d} '
   fmt+='{:6d} '*9
-  fmt+='{:5d} '*2
+  fmt+='{:5g} '*2
   fmt+='{:15.5G} '*29*2
-  fmt+='{:13d} '
+  fmt+='{:13g} '
   fmt+='{:15.5G} '*7*2
-  fmt+='{:15d} '*4
+  fmt+='{:15g} '*4
   fmt+='{:15.5G} '*12
   fmt+='\n'
   #
@@ -2975,9 +3000,9 @@ def flux_to_file(conf,intervals):
     line=fmt.format( 
          *[i['begin'].dayofyear+(i['begin'].year%100)*1000,i['begin'].hour,i['begin'].minute,
            i['end'].dayofyear+(i['end'].year%100)*1000,i['end'].hour,i['end'].minute]+ [
-      i['samples'],i['ok_ux'],i['ok_uy'],i['ok_uz'],
-        i['ok_ts'],i['ok_tcoup'],i['ok_h2o'],i['ok_q'],
-        i['samples'],                            #     &       M,(Mok(i),i=1,7), Mok(TTime),
+      round(i['samples']),round(i['ok_ux']),round(i['ok_uy']),round(i['ok_uz']),
+        round(i['ok_ts']),round(i['ok_tcoup']),round(i['ok_h2o']),round(i['ok_q']),
+        round(i['samples']),                            #     &       M,(Mok(i),i=1,7), Mok(TTime),
       round(i['dirfrom']),round(i['ddirfrom']),              #     &       NINT(Phys(QPDirFrom)), NINT(dPhys(QPDirFrom)),
       i['vectwind'],i['dvectwind'],              #     &       Phys(QPVectWind), dPhys(QPVectWind),
       i['mean_ts'],i['dmean_ts'],              #     &       Mean(TSonic),dMean(TSonic),
@@ -3130,7 +3155,7 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
     logging.debug('iteration #{:d}'.format(IIter))
     # store covariance/Temperature matrix after last iteration
     TCov=Covs.copy()
-    ITso=Means['ts']
+    TTso=Means['ts']
     # apply corrections to initial covariance matrix/Temperature
     Covs=ICov
     Means['ts']=ITso
@@ -3149,7 +3174,8 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
     if (qcsonic):
       if np.isfinite(Means['q']):
         logging.debug('applying schotanus part 1')
-        Covs,Means[WhichTemp]=schotanus1(Means['q'],Means[WhichTemp],Covs)
+        factor,TSonFact=schotanus1(Means['q'],TTso,Covs)
+        Covs,Means[WhichTemp]=schotanus2(factor,TSonFact,Means['ts'],Covs)
 
     #C
     #C
@@ -3464,7 +3490,7 @@ def process_flux_interval(args):
     cormean_humidity=interval['s_rhov'] - means['h2o'] # kg m^{-3}
     if np.isfinite( cormean_humidity ):
       logging.debug('replacing mean humidity')
-      sample['h2o'] = sample['h2o'] + cormean_humidity
+      rawsampl['h2o'] = rawsampl['h2o'] + cormean_humidity
       # repeat calibration to adjust humidity-dependent corrections
       logging.debug('re-calibrate raw values')
       sample=calibrat(conf,rawsampl,interval['s_pp'],tref=interval['s_tc'])
