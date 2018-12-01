@@ -2114,7 +2114,7 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
       qphys['dirfrom'] = diryaw + 180.
       
     qphys['dirfrom'] = ( qphys['dirfrom'] 
-                         - np.arctan2(means['ux'],means['uy'])/ec.deg2rad 
+                         - np.arctan2(means['uy'], -means['ux'])/ec.deg2rad 
                        ) % 360.
 
     localdir = np.arctan2(means['ux'],means['uy'])
@@ -2865,6 +2865,8 @@ def flux_to_file(conf,intervals):
   #
   # header
   #  
+  datestr=pd.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+  line0='# EC-PET version {:s} generated {:s}\n'.format(ec.version,datestr)
   line1=''.join((
     '  DOY Hr Mn  ',
     '  DOY Hr Mn ',
@@ -2993,6 +2995,7 @@ def flux_to_file(conf,intervals):
   fluxname=os.path.join(fluxpath,fluxbase)
   #
   fluxfile=io.open(fluxname, 'w+b')
+  fluxfile.write(line0.encode())
   fluxfile.write(line1.encode())
   fluxfile.write(line2.encode())
   
@@ -3363,7 +3366,6 @@ def process_flux_interval(args):
       logging.insane('add empty column to   calibrated data: {:s}'.format(x))
 
 
-
   # 
   # If planar fit tilt correction, 
   # try to get rotation matrix
@@ -3395,7 +3397,7 @@ def process_flux_interval(args):
                        [       0.,       0., 1. ]])
       
     InvYaw=pd.DataFrame(np.linalg.pinv(Yaw.values), Yaw.columns, Yaw.index)
-    Apf=Yaw.dot(Apf)
+    Apf=InvYaw.dot(Apf)
     M=len(sample.index)
   else:                   
     #  ELSE
@@ -3662,6 +3664,7 @@ def process_flux_interval(args):
   #     &                MIndep,  CIndep)
   #      ENDIF
   AnyTilt = (qctilt or qcyaw or qcpitch or qcroll)
+  diryaw=0
   if (AnyTilt):
     logging.debug('apply rotation')
 
