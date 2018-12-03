@@ -1069,12 +1069,15 @@ def output_to_file(conf,intervals):
         'cn','dcn',
         'dirfrom','vectwind','theta','mean_q',
         'mean_qco2','std_qco2','rho','lstar',
-        'qmfkf','s_pp']
+        'qmfkf_out','s_pp_out']
   fmt= '{:5d} {:02d} {:02d} {:5d} {:02d} {:02d}'
   fmt+=' {:15.5G}'*(len(keys))
   fmt+='\n'
   #flx=['tau','h_0','e_0','fc2']
   for i in intervals.to_dict(orient='rows'):
+    # convert just for output
+    i['s_pp_out'] =i['s_pp']/100.
+    i['qmfkf_out']=i['qmfkf']*100.
     try:
       line=fmt.format( 
          *[i['begin'].dayofyear+(i['begin'].year%100)*1000,i['begin'].hour,i['begin'].minute,

@@ -1452,7 +1452,7 @@ def process_slow(conf,intervals,progress=100):
   #
   rule='{:.0f}S'.format(ec.string_to_interval(ecconfig.get(conf,'AvgInterval',kind='str')))
   logging.debug('resampling rule: {:s}'.format(rule))
-  do=di.resample(rule=rule,how='mean',closed='left',label='right')  
+  do=di.resample(rule=rule,how='mean',closed='right',label='right')  
   ec.progress_increment(0.25*progress)
   #
   # copy values to interval dataframe

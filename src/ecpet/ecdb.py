@@ -783,14 +783,14 @@ def retrieve_df(station_name,table_name,columns=None,tbegin=None,tend=None):
     elif isinstance(tbegin,(str,bytes)):
       tbegin=dt.datetime.strptime(tbegin,tfmt)
     begin_str=timestamp_fill(dt.datetime.strftime(tbegin,tfmt))
-    condition.append( '"TIMESTAMP" >= "%s" '%(begin_str) )
+    condition.append( '"TIMESTAMP" > "%s" '%(begin_str) )
   if tend is not None:
     if isinstance(tend,pd.Timestamp):
       tend=tend.to_pydatetime()
     elif isinstance(tend,(str,bytes)):
       tend=dt.datetime.strptime(tend,tfmt)
     end_str=timestamp_fill(dt.datetime.strftime(tend,tfmt))
-    condition.append( '"TIMESTAMP" < "%s" '%(end_str) )
+    condition.append( '"TIMESTAMP" <= "%s" '%(end_str) )
   if len(condition) > 0:   
     time_condition='WHERE '+'AND'.join(condition)
   #

@@ -175,9 +175,12 @@ def averag(df):
   # count sign changes
   nminus=     { c:sum(np.sign(prime[c]) < 0) for c in prime.columns}
   nplus =     { c:sum(np.sign(prime[c]) > 0) for c in prime.columns}
-  nchange = { c:sum(np.sign(prime[c]).diff() != 0) for c in prime.columns}
+  nchange = { c:sum(prime[c]*prime[c].shift(-1) <= 0) for c in prime.columns}
+  ntot = len(prime.index)
   #ist ok:   https://github.com/pandas-dev/pandas/issues/16837
   covs = prime.cov()
+  # .cov() is normalized by N-1 -> orginal ECPACK: by N
+  covs = covs * (ntot-1) / ntot
   pswap = {}
   mindep = {}
   tolmean = {}
@@ -187,7 +190,7 @@ def averag(df):
     except:
       pswap[c] = np.nan
     try:
-      mindep[c] = np.max([ round(nchange[c]/pswap[c]) - 1 , 1 ])
+      mindep[c] = np.max([ np.int(nchange[c]/pswap[c]) - 1 , 1 ])
     except:
       mindep[c] = np.nan
     try:
@@ -3845,10 +3848,14 @@ def process_flux_interval(args):
   #      CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov, 
   #     &                MIndep,  CIndep)
 
+  ## begin ==== EC_C_Main ==== 
+
   ec.progress_increment(0.33*progress)
   logging.debug('apply all corrections')
   means,tolmean,covs,tolcov,webvel=cmain(conf,interval,means,tolmean,covs,tolcov)
-
+  
+  ## end ==== EC_C_Main ==== 
+  
   #C Re-establish the mean humidity signal if needed
   #C replace Mean(Humidity) by Psychro only if user requests DoCrMean = T
   #      IF (DoCorr(QCMean).AND..NOT. Have_cal(Humidity)) THEN
