@@ -182,21 +182,30 @@ def code_ap(i):
 def progress_stage(stage):
   if have_com:
     pub.sendMessage('stage',msg=stage)
+  else:
+    logging.info('[-- Entering stage: {:s} --]'.format(stage))
 def progress_percent(perc):
   if have_com:
     pub.sendMessage('progress',msg=perc)
+  else:
+    logging.info('[-- Stage progress: {:d} --]'.format(int(float(perc))))
 def progress_pulse():
   if have_com:
     pub.sendMessage('pulse')
 def progress_increment(perc):
   if have_com:
     pub.sendMessage('increment',msg=perc)
+  else:
+    logging.info('[-- Stage progress: {:d} --]'.format(int(float(perc))))
 def progress_info(txt):
   if have_com:
     pub.sendMessage('info',msg=txt)
 def progress_done():
   if have_com:
     pub.sendMessage('done')
+  else:
+    logging.info('[-- Stage finished. --]')
+
   
 #
 # remove quotes around a string

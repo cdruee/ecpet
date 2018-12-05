@@ -1721,14 +1721,14 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
       if ( (WXT.loc[i,j] >= Lower) and (WXT.loc[i,j] <= Upper)
           and np.isfinite(Covs.loc[i,j]) 
           and np.isfinite(TolCov.loc[i,j]) ):
-        Covs.loc[i,j] = Covs.loc[i,j]*WXT.loc[i,j]
+        OCovs.loc[i,j] = Covs.loc[i,j]*WXT.loc[i,j]
         #C
         #C The tolerance is augmented by half 
         #C the amount added by frequency-
         #C response correction.
         #C
-        TolCov.loc[i,j] = np.sqrt(
-          TolCov.loc[i,j]**2 + (0.5*Covs.loc[i,j]*(WXT.loc[i,j]-1.))**2 )
+        OTolCov.loc[i,j] = np.sqrt(
+          TolCov.loc[i,j]**2 + (0.5*OCovs.loc[i,j]*(WXT.loc[i,j]-1.))**2 )
 
   return OCovs,OTolCov
 
