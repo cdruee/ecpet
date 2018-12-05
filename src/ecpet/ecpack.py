@@ -890,7 +890,7 @@ def errfisi(val):
   n = len(rf.index)
   m = n//2
   # we need just the autocovariances except for these:
-  only=['ux','uy','uz','ts','tcoup','q','qco2']
+  only=['ux','uy','uz','ts','tcoup','h2o','co2']
   # keep the impatient user informed (count sigmas to calculate):
   nsig=len(only)*len(only)+len(spl.columns)-len(only)
   isig=0
@@ -913,8 +913,8 @@ def errfisi(val):
           if x==y:
             ccxy=ccf[x]
           else:
-            ccxy=(np.correlate(rf[x],rf[y],'full')/(n))[n-m-1:n+m-1]
-          #ccyx=(np.correlate(rf[y],rf[x],'full')/(n))[n-m-1:n+m-1]
+            ccxy=(np.correlate(rf[x],rf[y],'full')/np.float(n))[n-m-1:n+m-1]
+          #ccyx=(np.correlate(rf[y],rf[x],'full')/np.float(n))[n-m-1:n+m-1]
           ccyx=ccxy[::-1]
           #
           sigma.loc[x,y]=np.sqrt( (sum(ccxx*ccyy)+sum(ccxy*ccyx)) / np.float(n))
@@ -1904,19 +1904,19 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
   else:
     l_v = ec.lvt(means['ts'])
 
-  if ( np.isfinite(covs.loc['uz','q']) ):
-    qphys['ecov'] = l_v*covs.loc['uz','q']
-    dqphys['ecov'] = l_v*tolcov.loc['uz','q']
+  if ( np.isfinite(covs.loc['uz','h2o']) ):
+    qphys['ecov'] = l_v*covs.loc['uz','h2o']
+    dqphys['ecov'] = l_v*tolcov.loc['uz','h2o']
   else:
     qphys['ecov'] = np.nan
     dqphys['ecov'] = np.nan    
 
   if ( np.isfinite(webvel) and 
-       np.isfinite(means['q']) and 
-       np.isfinite(tolmean['q']) ):
-    qphys['ewebb'] = l_v*webvel*means['q']
+       np.isfinite(means['h2o']) and 
+       np.isfinite(tolmean['h2o']) ):
+    qphys['ewebb'] = l_v*webvel*means['h2o']
     frac1 = 0.
-    frac2 = np.abs(tolmean['q']/means['q'])
+    frac2 = np.abs(tolmean['h2o']/means['h2o'])
     dqphys['ewebb'] = qphys['ewebb'] * np.sqrt(frac1**2 + frac2**2 )
   else:
     qphys['ewebb'] = np.nan
@@ -2029,20 +2029,20 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
   #          QPhys(QPSumFCO2) = DUMMY
   #          dQPhys(QPSumFCO2) = DUMMY
 
-  if ( np.isfinite(covs.loc['uz','qco2']) ):
-    qphys['fco2'] = covs.loc['uz','qco2']
-    dqphys['fco2'] = tolcov.loc['uz','qco2']
+  if ( np.isfinite(covs.loc['uz','co2']) ):
+    qphys['fco2'] = covs.loc['uz','co2']
+    dqphys['fco2'] = tolcov.loc['uz','co2']
   else:
     qphys['fco2'] = np.nan
     dqphys['fco2'] = np.nan
 
   if ( np.isfinite(webvel) and
-       np.isfinite(means['qco2']) ):
-    qphys['fco2webb'] = webvel * means['qco2']
+       np.isfinite(means['co2']) ):
+    qphys['fco2webb'] = webvel * means['co2']
     #C Frac1 is set to zero, assuming no error in W (else error in 
     #C Webb term would be enormous
     frac1 = 0.
-    frac2 = np.abs(tolmean['qco2']/means['qco2'])
+    frac2 = np.abs(tolmean['co2']/means['co2'])
     dqphys['fco2webb'] =  qphys['fco2webb'] * np.sqrt(frac1**2 + frac2**2)
   else:
     qphys['fco2webb'] = np.nan
