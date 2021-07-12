@@ -876,7 +876,7 @@ def errfisi(val):
   #C     High-pass Filter (set first three frequence zero) 
   f.loc[0:3,:] = 0.  
   #
-  #     inverse FFT to reconstruct detrended tiem series
+  #     inverse FFT to reconstruct detrended time series
   rlen=len(spl.index)-len(spl.index)%2
   rf = pd.DataFrame(np.nan,columns=spl.columns,index=spl.index[range(rlen)])
   for c in spl.columns:
@@ -888,7 +888,8 @@ def errfisi(val):
   sigma = pd.DataFrame(np.nan,columns=spl.columns,index=spl.columns)
   # short hands for length
   n = len(rf.index)
-  m = n//2
+  # nicht noetig mit np.correlate(...'same'):
+  #m = n//2
   # we need just the autocovariances except for these:
   only=['ux','uy','uz','ts','tcoup','h2o','co2']
   # keep the impatient user informed (count sigmas to calculate):
@@ -896,7 +897,9 @@ def errfisi(val):
   isig=0
   ccf=dict()
   for x in spl.columns:
-    ccf[x]=(np.correlate(rf[x],rf[x],'full')/(n))[n-m-1:n+m-1]
+    #ccf[x]=(np.correlate(rf[x],rf[x],'full')/np.float(n))[n-m-1:n+m-1]
+    # ist das gleiche wie
+    ccf[x]=(np.correlate(rf[x],rf[x],'same')/np.float(n))
   for x in spl.columns:
     for y in spl.columns:
       if ( x in only and y in only) or x == y:
@@ -908,13 +911,19 @@ def errfisi(val):
           # this was the fastest for long time series:      
           #ccxx=(np.correlate(rf[x],rf[x],'full')/(n))[n-m-1:n+m-1]
           #ccyy=(np.correlate(rf[y],rf[y],'full')/(n))[n-m-1:n+m-1]
+          #
           ccxx=ccf[x]
           ccyy=ccf[y]
           if x==y:
             ccxy=ccf[x]
           else:
-            ccxy=(np.correlate(rf[x],rf[y],'full')/np.float(n))[n-m-1:n+m-1]
+            #ccxy=(np.correlate(rf[x],rf[y],'full')/np.float(n))[n-m-1:n+m-1]
+            # ist das gleiche wie:
+            ccxy=(np.correlate(rf[x],rf[y],'same')/np.float(n))
           #ccyx=(np.correlate(rf[y],rf[x],'full')/np.float(n))[n-m-1:n+m-1]
+          # ist das gleiche wie:
+          #ccyx=(np.correlate(rf[y],rf[x],'same')/np.float(n))
+          #faster:
           ccyx=ccxy[::-1]
           #
           sigma.loc[x,y]=np.sqrt( (sum(ccxx*ccyy)+sum(ccxy*ccyx)) / np.float(n))

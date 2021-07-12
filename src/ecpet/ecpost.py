@@ -38,11 +38,15 @@ def derived_variables(intervals):
       tl[i]                   = intervals.loc[i,'mean_ts']
       intervals.loc[i,'h_0']  = intervals.loc[i,'hson']
       intervals.loc[i,'dh_0'] = intervals.loc[i,'dhson']
+# rho schon hier
+      intervals['rho']=intervals['rhoson']
     elif intervals[i,'whichtemp'] == ec.metvar.index('tcoup'):
       logging.insane('whichtemp = tcoup -> hcoup selected')
       tl[i]                   = intervals.loc[i,'mean_tcoup']
       intervals.loc[i,'h_0']  = intervals.loc[i,'hcoup']
       intervals.loc[i,'dh_0'] = intervals.loc[i,'dhcoup']
+# rho schon hier
+      intervals['rho']=intervals['rhocoup']
     else:
       logging.critical('internal error: unknown whichtemp')
       raise ValueError
@@ -61,7 +65,11 @@ def derived_variables(intervals):
   #        rho(nd) = nan
   #      END IF
 # warum nicht so???
-  intervals['rho']=intervals['s_pp']/(ec.r_l*tl)
+#  intervals['rho']=intervals['s_pp']/(ec.r_l*tl)
+# weil rhoson/rhocoup für feuchte Luft schon berechnet wurden
+# und hie bekannt sind.  
+# aber wir kennen rho ja schon (so if ... whichtemp)
+  
   #!              write (*,*)"rho(nd) = ",rho(nd)
   #      IF (notnan(theta(nd)).AND.notnan(q(nd))) THEN
   #        theta_v(nd)=theta(nd)*(1.+0.61*q(nd))
