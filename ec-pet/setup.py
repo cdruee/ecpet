@@ -1,13 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Created on Sat Jun 30 01:17:55 2018
-
-@author: clemens
 """
-# Combining GNU Autotools and Python setuptools 
-# https://blog.kevin-brown.com/programming/2014/09/24/combining-autotools-and-setuptools.html
-
 
 import os
 from setuptools import setup
@@ -19,24 +13,28 @@ from setuptools import setup
 def read(fname):
     return open(os.path.join(os.path.dirname(__file__), fname)).read()
 
+import ecpet as lib
+
 setup(
-    name = "ec_pet",
-    version = "0.1.0",
-    author = "Clemens Druee",
-    author_email = "druee@uni-trier.de",
-    description = ("Eddy-Covariance software."),
-    license = "proprietary",
-    keywords = "",
-    url = "http://meteo.uni-trier.de/ec-pet",
-    packages=['ecpet'],
+    name = lib.__title__ ,
+    description = lib.__description__,
+    version = lib.__version__ ,
+    packages = [lib.__title__] ,
+    package_dir={lib.__title__: lib.__title__} ,
+    test_suite='tests',
+    license = lib.__license__ ,
+    license_files = ['COPYING'],
+    author = lib.__author__ ,
+    author_email = lib.__author_email__ ,
+    url = lib.__url__ ,
     long_description=read('README'),
-    classifiers=[
-        "Development Status :: 3 - Alpha",
-        "Topic :: Utilities",
-        "License :: OSI Approved :: BSD License",
+    install_requires=[
+          'numpy',
+          'pandas',
     ],
+    keywords = [],
     scripts=['ec-pet'],
     data_files=[
         ('ec-pet', ['default.conf']),
-    ]
+    ],
 )
