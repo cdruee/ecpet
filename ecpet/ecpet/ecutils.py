@@ -14,10 +14,11 @@ import os
 #  optional : inter-tread communication
 #
 try:
-  from wx.lib.pubsub import pub
+  #  from wx.lib.pubsub import pub
+  from pubsub import pub
   have_com=True
 except:
-  have_com=False  
+  have_com=False
 #
 # globals
 #
@@ -57,7 +58,7 @@ stem={'ux':'U','uy':'V','uz':'W',
 
 #
 # flux values ("physical quantities")
-#      
+#
 qpvar =['rhoson','rhocoup',
         'meanw','vectwind','dirfrom'
         'hson','hcoup','ecov','ewebb','esum',
@@ -75,7 +76,7 @@ qpunit={'rhoson':'[kg/m^3]','rhocoup':'[kg/m^3]',
         'ecov':'[W/m^2]','ewebb':'[W/m^2]','esum':'[W/m^2]',
         'ustar':'[m/s]','tausum':'[N/m^2]',
         'fco2':'[kg/m^2/s]','fco2webb':'[kg/m^2/s]','fco2sum':'[kg/m^2/s]'}
-        
+
 # postprocessor variables
 flx=['tau','h_0','e_0','fc2']
 
@@ -95,11 +96,11 @@ intstem.update({'hhmm':'Hourmin', 'doy':'Doy',
 intnamkey={x:intstem[x]+'_var' for x in intvar }
 
 #
-# qc test ids         
+# qc test ids
 tst=['spk','res','drp','lim','mom','dis','nst','lag',
      'chr','mad','fws','cot','bet','vst','ftu','srv' ,'cmx']
 pts=['mnw','itc','exs','fkm','exe']
-# qc test measurer ids         
+# qc test measurer ids
 qmn=['qmnan','qmspk','qmebi','qmcon','qmskw','qmkrt',
      'qmtrs','qmvrn','qmred','qmrnu','qmrnv',
      'qmrns','qmlag','qmcsp','qmrat','qmmsp','qmfwd',
@@ -139,9 +140,9 @@ pi=3.141592654
 deg2rad=pi/180.
 #
 # other constants
-GammaR = 403.      # gamma*R Constant in correction of sonic temperature 
+GammaR = 403.      # gamma*R Constant in correction of sonic temperature
                    # for cross-wind (part of the Schotanus correction)
-                   # m^2 s^-2 K^-1 
+                   # m^2 s^-2 K^-1
 Epsilon = 1.E-30   # Infinitesimal small number
 
 ## ----------------------------------------------------------------
@@ -206,7 +207,7 @@ def progress_done():
   else:
     logging.info('[-- Stage finished. --]')
 
-  
+
 #
 # remove quotes around a string
 #
@@ -215,7 +216,7 @@ def unquote(string):
     string = string[1:-1]
   elif string.startswith('\'') and string.endswith('\''):
     string = string[1:-1]
-  return string  
+  return string
 # ----------------------------------------------------------------
 #
 # remove quotes around a string
@@ -224,14 +225,14 @@ def uncomment(string):
   for sep in ['#','//']:
     if sep in string:
       string=string.split(sep, 1)[0]
-  return string  
+  return string
 # ----------------------------------------------------------------
 #
 # remove quotes around a string
 #
 def isglob(string):
   if ( '*' in string or
-       '?' in string or 
+       '?' in string or
       ( '[' in string and  ']' in string )):
     return True
   else:
@@ -303,7 +304,7 @@ def string_to_interval(string):
   elif suffix=='w':
     #weeks
     factor=7*86400
-  else: 
+  else:
     logging.insane ('s',suffix)
     raise ValueError('unkown time unit "%s" in time interval string: %s'%(suffix,string))
   return factor*interval
@@ -311,7 +312,7 @@ def string_to_interval(string):
 #-----------------------------------------------------------------------
 #
 # calculate amount (length) of a vector
-# input: 
+# input:
 #   x: 1-dimensional vector (list, tuple, np.array or DataFrame)
 # returns:
 #   amount (np.float)
@@ -334,7 +335,7 @@ def amount(x):
 #
 # Find nearest value in numpy array
 # https://stackoverflow.com/a/2566508
-# 
+#
 def find_nearest(array,value):
     idx = (np.abs(array-value)).argmin()
     return array[idx]
@@ -348,7 +349,7 @@ def find_nearest(array,value):
 #      T    : Temperature (K)
 #      P    : Pressure (Pa)
 # Returns
-#      Specific humidity (kg/kg) 
+#      Specific humidity (kg/kg)
 def spechum(RhoV,T,P):
   if not (np.isnan(RhoV) or np.isnan(T) or np.isnan(P) ):
     RhoWet = rhowet(RhoV,T,P)  # [kg/m^3]
@@ -360,7 +361,7 @@ def spechum(RhoV,T,P):
 
 #-----------------------------------------------------------------------
 #
-# Calculate the specific CO2 concentration of wet air 
+# Calculate the specific CO2 concentration of wet air
 # INPUTS
 #      RhoCO2 : Density of CO2 (kg/m^3)
 #      Rhov : Density of air (kg/m^3)
@@ -427,7 +428,7 @@ def lvt(T):
 #       T  : temperature (K)
 # Returns
 #       latent heat of vaporaization  (J/kg)
-  # 
+  #
   # Arnold Moene (EC-Pack) Source?
   # lv = (2501 - 2.375*(T-273.15))*1.0E3
   #

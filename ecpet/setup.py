@@ -29,12 +29,20 @@ setup(
     url = lib.__url__ ,
     long_description=read('README'),
     install_requires=[
-          'numpy',
-          'pandas',
+        'numpy',
+        'pandas',
     ],
     keywords = [],
-    scripts=['ec-pet'],
-    data_files=[
-        ('ec-pet', ['default.conf']),
-    ],
+    entry_points={
+        'console_scripts': [
+            'ecpet=ecpet:main',
+        ],
+    },
+    package_data={
+        'ecpet':[
+            'default.conf',
+            'images/*'
+        ],
+
+    },
 )
