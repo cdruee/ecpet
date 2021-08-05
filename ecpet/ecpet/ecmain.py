@@ -163,6 +163,19 @@ gui_set=[
   'PlfitInterval',
   'RawDir','DatDir','OutDir',
   'RawFastData','RawSlowData',
+  'fastfmt.U_col',
+  'fastfmt.V_col',
+  'fastfmt.W_col',
+  'fastfmt.Tsonic_col',
+  'fastfmt.Tcouple_col',
+  'fastfmt.Humidity_col',
+  'fastfmt.CO2_col',
+  'fastfmt.Press_col',
+  'fastfmt.diag_col',
+  'fastfmt.agc_col',
+  'slowfmt.Tref_col',
+  'slowfmt.RelHum_col',
+  'slowfmt.Pref_col',
   'fastfmt.U_nam',
   'fastfmt.V_nam',
   'fastfmt.W_nam',
@@ -736,6 +749,9 @@ if (have_wx):
       self.ivars=range(len(self.vars))
       self.var_para=[ self.var_type[i]+'fmt.'+self.vars[i]+'_nam'
                       for i in self.ivars]
+      self.col_para=[ self.var_type[i]+'fmt.'+self.vars[i]+'_col'
+                      for i in self.ivars]
+      self.not_present = '(not present)'
       self.fastcols=[]
       self.slowcols=[]
 
@@ -798,48 +814,68 @@ if (have_wx):
       file=self.wizard.storage['SampleFileFast']
       header=ecfile.toa5_get_header(os.path.join(self.wizard.guilist['RawDir'],file))
       cols['namefast']=header['column_names']
-      cols['unitfast']=header['column_units']
-      cols['smplfast']=header['column_sampling']
+#      cols['unitfast']=header['column_units']
+#      cols['smplfast']=header['column_sampling']
       cols['num_fast']=header['column_count']
 
       # get header  of slow sample file
       file=self.wizard.storage['SampleFileSlow']
       header=ecfile.toa5_get_header(os.path.join(self.wizard.guilist['RawDir'],file))
       cols['nameslow']=header['column_names']
-      cols['unitslow']=header['column_units']
-      cols['smplslow']=header['column_sampling']
+#      cols['unitslow']=header['column_units']
+#      cols['smplslow']=header['column_sampling']
       cols['num_slow']=header['column_count']
 
       # extract columns from fast sample file header
       self.fastcols=[]
-      for c in range(cols['num_fast']):
-        self.fastcols.append('{:s}:{:s}:{:s}'.format(
-            cols['namefast'][c],cols['unitfast'][c],cols['smplfast'][c]))
-      self.fastcols.append('(not present)')
+      self.fastcols.append(self.not_present)
+#      for c in range(cols['num_fast']):
+#        self.fastcols.append('{:s}:{:s}:{:s}'.format(
+#            cols['namefast'][c],cols['unitfast'][c],cols['smplfast'][c]))
+      self.fastcols = self.fastcols + cols['namefast']
 
       # extract columns from slow sample file header
       self.slowcols=[]
-      for c in range(cols['num_slow']):
-        self.slowcols.append('{:s}:{:s}:{:s}'.format(
-            cols['nameslow'][c],cols['unitslow'][c],cols['smplslow'][c]))
-      self.slowcols.append('(not present)')
+      self.slowcols.append(self.not_present)
+#      for c in range(cols['num_slow']):
+#        self.slowcols.append('{:s}:{:s}:{:s}'.format(
+#            cols['nameslow'][c],cols['unitslow'][c],cols['smplslow'][c]))
+      self.slowcols = self.slowcols + cols['nameslow']
 
     def get_settings(self):
+      # convert column numbers to column names
       text=[]
       # loop variables
       for i in self.ivars:
         # get config value
+        # ... get column name setting
         setting=self.wizard.guilist[self.var_para[i]]
+        # ... if name not set, try converting column number
+        if len(setting) == 0:
+            # column number in config is 1-based, 0 = undfined
+            col_num = int(self.wizard.guilist[self.col_para[i]])
+            if (self.var_type[i]=='fast' and
+                col_num in range(len(self.fastcols))):
+                # number set and in range of existing colums
+                setting = str(self.fastcols[col_num])
+            elif (self.var_type[i]=='slow' and
+                  col_num in range(len(self.slowcols))):
+                # number set and in range of existing colums
+                setting = str(self.slowcols[col_num])
+            else:
+                # number set and in range of existing colums
+                setting = ''
+            logging.debug(f'{i}: convert col {col_num} -> nam {setting}')
         if self.var_type[i]=='fast':
           if setting in self.fastcols:
             text.append(setting)
           else:
-            text.append(self.fastcols[-1])  # not present
+            text.append(self.fastcols[0])  # not present
         elif self.var_type[i]=='slow':
           if setting in self.slowcols:
             text.append(setting)
           else:
-            text.append(self.slowcols[-1])  # not present
+            text.append(self.slowcols[0])  # not present
         else:
           raise TypeError
 
@@ -851,19 +887,23 @@ if (have_wx):
         # get config value
         if self.var_type[i]=='fast':
           text=self.box_nam[i].GetValue()
-          if text == self.fastcols[-1]:
+          if text == self.fastcols[0]:
             setting = ''
           else:
             setting = text
         elif self.var_type[i]=='slow':
           text=self.box_nam[i].GetValue()
-          if text == self.slowcols[-1]:
+          if text == self.slowcols[0]:
             setting = ''
           else:
             setting = text
         else:
           raise TypeError
+        # store column names
         self.wizard.guilist[self.var_para[i]]=str(setting)
+        # set column numbers to undefined
+        # column number in config is 1-based -> '' = undefined
+        self.wizard.guilist[self.col_para[i]] = ''
         logging.debug(' '.join(['stored',self.var_para[i],str(setting)]))
 
     def check_double(self,event=0):
@@ -878,8 +918,10 @@ if (have_wx):
             selected.append(None)
         for i in self.ivars:
           if selected[i] is None:
+            # nothing selected
             pass
-          elif selected.count(selected[i]) > 1:
+          elif selected.count(selected[i]) > 1 and selected[i] != self.not_present:
+            # same item selected in other column
             self.box_nam[i].SetBackgroundColour(wx.RED)
             double=True
             logging.debug('column selection not unique '+selected[i])
@@ -2622,14 +2664,18 @@ if (have_wx):
     def OnCreate(self,event):
       self.statusbar.PushStatusText('OnCreate')
       if self.ImSure():
-        guilist={ k:ec.unquote(v)  for k,v in defaults.items() if k in gui_set}
+        self.project.conf = defaults
+# why unquote only here?
+#        guilist={ k:ec.unquote(v)  for k,v in defaults.items() if k in gui_set}
+        guilist={ k:defaults[k] for k in gui_set}
+#
         guilist,action=setup_wizard(guilist)
         for k,v in guilist.items():
           if k not in defaults.keys():
             raise ValueError
           if defaults[k] != v:
             self.project.changed=True
-            defaults[k] = v
+            self.project.conf[k] = v
             logging.debug('new value: {:s} = {:s}'.format(k,v))
         self.Update()
       self.statusbar.PopStatusText()
@@ -2648,9 +2694,9 @@ if (have_wx):
         for k,v in guilist.items():
           if k not in defaults.keys():
             raise ValueError
-          if defaults[k] != v:
+          if self.project.conf[k] != v:
             self.project.changed=True
-            defaults[k] = v
+            self.project.conf[k] = v
             logging.debug('new value: {:s} = {:s}'.format(k,v))
         self.Update()
       self.statusbar.PopStatusText()

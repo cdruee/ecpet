@@ -3,7 +3,7 @@
 __title__ = 'ecpet'
 __description__ = 'A modern eddy-covariance software based on EC-PACK.'
 __url__ = 'https://meteo.uni-trier.de/ec-pet/'
-__version__ = '2.0.0.dev2'
+__release__ = '2.0.0.dev2'
 __author__ = u'Clemens Drüe'
 __author_email__ = 'druee@uni-trier.de'
 __license__ = 'European Union Public Licence 1.2 (EUPL-1.2)'

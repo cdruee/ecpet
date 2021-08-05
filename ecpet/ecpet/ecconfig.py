@@ -41,8 +41,11 @@ def read_file(f):
     if '=' in l:
       k,v=l.split('=',2)
       cd[k.strip()]=v.strip()
-#  for i in cd:
-#   cd[i]=unquote(cd[i])
+  #
+  # why was this commented?
+  #    
+  for i in cd:
+   cd[i]=unquote(cd[i])
   return cd
 
 # ----------------------------------------------------------------
@@ -310,7 +313,7 @@ def write(defaults,conf,ConfName=None,full=False):
 #
 # get a configuration value by group + name
 #
-def get(conf,name,group='',kind=None):
+def get(conf,name,group='',kind=None,unlist=True):
   if not isinstance(group,str):
     logging.error('group name must be type str but is {:s}'.format(type(group)))
     raise TypeError
@@ -382,7 +385,7 @@ def get(conf,name,group='',kind=None):
 
     #
     # return single value as scalar, not list
-    if hasattr(val, "__len__") and len(val)==1:
+    if unlist and hasattr(val, "__len__") and len(val)==1:
       val=val[0]
   else:
     val=[]

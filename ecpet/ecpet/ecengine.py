@@ -5,9 +5,9 @@ import argparse
 import os
 #
 # extended logging
-# 
+#
 import logging
-# 
+#
 #
 # upgrade logging
 #
@@ -31,7 +31,7 @@ logging.basicConfig(format="%(levelname)s:%(funcName)s:%(message)s")
 # import common modules
 #
 from . import ecfile
-from . import ecconfig 
+from . import ecconfig
 from . import ecdb
 from . import ecpre
 from . import ecplan
@@ -43,7 +43,7 @@ from . import ecutils as ec
 # ----------------------------------------------------------------
 #
 #  convert column numbers into column names
-#  
+#
 def check_raw_columns(conf_in):
   conf=conf_in.copy()
   rawformat=ecconfig.get(conf,'RawFormat',kind='str')
@@ -66,7 +66,7 @@ def check_raw_columns(conf_in):
       logging.debug('toa5 columns given by column numbers')
       #
       # test fast and slow data seperatedly
-      #  
+      #
       sf=[
           ['RawSlowData',
            [ec.sccprefix+ec.refstem[x]+'_col' for x in ec.refvar],
@@ -79,10 +79,10 @@ def check_raw_columns(conf_in):
       # for each pass (slow/fast data) get name of the
       #    config paramters for file list (filepar)
       #    and column numbers (colpar) from the list above
-      #    
+      #
       for filepar,colpar in sf:
         h=[]
-        # 
+        #
         # get the header for each file
         #
         rawdir=ecconfig.get(conf,'RawDir',kind='str')
@@ -91,21 +91,21 @@ def check_raw_columns(conf_in):
           hh=ecfile.toa5_get_header(ff)
           hh['dbcolumn']=[ecdb.dbcolumn_name(hh['column_names'][x],
                                              hh['column_units'][x],
-                                             hh['column_sampling'][x]) 
+                                             hh['column_sampling'][x])
                           for x in range(hh['column_count'])]
           h.append(hh)
         #
-        #  extract the column numbers  
+        #  extract the column numbers
         #
-        colnum = [ecconfig.get(conf,x,kind='int') for x in colpar ]  
+        colnum = [ecconfig.get(conf,x,kind='int') for x in colpar ]
         #
-        #  for each column used (number >0 ) get the 
-        #  corresponding name from each file header 
+        #  for each column used (number >0 ) get the
+        #  corresponding name from each file header
         #  and count how many different names we get
         #
         colnam=[None]*len(colnum)
         for i in range(len(colnum)):
-          if colnum[i] > 1:
+          if colnum[i] > 0:
             try:
               colnams=set(hh['dbcolumn'][colnum[i]-1] for hh in h)
             except:
@@ -137,23 +137,23 @@ def check_raw_columns(conf_in):
       logging.debug('toa5 columns not given (numbers {:d}, names {:d})'.format(numcols,numnams))
       raise ValueError
 
-  return conf        
-          
+  return conf
+
 # ----------------------------------------------------------------
 #
 #  read the raw data into sqlite database
-#  
+#
 def read_raw_data(conf):
   nproc=ecconfig.get(conf,'nproc',kind='int')
   # default -- toa5
   if ecconfig.get(conf,'RawFormat',kind='str')=='toa5':
     fd=ecconfig.get(conf,'RawDir',kind='str')
-    ff=ecconfig.get(conf,'RawFastData',kind='str')
+    ff=ecconfig.get(conf,'RawFastData',kind='str',unlist=False)
     if len(ff) > 0:
       infiles=[os.path.join(fd,x) for x in ff]
       ecdb.ingest(infiles,nproc=nproc,station_name='raw',table_name='fast',progress=90)
     ec.progress_percent(95)
-    fs=ecconfig.get(conf,'RawSlowData',kind='str')
+    fs=ecconfig.get(conf,'RawSlowData',kind='str',unlist=False)
     if len(fs) > 0:
       infiles=[os.path.join(fd,x) for x in fs]
       ecdb.ingest(infiles,nproc=nproc,station_name='raw',table_name='slow',progress=4)
@@ -177,16 +177,17 @@ def collectdata(conf,fname):
 
   # expand filenam globbing patterns (e.g. "*ts*")
   conf1=ecconfig.glob(conf)
-  
+
   # try to get get time interval to process
   db = ecconfig.get(conf1,'DateBegin',kind="str")
   de = ecconfig.get(conf1,'DateEnd',kind="str")
-  logging.debug('DateBegin:  "{:s}"'.format(db))
-  logging.debug('DateEnd  :  "{:s}"'.format(de))
+  logging.debug('DateBegin:  "%s"'%db)
+  logging.debug('DateEnd  :  "%s"'%de)
 
   # autodetect time interval to process if it is not specified
   if len(db)==0 or len(de)==0:
-    time_range=ecfile.get_time_range(ecconfig.get(conf1,'RawDir'),ecconfig.get(conf1,'RawFastData'))
+    time_range=ecfile.get_time_range(ecconfig.get(conf1,'RawDir'),
+                                     ecconfig.get(conf1,'RawFastData',unlist=False))
     if len(db) == 0 :
       conf1['DateBegin']=time_range[0].strftime('"%Y-%m-%d %H:%M"')
     if len(de) == 0 :
@@ -196,18 +197,18 @@ def collectdata(conf,fname):
     logging.info('requested data time range "{:s}" - "{:s}"'.format(ecconfig.get(conf1,'DateBegin'),ecconfig.get(conf1,'DateEnd')))
   # set progress display
   ec.progress_percent(1)
-  
+
   # check if we hve the info we need
   conf2=check_raw_columns(conf1)
   # set progress display
   ec.progress_percent(5)
 
-  
+
   # call the reading routine
   read_raw_data(conf2)
   # set progress display
   ec.progress_percent(99)
-  
+
   return conf2
 
 #----------------------------------------------------------------
@@ -231,12 +232,12 @@ def process(conf,startat):
   '''
   main driver routine for data processing
   '''
-  
+
   # get the number of processes to run
   nproc=ecconfig.get(conf,'nproc',kind='int')
   logging.info('using {:d} parallel processes'.format(nproc))
 
-  # start processing at the desired stage 
+  # start processing at the desired stage
   if startat <= 0:
     logging.info('calling collectdata')
     if ec.have_com:
@@ -307,7 +308,7 @@ def process(conf,startat):
 #
 def cli():
 
-  
+
   parser = argparse.ArgumentParser(
     description='EC-PeT Engine')
   parser.add_argument('-p','--processes',dest='nproc', metavar='NUM',
@@ -351,8 +352,8 @@ def cli():
   ecdb.dbfile=os.path.join(ecconfig.get(conf,'DatDir'),'database.sqlite')
   logging.normal('using database file: {:s}'.format(ecdb.dbfile))
   #
-  process(conf,startat)  
- 
+  process(conf,startat)
+
 #----------------------------------------------------------------
 #
 # main call

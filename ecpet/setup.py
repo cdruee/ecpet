@@ -13,12 +13,12 @@ from setuptools import setup
 def read(fname):
     return open(os.path.join(os.path.dirname(__file__), fname)).read()
 
-import ecpet as lib
+import ecpet.__version__ as lib
 
 setup(
     name = lib.__title__ ,
     description = lib.__description__,
-    version = lib.__version__ ,
+    version = lib.__release__ ,
     packages = [lib.__title__] ,
     package_dir={lib.__title__: lib.__title__} ,
     test_suite='tests',
@@ -30,7 +30,10 @@ setup(
     long_description=read('README'),
     install_requires=[
         'numpy',
+        'scipy',
         'pandas',
+        'netCDF4',
+        'python-dateutil',
     ],
     keywords = [],
     entry_points={
