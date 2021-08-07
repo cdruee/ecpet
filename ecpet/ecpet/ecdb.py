@@ -34,13 +34,13 @@ tab_head_name='headers'
 tab_head_cols=['header_id','station_name','table_name','column_count',
                'logger_name','logger_os','logger_prog','logger_serial',
                'logger_sig']
-tab_head_types={'default':'text','header_id':'integer primary key'}               
+tab_head_types={'default':'text','header_id':'integer primary key'}
 #
 # db table for file information
 #
 tab_file_name='files'
 tab_file_cols=['file_id','file_name','file_hash']
-tab_file_types={'default':'text','file_id':'integer primary key'} 
+tab_file_types={'default':'text','file_id':'integer primary key'}
 #
 # db table skeleton for data
 #
@@ -57,8 +57,8 @@ tab_skeleton_types={'default':'real',
 #
 tab_conf_name='config'
 tab_conf_cols=['token','value']
-tab_conf_types={'token':'text primary key','value':'text'} 
-   
+tab_conf_types={'token':'text primary key','value':'text'}
+
 def timestamp_fill(stamp):
   #
   # fill incomplete timestamp to match format  %Y-%m-%d %H:%M:%S.%f
@@ -95,7 +95,7 @@ def exe_sql(cur,sql):
     logging.insane('response=%s (...)'%(response[0:15]))
   return response
 #
-#    
+#
 def get_free_index(cur,tab_name,id_name,reserv=[]):
   #
   # get a free index number in table tab_name
@@ -126,7 +126,7 @@ def get_free_index(cur,tab_name,id_name,reserv=[]):
           break
   return head_id
 #
-#    
+#
 def column_prepare(cur,tab_name,col_name,col_type):
   #
   # test if column col_name exists in table tab_name, create it if not
@@ -198,11 +198,11 @@ def dbtable_name(station,table):
   dbtable=dbsep.join([station,table])
   logging.insane('dbtable: %s'%dbtable)
   return dbtable
-         
+
 def ingest_toa5(params):
   #unpack params
   infile,station_name,table_name,free_id,progress=params
-  
+
   conn=sqlite3.connect(dbfile, timeout=900)
   cur=conn.cursor()
   logging.debug('Probing file: %s'%infile)
@@ -216,7 +216,7 @@ def ingest_toa5(params):
     # reject files with missing column names
     if min([len(i) for i in header['column_names']]) == 0:
       logging.error('empty column name. rejecting file %s'%infile)
-      return 
+      return
     #
     # command line overrides file info
     if not station_name is None:
@@ -244,7 +244,7 @@ def ingest_toa5(params):
     #
     # store file information
     #
-    # search if file is already in database 
+    # search if file is already in database
     sql='SELECT file_id,file_name FROM "%s" WHERE "file_hash" = "%s";'%(tab_file_name,inhash)
     logging.insane('SQL=%s'%sql)
     cur.execute(sql)
@@ -267,7 +267,7 @@ def ingest_toa5(params):
       logging.info('file already known as  ID={:s} ({:s})'.format(file_id,file_name))
     else:
       file_new=True
-#      # get current max index number and add 1  
+#      # get current max index number and add 1
 #      file_id=db_free_index(cur,tab_file_name,'file_id')
       file_id=free_id
       # get values into list
@@ -294,12 +294,12 @@ def ingest_toa5(params):
     #
     if not (file_new == True  or force == True):
       logging.info('skipped previously processed file: %s'%infile)
-    else:  
+    else:
       #
       # store header information
       #
-      # search if header is already database 
-      where=[]    
+      # search if header is already database
+      where=[]
       for col in tab_head_cols:
         if col in header:
           where.append('"'+col+'" = "'+str(header[col])+'"')
@@ -368,7 +368,7 @@ def ingest_toa5(params):
         #
         # fix "_csv.Error: line contains NULL byte"
         # see: http://stackoverflow.com/a/27121288
-        # "fid" -> "(line.replace('\0','') for line in fid)" 
+        # "fid" -> "(line.replace('\0','') for line in fid)"
         #
         incsv = csv.DictReader( (line.decode().replace('\0','') for line in fid) , fieldnames=dbcolumns)
         nl=0
@@ -396,7 +396,7 @@ def ingest_toa5(params):
         conn.commit()
 #        fields=ec.getfields(fid.readline())
         logging.info('Procesed data lines: %i'%len(to_db))
-  
+
     conn.close()
     ec.progress_increment(progress)
   else:
@@ -468,11 +468,11 @@ def ingest_df(df,station_name=None,table_name=None,time_column=None):
         except TypeError:
           print(type(row[col]),row[col])
           if row[col] is not None:
-            logging.warning('unknown value to ingest into database: {!s:s}={!s:s} ({!s:s})'.format(str(col),str(row[col]),type(row[col]))) 
-          else:  
-            logging.warning('unknown value to ingest into database: {!s:s}=None'.format(str(col))) 
+            logging.warning('unknown value to ingest into database: {!s:s}={!s:s} ({!s:s})'.format(str(col),str(row[col]),type(row[col])))
+          else:
+            logging.warning('unknown value to ingest into database: {!s:s}=None'.format(str(col)))
           values.append('null')
-            
+
     to_db.append(tuple(values))
 ##
   colnames='"'+'","'.join(dbcolumns)+'"'
@@ -515,7 +515,7 @@ def ingest(infiles,force=False,nproc=0,station_name=None,table_name=None,progres
   cur=conn.cursor()
   db_prepare(cur)
   logging.debug('done peparing database')
-  # 
+  #
   # build parameter list
   logging.info('building file-parameter list')
   pro_para=[]
@@ -532,7 +532,7 @@ def ingest(infiles,force=False,nproc=0,station_name=None,table_name=None,progres
   logging.debug('done building file-parameter list')
   #
   # start parallel processes
-  #  
+  #
   if nproc == 1:
     logging.info('starting sequential processing of files')
     for i, p in enumerate(pro_para):
@@ -545,7 +545,7 @@ def ingest(infiles,force=False,nproc=0,station_name=None,table_name=None,progres
     else:
       pool = Pool(nproc)
     pool.map(ingest_toa5,pro_para)
-    
+
   logging.info('done ingesting data into database')
 
 def dbcolumn_name(n,u,s):
@@ -562,11 +562,11 @@ def dbcolumn_split(dbcolumn,check=True):
       logging.debug('column name "%s" does not contain required fields'%dbcolumn)
       # add empty "fields"
     # split db table name into column name,units and sampling
-  return (name,unit,sampling)      
+  return (name,unit,sampling)
 
 def db_get_columns(cur,dbtable,check=True):
   #
-  # get the column names of db table 
+  # get the column names of db table
   #
   dbcolumns=[]
   # get info
@@ -583,11 +583,11 @@ def db_get_columns(cur,dbtable,check=True):
       if not ( name in tab_skeleton_meta ):
         dbcolumns.append(dbcolumn)
   return dbcolumns
-      
+
 def db_get_header(cur,opt,dbtable,time_condition):
   #
-  # get one of the header(s) 
-  #     associated with table dbtable 
+  # get one of the header(s)
+  #     associated with table dbtable
   #     that occur in the specified time window
   #
   # opt: which header to choose
@@ -621,13 +621,13 @@ def db_get_header(cur,opt,dbtable,time_condition):
     if opt in ['f','l','m']:
       if opt == 'f':
         idx=0
-      elif opt == 'l':                    
+      elif opt == 'l':
         idx=len(response)-1
-      elif opt == 'm':                    
+      elif opt == 'm':
         idx=Counter(response).most_common()
       for i in range(l):
         get_header[fields[i]]=response[idx][i]
-    elif opt == 'u':  
+    elif opt == 'u':
       for i in range(l):
         vals=[tup[i] for tup in response ]
         if vals == 1:
@@ -644,6 +644,8 @@ def db_get_header(cur,opt,dbtable,time_condition):
 def db_get_values(cur,dbtable,columns,time_condition,check=True):
 #  get_header=db_get_header(cur,'l',dbtable,time_condition)
   dbcolumns=db_get_columns(cur,dbtable,check=check)
+  print(columns)
+  print(dbcolumns)
   if columns is None:
     columns=dbcolumns
 #  if len(get_header) == 0:
@@ -655,7 +657,7 @@ def db_get_values(cur,dbtable,columns,time_condition,check=True):
       if col not in dbcolumns:
         logging.error('no column "%s" data in table "%s"'%(col,dbtable))
     raise ValueError
-#  else:  
+#  else:
 #    logging.insane('selected header l : %s',str(get_header))
   #
   # read the data from db
@@ -667,7 +669,7 @@ def db_get_values(cur,dbtable,columns,time_condition,check=True):
   response=exe_sql(cur,('SELECT %s FROM "%s" '+time_condition
                      +';')%(str(colstr),dbtable))
   return getcols,response
-    
+
 def conf_to_db(conf):
   #
   conn = sqlite3.connect(dbfile)
@@ -682,7 +684,7 @@ def conf_to_db(conf):
   colnames ='"'+'","'.join(tab_conf_cols)+'"'
   for k,v in conf.items():
     #
-    # escape quotes by doubling them    
+    # escape quotes by doubling them
     vv=''.join(x if x != '"' else '""' for x in v)
     values='"'+'","'.join((k,vv))+'"'
     sql='INSERT OR REPLACE INTO "%s" (%s) VALUES (%s);' % (tab_conf_name, colnames, values)
@@ -695,7 +697,7 @@ def conf_to_db(conf):
   #
   # clean up
   conn.close()
-  # 
+  #
   return
 
 def conf_from_db():
@@ -715,7 +717,7 @@ def conf_from_db():
   #
   # clean up
   conn.close()
-  # 
+  #
   return conf
 
 
@@ -737,7 +739,7 @@ def list_tables():
   #
   # clean up
   conn.close()
-  # 
+  #
   return re
 
 def retrieve_columns(station_name,table_name):
@@ -791,18 +793,18 @@ def retrieve_df(station_name,table_name,columns=None,tbegin=None,tend=None):
       tend=dt.datetime.strptime(tend,tfmt)
     end_str=timestamp_fill(dt.datetime.strftime(tend,tfmt))
     condition.append( '"TIMESTAMP" <= "%s" '%(end_str) )
-  if len(condition) > 0:   
+  if len(condition) > 0:
     time_condition='WHERE '+'AND'.join(condition)
   #
   ## wozu das???
   ##  cur.execute("SELECT name FROM sqlite_master WHERE type='table';")
-  #  
+  #
   # table name
   dbtable=dbtable_name(station_name,table_name)
   #
   # read database
   logging.insane('requested columns:'+str(columns))
-  outcols,response=db_get_values(cur,dbtable,columns,time_condition,check=False)  
+  outcols,response=db_get_values(cur,dbtable,columns,time_condition,check=False)
   logging.insane('obtained  columns:'+str(outcols))
   #
   # convert to dataframe

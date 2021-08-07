@@ -12,15 +12,16 @@ import os
 import io
 from multiprocessing import Pool
 
-from . import ecconfig 
+from . import ecconfig
 from . import ecdb
 from . import ecutils as ec
+from .__version__ import __release__ as version
 
 # ----------------------------------------------------------------
 #
 def averag(df):
   '''
- 
+
   From large time-series we extract mean quantities and co-variances.
   For both mean values and for covariances the tolerances are estimated.
   NAME ECPACk
@@ -31,7 +32,7 @@ def averag(df):
                 counts samples. Only the first N quantities
                 and the first M samples are used.
   OUTPUTS
-      Mean   : The average value array x. Only samples with Flag = 0 
+      Mean   : The average value array x. Only samples with Flag = 0
                are used.
       TolMean: tolerance of Mean, defined as 2 * sigma / sqrt(NIndep)
                where sigma is the standarddeviation of the quantities
@@ -39,11 +40,11 @@ def averag(df):
                as twice the number of sign-changes of the fluctuations
                of the respective quantities around their means.
       Cov    : covariances
-      TolCov : tolerances of Cov, estimated in same way as tolerances 
+      TolCov : tolerances of Cov, estimated in same way as tolerances
                of mean.
       MIndep : Number of independent samples in time series from
                which means are calculated
-      CIndep : Number of independent samples in time series from 
+      CIndep : Number of independent samples in time series from
                which covariances are calculated
   '''
   #C
@@ -186,7 +187,7 @@ def averag(df):
   tolmean = {}
   for c in x.columns:
     try:
-      pswap[c] =  2.*nminus[c]*nplus[c] / (nminus[c]+nplus[c])**2 
+      pswap[c] =  2.*nminus[c]*nplus[c] / (nminus[c]+nplus[c])**2
     except:
       pswap[c] = np.nan
     try:
@@ -258,7 +259,7 @@ def averag(df):
          tolcov.loc[i,j] = 2.*np.sqrt(tolcov.loc[i,j]/cindep.loc[i,j])
        else:
          tolcov.loc[i,j] = np.nan
-        
+
 
   return means,tolmean,covs,tolcov,mindep,cindep
 
@@ -281,7 +282,7 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
   #C         SampNum  : Sample number (needed to make fake time column)
   #C OutPut: Sample: Calibrated sample
   '''
-  # create copy so we can modify it without altering the 
+  # create copy so we can modify it without altering the
   # funtion parameter value (dat)
   # in EC-Pack a second field (error) contains a mask
   # that marks invalid data, here we set values is raw to np.nan,
@@ -294,7 +295,7 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
   #  calibrate the sonic anemometer
 
   # get type of anemometer
-  SonicType=ec.code_ap(ecconfig.get(conf,'QQType',group='SonCal',kind='int'))
+  SonicType=ec.code_ap(conf.get('QQType',group='SonCal',kind='int'))
 
   #C
   #C If this is a wind tunnel calibrated sonic,
@@ -312,7 +313,7 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
     for c in res.columns:
       sample[c]=res[c].copy()
     del(res)
- 
+
   #         IF (Have_Uncal(QUDiagnost)) THEN
   #            DIAG_WORD = INT(RawSampl(QUDiagnost)/4096)
   #            IF ((Error(U).OR.Error(V).OR.Error(W)).OR.
@@ -320,7 +321,7 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
   #               Error(U) = (.TRUE.)
   #               Error(V) = (.TRUE.)
   #               Error(W) = (.TRUE.)
-  #               Error(TSonic) = (.TRUE.)               
+  #               Error(TSonic) = (.TRUE.)
   #            ENDIF
   DIAG_WORD = np.trunc(raw['diag_csat']/4096)
 
@@ -342,7 +343,7 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
       #     Error(V) = (.TRUE.)
       #     Error(W) = (.TRUE.)
       #   ENDIF
-      if ( pd.isnull(raw.ix[i,'ux']) or 
+      if ( pd.isnull(raw.ix[i,'ux']) or
            pd.isnull(raw.ix[i,'uy']) or
            pd.isnull(raw.ix[i,'uz']) ):
         raw.ix[i,'ux']=np.nan
@@ -352,7 +353,7 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
 
   #  IF (.NOT.((Error(U).OR.Error(V)).OR.Error(W))) THEN
   # statement moved into each of the following block
-#      if not ( raw.ix[i,'ux'].isnull() or 
+#      if not ( raw.ix[i,'ux'].isnull() or
 #               raw.ix[i,'uy'].isnull() or
 #               raw.ix[i,'uz'].isnull() ):
 #
@@ -362,26 +363,26 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
   #C
   #C Sonic takes flow that blows into the sonic as positive. To get
   #C the wind speed with wind to north as positive substract 180 degrees:
-  #C 
+  #C
   #C Generic sonic
   #C
   #           IF (CalSonic(QQType) .EQ. ApGenericSonic) THEN
-  if  SonicType=='ApGenericSonic':      
+  if  SonicType=='ApGenericSonic':
     #C CalSonic(QQExt8) contains handedness: > 0: righthanded, < 0 left handed
     #C CalSonic(QQExt9) contains extra rotation (in degrees)
-    #C 
+    #C
     #               IF (CalSonic(QQExt8) .GE. 0) THEN
     #                      SonDir=-1
-    #               ELSE 
+    #               ELSE
     #                      SonDir=1
     #               ENDIF
-    SonDir= -1. * np.sign(ecconfig.get(conf,'QQExt8', group='SonCal',kind='int'))
+    SonDir= -1. * np.sign(conf.get('QQExt8', group='SonCal',kind='int'))
     #
     # rotate by QQYaw:
     #               Hook = PI*(-CalSonic(QQYaw)+180)/180.D0
     #               Sample(U) =  COS(Hook)*UDum + SIN(Hook)*(SonDir*VDum)
     #               Sample(V) = -SIN(Hook)*UDum + COS(Hook)*(SonDir*VDum)
-    Hook =(-ecconfig.get(conf,'QQYaw',group='SonCal',kid='float')+180.)*ec.deg2rad
+    Hook =(-conf.get('QQYaw',group='SonCal',kid='float')+180.)*ec.deg2rad
     sample['ux'] =  np.cos(Hook)*raw['ux'] +  np.sin(Hook)*SonDir*raw['uy']
     sample['uy'] = -np.sin(Hook)*raw['ux'] +  np.cos(Hook)*SonDir*raw['uy']
     del (Hook)
@@ -391,7 +392,7 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
     #               VDum  =  Sample(V) ! V [m/s]
     #               Sample(U) =  COS(Hook)*UDum + SIN(Hook)*VDum
     #               Sample(V) = -SIN(Hook)*UDum + COS(Hook)*VDum
-    Hook = ecconfig.get(conf,'QQExt9', group='SonCal',kind='float') * ec.deg2rad
+    Hook = conf.get('QQExt9', group='SonCal',kind='float') * ec.deg2rad
     UDum = sample['ux']
     VDum = sample['uy']
     sample['ux'] =  np.cos(Hook)*UDum +  np.sin(Hook)*VDum
@@ -404,7 +405,7 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
     #              Hook = PI*(-CalSonic(QQYaw)+180)/180.D0
     #              Sample(U) =  COS(Hook)*UDum + SIN(Hook)*(-VDum)
     #              Sample(V) = -SIN(Hook)*UDum + COS(Hook)*(-VDum)
-    Hook =(-ecconfig.get(conf,'QQYaw',group='SonCal',kind='float')+180.)*ec.deg2rad
+    Hook =(-conf.get('QQYaw',group='SonCal',kind='float')+180.)*ec.deg2rad
     sample['ux'] =  np.cos(Hook)*raw['ux'] +  np.sin(Hook)*(-raw['uy'])
     sample['uy'] = -np.sin(Hook)*raw['ux'] +  np.cos(Hook)*(-raw['uy'])
     del (Hook)
@@ -419,15 +420,15 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
     #                  Sample(U) =  COS(Hook)*UDum + SIN(Hook)*VDum
     #                  Sample(V) = -SIN(Hook)*UDum + COS(Hook)*VDum
     if SonicType in ['ApKaijoTR90', 'ApKaijoTR61']:
-      
-      
+
+
       Hook = -90. * ec.deg2rad
       UDum = sample['ux'] # u (m/s)
       VDum = sample['uy'] # v (m/s)
       sample['ux'] =  np.cos(Hook)*UDum +  np.sin(Hook)*VDum
       sample['uy'] = -np.sin(Hook)*UDum +  np.cos(Hook)*VDum
       del (Hook,UDum,VDum)
-        
+
   #C Take care that we have a sonic temperature (either directly, or
   #C from the sonic speed of sound
   #           IF (Have_Uncal(QUTSonic)) THEN
@@ -464,21 +465,21 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
                      )/ec.GammaR )
   elif SonicType == 'ApGenericSonic':
     sample['ts'] = ( raw['ts'] +
-                    ( ecconfig.get(conf,'QQExt5',group='SonCal',kid='float')*sample['ux']**2 + 
-                      ecconfig.get(conf,'QQExt6',group='SonCal',kid='float')*sample['uy']**2 +
-                      ecconfig.get(conf,'QQExt7',group='SonCal',kid='float')*sample['uw']**2
+                    ( conf.get('QQExt5',group='SonCal',kid='float')*sample['ux']**2 +
+                      conf.get('QQExt6',group='SonCal',kid='float')*sample['uy']**2 +
+                      conf.get('QQExt7',group='SonCal',kid='float')*sample['uw']**2
                     )/ec.GammaR )
   elif SonicType != 'ApCSATsonic':
     sample['ts'] = ( raw['ts'] +
                      (sample['ux']**2 + sample['uy']**2)/ec.GammaR )
   else:
     sample['ts'] = raw['ts']
-  
+
   sample['ts'] = sample['ts'] + cormean['ts']
   #
-  # EC-Pack makes all values invalid, if any wind is invalid  
+  # EC-Pack makes all values invalid, if any wind is invalid
   for i in sample.index:
-    if ( np.isnan(raw.ix[i,'ux']) or 
+    if ( np.isnan(raw.ix[i,'ux']) or
          np.isnan(raw.ix[i,'uy']) or
          np.isnan(raw.ix[i,'uz']) ):
       sample.ix[i,'ux'] = np.nan
@@ -490,7 +491,7 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
   ## --------------------------------------------------------------
   #  Calibrate thermocouple
 
-  function_type=ecconfig.get(conf,'QQFunc',group='CoupCal')
+  function_type=conf.get('QQFunc',group='CoupCal')
   if function_type == 1 and not tref.isnull():
     logging.insane('Tcoup function type 1 (NormPoly)')
     #C
@@ -502,7 +503,7 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
     #            DO i=0,NINT(CalTherm(QQOrder))
     #              c(i) = CalTherm(QQC0+i)
     #            ENDDO
-    #            Dum = RawSampl(QUTref) 
+    #            Dum = RawSampl(QUTref)
     #            Error(TCouple) =
     #     &           ((DUM .GT.(MaxT))
     #     &             .OR. (DUM .LT.(MinT)))
@@ -519,13 +520,13 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
     #               IF (IFLG .GT. 3) THEN
     #	                ERROR(TCouple) = .TRUE.
     #	            ENDIF
-         
+
     #               Sample(Tcouple) = Kelvin +
     #     &             EC_M_BaseF(DNLIMIT + RawSampl(QUTcouple),
     #     &              NINT(CalTherm(QQFunc)),
     #     &              NINT(CalTherm(QQOrder)),c)
-    Order=ecconfig.get(conf,'QQOrder',group='CoupCal')
-    QQC = [ ecconfig.get(conf,'QQC{:1d}'.format(x),group='CoupCal') for x in range(6) ]
+    Order=conf.get('QQOrder',group='CoupCal')
+    QQC = [ conf.get('QQC{:1d}'.format(x),group='CoupCal') for x in range(6) ]
     for i in sample.index:
       # copy coefs
       polyeq=QQC
@@ -543,12 +544,12 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
         sample.ix[i,'Tcouple']=np.polyval(QQC, raw.ix[i,'Tcouple'] + invref) + ec.Kelvin
       else:
         sample.ix[i,'Tcouple']=np.nan
-        
+
   elif function_type == 2 and not tref.isnull():
     logging.critical('Tcoup function type 2 (LogPoly) not implemented')
     raise ValueError
-    
-  else:      
+
+  else:
     logging.insane('Tcoup function type 0 (None) or no reference temperature')
     #C
     #C Suppose that sample is already temperature (now in Kelvin, Sept. 18, 2002!)
@@ -580,11 +581,11 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
   #            DO i=0,NINT(CalHyg(QQOrder))
   #              c(i) = CalHyg(QQC0+i)
   #            ENDDO
-  function_type=ecconfig.get(conf,'QQFunc',group='HygCal')
+  function_type=conf.get('QQFunc',group='HygCal')
   if function_type == 1:
     logging.insane('h2o function type 1 (NormPoly)')
-    Order=ecconfig.get(conf,'QQOrder',group='HygCal')
-    QQC = [ ecconfig.get(conf,'QQC{:1d}'.format(x),group='HygCal') for x in range(6) ]
+    Order=conf.get('QQOrder',group='HygCal')
+    QQC = [ conf.get('QQC{:1d}'.format(x),group='HygCal') for x in range(6) ]
     #            Sample(Humidity) = cormean(Humidity) +
     #     &         EC_M_BaseF(Dum,NINT(CalHyg(QQFunc)),
     #     &           NINT(CalHyg(QQOrder)),c)
@@ -592,8 +593,8 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
   elif function_type == 2:
     logging.critical('h2o function type 2 (LogPoly) not implemented')
     raise ValueError
-    
-  else:      
+
+  else:
     logging.insane('h2o function type 0 (None) or no reference temperature')
     sample['h2o']=raw['h2o']
   #C
@@ -625,9 +626,9 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
   if not badtc == True and not np.all(np.isnan(sample['tcoup'])):
     sample['q'] = sample.apply(lambda x,p=pres: ec.spechum(x['h2o'],x['tcoup'],p),axis=1)
   else:
-    sample['TsCorr'] = sample.apply(lambda x: schotanus3(x['ts'],x['h2o'],pres),axis=1) 
+    sample['TsCorr'] = sample.apply(lambda x: schotanus3(x['ts'],x['h2o'],pres),axis=1)
     sample['q'] = sample.apply(lambda x,p=pres: ec.spechum(x['h2o'],x['TsCorr'],p),axis=1)
-    sample=sample.drop(['TsCorr'],axis=1) 
+    sample=sample.drop(['TsCorr'],axis=1)
 
   ## --------------------------------------------------------------
   #  Calibrate  CO2 sample
@@ -636,16 +637,16 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
   #         DO i=0,INT(CalCO2(QQOrder))
   #              c(i) = CalCO2(QQC0+i)
   #         ENDDO
-  #	 Sample(CO2) = CorMean(CO2) + 
+  #	 Sample(CO2) = CorMean(CO2) +
   #     &         EC_M_BaseF(RawSampl(QUCO2),NINT(CalCO2(QQFunc)),
   #     &           NINT(CalCO2(QQOrder)),c)
   #         Error(CO2) = ((Sample(CO2).GT.MaxRhoCO2)
   #     &          .OR. (Sample(CO2).LT.MinRhoCO2))
-  function_type=ecconfig.get(conf,'QQFunc',group='Co2Cal')
+  function_type=conf.get('QQFunc',group='Co2Cal')
   if function_type == 1:
     logging.insane('co2 function type 1 (NormPoly)')
-    Order=ecconfig.get(conf,'QQOrder',group='Co2Cal')
-    QQC = [ ecconfig.get(conf,'QQC{:1d}'.format(x),group='Co2Cal') for x in range(6) ]
+    Order=conf.get('QQOrder',group='Co2Cal')
+    QQC = [ conf.get('QQC{:1d}'.format(x),group='Co2Cal') for x in range(6) ]
     #            Sample(Humidity) = CorMean(Humidity) +
     #     &         EC_M_BaseF(Dum,NINT(CalHyg(QQFunc)),
     #     &           NINT(CalHyg(QQOrder)),c)
@@ -653,8 +654,8 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
   elif function_type == 2:
     logging.critical('co2 function type 2 (LogPoly) not implemented')
     raise ValueError
-    
-  else:      
+
+  else:
     logging.insane('co2 function type 0 (None) or no reference temperature')
     sample['co2']=raw['co2']
   #C
@@ -699,9 +700,9 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
 #    sample['qco2']=ec.specco2(sample['co2'],sample['h2o'],sample['tcoup'],pres)
     sample['qco2']=sample.apply(lambda x: ec.specco2(x['co2'],x['h2o'],x['tcoup'],pres),axis=1)
   else:
-    sample['TsCorr'] = sample.apply(lambda x: schotanus3(x['ts'],x['h2o'],pres),axis=1) 
+    sample['TsCorr'] = sample.apply(lambda x: schotanus3(x['ts'],x['h2o'],pres),axis=1)
     sample['qco2']=sample.apply(lambda x: ec.specco2(x['co2'],x['h2o'],x['TsCorr'],pres),axis=1)
-    sample=sample.drop(['TsCorr'],axis=1) 
+    sample=sample.drop(['TsCorr'],axis=1)
 
   return sample
 
@@ -714,11 +715,11 @@ def convert(conf,dat):
   apply gain and offset given in device calibration (e.g. for unit conversion)
   At reading time all channels are corrected by mapping:
                  x --> (x/Gain) + Offset
-  '''  
+  '''
   Delay ={x:0. for x in ec.metvar}
   Gain  ={x:1. for x in ec.metvar}
   Offset={x:0. for x in ec.metvar}
-  
+
 
   #      Delay(QUU)        = NINT(CalSonic(QQDelay)*
   #     &                         0.001D0*ExpVar(QEFreq))
@@ -734,16 +735,16 @@ def convert(conf,dat):
   #     &                         0.001D0*ExpVar(QEFreq))
   #      Delay(QUCO2)      = NINT(CalCO2(QQDelay)*
   #     &                         0.001D0*ExpVar(QEFreq))
-  Delay['ux']    = ecconfig.get(conf,'QQDelay',group='SonCal',kind='float')
-  Delay['uy']    = ecconfig.get(conf,'QQDelay',group='SonCal',kind='float')
-  Delay['uz']    = ecconfig.get(conf,'QQDelay',group='SonCal',kind='float')
-  Delay['ts']    = ecconfig.get(conf,'QQDelay',group='SonCal',kind='float')
-  Delay['h2o']   = ecconfig.get(conf,'QQDelay',group='HygCal',kind='float')
-  Delay['co2']   = ecconfig.get(conf,'QQDelay',group='Co2Cal',kind='float')
-  Delay['tcoup'] = ecconfig.get(conf,'QQDelay',group='CoupCal',kind='float')
+  Delay['ux']    = conf.get('QQDelay',group='SonCal',kind='float')
+  Delay['uy']    = conf.get('QQDelay',group='SonCal',kind='float')
+  Delay['uz']    = conf.get('QQDelay',group='SonCal',kind='float')
+  Delay['ts']    = conf.get('QQDelay',group='SonCal',kind='float')
+  Delay['h2o']   = conf.get('QQDelay',group='HygCal',kind='float')
+  Delay['co2']   = conf.get('QQDelay',group='Co2Cal',kind='float')
+  Delay['tcoup'] = conf.get('QQDelay',group='CoupCal',kind='float')
   # convert delay from miliseconds to number-of-records
-  QEFreq = ecconfig.get(conf,'Freq',group='Par',kind='float')
-  Delay={ k:round(v*float(QEFreq)*0.001) for k,v in Delay.items() } 
+  QEFreq = conf.get('Freq',group='Par',kind='float')
+  Delay={ k:round(v*float(QEFreq)*0.001) for k,v in Delay.items() }
 
   #      Gain(QUU)        = CalSonic(QQGain)
   #      Gain(QUV)        = CalSonic(QQGain)
@@ -760,21 +761,21 @@ def convert(conf,dat):
   #      Offset(QUTcouple)  = CalTherm(QQOffset)
   #      Offset(QUTsonic)   = CalSonic(QQOffset)
   #      Offset(QUCO2)      = CalCO2(QQOffset)
-  Gain['ux']    = ecconfig.get(conf,'QQGain',group='SonCal',kind='float')
-  Gain['uy']    = ecconfig.get(conf,'QQGain',group='SonCal',kind='float')
-  Gain['uz']    = ecconfig.get(conf,'QQGain',group='SonCal',kind='float')
-  Gain['ts']    = ecconfig.get(conf,'QQGain',group='SonCal',kind='float')
-  Gain['h2o']   = ecconfig.get(conf,'QQGain',group='HygCal',kind='float')
-  Gain['co2']   = ecconfig.get(conf,'QQGain',group='Co2Cal',kind='float')
-  Gain['tcoup'] = ecconfig.get(conf,'QQGain',group='CoupCal',kind='float')
+  Gain['ux']    = conf.get('QQGain',group='SonCal',kind='float')
+  Gain['uy']    = conf.get('QQGain',group='SonCal',kind='float')
+  Gain['uz']    = conf.get('QQGain',group='SonCal',kind='float')
+  Gain['ts']    = conf.get('QQGain',group='SonCal',kind='float')
+  Gain['h2o']   = conf.get('QQGain',group='HygCal',kind='float')
+  Gain['co2']   = conf.get('QQGain',group='Co2Cal',kind='float')
+  Gain['tcoup'] = conf.get('QQGain',group='CoupCal',kind='float')
 
-  Offset['ux']    = ecconfig.get(conf,'QQOffset',group='SonCal',kind='float')
-  Offset['uy']    = ecconfig.get(conf,'QQOffset',group='SonCal',kind='float')
-  Offset['uz']    = ecconfig.get(conf,'QQOffset',group='SonCal',kind='float')
-  Offset['ts']    = ecconfig.get(conf,'QQOffset',group='SonCal',kind='float')
-  Offset['h2o']   = ecconfig.get(conf,'QQOffset',group='HygCal',kind='float')
-  Offset['co2']   = ecconfig.get(conf,'QQOffset',group='Co2Cal',kind='float')
-  Offset['tcoup'] = ecconfig.get(conf,'QQOffset',group='CoupCal',kind='float')
+  Offset['ux']    = conf.get('QQOffset',group='SonCal',kind='float')
+  Offset['uy']    = conf.get('QQOffset',group='SonCal',kind='float')
+  Offset['uz']    = conf.get('QQOffset',group='SonCal',kind='float')
+  Offset['ts']    = conf.get('QQOffset',group='SonCal',kind='float')
+  Offset['h2o']   = conf.get('QQOffset',group='HygCal',kind='float')
+  Offset['co2']   = conf.get('QQOffset',group='Co2Cal',kind='float')
+  Offset['tcoup'] = conf.get('QQOffset',group='CoupCal',kind='float')
 
   for c in ec.metvar:
     dat[c] = dat.apply(lambda x: x[c]/Gain[c] + Offset[c], axis=1 ).shift(Delay[c])
@@ -804,10 +805,10 @@ def detrend(x):
     raise TypeError
   #  use linear regression of non-nan values to eliminate trend
   #data=signal.detrend(dat[v],type='linear')
-  #  does not cope with nan values. 
+  #  does not cope with nan values.
   #  workaroud: use linear regresion ans sbstract ist
   #  https://stackoverflow.com/a/44782130
-  o=x.copy()  
+  o=x.copy()
   for c in x.columns:
     if x[c].dtype == np.number:
       ok = np.array( np.isfinite(x[c]) )
@@ -821,11 +822,11 @@ def detrend(x):
         o[c] = x[c]
       else:
         o[c] = ( x[c] - (m*nr + b) ) + x[c].mean(skipna=True)
-    
+
   # if there's only one column, return a Series
   if len(o.columns)==1:
     o=o[o.columns[0]]
-    
+
   return o
 
 #-----------------------------------------------------------------------
@@ -833,7 +834,7 @@ def detrend(x):
 def crosscorr(datax, datay, lag=0):
   '''
   FUNCTION
-      Calculate cross correlation at lag. 
+      Calculate cross correlation at lag.
   NAME ECPACK
       N/A
   INPUTS
@@ -861,7 +862,7 @@ def errfisi(val):
   #
   # select only numeric values
   spl = val.select_dtypes(include=[np.number])
-  #  
+  #
   #C     linear interpolate data gaps
   spl = spl.interpolate(method='linear', axis=0, limit_direction='both')
   logging.debug('... filled gaps')
@@ -871,18 +872,18 @@ def errfisi(val):
   flen = (len(spl.index))//2 + 1
   f = pd.DataFrame(np.nan,columns=spl.columns,index=range(flen))
   for c in spl.columns:
-    f[c] = np.fft.rfft(spl[c]) 
-  #  
-  #C     High-pass Filter (set first three frequence zero) 
-  f.loc[0:3,:] = 0.  
+    f[c] = np.fft.rfft(spl[c])
+  #
+  #C     High-pass Filter (set first three frequence zero)
+  f.loc[0:3,:] = 0.
   #
   #     inverse FFT to reconstruct detrended time series
   rlen=len(spl.index)-len(spl.index)%2
   rf = pd.DataFrame(np.nan,columns=spl.columns,index=spl.index[range(rlen)])
   for c in spl.columns:
-    rf[c] = np.fft.irfft(f[c]) 
+    rf[c] = np.fft.irfft(f[c])
   logging.debug('... removed means')
-    
+
   # covariance error:
   # create empty array
   sigma = pd.DataFrame(np.nan,columns=spl.columns,index=spl.columns)
@@ -908,7 +909,7 @@ def errfisi(val):
         else:
           # inspired by statsmodel's ccovf
           # (http://www.statsmodels.org/devel/_modules/statsmodels/tsa/stattools.html#ccovf)      sum=0.
-          # this was the fastest for long time series:      
+          # this was the fastest for long time series:
           #ccxx=(np.correlate(rf[x],rf[x],'full')/(n))[n-m-1:n+m-1]
           #ccyy=(np.correlate(rf[y],rf[y],'full')/(n))[n-m-1:n+m-1]
           #
@@ -927,14 +928,14 @@ def errfisi(val):
           ccyx=ccxy[::-1]
           #
           sigma.loc[x,y]=np.sqrt( (sum(ccxx*ccyy)+sum(ccxy*ccyx)) / np.float(n))
-        
+
         # keep the impatient user informed:
         isig += 1
         logging.debug('... sigma {:d}/{:d}'.format(isig,nsig))
-      
+
   logging.debug('... done')
 
-  
+
   return sigma
 
 # -----------------------------------------------------------------------
@@ -995,22 +996,22 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
   #            INTTS(I,J)=0.D0
   #         ENDDO
   #      ENDDO
-  
-  QEFreq=ecconfig.get(conf,'FREQ',group='Par',kind='float')  
-  TcTime=ecconfig.get(conf,'QQTime',group='CoupCal',kind='float')  
-  
+
+  QEFreq=conf.get('FREQ',group='Par',kind='float')
+  TcTime=conf.get('QQTime',group='CoupCal',kind='float')
+
   NSTA   = -5.0      # start frequency numerical integration
   NEND   = np.log10(0.5*QEFreq) # end frequency numerical integration
   NumInt = 39        # number of intervals
   TAUV   = 0.0       # Low pass filter time constant
   TauD   = 0.0       # interval length for running mean
-  
+
   TAUT = TcTime/(1.+4.9*(TcTime**0.5 * Means['ux'])**0.45)
   LF   = (NEND-NSTA)/(NumInt-1)    # Interval width num. integr.
   C    = 1./(np.log(10.)*LF/3.)    # Constant of integration, eq.1
   LF   = 10.**LF
   N    = 10.**NSTA
-  
+
   INTTS=pd.DataFrame(0.,columns=Covs.columns,index=Covs.columns)
 
   #C Make scales for obukhov length calculation
@@ -1029,12 +1030,12 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
   #      ZL = CalSonic(QQZ)/EC_Ph_Obukhov(Ustar, Tstar, Qstar,
   #     &                                 Mean(WhichTemp))
 
-  HygType=ecconfig.get(conf,'QQType',group='HygCal',kind='int')
+  HygType=conf.get('QQType',group='HygCal',kind='int')
   if HygType is not None:
     Qstar = -Covs.loc['uz','q']/Ustar
   else:
     Qstar = 0
-  HygZ=ecconfig.get(conf,'QQZ',group='HygCal',kind='float')
+  HygZ=conf.get('QQZ',group='HygCal',kind='float')
   ZL = HygZ/obukhov(Ustar, Tstar, Qstar,Means[WhichTemp])
 
 
@@ -1065,7 +1066,7 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
   BWT=2.34/AWT**1.1
   BUW=2.34/AUW**1.1
   XI   = 0.0
-  SonicZ=ecconfig.get(conf,'QQZ',group='SonCal',kind='float')
+  SonicZ=conf.get('QQZ',group='SonCal',kind='float')
   ZETA = (0.001*SonicZ)**1.667
   CW   = 0.7285+1.4115*XI
   CU   = 9.546+1.235*XI/(ZETA**0.4)
@@ -1092,16 +1093,16 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
     #C
     #C-- Stable spectral and co-spectral function factors, eq. 20b, 21b
     #C
-    ATT=0.0961 +0.644 *ZL**0.6 
+    ATT=0.0961 +0.644 *ZL**0.6
     AWW=0.838 +1.172 *ZL
     AUU=0.2 *AWW
-    AWT=0.284 *(1. +6.4 *ZL)**0.75 
-    AUW=0.124 *(1. +7.9 *ZL)**0.75 
-    BTT=3.124 /ATT**0.667 
-    BWW=3.124 /AWW**0.667 
-    BUU=3.124 /AUU**0.667 
-    BWT=2.34 /AWT**1.1 
-    BUW=2.34 /AUW**1.1 
+    AWT=0.284 *(1. +6.4 *ZL)**0.75
+    AUW=0.124 *(1. +7.9 *ZL)**0.75
+    BTT=3.124 /ATT**0.667
+    BWW=3.124 /AWW**0.667
+    BUU=3.124 /AUU**0.667
+    BWT=2.34 /AWT**1.1
+    BUW=2.34 /AUW**1.1
   else:
     #C
     #C-- Unstable spectral and co-spectral function factors, eq. 23 -----
@@ -1111,8 +1112,8 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
   #        CW   = 0.7285D0+1.4115D0*XI
   #        CU   = 9.546D0+1.235D0*XI/(ZETA**0.4D0)
   #      END IF
-    XI   = (-ZL)**0.667 
-    ZETA = (0.001 *SonicZ)**1.667 
+    XI   = (-ZL)**0.667
+    ZETA = (0.001 *SonicZ)**1.667
     CW   = 0.7285 +1.4115 *XI
     CU   = 9.546 +1.235 *XI/(ZETA**0.4 )
 
@@ -1133,7 +1134,7 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
   for I1 in range(1, int(0.5*(NumInt+1))+1):
     for I2 in [2,4]:
       ii.append((I1,I2))
-  
+
   for I3 in range(np.nanmin( [len(ii), NumInt] )):
     I1,I2=ii[I3]
     if I3 in [1, NumInt]:
@@ -1146,7 +1147,7 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
     #C-- Skip integration if frequency exceeds Nyquist frequency ------
     #C
     #          IF (N.GT.(0.5D0*NS)) GOTO 999
-    
+
     if (N > (0.5*QEFreq)):
       #
       # break statement cuses the else clause of the for-I3 loop
@@ -1167,8 +1168,8 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
     X=2.0*ec.pi*N*TauD
     if (X < 6. and X > 0.):
       GAIND = X*X / (1.+X*X)
-        
-    
+
+
     #C
     #C-- Butterworth filter frequency response gain, eq. 5 ------------
     #C   Does nothing if TauV is set to zero (as above)
@@ -1217,11 +1218,11 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
     #          IF (X.GT.0.01D0) TRANWT1=EXP(-9.9D0*X**1.5D0)
 
     TRANWT1=1.
-    ThermX=ecconfig.get(conf,'QQX',group='CoupCal',kind='float')
-    ThermY=ecconfig.get(conf,'QQY',group='CoupCal',kind='float')
-    ThermZ=ecconfig.get(conf,'QQZ',group='CoupCal',kind='float')
-    SonicX=ecconfig.get(conf,'QQX',group='SonCal',kind='float')
-    SonicY=ecconfig.get(conf,'QQY',group='SonCal',kind='float')
+    ThermX=conf.get('QQX',group='CoupCal',kind='float')
+    ThermY=conf.get('QQY',group='CoupCal',kind='float')
+    ThermZ=conf.get('QQZ',group='CoupCal',kind='float')
+    SonicX=conf.get('QQX',group='SonCal',kind='float')
+    SonicY=conf.get('QQY',group='SonCal',kind='float')
     SEP = np.sqrt((ThermX-SonicX)**2 +
                   (ThermY-SonicY)**2 +
                   (ThermZ-SonicZ)**2 )
@@ -1248,7 +1249,7 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
 
     TRANT2=1.0
     # [m] path length sonic T
-    SonicPathT=ecconfig.get(conf,'QQExt4',group='SonCal',kind='float')
+    SonicPathT=conf.get('QQExt4',group='SonCal',kind='float')
     X = 2.0 *ec.pi*N/Means['ux']*SonicPathT
     if (X > 0.):
       TRANT2 = ( 3. + np.exp(-X) - 4.*(1.-np.exp(-X))/X )/X
@@ -1279,7 +1280,7 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
     #     &          TRANUV=(3.0D0+EXP(-X)-4.0D0*(1.0D0-EXP(-X))/X)/X
 
     TRANUV=1.0
-    SonicPathW=ecconfig.get(conf,'QQPath',group='SonCal',kind='float')
+    SonicPathW=conf.get('QQPath',group='SonCal',kind='float')
     X = 2.0* ec.pi* N/Means['ux']* SonicPathW
     if (X > 0.02 ):
       TRANUV = ( 3. + np.exp(-X) - 4.0*(1.0-np.exp(-X))/X )/X
@@ -1293,7 +1294,7 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
 
     TRANWUV=1.0
     # [m] distance w-u
-    SonicDistUW=ecconfig.get(conf,'QQExt3',group='SonCal',kind='float')
+    SonicDistUW=conf.get('QQExt3',group='SonCal',kind='float')
     X = N/Means['ux']*SonicDistUW
     if (X > 0.01):
       TRANWUV = np.exp(-9.9* X**1.5)
@@ -1338,7 +1339,7 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
     #     &           TRANQ1=(3.0D0+EXP(-X)-4.0D0*(1.0D0-EXP(-X))/X)/X
 
     TRANQ1 = 1.0
-    HygPath=ecconfig.get(conf,'QQPath',group='HygCal',kind='float')
+    HygPath=conf.get('QQPath',group='HygCal',kind='float')
     X = 2.0 * ec.pi * N/Means['ux'] * HygPath
     if (X > 0.02):
       TRANQ1 = (3.0 + np.exp(-X) - 4.0*(1.0-np.exp(-X))/X )/X
@@ -1353,10 +1354,10 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
     #          X=N/Mean(U)*SEP
     #          IF (X.GT.0.01D0) TRANWQ1=EXP(-9.9D0*X**1.5D0)
 
-    HygX=ecconfig.get(conf,'QQX',group='HygCal',kind='float')
-    HygY=ecconfig.get(conf,'QQY',group='HygCal',kind='float')
-    HygZ=ecconfig.get(conf,'QQZ',group='HygCal',kind='float')
-    
+    HygX=conf.get('QQX',group='HygCal',kind='float')
+    HygY=conf.get('QQY',group='HygCal',kind='float')
+    HygZ=conf.get('QQZ',group='HygCal',kind='float')
+
     TRANWQ1=1.0
     SEP = np.sqrt((HygX-SonicX)**2 +
                   (HygY-SonicY)**2 +
@@ -1384,7 +1385,7 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
     #            TRANCO21=(3.0D0+EXP(-X)-4.0D0*(1.0D0-EXP(-X))/X)/X
     #          ENDIF
 
-    Co2Path=ecconfig.get(conf,'QQPath',group='Co2Cal',kind='float')
+    Co2Path=conf.get('QQPath',group='Co2Cal',kind='float')
     TRANCO21 = 1.0
     X = 2. * ec.pi * N/Means['ux'] * Co2Path
     if (X > 0.02):
@@ -1401,9 +1402,9 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
     #          X=N/Mean(U)*SEP
     #          IF (X.GT.0.01D0) TRANWCO21=EXP(-9.9D0*X**1.5D0)
 
-    Co2X=ecconfig.get(conf,'QQX',group='Co2Cal',kind='float')
-    Co2Y=ecconfig.get(conf,'QQY',group='Co2Cal',kind='float')
-    Co2Z=ecconfig.get(conf,'QQZ',group='Co2Cal',kind='float')
+    Co2X=conf.get('QQX',group='Co2Cal',kind='float')
+    Co2Y=conf.get('QQY',group='Co2Cal',kind='float')
+    Co2Z=conf.get('QQZ',group='Co2Cal',kind='float')
 
     TRANWCO21=1.0
     SEP = np.sqrt((Co2X-SonicX)**2 +
@@ -1461,7 +1462,7 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
 
 
     G = pd.DataFrame(0.,columns=Covs.columns,index=Covs.index)
-    
+
     G.loc['ux','ux'] = TRANUV / GAINUV  # UU
     G.loc['uy','uy'] = TRANUV / GAINUV  # VV
     G.loc['uz','uz'] = TRANW  / GAINW   # WW
@@ -1488,15 +1489,15 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
     G.loc['uz','qco2'] = TRANWCO21 * np.sqrt (G.loc['uz','uz'] * G.loc['co2','co2'])                  # WqCO2
     G.loc['qco2','uz'] = G.loc['uz','qco2']
 
-    G = G * TRANA * GAINV * GAIND    
-    
+    G = G * TRANA * GAINV * GAIND
+
     #
     #          F=N/Mean(U)*CalSonic(QQZ)
     #          IF (ZL.LT.0.0D00) THEN
 
     F=N/Means['ux']*SonicZ
 
-    if ZL < 0. :    
+    if ZL < 0. :
       #C
       #C-- Unstable normalised spectral and co-spectral forms ---------
       #C
@@ -1600,19 +1601,19 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
     #C-- Increase frequency by interval width -------------------------
     #C
     #          N=N*LF
-    
+
     N=N*LF
 
     #        ENDDO
     #      ENDDO
     #
     # 200  CONTINUE
-  
-    # The else clause executes when the loop completes normally. 
+
+    # The else clause executes when the loop completes normally.
     # This means that the loop did not encounter any break.
     #
     #
-    
+
     #
     # in FORTRAN this is done implicitply by the declaration
     WXT = pd.DataFrame(np.nan,columns=Covs.columns,index=Covs.columns)
@@ -1629,9 +1630,9 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
     #        ENDDO
     #      ENDDO
     #
-  
+
     WXT = pd.DataFrame(1.,columns=Covs.columns,index=Covs.columns)
-  
+
   # continue here if for I3 loop was left by break command
 
   #999   CONTINUE
@@ -1721,18 +1722,18 @@ def freqcorr(conf,Means,Covs,TolCov,WhichTemp):
   #        ENDDO
   #      ENDDO
 
-  Lower=ecconfig.get(conf,'LLimit',group='Par',kind='float')
-  Upper=ecconfig.get(conf,'ULimit',group='Par',kind='float')
+  Lower=conf.get('LLimit',group='Par',kind='float')
+  Upper=conf.get('ULimit',group='Par',kind='float')
   OCovs=Covs.copy()
   OTolCov=TolCov.copy()
   for i in Covs.index:
     for j in Covs.columns:
       if ( (WXT.loc[i,j] >= Lower) and (WXT.loc[i,j] <= Upper)
-          and np.isfinite(Covs.loc[i,j]) 
+          and np.isfinite(Covs.loc[i,j])
           and np.isfinite(TolCov.loc[i,j]) ):
         OCovs.loc[i,j] = Covs.loc[i,j]*WXT.loc[i,j]
         #C
-        #C The tolerance is augmented by half 
+        #C The tolerance is augmented by half
         #C the amount added by frequency-
         #C response correction.
         #C
@@ -1751,12 +1752,12 @@ def mapmtx(a,b):
   INPUTS
       a      : the mapping matrix
       b      : the vector to be mapped
-  OUTPUT 
+  OUTPUT
       y      : the image of the map
   '''
-  return b.apply(lambda x: np.array(a).dot(x), axis=1,raw=True) 
+  return b.apply(lambda x: np.array(a).dot(x), axis=1,raw=True)
 
-  
+
 # ----------------------------------------------------------------
 #
 def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
@@ -1775,8 +1776,8 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
       WebVel : Webb velocity (m/s)
       DirYaw : Yaw rotation angle (degrees)
   OUTPUT
-      QPhys  : array with physical quantities   
-      dQPhys : array with tolerances in physical quantities   
+      QPhys  : array with physical quantities
+      dQPhys : array with tolerances in physical quantities
                tolerance in sensible heat flux with sonic temperature (W/m^2)
   '''
   #C
@@ -1789,7 +1790,7 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
   #      ELSE
   #        QPhys(QPRhoSon) = DUMMY
   #        dQPhys(QPRhoSon) = DUMMY
-  #      ENDIF        
+  #      ENDIF
 
   qphys={k:np.nan for k in ec.qpvar}
   dqphys={k:np.nan for k in ec.qpvar}
@@ -1799,7 +1800,7 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
     dqphys['rhoson'] = np.nan
   else:
     qphys['rhoson'] = np.nan
-    dqphys['rhoson'] = np.nan    
+    dqphys['rhoson'] = np.nan
 
   #C
   #C Air density (couple T)
@@ -1820,8 +1821,8 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
     dqphys['rhocoup'] = np.nan
   else:
     qphys['rhocoup'] = np.nan
-    dqphys['rhocoup'] = np.nan    
-  
+    dqphys['rhocoup'] = np.nan
+
 
   #C
   #C Sensible heat flux [W m^{-2}]
@@ -1841,8 +1842,8 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
   #      ELSE
   #        QPhys(QPHSonic) = DUMMY
   #        dQPhys(QPHSonic) = DUMMY
-  #      ENDIF        
-  #      
+  #      ENDIF
+  #
   #      IF ((.NOT. BadTC) .AND.
   #     &    (Mean(Humidity) .NE. DUMMY) .AND.
   #     &    (Mean(TCouple) .NE. DUMMY) .AND.
@@ -1860,22 +1861,22 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
   else:
     cp = ec.cpt(means['ts'])
 
-  if (np.isfinite(means['h2o']) and np.isfinite(means['ts']) 
+  if (np.isfinite(means['h2o']) and np.isfinite(means['ts'])
     and np.isfinite(covs.loc['uz','ts']) ):
     qphys['hson'] = cp*qphys['rhoson']*covs.loc['uz','ts']
     dqphys['hson'] = cp*qphys['rhoson']*tolcov.loc['uz','ts']
   else:
     qphys['hson'] = np.nan
-    dqphys['hson'] = np.nan    
+    dqphys['hson'] = np.nan
 
   if ( (not badtc) and
-       np.isfinite(means['h2o']) and np.isfinite(means['tcoup']) 
+       np.isfinite(means['h2o']) and np.isfinite(means['tcoup'])
     and np.isfinite(covs.loc['uz','tcoup']) ):
     qphys['hcoup'] = cp*qphys['rhoson']*covs.loc['uz','tcoup']
     dqphys['hcoup'] = cp*qphys['rhoson']*tolcov.loc['uz','tcoup']
   else:
     qphys['hcoup'] = np.nan
-    dqphys['hcoup'] = np.nan    
+    dqphys['hcoup'] = np.nan
 
   #C
   #C Latent heat flux [W m^{-2}]
@@ -1892,10 +1893,10 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
   #      ELSE
   #        QPhys(QPLvE) = DUMMY
   #        dQPhys(QPLvE) = DUMMY
-  #      ENDIF   
+  #      ENDIF
   #
-  #      IF ((WebVel .NE. DUMMY) .AND. 
-  #     &    (Mean(Humidity) .NE. DUMMY).AND. 
+  #      IF ((WebVel .NE. DUMMY) .AND.
+  #     &    (Mean(Humidity) .NE. DUMMY).AND.
   #     &    (TolMean(Humidity) .NE. DUMMY)) THEN
   #           Qphys(QPLvEWebb) = Lv*WebVel*Mean(Humidity)
   #         Frac1 = 0.D0
@@ -1918,10 +1919,10 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
     dqphys['ecov'] = l_v*tolcov.loc['uz','h2o']
   else:
     qphys['ecov'] = np.nan
-    dqphys['ecov'] = np.nan    
+    dqphys['ecov'] = np.nan
 
-  if ( np.isfinite(webvel) and 
-       np.isfinite(means['h2o']) and 
+  if ( np.isfinite(webvel) and
+       np.isfinite(means['h2o']) and
        np.isfinite(tolmean['h2o']) ):
     qphys['ewebb'] = l_v*webvel*means['h2o']
     frac1 = 0.
@@ -1929,10 +1930,10 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
     dqphys['ewebb'] = qphys['ewebb'] * np.sqrt(frac1**2 + frac2**2 )
   else:
     qphys['ewebb'] = np.nan
-    dqphys['ewebb'] = np.nan    
+    dqphys['ewebb'] = np.nan
 
   #      IF ((QPhys(QPLvE) .NE. DUMMY) .AND.
-  #     &    (QPhys(QPLvEWebb) .NE. DUMMY)) THEN  
+  #     &    (QPhys(QPLvEWebb) .NE. DUMMY)) THEN
   #      	   QPhys(QPSumLvE) = QPhys(QPLvE) + QPhys(QPLvEWebb)
   #           dQPhys(QPSumLvE) =  SQRT(dQPhys(QPLvE)**2.D0 +
   #     &                        dQPhys(QPLvEWebb)**2.D0)
@@ -1941,13 +1942,13 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
   #          dQPhys(QPSumLvE) = DUMMY
   #      ENDIF
 
-  if ( np.isfinite(qphys['ecov']) and 
+  if ( np.isfinite(qphys['ecov']) and
        np.isfinite(qphys['ewebb']) ):
     qphys['esum'] = qphys['ecov'] + qphys['ewebb']
-    dqphys['esum'] = np.sqrt( dqphys['ecov']**2 + dqphys['ewebb']**2) 
+    dqphys['esum'] = np.sqrt( dqphys['ecov']**2 + dqphys['ewebb']**2)
   else:
     qphys['esum'] = np.nan
-    dqphys['esum'] = np.nan    
+    dqphys['esum'] = np.nan
 
   #C
   #C Friction velocity (vector sum of two components
@@ -1965,7 +1966,7 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
   #          QPhys(QPTau) = RhoSon*(ABS(QPHys(QPUStar)))**2.D0
   #        ENDIF
   #        IF (QPhys(QPUStar) .NE. 0.D0) THEN
-  #          dQPhys(QPUStar) = (0.25D0*(2D0*TolCov(W,U)*ABS(COV(W,U)) + 
+  #          dQPhys(QPUStar) = (0.25D0*(2D0*TolCov(W,U)*ABS(COV(W,U)) +
   #     &                               2D0*TolCov(W,V)*ABS(COV(W,V)))/
   #     &                  QPhys(QPUStar)**4D0)*
   #     &                  QPhys(QPUStar)
@@ -1974,7 +1975,7 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
   #        ELSE
   #          dQPhys(QPUstar) = DUMMY
   #          dQPhys(QPTau) = DUMMY
-  #        ENDIF 
+  #        ENDIF
   #      ELSE
   #        QPhys(QPUstar) = DUMMY
   #        dQPhys(QPUstar) = DUMMY
@@ -1982,16 +1983,16 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
   #        dQPhys(QPTau) = DUMMY
   #      ENDIF
 
-  if ( np.isfinite(covs.loc['uz','ux']) and 
+  if ( np.isfinite(covs.loc['uz','ux']) and
        np.isfinite(covs.loc['uz','uy']) ):
     qphys['ustar'] = np.sqrt( np.sqrt( covs.loc['uz','ux']**2 + covs.loc['uz','uy']**2 ))
     if ( not badtc ):
       qphys['tausum'] = (qphys['rhoson']+qphys['rhocoup'])/2. * qphys['ustar']**2
     else:
       qphys['tausum'] = qphys['rhoson'] * qphys['ustar']**2
-    
+
     if ( qphys['ustar'] != 0. ):
-      dqphys['ustar'] = ( (0.25* ( 2. * tolcov.loc['uz','ux'] * np.abs(covs.loc['uz','ux']) 
+      dqphys['ustar'] = ( (0.25* ( 2. * tolcov.loc['uz','ux'] * np.abs(covs.loc['uz','ux'])
                                + 2. * tolcov.loc['uz','uy'] * np.abs(covs.loc['uz','uy']) )
                              /qphys['ustar']**4)
                       * qphys['ustar'] )
@@ -2014,17 +2015,17 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
   #      ELSE
   #        QPhys(QPFCO2) = DUMMY
   #        dQPhys(QPFCO2) = DUMMY
-  #      ENDIF      
-  #      IF ((WebVel .NE. DUMMY) .AND. 
+  #      ENDIF
+  #      IF ((WebVel .NE. DUMMY) .AND.
   #     &    (Mean(CO2) .NE. DUMMY)) THEN
   #           QPhys(QPFCO2Webb) = WebVel*Mean(CO2)
-  #C Frac1 is set to zero, assuming no error in W (else error in 
+  #C Frac1 is set to zero, assuming no error in W (else error in
   #C Webb term would be enormous
   #           Frac1 = 0.D0
   #           Frac2 = ABS(TolMean(CO2)/Mean(CO2))
   #
-  #           dQPhys(QPFCO2Webb) = 
-  #     &          QPhys(QPFCO2Webb)*(Frac1**2.D0+Frac2**2.D0)**0.5D0   
+  #           dQPhys(QPFCO2Webb) =
+  #     &          QPhys(QPFCO2Webb)*(Frac1**2.D0+Frac2**2.D0)**0.5D0
   #      ELSE
   #        QPhys(QPFCO2Webb) = DUMMY
   #        dQPhys(QPFCO2Webb) = DUMMY
@@ -2032,7 +2033,7 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
   #      IF ((QPhys(QPFCO2) .NE. DUMMY) .AND.
   #     &    (QPhys(QPFCO2Webb) .NE. DUMMY)) THEN
   #      	   QPhys(QPSumFCO2) = QPhys(QPFCO2) + QPhys(QPFCO2Webb)
-  #           dQPhys(QPSumFCO2) =  SQRT(dQPhys(QPFCO2)**2.D0 + 
+  #           dQPhys(QPSumFCO2) =  SQRT(dQPhys(QPFCO2)**2.D0 +
   #     &                      dQPhys(QPFCO2Webb)**2.D0)
   #      ELSE
   #          QPhys(QPSumFCO2) = DUMMY
@@ -2048,7 +2049,7 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
   if ( np.isfinite(webvel) and
        np.isfinite(means['co2']) ):
     qphys['fco2webb'] = webvel * means['co2']
-    #C Frac1 is set to zero, assuming no error in W (else error in 
+    #C Frac1 is set to zero, assuming no error in W (else error in
     #C Webb term would be enormous
     frac1 = 0.
     frac2 = np.abs(tolmean['co2']/means['co2'])
@@ -2056,7 +2057,7 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
   else:
     qphys['fco2webb'] = np.nan
     dqphys['fco2webb'] = np.nan
-    
+
   if ( np.isfinite(qphys['fco2']) and
        np.isfinite(qphys['fco2webb']) ):
     qphys['fco2sum'] = qphys['fco2'] + qphys['fco2webb']
@@ -2065,13 +2066,13 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
     qphys['fco2sum'] = np.nan
     dqphys['fco2sum'] = np.nan
 
-  #C 
+  #C
   #C Vector wind
-  #C 
+  #C
   #      IF ((Mean(U) .NE. DUMMY) .AND.
   #     &    (Mean(V) .NE. DUMMY)) THEN
   #        QPhys(QPVectWind) = SQRT(Mean(U)**2D0+Mean(V)**2D0)
-  #        dQPhys(QPVectWind) = 0.5D0 * (TolMean(U)*ABS(Mean(U)) + 
+  #        dQPhys(QPVectWind) = 0.5D0 * (TolMean(U)*ABS(Mean(U)) +
   #     &                       TolMean(V)*ABS(Mean(V)))
   #      ELSE
   #        QPhys(QPVectWind) = DUMMY
@@ -2081,13 +2082,13 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
   if ( np.isfinite(means['ux']) and
        np.isfinite(means['uy']) ):
     qphys['vectwind'] = np.sqrt(means['ux']**2 + means['uy']**2)
-    dqphys['vectwind'] = 0.5 * ( tolmean['ux']*np.abs(means['ux']) 
+    dqphys['vectwind'] = 0.5 * ( tolmean['ux']*np.abs(means['ux'])
                                + tolmean['uy']*np.abs(means['uy']) )
   else:
     qphys['vectwind'] = np.nan
     dqphys['vectwind'] = np.nan
 
-  #C      
+  #C
   #C Wind direction
   #C
   #      IF ((Mean(U) .NE. DUMMY) .AND.
@@ -2107,14 +2108,14 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
   #         IF (QPhys(QPDirFrom) .GT. 360.D0) THEN
   #            QPhys(QPDirFrom) = QPhys(QPDirFrom) - 360.0D0
   #         ENDIF
-  #      
+  #
   #         LocalDir = ATAN2(Mean(U), Mean(V))
   #         dQPhys(QPDirFrom) = 2.D0*180.D0*ATAN(
   #     &              SQRT(Cos(LocalDir)*Cov(V,V)+
   #     &                   SIN(LocalDir)*Cov(U,U))/QPhys(QPVectWind))/Pi
   #      ELSE
   #         QPhys(QPDirFrom) = DUMMY
-  #         dQPhys(QPDirFrom) = DUMMY         
+  #         dQPhys(QPDirFrom) = DUMMY
   #      ENDIF
 
   if ( np.isfinite(means['ux']) and
@@ -2124,13 +2125,13 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
       qphys['dirfrom'] = diryaw - 180.
     else:
       qphys['dirfrom'] = diryaw + 180.
-      
-    qphys['dirfrom'] = ( qphys['dirfrom'] 
-                         - np.arctan2(means['uy'], -means['ux'])/ec.deg2rad 
+
+    qphys['dirfrom'] = ( qphys['dirfrom']
+                         - np.arctan2(means['uy'], -means['ux'])/ec.deg2rad
                        ) % 360.
 
     localdir = np.arctan2(means['ux'],means['uy'])
-    dqphys['dirfrom'] = 2.*np.arctan( 
+    dqphys['dirfrom'] = 2.*np.arctan(
                              np.sqrt(
                                np.cos(localdir)*covs.loc['uy','uy']+
                                np.sin(localdir)*covs.loc['ux','ux']
@@ -2140,7 +2141,7 @@ def flux(means,tolmean,covs,tolcov,badtc,p,webvel,diryaw):
     qphys['dirfrom'] = np.nan
     dqphys['dirfrom'] = np.nan
 
-     
+
   return qphys,dqphys
 
 ## ----------------------------------------------------------------
@@ -2153,12 +2154,12 @@ def obukhov(Ustar, Tstar, Qstar,MeanT):
   NAME ECPACK
       EC_Ph_Obukhov
   INPUTS
-      Ustar   :  u* (m/s) 
-      Tstar   :  T* (K) 
+      Ustar   :  u* (m/s)
+      Tstar   :  T* (K)
       Qstar   :  q* (kg/kg)
       MeanT   :  mean temperature (K)
                  actual number of meaningful samples in array Sample.
-  RETURNS 
+  RETURNS
       obukhov length (m)
   '''
   L = (MeanT/(ec.kappa*ec.g)) * Ustar**2/(Tstar + 0.61*MeanT*Qstar)
@@ -2193,7 +2194,7 @@ def oxygen(MeanT,Covin,P,HygType,WhichTemp):
          ApMierijLyma  : the Lymann-alpha hygrometer from Mierij Meteo
          ApLiCor7500   : the LiCor IR  hygrometer (not sensitive to O2)
   '''
-  
+
   #C Intialize GenKo eand GenKw
   #      GenKo = 0.0D0
   #      GenKw = 1.0D0
@@ -2220,7 +2221,7 @@ def oxygen(MeanT,Covin,P,HygType,WhichTemp):
   if HygType == 'ApLiCor7500':
       GenKo = 0.0
       GenKw = 1.0
-  
+
   #      OXC = FracO2*MO2*P*GenKo/(RGas*MeanT**2.D0*GenKw)
   #
   #      DO i = 1,N
@@ -2228,8 +2229,8 @@ def oxygen(MeanT,Covin,P,HygType,WhichTemp):
   #        IF ((i.EQ.Humidity).OR.(i.EQ.SpecHum))
   #     &       Factor(i) = Factor(i)**2.D0
   #      ENDDO
-  
-  # fraction of O2 molecules in air  
+
+  # fraction of O2 molecules in air
   oxc = ec.FracO2*ec.M_O2*P*GenKo/(ec.r_gas* MeanT**2 *GenKw)
 
   factor={}
@@ -2237,8 +2238,8 @@ def oxygen(MeanT,Covin,P,HygType,WhichTemp):
     factor[v] = ( 1. + oxc*Covin.loc[v,WhichTemp]/Covin.loc[v,'h2o'] )
     if v=='h2o' or v=='q':
       factor[v] =  factor[v]**2
-  
- 
+
+
   #      REAL*8 Cov(NMax,NMax),Factor(NMax)
   #      DO i = 1,N
   #        Cov(i,Humidity) = Factor(i)*Cov(i,Humidity)
@@ -2271,7 +2272,7 @@ def scal(conf,raw):
       But the latter are not known and have to be determined
       iteratively from the measured components. The relationship
       between the real components and the measured components is:
-        
+
       Ureal =  Umeas/(UC1*(1 - 0.5*
                     ((Azi + (Elev/0.5236)*UC2)*
                      (1 - UC3*Abs(Elev/0.5236)))**2 ))
@@ -2280,7 +2281,7 @@ def scal(conf,raw):
       and
       Azi = arctan(V/U)
       Elev = arctan(W/sqrt(U**2 + V**2))
-  
+
       where UC1, UC2, UC3, VC1, WC1, WC2 are fitting coefficients.
       An azimuth angle of zero is supposed to refer to a wind
       direction from the most optimal direction (i.e. the 'open'
@@ -2295,12 +2296,12 @@ def scal(conf,raw):
   #      VC1 = Cal(QQExt9)
   #      WC1 = Cal(QQExt10)
   #      WC2 = Cal(QQExt11)
-  UC1=ecconfig.get(conf,'QQExt6', group='SonCal',kind='float')
-  UC2=ecconfig.get(conf,'QQExt7', group='SonCal',kind='float')
-  UC3=ecconfig.get(conf,'QQExt8', group='SonCal',kind='float')
-  VC1=ecconfig.get(conf,'QQExt9', group='SonCal',kind='float')
-  WC1=ecconfig.get(conf,'QQExt10',group='SonCal',kind='float')
-  WC2=ecconfig.get(conf,'QQExt11',group='SonCal',kind='float')
+  UC1=conf.get('QQExt6', group='SonCal',kind='float')
+  UC2=conf.get('QQExt7', group='SonCal',kind='float')
+  UC3=conf.get('QQExt8', group='SonCal',kind='float')
+  VC1=conf.get('QQExt9', group='SonCal',kind='float')
+  WC1=conf.get('QQExt10',group='SonCal',kind='float')
+  WC2=conf.get('QQExt11',group='SonCal',kind='float')
 
   #
   #      ITMAX = 20
@@ -2310,9 +2311,9 @@ def scal(conf,raw):
   #      AziNew = ATAN(VDum/UDum)
   #      ElevNew = ATAN(WDum/SQRT(UDum**2 + VDum**2))
   ITMAX = 20
-  
+
   # copy input data to output data frame
-  # (will be overwritten subsequently)  
+  # (will be overwritten subsequently)
   corr=raw[['ux','uy','uz']]
 
   for i in corr.index:
@@ -2323,7 +2324,7 @@ def scal(conf,raw):
     NITER = 0
     AziOld = 9999.
     ElevOld = 9999.
-    AziNew = np.arctan(VDum/UDum) 
+    AziNew = np.arctan(VDum/UDum)
     ElevNew = np.arctan(WDum/np.sqrt(UDum**2 +VDum**2))
 #
 #      UCorr = UDum
@@ -2418,7 +2419,7 @@ def schotanus1(MeanQ,MeanTSon,Covin):
                  humidity
       TSonFact : correction factor for sonic temperature
   '''
-  
+
   #      DO i = 1,N
   #        Factor(i) = 1.D0 - 0.51D0*MeanQ
   #     &      -0.51D0*MeanTSon*Cov(i,SpecHum)/Cov(i,TSonic)
@@ -2428,14 +2429,14 @@ def schotanus1(MeanQ,MeanTSon,Covin):
   #      TSonFact = 1.D0/(1.D0+0.51D0*MeanQ)
   factor={}
   for v in ec.ecvar:
-    factor[v] = ( 1. -0.51*MeanQ 
+    factor[v] = ( 1. -0.51*MeanQ
                  -0.51*MeanTSon*Covin.loc[v,'q']/Covin.loc[v,'ts'] )
     if v=='ts':
-      factor[v] =  factor[v]**2           
-  TSonFact = 1./(1. + 0.51 * MeanQ)   
+      factor[v] =  factor[v]**2
+  TSonFact = 1./(1. + 0.51 * MeanQ)
 
   return factor,TSonFact
-  
+
 #-----------------------------------------------------------------------
 #
 def schotanus2(factor,TSonFact,MeanTSon,Covin):
@@ -2469,9 +2470,9 @@ def schotanus2(factor,TSonFact,MeanTSon,Covin):
   for v in ec.ecvar:
     Covs.loc[v,'ts'] = factor[v]*Covs.loc[v,'ts']
     Covs.loc['ts',v] = Covs.loc[v,'ts']
-    
+
   MeanTSonCorr = MeanTSon*TSonFact
-  
+
   return Covs,MeanTSonCorr
 
 
@@ -2490,7 +2491,7 @@ def schotanus3(temp,rhov,press):
     specific humidity ....etc.)
     Sidewind-correction has already been applied in the
     routine where the sonic signal is calibrated.
-  
+
   Input
         temp    : Sonic temperature (without hyumidity correction) (Kelvin)
         rhov    : absolute humidity (kg/m^3)
@@ -2527,9 +2528,9 @@ def schotanus3(temp,rhov,press):
       sphum = ec.spechum(rhov,newtemp,press)
   else:
     newtemp = np.nan
-    
+
   return newtemp
-  
+
 # ----------------------------------------------------------------
 #
 def tilt_matrix_pitch(Direction):
@@ -2538,7 +2539,7 @@ def tilt_matrix_pitch(Direction):
   Give matrix for rotation about a KNOWN pitch-angle
   around vector (0,1,0).
   ECPACK NAME
-      EC_C_T08 
+      EC_C_T08
   INPUTS
       Direction : pitch angle
   OUTPUT
@@ -2564,7 +2565,7 @@ def tilt_matrix_pitch(Direction):
                       [-sintheta, 0., costheta]],
                        index=range(3),columns=range(3))
   return Pitch
- 
+
 # ----------------------------------------------------------------
 #
 def tilt_matrix_roll(Direction):
@@ -2600,7 +2601,7 @@ def tilt_matrix_roll(Direction):
                     index=range(3),columns=range(3))
   return Roll
 
- 
+
 # ----------------------------------------------------------------
 #
 def tilt_matrix_yaw(Direction):
@@ -2615,7 +2616,7 @@ def tilt_matrix_yaw(Direction):
   OUTPUT
       Pitch     : rotation tensor
   '''
-      
+
   #      SinPhi = SIN(PI*Direction/180.D0)
   #      CosPhi = COS(PI*Direction/180.D0)
   singamma = np.sin(Direction*ec.deg2rad)
@@ -2651,7 +2652,7 @@ def tilt_mean_dir(MeanU, MeanV):
   OUTPUT
       Direction : yaw angle (degree)
   '''
-  
+
   #      UHor = (MeanU**2+MeanV**2)**0.5D0
   #      SinPhi = MeanV/UHor
   #      CosPhi = MeanU/UHor
@@ -2663,7 +2664,7 @@ def tilt_mean_dir(MeanU, MeanV):
   Direction = np.arccos(CosPhi)/ec.deg2rad
   if SinPhi < 0.:
     Direction = 360. - Direction
-  return Direction  
+  return Direction
 
 # ----------------------------------------------------------------
 #
@@ -2682,7 +2683,7 @@ def tilt_mean_roll(CovVV, CovVW, CovWW):
   OUTPUT
       Direction : roll angle (degree)
   '''
-  
+
   #
   #      Arg1 = 2*CovVW
   #      Arg2 = -CovVV+CovWW
@@ -2700,7 +2701,7 @@ def tilt_mean_roll(CovVV, CovVW, CovWW):
   else:
     RollAngl = -0.5 * np.atan2(Arg1, Arg2)
   Direction = RollAngl/ec.deg2rad
-  return Direction  
+  return Direction
 
 
 # ----------------------------------------------------------------
@@ -2750,7 +2751,7 @@ def tilt_rot_mean(Meani, Covi, Map):
       Meano   : means of all variables
       Covo    : covariances of all variables
   '''
-  
+
   #      CALL EC_C_T03(Mean,NMax,N,Cov,Speed,Stress,DumVecs,NNMax)
     #      DO i = U,W
     #        Speed(i) = Mean(i)
@@ -2801,7 +2802,7 @@ def tilt_rot_mean(Meani, Covi, Map):
   #      RETURN
   #      END
   return Meano,Covo
-  
+
 # ----------------------------------------------------------------
 #
 def tilt_rot_speed(Sample, Map):
@@ -2824,7 +2825,7 @@ def tilt_rot_speed(Sample, Map):
   Rotated[xyz]=Speed
 
   return Rotated
-  
+
 # ----------------------------------------------------------------
 #
 def webb(Means,Covs,P, WhichTemp):
@@ -2842,7 +2843,7 @@ def webb(Means,Covs,P, WhichTemp):
   OUTPUT
       WebVel   : Webb velocity (m/s)
   '''
-  
+
   #C
   #C Ratio of mean densities of water vapour and dry air
   #C
@@ -2876,9 +2877,9 @@ def flux_to_file(conf,intervals):
   '''
   #
   # header
-  #  
+  #
   datestr=pd.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-  line0='# EC-PET version {:s} generated {:s}\n'.format(ec.version,datestr)
+  line0='# EC-PET version {:s} generated {:s}\n'.format(version,datestr)
   line1=''.join((
     '  DOY Hr Mn  ',
     '  DOY Hr Mn ',
@@ -2979,7 +2980,7 @@ def flux_to_file(conf,intervals):
     '[m/s]          [m/s]            ',
     '[m/s]          [m/s]**2         ',
     '[m/s]**2       [m/s]**2         ',
-    '[m/s]**2       [m/s]**2         ',     
+    '[m/s]**2       [m/s]**2         ',
     '[m/s]**2       [m/s]**2         ',
     '[m/s]**2       [m/s]**2         ',
     '\n'))
@@ -3002,17 +3003,17 @@ def flux_to_file(conf,intervals):
   #
   # get file name from config
   #
-  fluxpath=ecconfig.get(conf,'OutDir')
-  fluxbase=ecconfig.get(conf,'FluxName')
+  fluxpath=conf.get('OutDir')
+  fluxbase=conf.get('FluxName')
   fluxname=os.path.join(fluxpath,fluxbase)
   #
   fluxfile=io.open(fluxname, 'w+b')
   fluxfile.write(line0.encode())
   fluxfile.write(line1.encode())
   fluxfile.write(line2.encode())
-  
+
   for i in intervals.to_dict(orient='rows'):
-    line=fmt.format( 
+    line=fmt.format(
          *[i['begin'].dayofyear+(i['begin'].year%100)*1000,i['begin'].hour,i['begin'].minute,
            i['end'].dayofyear+(i['end'].year%100)*1000,i['end'].hour,i['end'].minute]+ [
       round(i['samples']),round(i['ok_ux']),round(i['ok_uy']),round(i['ok_uz']),
@@ -3056,7 +3057,7 @@ def flux_to_file(conf,intervals):
       i['fco2'],i['dfco2'],    #     &       Phys(QPFCO2),dPhys(QPFCO2),
       i['fco2webb'],i['dfco2webb'],    #     &       Phys(QPFCO2Webb),dPhys(QPFCO2Webb),
       i['fco2sum'],i['dfco2sum'],    #     &       Phys(QPSumFCO2), dPhys(QPSumFCO2),
-      -1,-1,      #     &       DiagFlag(QDDelta), DiagFlag(QDLock), 
+      -1,-1,      #     &       DiagFlag(QDDelta), DiagFlag(QDLock),
       -1,-1,      #     &       DiagFlag(QDHigh), DiagFlag(QDLow),
       i['mean_ux'],i['mean_uy'],
       i['mean_uz'],i['cov_ux_ux'],
@@ -3108,13 +3109,13 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
 
   logging.debug('doing corrections')
 
-  DoIterate=ecconfig.get(conf,'DoIterate',group='Par',kind='bool')
-  MaxIter = ecconfig.get(conf,'MaxIter'  ,group='Par',kind='int')
-  qcsonic = ecconfig.get(conf,'DoSonic'  ,group='Par',kind='bool')
-  qco2 =    ecconfig.get(conf,'DoO2'     ,group='Par',kind='bool')
-  qcfreq =  ecconfig.get(conf,'DoFreq'   ,group='Par',kind='bool')
-  qcwebb =  ecconfig.get(conf,'DoWebb'   ,group='Par',kind='bool')
- 
+  DoIterate=conf.get('DoIterate',group='Par',kind='bool')
+  MaxIter = conf.get('MaxIter'  ,group='Par',kind='int')
+  qcsonic = conf.get('DoSonic'  ,group='Par',kind='bool')
+  qco2 =    conf.get('DoO2'     ,group='Par',kind='bool')
+  qcfreq =  conf.get('DoFreq'   ,group='Par',kind='bool')
+  qcwebb =  conf.get('DoWebb'   ,group='Par',kind='bool')
+
 
   #C
   #C Now we need to know if and which temperature we have. Default to
@@ -3210,7 +3211,7 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
     #     &                   'a temperature'
     if (qco2):
       if (WhichTemp is not None):
-        HygType=ec.code_ap(ecconfig.get(conf,'QQType',group='HygCal',kind='int'))
+        HygType=ec.code_ap(conf.get('QQType',group='HygCal',kind='int'))
         Covs=oxygen(Means[WhichTemp],Covs,interval['s_pp'],HygType,WhichTemp)
     #C
     #C
@@ -3241,7 +3242,7 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
     #     &                   ' correction without a temperature'
     #          ENDIF
     #        ENDIF
-        
+
     if (qcfreq):
       if WhichTemp is not None:
         logging.debug('applying frequency correction')
@@ -3249,7 +3250,7 @@ def cmain(conf,interval,Means,TolMean,Covs,TolCov):
       else:
         logging.error('can not perform freq. response '+
                       ' correction without a temperature')
-      
+
 
     #C
     #C       Store matrix values without iteration (in case of no convergence)
@@ -3346,15 +3347,15 @@ def process_flux_interval(args):
                  str(interval['begin']),str(interval['end'])))
   #
   # get config values
-  qcdetrend=ecconfig.get(conf,'DoDetrend',group='Par',kind='bool')
-  qctilt= ecconfig.get(conf,'DoTilt' ,group='Par',kind='bool')
-  qcyaw=  ecconfig.get(conf,'DoYaw'  ,group='Par',kind='bool')
-  qcpitch=ecconfig.get(conf,'DoPitch',group='Par',kind='bool')
-  qcroll= ecconfig.get(conf,'DoRoll' ,group='Par',kind='bool')
-  qcpf=ecconfig.get(conf,'DoPF',group='Par',kind='bool')
-  qcmean=ecconfig.get(conf,'DoCrMean',group='Par',kind='bool')
-  qcerrfisi= ecconfig.get(conf,'DoErrFiSi' ,group='Par',kind='bool')
-  qcstruct= ecconfig.get(conf,'DoStruct' ,group='Par',kind='bool')
+  qcdetrend=conf.get('DoDetrend',group='Par',kind='bool')
+  qctilt= conf.get('DoTilt' ,group='Par',kind='bool')
+  qcyaw=  conf.get('DoYaw'  ,group='Par',kind='bool')
+  qcpitch=conf.get('DoPitch',group='Par',kind='bool')
+  qcroll= conf.get('DoRoll' ,group='Par',kind='bool')
+  qcpf=conf.get('DoPF',group='Par',kind='bool')
+  qcmean=conf.get('DoCrMean',group='Par',kind='bool')
+  qcerrfisi= conf.get('DoErrFiSi' ,group='Par',kind='bool')
+  qcstruct= conf.get('DoStruct' ,group='Par',kind='bool')
   #
   # get the data
   logging.debug('getting raw data')
@@ -3378,8 +3379,8 @@ def process_flux_interval(args):
       logging.insane('add empty column to   calibrated data: {:s}'.format(x))
 
 
-  # 
-  # If planar fit tilt correction, 
+  #
+  # If planar fit tilt correction,
   # try to get rotation matrix
   #
   #      IF (DoCorr(QCPF)) THEN
@@ -3400,22 +3401,22 @@ def process_flux_interval(args):
     #	   CALL EC_M_InvM(Yaw,InvYaw)
     #	   CALL EC_M_MMul(InvYaw, Apf, Apf)
     Apf = pd.DataFrame.from_dict(
-          [ [ interval['apf_{:0d}{:0d}'.format(i+1,j+1)] 
+          [ [ interval['apf_{:0d}{:0d}'.format(i+1,j+1)]
               for j in range(3) ] for i in range(3) ] )
     CosGamma = np.cos(interval['gamma']*ec.deg2rad)
     SinGamma = np.sin(interval['gamma']*ec.deg2rad)
     Yaw=pd.DataFrame([[ CosGamma, SinGamma, 0. ],
                        [-SinGamma, CosGamma, 0. ],
                        [       0.,       0., 1. ]])
-      
+
     InvYaw=pd.DataFrame(np.linalg.pinv(Yaw.values), Yaw.columns, Yaw.index)
     Apf=InvYaw.dot(Apf)
     M=len(sample.index)
-  else:                   
+  else:
     #  ELSE
     #    M = 0
     M=0
-  
+
   # --start-- EC_G_Main --start-- the original code calls the main
   #                               subroutine which is inlined after here
 
@@ -3473,7 +3474,7 @@ def process_flux_interval(args):
     #            HAVE_CAL(j)=.FALSE.
     #          ENDIF
     #        ENDDO
-    #        CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov, 
+    #        CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov,
     #     &                MIndep,  CIndep)
     #        IF (.NOT. Have_Cal(Humidity)) THEN
     #            Mean(Humidity) = Psychro
@@ -3523,7 +3524,7 @@ def process_flux_interval(args):
   #          HAVE_CAL(j)=.FALSE.
   #        ENDIF
   #      ENDDO
-  #      CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov, 
+  #      CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov,
   #     &                MIndep,  CIndep)
   #C
   #C replace Mean(Humidity) by Psychro only if user requests DoCrMean = T
@@ -3541,9 +3542,9 @@ def process_flux_interval(args):
   #
   #C
   #C
-  #C Subtract a linear trend from all quantities 
-  #C and / or 
-  #C do block detrending 
+  #C Subtract a linear trend from all quantities
+  #C and / or
+  #C do block detrending
   #C
   #C
   #! QCPBlock = 1 hardcoded
@@ -3594,12 +3595,12 @@ def process_flux_interval(args):
   dqpmeanw=tolmean['uz']
   #C
   #C Correct mean values and covariances for all thinkable effects, first
-  #C time only to get run-based tilt correction (if needed). But 
+  #C time only to get run-based tilt correction (if needed). But
   #C before all that, the planar fit untilting needs to be applied.
   #C
-  #C Do Planar fit tilt correction (only) here 
+  #C Do Planar fit tilt correction (only) here
   #C
-  qcpf=ecconfig.get(conf,'DoPF',group='Par',kind='bool')
+  qcpf=conf.get('DoPF',group='Par',kind='bool')
   if qcpf == True:
     logging.debug('apply planar fit')
     #      IF (DoCorr(QCPF)) THEN
@@ -3618,7 +3619,7 @@ def process_flux_interval(args):
     #C
     #          Sample(U,i) = Dumout(1)
     #          Sample(V,i) = Dumout(2)
-    #          Sample(W,i) = Dumout(3)          
+    #          Sample(W,i) = Dumout(3)
     #        ENDDO
     #      ENDIF
     speed=sample[['ux','uy','uz']]
@@ -3637,7 +3638,7 @@ def process_flux_interval(args):
     #          HAVE_CAL(j)=.FALSE.
     #        ENDIF
     #      ENDDO
-    #      CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov, 
+    #      CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov,
     #     &                MIndep,  CIndep)
     #C replace Mean(Humidity) by Psychro only if user requests DoCrMean = T
     #      IF (DoCorr(QCMean).AND..NOT. Have_cal(Humidity)) THEN
@@ -3650,8 +3651,8 @@ def process_flux_interval(args):
         means['h2o'] = interval['s_rhov']
         means['q'] = ec.spechum(interval['s_rhov'],means[whichtemp],means['s_pp'])
 
-  #      
-  #C If 'classic' run-based tilt corrections are not done, 
+  #
+  #C If 'classic' run-based tilt corrections are not done,
   #C the first call to EC_C_Main is redundant and skipped), else
   #C this run is only done to establish the 'classic' rotation
   #C angles.
@@ -3672,7 +3673,7 @@ def process_flux_interval(args):
   #     &          CalSonic,CalTherm,CalHyg,
   #     &    CalCO2, FrCor,
   #     &          WebVel, P,Have_cal,.false.,Maxiter)
-  #        CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov, 
+  #        CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov,
   #     &                MIndep,  CIndep)
   #      ENDIF
   AnyTilt = (qctilt or qcyaw or qcpitch or qcroll)
@@ -3680,8 +3681,8 @@ def process_flux_interval(args):
   if (AnyTilt):
     logging.debug('apply rotation')
 
-    ## begin ==== EC_C_Main ==== 
-    
+    ## begin ==== EC_C_Main ====
+
 #    speed=sample[['ux','uy','uz']]
     #      IF (DoCorr(QCTilt)) THEN
     #        CALL EC_C_T06(ExpVar(QEPreYaw),Yaw)
@@ -3693,15 +3694,15 @@ def process_flux_interval(args):
     if qctilt:
       logging.debug('apply pre-selected rotation')
 
-      PreYaw=ecconfig.get(conf,'PreYaw',group='Par',kind='float')
+      PreYaw=conf.get('PreYaw',group='Par',kind='float')
       Yaw=tilt_matrix_yaw(PreYaw)
       Means,covs=tilt_rot_mean(means,covs,Yaw)
 
-      PrePitch=ecconfig.get(conf,'PrePitch',group='Par',kind='float')
+      PrePitch=conf.get('PrePitch',group='Par',kind='float')
       Pitch=tilt_matrix_pitch(PrePitch)
       means,covs=tilt_rot_mean(means,covs,Pitch)
 
-      PreRoll=ecconfig.get(conf,'PreRoll',group='Par',kind='float')
+      PreRoll=conf.get('PreRoll',group='Par',kind='float')
       Roll=tilt_matrix_roll(PreRoll)
       means,covs=tilt_rot_mean(means,covs,Roll)
 
@@ -3713,7 +3714,7 @@ def process_flux_interval(args):
       diryaw=tilt_mean_dir(means['ux'],means['uy'])
       Yaw=tilt_matrix_yaw(diryaw)
       means,covs=tilt_rot_mean(means,covs,Yaw)
-      
+
     #C
     #C
     #C Perform classic pitch-correction : Mean(W) --> 0
@@ -3727,7 +3728,7 @@ def process_flux_interval(args):
       DirPitch=tilt_mean_vert(means['ux'],means['uw'])
       Pitch=tilt_matrix_pitch(DirPitch)
       means,covs=tilt_rot_mean(means,covs,Pitch)
-      
+
     #C
     #C
     #C Perform classic roll-correction : Cov(W,V) --> 0
@@ -3744,8 +3745,8 @@ def process_flux_interval(args):
       Roll=tilt_matrix_roll(DirRoll)
       means,covs=tilt_rot_mean(means,covs,Roll)
 
-    ## end ==== EC_C_Main ==== 
-    
+    ## end ==== EC_C_Main ====
+
     #C
     #C If any transformation of coordinates was required (one of the options
     #C DoTilt, DoYaw, DoPitch or DoRoll was selected), then the numbers
@@ -3762,7 +3763,7 @@ def process_flux_interval(args):
     #C
     #C
     #C Tilt ALL samples
-    #C     
+    #C
     #        DO i=1,M
     #          Speed(1) = Sample(U,i)
     #          Speed(2) = Sample(V,i)
@@ -3771,7 +3772,7 @@ def process_flux_interval(args):
     #          IF (DoCorr(QCTilt)) THEN
     #            CALL EC_C_T06(ExpVar(QEPreYaw),Yaw)
     #            CALL EC_C_T05(Speed,3,3,DumCov,Yaw)
-    
+
     #            CALL EC_C_T08(ExpVar(QEPrePitch),Pitch)
     #            CALL EC_C_T05(Speed,3,3,DumCov,Pitch)
     #            CALL EC_C_T10(ExpVar(QEPreRoll),Roll)
@@ -3824,7 +3825,7 @@ def process_flux_interval(args):
     #            HAVE_CAL(j)=.FALSE.
     #          ENDIF
     #        ENDDO
-    #        CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov, 
+    #        CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov,
     #     &                MIndep,  CIndep)
     #C replace Mean(Humidity) by Psychro only if user requests DoCrMean = T
     #        IF (DoCorr(QCMean).AND..NOT. Have_cal(Humidity)) THEN
@@ -3854,17 +3855,17 @@ def process_flux_interval(args):
   #     &          CalSonic,CalTherm,CalHyg,CalCO2,FrCor,
   #     &          WebVel, P, Have_cal,
   #     &          DoCorr(QCIterate),MaxIter)
-  #      CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov, 
+  #      CALL EC_G_Reset(Have_cal, Mean, TolMean, Cov, TolCov,
   #     &                MIndep,  CIndep)
 
-  ## begin ==== EC_C_Main ==== 
+  ## begin ==== EC_C_Main ====
 
   ec.progress_increment(0.33*progress)
   logging.debug('apply all corrections')
   means,tolmean,covs,tolcov,webvel=cmain(conf,interval,means,tolmean,covs,tolcov)
-  
-  ## end ==== EC_C_Main ==== 
-  
+
+  ## end ==== EC_C_Main ====
+
   #C Re-establish the mean humidity signal if needed
   #C replace Mean(Humidity) by Psychro only if user requests DoCrMean = T
   #      IF (DoCorr(QCMean).AND..NOT. Have_cal(Humidity)) THEN
@@ -3876,7 +3877,7 @@ def process_flux_interval(args):
       means['h2o'] = interval['s_rhov']
       means['q'] = ec.spechum(interval['s_rhov'],means[whichtemp],means['s_pp'])
 
-  #C      
+  #C
   #C Calculate alternate error of covariances after Finkestein&Sims
   #      IF (DoCorr(QCErrFiSi)) THEN
   #        CALL EC_Ph_ErrFiSi(Sample,NMax,N,MMax,M,Flag,TolCov)
@@ -3908,7 +3909,7 @@ def process_flux_interval(args):
   #
   #      CALL EC_Ph_Flux(Mean,NMax,Cov,TolMean,TolCov,p,BadTc,
   #     &                QPhys, dQPhys, WebVel, DirYaw)
-  
+
   ec.progress_increment(0.33*progress)
   logging.debug('calculate fluxes')
   qphys,dqphys=flux(means,tolmean,covs,tolcov,badtc,
@@ -3918,7 +3919,7 @@ def process_flux_interval(args):
 #???
   dqphys['meanw']=dqpmeanw
 
-  
+
   #C Re-establish the mean humidity signal if needed
   #      IF (DoCorr(QCMean).AND..NOT. Have_cal(Humidity)) THEN
   #          Mean(Humidity) = Psychro
@@ -3976,7 +3977,7 @@ def process_flux_interval(args):
   #        ENDIF
 
   if (qcstruct):
-   # ??? schreiben! 
+   # ??? schreiben!
     #struct,dstruct = calcstruct(sample)
 
   #C
@@ -4025,7 +4026,7 @@ def process_flux_interval(args):
   ec.progress_increment(0.33*progress)
 
   return res
- 
+
 
 # ----------------------------------------------------------------
 #
@@ -4034,7 +4035,7 @@ def process_flux(conf,intervals):
   #
   # define number of threads
   #
-  nproc=ecconfig.get(conf,'nproc',kind='int')
+  nproc=conf.get('nproc',kind='int')
   logging.info('starting {:d} parallel processes'.format(nproc))
   if nproc==0:
     pool = Pool()
@@ -4046,8 +4047,8 @@ def process_flux(conf,intervals):
   int_progress=float(progress)/float(len(intervals.index))
   #
   # pack arguments and run thread(s)
-  #  
-  
+  #
+
   args=[(conf,x,int_progress) for x in intervals.to_dict(orient='rows')]
   if nproc == 1:
     #
@@ -4063,7 +4064,7 @@ def process_flux(conf,intervals):
   #
   # convert results into dataframe
   intervals_out = pd.DataFrame.from_records(results)
-  
+
   logging.debug('done processing fluxes')
   return intervals_out
 

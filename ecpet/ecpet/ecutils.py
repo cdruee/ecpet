@@ -8,8 +8,7 @@ Created on Thu Feb 22 21:31:22 2018
 
 import numpy as np
 import logging
-import datetime
-import os
+#import re
 #
 #  optional : inter-tread communication
 #
@@ -22,12 +21,6 @@ except:
 #
 # globals
 #
-def srcdate():
-  dirdate=os.path.getmtime('.')
-  date=datetime.datetime.fromtimestamp(dirdate).strftime('%Y%m%d_%H%M')
-  return date
-
-version='2.0.0_dev_'+srcdate()
 #
 # project stages:
 stages=['start','pre', 'plan', 'flux','post','out']
@@ -208,6 +201,95 @@ def progress_done():
     logging.info('[-- Stage finished. --]')
 
 
+#
+# conditionally quote a string
+#
+def escape(string, chars=' ,'):
+#    res = re.escape(string)
+    res = ''
+    for x in string:
+        if x in chars:
+            res += '\\'+x
+        else:
+            res += x
+    return res
+#
+def unescape(string, chars=' ,'):
+#    res = re.escape(string)
+    inp = string
+    res = ''
+    while len(inp) > 0:
+        print(inp)
+        for c in chars:
+            if inp.startswith('\\'+c):
+                res += c
+                inp = inp[2:]
+                continue
+        else:
+            res += inp[0]
+            inp = inp[1:]
+    return res
+
+
+def str_to_bool(string):
+    if (isinstance(string,(str,bytes)) and
+        str(string).upper() in ['Y','YES','T','TRUE','.TRUE.']):
+        res=True
+    elif (isinstance(string,(str,bytes)) and
+        str(string).upper() in ['N','NO','F','FALSE','.FALSE.']):
+        res=False
+    else:
+        res = bool(int(float(string)))
+    return res
+
+def bool_to_str(val):
+    if not isinstance(val,bool):
+        logging.error('val %s is not bool'%val)
+        raise TypeError
+    if val:
+        string = 'T'
+    else:
+        string = 'F'
+    return string
+
+
+def quote(string, always=False, required=False):
+  '''
+  contionally quote string
+
+  :param always: always quote, regeardless of content [False]
+  :param required: only quote if quoting protects characters that nedd escaoing [False]
+
+  By default, numbers are not quoted, non-numeric strings are quoted
+  '''
+  # convert None to empty string
+  if string is None:
+      string = ''
+  # format known types
+  elif isinstance(string, int):
+      string = '{:d}'.format(string)
+  elif isinstance(string, float):
+      string = '{:f}'.format(string)
+  elif isinstance(string, bool):
+      string = bool_to_str(string)
+  # format anything else using format()
+  elif not isinstance(string, str):
+      string = format(string)
+  # test if we have a number string
+  try:
+      float(string)
+  except ValueError:
+      number = False
+  else:
+      number = True
+  if escape(string) != string:
+      special = True
+  else:
+      special = False
+  if always or (not number and not required) or special:
+      return '"'+string+'"'
+  else:
+      return string
 #
 # remove quotes around a string
 #

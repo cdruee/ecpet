@@ -50,7 +50,7 @@ def derived_variables(intervals):
     else:
       logging.critical('internal error: unknown whichtemp')
       raise ValueError
-      
+
   #! derived variables
   #      IF (notnan(tl(nd)).AND.notnan(pp(nd))) THEN
   #        theta(nd)=tl(nd)*(pnull/pp(nd))**(r_l/cp)
@@ -67,9 +67,9 @@ def derived_variables(intervals):
 # warum nicht so???
 #  intervals['rho']=intervals['s_pp']/(ec.r_l*tl)
 # weil rhoson/rhocoup für feuchte Luft schon berechnet wurden
-# und hie bekannt sind.  
+# und hie bekannt sind.
 # aber wir kennen rho ja schon (so if ... whichtemp)
-  
+
   #!              write (*,*)"rho(nd) = ",rho(nd)
   #      IF (notnan(theta(nd)).AND.notnan(q(nd))) THEN
   #        theta_v(nd)=theta(nd)*(1.+0.61*q(nd))
@@ -114,7 +114,7 @@ def derived_variables(intervals):
          np.isfinite(intervals.loc[i,'e_0']) and
          np.isfinite(intervals.loc[i,'rho']) ):
       intervals.loc[i,'lstar'] = (
-                       -(intervals.loc[i,'ustar']**3*intervals.loc[i,'theta_v'])/  
+                       -(intervals.loc[i,'ustar']**3*intervals.loc[i,'theta_v'])/
                           (ec.kappa*ec.g*
                             (intervals.loc[i,'h_0']+
                               intervals.loc[i,'a_theta']*intervals.loc[i,'e_0'])/
@@ -127,7 +127,7 @@ def derived_variables(intervals):
          np.isfinite(intervals.loc[i,'rho']) ):
       # calculate Obukhov lenght for dry air if humidity measurement missing
       intervals.loc[i,'lstar'] = (
-                       -(intervals.loc[i,'ustar']**3*intervals.loc[i,'theta'])/  
+                       -(intervals.loc[i,'ustar']**3*intervals.loc[i,'theta'])/
                           (ec.kappa*ec.g*
                             (intervals.loc[i,'h_0']+ 0.07 * 0.)/
                             (intervals.loc[i,'rho']*ec.cp)
@@ -152,7 +152,7 @@ def derived_variables(intervals):
   intervals['dcn'] = (1000000./0.044)*intervals['dfco2sum']
   logging.insane('cn = {:f}'.format(intervals['cn'].mean()))
   logging.insane('dcn = {:f}'.format(intervals['dcn'].mean()))
- 
+
   #! convert kg_m^-3 to mumol/mol
   #      IF (notnan(cco2(nd)).AND. notnan(tl(nd)).AND.  &
   #            notnan(pp(nd))) THEN
@@ -171,7 +171,7 @@ def derived_variables(intervals):
   # convert kg_m^-3 to mol/mol
   intervals['molco2'] = (intervals['mean_co2']*287.102*28.96*tl)/(intervals['s_pp']*44.01)
   # mol/mol -> umol/mol
-  intervals['molco2'] = intervals['molco2'] *1000000. 
+  intervals['molco2'] = intervals['molco2'] *1000000.
   logging.insane('molco2 = {:f}'.format(intervals['molco2'].mean()))
 
   #      IF (notnan(cco2_err(nd)).AND. notnan(tl(nd)).AND.  &
@@ -185,7 +185,7 @@ def derived_variables(intervals):
   # convert kg_m^-3 to mol/mol
   intervals['dmolco2']=(intervals['dmean_co2']*287.102*28.96*tl) /(intervals['s_pp']*44.01)
   # mol/mol->umol/mol
-  intervals['dmolco2']=intervals['dmolco2']*1000000. 
+  intervals['dmolco2']=intervals['dmolco2']*1000000.
   logging.insane('dmolco2 = {:f}'.format(intervals['dmolco2'].mean()))
 
 
@@ -196,9 +196,9 @@ def derived_variables(intervals):
 #! Quality checks
 #
 def qc_mean_run(conf,intervals):
-  
-  disable=ecconfig.get(conf,'QCdisable',kind='str')
-  
+
+  disable=conf.get('QCdisable',kind='str')
+
   #flag2=0
   #! i. mean vertical wind
   #  IF (.NOT.disable(mnw)) THEN
@@ -225,8 +225,8 @@ def qc_mean_run(conf,intervals):
   if not 'mnw' in disable:
     flag=pd.Series(0,index=intervals.index)
     # get limits from confguration
-    wlimit1 = ecconfig.get(conf,'wlimit1', group='qcconf', kind='float' )
-    wlimit2 = ecconfig.get(conf,'wlimit2', group='qcconf', kind='float' )
+    wlimit1 = conf.get('wlimit1', group='qcconf', kind='float' )
+    wlimit2 = conf.get('wlimit2', group='qcconf', kind='float' )
     # calculate quality measure
     intervals['qmmnw']=np.abs(intervals['mean_uz'])
     flag[ intervals['qmmnw'] > wlimit1 ] = 1
@@ -237,7 +237,7 @@ def qc_mean_run(conf,intervals):
   for ival in ec.metvar:
     fkey='{:s}_{:s}'.format(ec.val[ival],'mnw')
     intervals[fkey] = flag
-  ec.progress_percent(30) 
+  ec.progress_percent(30)
 
   #! ii. integr. turb. characteristics after Foken & Wichura
   #  IF (.NOT.disable(itc)) THEN
@@ -354,18 +354,18 @@ def qc_mean_run(conf,intervals):
     intervals[fkey]=np.nan
   if not 'itc' in disable:
     # Position
-    latlon = ecconfig.get(conf,'InstLatLon', kind='float' )
+    latlon = conf.get('InstLatLon', kind='float' )
     # height of (wind) measurement
-    zm = ecconfig.get(conf,'QQZ', group='SonCal',kind='float' )
+    zm = conf.get('QQZ', group='SonCal',kind='float' )
     # displacement height
-    dh = ecconfig.get(conf,'Displacement', kind='float' )
+    dh = conf.get('Displacement', kind='float' )
     # calculate Coriolis-parameter
     coriolis=2.*ec.omega*np.sin(latlon[0]*ec.deg2rad)
 
     # get limits from confguration
-    itclim1 = ecconfig.get(conf,'itclim1', group='qcconf', kind='float' )
-    itclim2 = ecconfig.get(conf,'itclim2', group='qcconf', kind='float' )
-    itchmin = ecconfig.get(conf,'itchmin', group='qcconf', kind='float' )
+    itclim1 = conf.get('itclim1', group='qcconf', kind='float' )
+    itclim2 = conf.get('itclim2', group='qcconf', kind='float' )
+    itchmin = conf.get('itchmin', group='qcconf', kind='float' )
 
     # T star / temperature scaling
     intervals['tstar']=intervals['h_0']/(intervals['rho']*ec.cp*intervals['ustar'])
@@ -375,7 +375,7 @@ def qc_mean_run(conf,intervals):
     intervals['qstar']=intervals['e_0']/(intervals['rho']*ec.l_v*intervals['ustar'])
     # convert Inf/-Inf to nan
     intervals.loc[~np.isfinite(intervals['qstar']), 'qstar'] = np.nan
-    
+
     # calculate quality measure
     for ival in ec.metvar:
       if ival == 'ux':
@@ -403,7 +403,7 @@ def qc_mean_run(conf,intervals):
         itcc=pd.Series(1.,index=intervals.index)
 
       ditc=np.abs(itcc-itcm)/np.abs(itcc)
-      
+
       if ival == 'ux':
         intervals['qmitu']=ditc
       elif ival == 'uz':
@@ -412,9 +412,9 @@ def qc_mean_run(conf,intervals):
         intervals['qmitq']=ditc
       elif ival == 'ts':
         intervals['qmitt']=ditc
-      ec.progress_percent(35+10*ec.metvar.index(ival)/len(ec.metvar)) 
+      ec.progress_percent(35+10*ec.metvar.index(ival)/len(ec.metvar))
 
-    # set flags  
+    # set flags
     for ival in ec.metvar:
       fkey='{:s}_{:s}'.format(ec.val[ival],'itc')
       intervals.loc[                 : ,fkey] = 0
@@ -422,12 +422,12 @@ def qc_mean_run(conf,intervals):
       intervals.loc[ditc > itclim1     ,fkey] = 1
       intervals.loc[ditc > itclim2     ,fkey] = 2
 
-  ec.progress_percent(50) 
+  ec.progress_percent(50)
 
   # iii. excluded sector wind direction
   if not 'exs' in disable:
     flag=pd.Series(0,index=intervals.index)
-    breaks = ecconfig.get(conf,'ExcludeSector', kind='float' )
+    breaks = conf.get('ExcludeSector', kind='float' )
     if len(breaks) > 0:
       # convert list into list of pairs
       if len(breaks)%2 == 0:
@@ -437,8 +437,8 @@ def qc_mean_run(conf,intervals):
       else:
         logging.error('config value ExcludeSector must an even number of values')
         raise ValueError
-      for ex in exclude:  
-        flag[(intervals['dirfrom'] > ex[0]) & 
+      for ex in exclude:
+        flag[(intervals['dirfrom'] > ex[0]) &
              (intervals['dirfrom'] > ex[0])] = 2
   else:
     flag=pd.Series(np.nan,index=intervals.index)
@@ -447,7 +447,7 @@ def qc_mean_run(conf,intervals):
     fkey='{:s}_{:s}'.format(ec.val[ival],'exs')
     intervals[fkey] = flag
 
-  ec.progress_percent(60) 
+  ec.progress_percent(60)
 
 
   # iv. footprint model after Kormann & Meixner
@@ -475,12 +475,12 @@ def qc_mean_run(conf,intervals):
   #!  END IF
   if not 'fkm' in disable:
     flag=pd.Series(0,index=intervals.index)
-    
+
     # ???
     intervals['qmfkf']=0.
     intervals['qmfkx']=0.
     logging.waring('footprint model not yet implemented !!')
-    
+
   else:
     intervals['qmfkf']=np.nan
     intervals['qmfkx']=np.nan
@@ -490,7 +490,7 @@ def qc_mean_run(conf,intervals):
     fkey='{:s}_{:s}'.format(ec.val[ival],'fkm')
     intervals[fkey] = flag
 
-  ec.progress_percent(80) 
+  ec.progress_percent(80)
 
 
   #! iv. exessive error
@@ -527,14 +527,14 @@ def qc_mean_run(conf,intervals):
   #  END IF
   if not 'exe' in disable:
     flag=pd.DataFrame(0,index=intervals.index,columns=ec.metvar)
-    herrmin = ecconfig.get(conf,'Herrmin', group='qcconf', kind='float' )
-    herrfac = ecconfig.get(conf,'Herrfac', group='qcconf', kind='float' )
-    eerrmin = ecconfig.get(conf,'Eerrmin', group='qcconf', kind='float' )
-    eerrfac = ecconfig.get(conf,'Eerrfac', group='qcconf', kind='float' )
-    cerrmin = ecconfig.get(conf,'Cerrmin', group='qcconf', kind='float' )
-    cerrfac = ecconfig.get(conf,'Cerrfac', group='qcconf', kind='float' )
-    terrmin = ecconfig.get(conf,'terrmin', group='qcconf', kind='float' )
-    terrfac = ecconfig.get(conf,'terrfac', group='qcconf', kind='float' )
+    herrmin = conf.get('Herrmin', group='qcconf', kind='float' )
+    herrfac = conf.get('Herrfac', group='qcconf', kind='float' )
+    eerrmin = conf.get('Eerrmin', group='qcconf', kind='float' )
+    eerrfac = conf.get('Eerrfac', group='qcconf', kind='float' )
+    cerrmin = conf.get('Cerrmin', group='qcconf', kind='float' )
+    cerrfac = conf.get('Cerrfac', group='qcconf', kind='float' )
+    terrmin = conf.get('terrmin', group='qcconf', kind='float' )
+    terrfac = conf.get('terrfac', group='qcconf', kind='float' )
 
     herrthr=np.sqrt(herrmin**2+(herrfac*intervals['h_0'])**2)
     eerrthr=np.sqrt(eerrmin**2+(eerrfac*intervals['e_0'])**2)
@@ -543,8 +543,8 @@ def qc_mean_run(conf,intervals):
     tauerr=intervals['rhoson']*2.*intervals['ustar']*intervals['dustar']
 
     flag.loc[ np.abs(intervals['dh_0'])   > herrthr ,'ts']  = 2
-    flag.loc[ np.abs(intervals['e_0'])    > eerrthr ,'h2o'] = 2 
-    flag.loc[ np.abs(intervals['fco2sum']) > cerrthr ,'co2'] = 2 
+    flag.loc[ np.abs(intervals['e_0'])    > eerrthr ,'h2o'] = 2
+    flag.loc[ np.abs(intervals['fco2sum']) > cerrthr ,'co2'] = 2
     flag.loc[      tauerr > terrthr ,['ux','uy','uz']]    = 2
   else:
     flag=pd.DataFrame(np.nan,index=intervals.index,columns=ec.metvar)
@@ -552,7 +552,7 @@ def qc_mean_run(conf,intervals):
     fkey='{:s}_{:s}'.format(ec.val[ival],'exe')
     intervals[fkey] = flag[ival]
 
-  ec.progress_percent(90) 
+  ec.progress_percent(90)
 
   return intervals
 
@@ -583,10 +583,10 @@ def apply_flags(conf,intervals):
   #      END DO
   #    END DO
   #    CALL fapply (tfn,tfnam,tfval,frules(iflx),flag(iflx,k))
- 
+
   flag=pd.DataFrame(0,index=intervals.index,columns=ec.flx)
   for f in ec.flx:
-    frules = ecconfig.get(conf,'flag_{:s}'.format(f), group='qcconf', kind='str' )
+    frules = conf.get('flag_{:s}'.format(f), group='qcconf', kind='str' )
     if any(len(x) < 7 for x in frules):
       logging.critical('in flagrules: invalid test flag name in "{:s}"'.format(' '.join(frules)))
       raise ValueError
@@ -597,9 +597,9 @@ def apply_flags(conf,intervals):
       logging.critical('in flagrules: test flag name not found')
       raise ValueError
 #    testflag = intervals.filter(items=testflagnames)
- 
-    
-    # --- fapply ---   
+
+
+    # --- fapply ---
     #outf=0
     #DO WHILE (len_trim(str) > 0)
     #  str=adjustl(str)
@@ -660,9 +660,9 @@ def apply_flags(conf,intervals):
     #  str=adjustl(str(ll:))
     #END DO
     #END DO
-    # --- /fapply 
+    # --- /fapply
 
-    # --- fapply ---   
+    # --- fapply ---
     for k in intervals.index:
       outflag=0
       for j in frules:
@@ -697,9 +697,9 @@ def apply_flags(conf,intervals):
         else:
           logging.critical('unknown action in apply_flags')
           raise ValueError
-          
+
       flag.loc[k,f]=outflag
-    # --- end of fapply 
+    # --- end of fapply
   # end of loop over fluxes
 
   #! flux flag interdependences
@@ -778,10 +778,10 @@ def apply_flags(conf,intervals):
   # flux flag interdependences
   # --- begin flinter
   flagtmp=flag.copy()
-  irules=ecconfig.get(conf,'interrule', group='qcconf', kind='str' )
+  irules=conf.get('interrule', group='qcconf', kind='str' )
   for ir in irules:
     logging.insane('flux flag interdependence rule: {:s}'.format(ir))
-    if (len(ir)-7) % 3 != 0 : 
+    if (len(ir)-7) % 3 != 0 :
       # minimum 7 chars, optionally added N * 3 chrs
       logging.critical('incomplete FluxInter rule: {:s}'.format(ir))
       raise ValueError
@@ -808,7 +808,7 @@ def apply_flags(conf,intervals):
         raise ValueError
       else:
         logging.insane('FluxInter condition: {:s}'.format(c))
-    
+
       for k in intervals.index:
         if flagtmp.loc[k,c] >= 2:
           yes=True
@@ -862,7 +862,7 @@ def apply_flags(conf,intervals):
     intervals['flag_'+f]=flag[f]
 
   # delete bad flux values
-  kill = ecconfig.get(conf,'kill', group='qcconf', kind='int' )
+  kill = conf.get('kill', group='qcconf', kind='int' )
   deleted=pd.Series(0,index=ec.flx)
 
   elim = flag['tau'] >= kill
@@ -876,13 +876,13 @@ def apply_flags(conf,intervals):
     intervals.loc[elim,'h_0'] = np.nan
     intervals.loc[elim,'dh_0'] = np.nan
     deleted['h_0']=sum(deleted)
-    
+
   elim = flag['e_0'] >= kill
   if any(elim):
     intervals.loc[elim,'e_0'] = np.nan
     intervals.loc[elim,'de_0'] = np.nan
     deleted['e_0']=sum(deleted)
-    
+
   elim = flag['fc2'] >= kill
   if any(elim):
     intervals.loc[elim,'fc2'] = np.nan
@@ -934,7 +934,7 @@ def flags2_to_file(conf,intervals):
   #
   # get file name from config
   #
-  flag2path=ecconfig.get(conf,'OutDir')
+  flag2path=conf.get('OutDir')
   flag2base='flags2.dat'
   flag2name=os.path.join(flag2path,flag2base)
   #
@@ -943,7 +943,7 @@ def flags2_to_file(conf,intervals):
         ' '.join(['_'.join([ec.val[v],t]) for t in ec.pts for v in ec.metvar])+
         ' '.join(['_'.join([ec.val[v],q]) for q in ec.q2n for v in ec.metvar])+
         '\n'
-       ) 
+       )
   flag2file.write(line.encode())
   fmt= '{:5d} {:02d} {:02d} {:5d} {:02d} {:02d}'
   fmt+=' {:01d}'*(len(ec.metvar)*len(ec.pts))
@@ -958,7 +958,7 @@ def flags2_to_file(conf,intervals):
 #        print q,v,'_'.join([ec.val[v],q]),i['_'.join([ec.val[v],q])]
 #    print '==='
     try:
-      line=fmt.format( 
+      line=fmt.format(
          *[i['begin'].dayofyear+(i['begin'].year%100)*1000,i['begin'].hour,i['begin'].minute,
            i['end'].dayofyear+(i['end'].year%100)*1000,i['end'].hour,i['end'].minute]+
           [ ec.fint(i['_'.join([ec.val[v],t])]) for t in ec.pts for v in ec.metvar]+
@@ -1038,8 +1038,8 @@ def output_to_file(conf,intervals):
   #
   # get file name from config
   #
-  qcfluxpath=ecconfig.get(conf,'Outdir')
-  qcfluxbase=ecconfig.get(conf,'QCOutName')
+  qcfluxpath=conf.get('Outdir')
+  qcfluxbase=conf.get('QCOutName')
   qcfluxname=os.path.join(qcfluxpath,qcfluxbase)
   #
   qcfluxfile=io.open(qcfluxname, 'w+b')
@@ -1047,30 +1047,30 @@ def output_to_file(conf,intervals):
   line='# EC-PET version {:s} generated {:s}\n'.format(ec.version,datestr)
   qcfluxfile.write(line.encode())
 
-  line=('DOY Hr Mn '+ 
-        'DOY Hr Mn     '+ 'UStar_qc        dUStar_qc       '+ 
-        'UStar_flag      '+ 'H_qc            dH_qc           '+ 
-        'H_flag          '+ 'LvE_qc          dLvE_qc         '+ 
-        'LvE_flag        '+ 'FCO2_qc         dFCO2           '+ 
-        'FCO2_flag       '+ 'FmolCO2_qc      dFmolCO2        '+ 
-        'Dir             Mean(vectorU)   '+ 'Thetason        Mean(q)         '+ 
-        'CO2Mixr         dCO2Mixr        '+ 'rho             LStar           '+ 
+  line=('DOY Hr Mn '+
+        'DOY Hr Mn     '+ 'UStar_qc        dUStar_qc       '+
+        'UStar_flag      '+ 'H_qc            dH_qc           '+
+        'H_flag          '+ 'LvE_qc          dLvE_qc         '+
+        'LvE_flag        '+ 'FCO2_qc         dFCO2           '+
+        'FCO2_flag       '+ 'FmolCO2_qc      dFmolCO2        '+
+        'Dir             Mean(vectorU)   '+ 'Thetason        Mean(q)         '+
+        'CO2Mixr         dCO2Mixr        '+ 'rho             LStar           '+
         'FPTarget        '+ 'pres            '+
         '\n')
   qcfluxfile.write(line.encode())
-  
-  line=('-   -  -  '+ 
-        '-   -  -      '+ '[m/s]           [m/s]           '+ 
-        '[index]         '+ '[W/m^2]         [W/m^2]         '+ 
-        '[index]         '+ '[W/m^2]         [W/m^2]         '+ 
-        '[index]         '+ '[kg/m^2]        [kg/m^2]        '+ 
-        '[index]         '+ '[umol/m^2]      [umol/m^2]      '+ 
-        '[deg]           [m/s]           '+ '[K]             [kg/kg]         '+ 
-        '[umol/mol]      [umol/mol]      '+ '[kg/m^3]        [m]             '+ 
+
+  line=('-   -  -  '+
+        '-   -  -      '+ '[m/s]           [m/s]           '+
+        '[index]         '+ '[W/m^2]         [W/m^2]         '+
+        '[index]         '+ '[W/m^2]         [W/m^2]         '+
+        '[index]         '+ '[kg/m^2]        [kg/m^2]        '+
+        '[index]         '+ '[umol/m^2]      [umol/m^2]      '+
+        '[deg]           [m/s]           '+ '[K]             [kg/kg]         '+
+        '[umol/mol]      [umol/mol]      '+ '[kg/m^3]        [m]             '+
         '[percent]       '+ '[hPa]           '+
         '\n')
   qcfluxfile.write(line.encode())
-  keys=['ustar','dustar','flag_tau',  
+  keys=['ustar','dustar','flag_tau',
         'h_0','dh_0','flag_h_0',
         'e_0','de_0','flag_e_0',
         'fc2','dfc2','flag_fc2',
@@ -1087,7 +1087,7 @@ def output_to_file(conf,intervals):
     i['s_pp_out'] =i['s_pp']/100.
     i['qmfkf_out']=i['qmfkf']*100.
     try:
-      line=fmt.format( 
+      line=fmt.format(
          *[i['begin'].dayofyear+(i['begin'].year%100)*1000,i['begin'].hour,i['begin'].minute,
            i['end'].dayofyear+(i['end'].year%100)*1000,i['end'].hour,i['end'].minute]+
           [ i[k] for k in keys ]
@@ -1286,7 +1286,7 @@ def itc_t(zeta):
 ## ----------------------------------------------------------------
 #
 #  postprocessor main routine
-#  
+#
 def postprocessor(conf,intervals):
 
   logging.debug('posprocessor is calling derived variable calculation')
@@ -1303,9 +1303,9 @@ def postprocessor(conf,intervals):
   intervals=apply_flags(conf,intervals)
   logging.debug('posprocessor returned flux flag application')
   ec.progress_percent(100)
-  
+
 #  flags2_to_file(conf,intervals)
 #  output_to_file(conf,intervals)
-  
-  return intervals  
+
+  return intervals
 

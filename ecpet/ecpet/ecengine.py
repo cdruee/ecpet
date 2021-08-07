@@ -46,7 +46,7 @@ from . import ecutils as ec
 #
 def check_raw_columns(conf_in):
   conf=conf_in.copy()
-  rawformat=ecconfig.get(conf,'RawFormat',kind='str')
+  rawformat=conf.get('RawFormat',kind='str')
   #
   # default -- toa5
   if rawformat == 'toa5':
@@ -54,11 +54,11 @@ def check_raw_columns(conf_in):
     slownams=[ec.sccprefix+ec.refstem[x]+'_nam' for x in ec.refvar]
     fastnams=[ec.fccprefix+ec.stem[x]+'_nam' for x in ec.var]
 #    print(slownams+fastnams)
-    numnams=sum([len(ecconfig.get(conf,x)) != 0 for x in  slownams+fastnams])
+    numnams=sum([len(conf.get(x)) != 0 for x in  slownams+fastnams])
     slowcols=[ec.sccprefix+ec.refstem[x]+'_col' for x in ec.refvar]
     fastcols=[ec.fccprefix+ec.stem[x]+'_col' for x in ec.var]
 #    print(slowcols+fastcols)
-    numcols=sum([len(ecconfig.get(conf,x)) != 0 for x in  slowcols+fastcols])
+    numcols=sum([len(conf.get(x)) != 0 for x in  slowcols+fastcols])
     #
     if numnams > 0 and numcols == 0:
       logging.debug('toa5 columns given by column names')
@@ -85,8 +85,8 @@ def check_raw_columns(conf_in):
         #
         # get the header for each file
         #
-        rawdir=ecconfig.get(conf,'RawDir',kind='str')
-        for ff in [os.path.join(rawdir,x) for x in ecconfig.get(conf,filepar)]:
+        rawdir=conf.get('RawDir',kind='str')
+        for ff in [os.path.join(rawdir,x) for x in conf.get(filepar)]:
           logging.insane('scanning file "'+ff+'"')
           hh=ecfile.toa5_get_header(ff)
           hh['dbcolumn']=[ecdb.dbcolumn_name(hh['column_names'][x],
@@ -97,7 +97,7 @@ def check_raw_columns(conf_in):
         #
         #  extract the column numbers
         #
-        colnum = [ecconfig.get(conf,x,kind='int') for x in colpar ]
+        colnum = [conf.get(x,kind='int') for x in colpar ]
         #
         #  for each column used (number >0 ) get the
         #  corresponding name from each file header
@@ -144,23 +144,23 @@ def check_raw_columns(conf_in):
 #  read the raw data into sqlite database
 #
 def read_raw_data(conf):
-  nproc=ecconfig.get(conf,'nproc',kind='int')
+  nproc=conf.get('nproc',kind='int')
   # default -- toa5
-  if ecconfig.get(conf,'RawFormat',kind='str')=='toa5':
-    fd=ecconfig.get(conf,'RawDir',kind='str')
-    ff=ecconfig.get(conf,'RawFastData',kind='str',unlist=False)
+  if conf.get('RawFormat',kind='str')=='toa5':
+    fd=conf.get('RawDir',kind='str')
+    ff=conf.get('RawFastData',kind='str',unlist=False)
     if len(ff) > 0:
       infiles=[os.path.join(fd,x) for x in ff]
       ecdb.ingest(infiles,nproc=nproc,station_name='raw',table_name='fast',progress=90)
     ec.progress_percent(95)
-    fs=ecconfig.get(conf,'RawSlowData',kind='str',unlist=False)
+    fs=conf.get('RawSlowData',kind='str',unlist=False)
     if len(fs) > 0:
       infiles=[os.path.join(fd,x) for x in fs]
       ecdb.ingest(infiles,nproc=nproc,station_name='raw',table_name='slow',progress=4)
     ec.progress_percent(99)
   else:
     logging.critical('RawFormat "{:s}" not implemented'.format(
-                       ecconfig.get(conf,'RawFormat',kind='str')))
+                       conf.get('RawFormat',kind='str')))
     raise ValueError
 
 
@@ -179,22 +179,22 @@ def collectdata(conf,fname):
   conf1=ecconfig.glob(conf)
 
   # try to get get time interval to process
-  db = ecconfig.get(conf1,'DateBegin',kind="str")
-  de = ecconfig.get(conf1,'DateEnd',kind="str")
+  db = conf1.get('DateBegin',kind="str")
+  de = conf1.get('DateEnd',kind="str")
   logging.debug('DateBegin:  "%s"'%db)
   logging.debug('DateEnd  :  "%s"'%de)
 
   # autodetect time interval to process if it is not specified
   if len(db)==0 or len(de)==0:
-    time_range=ecfile.get_time_range(ecconfig.get(conf1,'RawDir'),
-                                     ecconfig.get(conf1,'RawFastData',unlist=False))
+    time_range=ecfile.get_time_range(conf1.get('RawDir'),
+                                     conf1.get('RawFastData',unlist=False))
     if len(db) == 0 :
       conf1['DateBegin']=time_range[0].strftime('"%Y-%m-%d %H:%M"')
     if len(de) == 0 :
       conf1['DateEnd']=time_range[1].strftime('"%Y-%m-%d %H:%M"')
-    logging.info('auto-detected time range  "{:s}" - "{:s}"'.format(ecconfig.get(conf1,'DateBegin'),ecconfig.get(conf1,'DateEnd')))
+    logging.info('auto-detected time range  "{:s}" - "{:s}"'.format(conf1.get('DateBegin'),conf1.get('DateEnd')))
   else:
-    logging.info('requested data time range "{:s}" - "{:s}"'.format(ecconfig.get(conf1,'DateBegin'),ecconfig.get(conf1,'DateEnd')))
+    logging.info('requested data time range "{:s}" - "{:s}"'.format(conf1.get('DateBegin'),conf1.get('DateEnd')))
   # set progress display
   ec.progress_percent(1)
 
@@ -234,7 +234,7 @@ def process(conf,startat):
   '''
 
   # get the number of processes to run
-  nproc=ecconfig.get(conf,'nproc',kind='int')
+  nproc=conf.get('nproc',kind='int')
   logging.info('using {:d} parallel processes'.format(nproc))
 
   # start processing at the desired stage
@@ -242,7 +242,7 @@ def process(conf,startat):
     logging.info('calling collectdata')
     if ec.have_com:
       ec.pub.sendMessage('stage',msg='start')
-    fname=ecconfig.get(conf,'ConfName',kind='str')
+    fname=conf.get('ConfName',kind='str')
     conf=collectdata(conf,fname)
     ecdb.conf_to_db(conf)
     logging.info('finished collectdata')
@@ -349,7 +349,7 @@ def cli():
   conf_default=ecconfig.read_file(ecconfig.default())
   conf = ecconfig.complete(conf_default,conf_current)
   #
-  ecdb.dbfile=os.path.join(ecconfig.get(conf,'DatDir'),'database.sqlite')
+  ecdb.dbfile=os.path.join(conf.get('DatDir'),'database.sqlite')
   logging.normal('using database file: {:s}'.format(ecdb.dbfile))
   #
   process(conf,startat)

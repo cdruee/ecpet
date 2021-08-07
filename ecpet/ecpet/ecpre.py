@@ -25,7 +25,7 @@ from . import ecutils as ec
 # get a configuration value from the QC group and test if it's a number
 #
 def getconf(conf,par):
-  val= ecconfig.get(conf,par,group=ec.qc_prefix,kind='float')
+  val= conf.get(par,group=ec.qc_prefix,kind='float')
   return val
 
 # ----------------------------------------------------------------
@@ -87,10 +87,10 @@ def vmspike (conf,dat,dt):
           spike[(i-concnt+1):i+1]=concnt
         else:
           concnt=0
-  
+
       # remove short sequences of outliers as spikes
       mask=(spike > 0) & (spike < cons)
-      
+
       # store original nan values
       orgnan=res[v].isnull()
       # remove spike values
@@ -128,7 +128,7 @@ def vmspike (conf,dat,dt):
 # Resolution of data sufficient for flux calculations
 #
 def ampres (conf,dat):
-  
+
   n=len(dat.index)
   wid=getconf(conf,'widampres')
   maxempty=getconf(conf,'mxem')
@@ -137,7 +137,7 @@ def ampres (conf,dat):
   logging.insane('ampres')
   flags={}
   qms={}
-  
+
   if (n < wid):
     logging.warning('[ampres] not enough data')
     flags={ '_'.join([ec.val[v],'res']):2 for v in ec.var }
@@ -151,7 +151,7 @@ def ampres (conf,dat):
         # test fails most barometers without consequences
         # -> never test pres
         fracempty=0
-      else:  
+      else:
         empty=[]
         # half-overlapping windows
         for i in np.arange(0,n-wid-1,int(wid/2),int):
@@ -164,14 +164,14 @@ def ampres (conf,dat):
             if (rmax-rmin > 7.*stdv):
               rmin = mean - 3.5*stdv
               rmax = mean + 3.5*stdv
-            bins=np.linspace(rmin,rmax,nbin+1) 
+            bins=np.linspace(rmin,rmax,nbin+1)
             # classify data
             cnt=pd.cut(dat.loc[i:(i+wid-1),v],bins).value_counts()
             # count empty bins
             empty.append(sum(cnt==0))
 
           # print i,rmin,rmax,empty[-1]
-            
+
         # do not fail series is emtpy
         if len(empty) == 0:
           maxem=0
@@ -189,7 +189,7 @@ def ampres (conf,dat):
         logging.insane('[ampres] fracempty {:f}%'.format((100.*fracempty)))
 
   return flags,qms
-  
+
 # ----------------------------------------------------------------
 #
 # quality check (c) in Vickers & Mahrt (1997)
@@ -197,7 +197,7 @@ def ampres (conf,dat):
 # Data do not "stick" to certain values
 #
 def dropout (conf,dat):
-  
+
   n=len(dat.index)
   wid=getconf(conf,'widdropout')
   con1=getconf(conf,'maxcon1')
@@ -207,7 +207,7 @@ def dropout (conf,dat):
   logging.insane('dropout')
   flags={}
   qms={}
-  
+
   if (n < wid):
     logging.warning('[dropout] not enough data')
     flags={ '_'.join([ec.val[v],'drp']):2 for v in ec.var }
@@ -222,7 +222,7 @@ def dropout (conf,dat):
         # -> never test pres
         fail=False
         maxcon=0
-      else:  
+      else:
         fail=False
         con=[]
         # half-overlapping windows
@@ -236,7 +236,7 @@ def dropout (conf,dat):
             if (rmax-rmin > 7.*stdv):
               rmin = mean - 3.5*stdv
               rmax = mean + 3.5*stdv
-            bins=np.linspace(rmin,rmax,nbin+1) 
+            bins=np.linspace(rmin,rmax,nbin+1)
             # classify data
             y=pd.cut(dat.loc[i:(i+wid-1),v],bins)
             # count continuous values
@@ -253,7 +253,7 @@ def dropout (conf,dat):
                 np.max(cb[0:per10]) > int(con2*float(wid))):
               fail=True
             con.append(np.max(cb))
-            
+
         # do not fail series is emtpy
         if len(con) == 0:
           maxcon=0
@@ -270,7 +270,7 @@ def dropout (conf,dat):
       else:
         logging.insane('[dropout] max. consecutive values {:.0f}'.format(maxcon))
 
-  return flags,qms  
+  return flags,qms
 
 # ----------------------------------------------------------------
 #
@@ -280,12 +280,12 @@ def dropout (conf,dat):
 def limit(conf,dat):
 
   logging.insane('limit')
-  
+
   flags={}
 
   pn=['limu','limw','limtl','limth','limql','limqh','limcl','limch']
   pv={x:getconf(conf,x) for x in pn}
-  
+
   uh = np.sqrt( np.square(dat['ux']) + np.square(dat['uy']) )
   if np.amax(uh) > pv['limu'] :
     flags['ux']=2
@@ -313,7 +313,7 @@ def limit(conf,dat):
     logging.debug('[limit] q outside [{:f},{:f}] umol/mol'.format(pv['limcl'],pv['limch']))
 
   return flags
-  
+
 
 # ----------------------------------------------------------------
 #
@@ -323,7 +323,7 @@ def limit(conf,dat):
 #
 def  himom(conf,dat):
   logging.insane('himom')
-  
+
   flv=[1,2]
   maxskew=[getconf(conf,'maxskew_1'),getconf(conf,'maxskew_2')]
   minkurt=[getconf(conf,'minkurt_1'),getconf(conf,'minkurt_2')]
@@ -335,11 +335,11 @@ def  himom(conf,dat):
     fkey='_'.join([ec.val[v],'mom'])
     skey='_'.join([ec.val[v],'qmskw'])
     kkey='_'.join([ec.val[v],'qmkrt'])
-    
+
     #  use linear regression of non-nan values to eliminate trend
-    
+
     #data=signal.detrend(dat[v],type='linear')
-    #  does not cope with nan values. 
+    #  does not cope with nan values.
     #  workaroud: use linear regresion ans sbstract ist
     #  https://stackoverflow.com/a/44782130
     ok = np.array( ~ np.isnan(dat[v]) )
@@ -347,7 +347,7 @@ def  himom(conf,dat):
       nr = pd.Series(range(len(dat.index)))
       m, b, r_val, p_val, std_err = stats.linregress(nr[ok],dat[v][ok])
       data = dat[v][ok] - (m*nr[ok] + b)
-      
+
       # use scipy funtions because pandas only gives unbiased
       # skew/kurtosis whereas Vickers & Mahrt do not use
       # a bias correction and Pearson’s kurtosis definition
@@ -357,16 +357,16 @@ def  himom(conf,dat):
       # fisher=False -> Pearson’s definition is used (normal ==> 3.0).
 
       # nan_policy='omit'  only scipy >0.17
-  
+
       res=stats.skew(data, bias=True)
       if isinstance(res, np.ma.masked_array):
-        skew = np.float(res.data) 
+        skew = np.float(res.data)
       else:
         skew = np.float(res)
-  
+
       res=stats.kurtosis(data, fisher=False, bias=True)
       if isinstance(res, np.ma.masked_array):
-        kurt = np.float(res.data) 
+        kurt = np.float(res.data)
       else:
         kurt = np.float(res)
 
@@ -374,7 +374,7 @@ def  himom(conf,dat):
       # if all dat ar nan, make moments nan, too
       skew=np.nan
       kurt=np.nan
-    
+
     qms[skey]=skew
     qms[kkey]=kurt
 
@@ -387,17 +387,17 @@ def  himom(conf,dat):
     for i in range(2):
       if (kurt > maxkurt[i] or kurt < minkurt[i]):
         flags[fkey] = max([flags[fkey],flv[i]])
-    
+
     if flags[fkey] == 2:
       logging.debug('[himom] excessive moments: skew: {:F}, kurtosis: {:f}'.
                     format(skew,kurt))
-    elif flags[fkey] == 1:     
+    elif flags[fkey] == 1:
       logging.insane('[himom] higher moments: skew: {:F}, kurtosis: {:f}'.
                     format(skew,kurt))
 
-  return flags,qms  
-  
-  
+  return flags,qms
+
+
 # ----------------------------------------------------------------
 #
 # quality check (f) in Vickers & Mahrt (1997)
@@ -406,10 +406,10 @@ def  himom(conf,dat):
 #
 def  disco(conf,dat,dt):
   logging.insane('disco')
-  
+
   l1=getconf(conf,'L1')
   wid=int((l1/dt)/2) # half window width
-  
+
   flags={}
   qms={}
   for v in ec.metvar:
@@ -429,7 +429,7 @@ def  disco(conf,dat,dt):
       dmax = np.nanmax(dat[v].values)
       # determine scale
       scale = min([stdv,(dmax-dmin)/4.])
-      
+
       # intialize quick haar transform
       wav=pd.Series([-1.]*wid+[1.]*wid)
       # do transform
@@ -450,8 +450,8 @@ def  disco(conf,dat,dt):
 
       qms[hkey]=hmax
       qms[vkey]=varmax
-      
-      # flag record      
+
+      # flag record
       if (hmax > 3.):
         flags[fkey]= 2
         logging.debug('[disco] {:s} Haar max. disontinuity {:f} > 3.'.format(v,hmax))
@@ -464,7 +464,7 @@ def  disco(conf,dat,dt):
       else:
         flags[fkey]= 0
 
-  return flags,qms  
+  return flags,qms
 
 # ----------------------------------------------------------------
 #
@@ -474,11 +474,11 @@ def  disco(conf,dat,dt):
 #
 def  nonstat(conf,dat,dt):
   logging.insane('nonstat')
-  
+
   n=len(dat.index)
   minred=getconf(conf,'minred') # min acceptable wind speed reduction (in 1)
   maxrn=getconf(conf,'maxrn')   # max acceptable wind speed change (in 1)
-  
+
   # calculate mean wind vector  (opposite to wind direction!) and direction
   uxmean = np.nanmean(dat['ux'].values)
   uymean = np.nanmean(dat['uy'].values)
@@ -493,10 +493,10 @@ def  nonstat(conf,dat,dt):
 
   #  calculate alongwind (uo) and crosswind (vo) to mean wind direction
 #??? 180?
-  rho=(180.-hdmean)*ec.deg2rad  
+  rho=(180.-hdmean)*ec.deg2rad
   uo = dat['ux']*np.sin(rho) - dat['uy']*np.cos(rho)
   vo = dat['ux']*np.cos(rho) + dat['uy']*np.sin(rho)
-  
+
   # calculate alongwind relative nonstationarity
   # linear regression
   slope,offset=np.polyfit(np.arange(n), uo, deg=1)
@@ -510,7 +510,7 @@ def  nonstat(conf,dat,dt):
   dv=np.float(n)*slope
   # scale with wind speed average
   rnv=dv/uq
-  
+
   # vector wind relative nonstationarity
   rns = np.sqrt(du**2 +dv**2)/uq
 
@@ -546,7 +546,7 @@ def  nonstat(conf,dat,dt):
 #      qms[q1key]=0.
 #      qms[q2key]=0.
 
-  return flags,qms  
+  return flags,qms
 
 # ----------------------------------------------------------------
 #
@@ -555,7 +555,7 @@ def  nonstat(conf,dat,dt):
 # Check if hidden laag between w-WInd and data
 #
 def crosscorr(datax, datay, lag=0):
-  """ Lag-N cross correlation. 
+  """ Lag-N cross correlation.
   Parameters
   ----------
   lag : int, default 0
@@ -564,19 +564,19 @@ def crosscorr(datax, datay, lag=0):
   Returns
   ----------
   crosscorr : float
-  
+
   https://stackoverflow.com/a/37215839
   """
   return datax.corr(datay.shift(lag))
 
 def  lagcor(conf,dat,dt):
   logging.insane('lagcor')
-  
+
 #  n=len(dat.index)
   l2=getconf(conf,'L2')
   l=int(l2/dt)    # full window width
   limit=0.10
-  
+
   flags={}
   qms={}
   for v in ec.metvar:
@@ -627,7 +627,7 @@ def  lagcor(conf,dat,dt):
         logging.insane('[lagcor] max response ratio: {:f}'.format(lcor))
         logging.insane('[lagcor] best correlation at {:d} records shift'.format(imax))
 
-  return flags,qms  
+  return flags,qms
 
 
 # ----------------------------------------------------------------
@@ -648,7 +648,7 @@ def ratespike (conf,dat):
   qms={}
   #copy dat to res, so dat remains untouched
   res=dat.copy()
-       
+
   n=len(res.index)
   fill=getconf(conf,'spfill')
   mrate={}
@@ -673,14 +673,14 @@ def ratespike (conf,dat):
     fkey='_'.join([ec.val[v],'chr'])
     qmkey='_'.join([ec.val[v],'qmrat'])
     qfkey='_'.join([ec.val[v],'qmcsp'])
-    
+
     # rate = forward difference (dfault axis= alon cloumns)
     #rate=np.abs(res[v].diff().shift(-1))
     # C. Rebmann: only value after jump is spike
-    # => shift=0 
+    # => shift=0
     # i.e. rate stored at i equals change from i-1 -> i
     rate=np.abs(res[v].diff().shift(0))
-    
+
     # store quality measure: max change rate
     qms[qmkey]=np.nanmax(rate.values)
     # mask : True where mrate is exceeded
@@ -742,7 +742,7 @@ def derive(v,o):
     logging.warning('[madspike] illegal derivative {:d}; skipping test'.format(o))
     d=v*np.nan
   return d
-  
+
 def madspike(conf,dat):
   logging.insane('madspike')
 
@@ -756,7 +756,7 @@ def madspike(conf,dat):
   mader=getconf(conf,'mader')
   madth=getconf(conf,'madth')
   madcr=getconf(conf,'madcr')
-  
+
   # for each variable expicitly:
   for v in ec.metvar:
     logging.debug ('mad: despiking {:s}'.format(v))
@@ -793,7 +793,7 @@ def madspike(conf,dat):
     mad=der.mad(skipna=True)
     spike=(np.abs(der-med)/mad > madth)
     remain=sum(spike)
-    
+
     # flag record
     frac=float(nspike)/float(n)
     # store quality measure: fraction of spikes
@@ -824,7 +824,7 @@ def fwstat(conf,dat):
   nsub=getconf(conf,'fwsub')
   mdif1=getconf(conf,'fwlim1')
   mdif2=getconf(conf,'fwlim2')
-  
+
   # for each variable expicitly:
   for v in ec.metvar:
     logging.insane('mad: despiking {:s}'.format(v))
@@ -854,7 +854,7 @@ def fwstat(conf,dat):
       elif (diff > mdif2):
         flags[fkey] = 2
         logging.info('[fwstat] difference {:s} too large :{:f}%'.format(v,100.*diff))
-      else:  
+      else:
         flags[fkey] = 0
         logging.insane('[fwstat] difference {:s} normal    :{:f}%'.format(v,100.*diff))
 
@@ -889,7 +889,7 @@ def cotrend(conf,dat):
 
 #  n=len(dat.index)
   mxdiff=getconf(conf,'cotlimit')
-  
+
   # for each variable expicitly:
   for v in ec.metvar:
     logging.insane('mad: evaluating {:s}'.format(v))
@@ -918,12 +918,12 @@ def cotrend(conf,dat):
       cov1=pd.Series(residualsw).cov(pd.Series(residualsv))
 
       # calculate covariance not detrended
-      cov2=dat['uz'].cov(dat[v])    
+      cov2=dat['uz'].cov(dat[v])
 
       # calculate difference
       diff = (cov2-cov1)/cov2
       qms[qkey]=diff
-      
+
       # flag if too many spikes
       if np.abs(diff) > mxdiff:
         flags[fkey] = 2
@@ -931,7 +931,7 @@ def cotrend(conf,dat):
       else:
         flags[fkey] = 0
         logging.insane('[cotrend] relative difference  :{:f}'.format(100.*diff))
-        
+
   return flags,qms
 
 
@@ -949,7 +949,7 @@ def beta(conf,dat):
   n=len(dat.index)
   tol=getconf(conf,'bettol')
   det=getconf(conf,'betdet')
-  
+
   # for each variable expicitly:
   for v in ec.metvar:
     logging.insane('bet: evaluating {:s}'.format(v))
@@ -977,11 +977,11 @@ def beta(conf,dat):
       else:
         # use data without detrending
         data=dat[ok,v].copy()
-  
+
       # skewness, kurtosis
       skew=stats.skew(data, bias=True)
       kurt=stats.kurtosis(data, fisher=False, bias=True)
-  
+
       # test criteria
       # if skew=0, dev indicates kurt deviation from Gaussian
       # else dev indicates deviation from borderline beta - gamma
@@ -994,14 +994,14 @@ def beta(conf,dat):
         if (dev>tol):
           flag = 2
           logging.info('[beta] {:s} too leptokurtic : {:f}'.format(v,dev))
-        else:  
+        else:
           logging.debug('[beta] {:s} leptokurtic : {:f}'.format(v,dev))
           flag = 1
         param1=np.nan
         param2=np.nan
         param3=np.nan
         param4=np.nan
-      else: 
+      else:
         # calculate parameters of beta distribution, if possible
         try:
           r = 6.*(kurt-skew**2-1.)/(6.+3.*skew**2-2.*kurt)
@@ -1023,12 +1023,12 @@ def beta(conf,dat):
           else:
             param1 = np.max(helpparam)
             param2 = np.min(helpparam)
-          
+
           rang=np.sqrt((param1+param2+1.)/(param1*param2))
           rang=rang*(np.sum(data**2)/np.float(len(data)))*(param1+param2)
           param3 = np.mean(data)-rang*param1/(param1+param2)
           param4 = param3+rang
-        
+
         if flag==2:
           # already flagged 2
           pass
@@ -1076,7 +1076,7 @@ def varstat(conf,dat,dt):
 #  wid=int((l1/dt)/2) # half window width
   wid=int(l1/dt) # window width
   varlim=getconf(conf,'vstlim')
-  
+
   # for each variable expicitly:
   for v in ec.metvar:
     logging.insane('vst: evaluating {:s}'.format(v))
@@ -1099,8 +1099,8 @@ def varstat(conf,dat,dt):
       varmax=np.nanmax(varrat.values)
 
       qms[qkey]=varmax
-      
-      # flag record      
+
+      # flag record
       if (varmax > varlim):
         flags[fkey]= 2
         logging.info('[disco] {:s} excessive variance change {:f}'.format(v,varmax))
@@ -1128,7 +1128,7 @@ def fturb(conf,dat,dt):
   ftmin1=getconf(conf,'ftmin1') # min turbulent fraction (soft flag)
   ftmin2=getconf(conf,'ftmin2') # min turbulent fraction (hard flag)
   flrat=0.90
-  
+
   # check the subrecords
   nsub=n/l
   if (l <= 0):
@@ -1163,11 +1163,11 @@ def fturb(conf,dat,dt):
       #
       # sum subrecord covariances, statring with the largest amounts
       # and remember when 90% of full-record value are reached
-      # 
+      #
       # sort values in descending absolute value order
       order=np.argsort(np.abs(covi))[::-1]
       covsort= [covi[x] for x in order]
-      # cumulative sum and find last value where 
+      # cumulative sum and find last value where
       # cumulative sum is below threshold
       try:
         need=1+np.max( np.where(np.cumsum(covsort) < (flrat*covsum)) )
@@ -1196,7 +1196,7 @@ def fturb(conf,dat,dt):
 # ----------------------------------------------------------------
 #
 # quality check 16
-# Fraction of surviving data 
+# Fraction of surviving data
 #
 def survive(conf,dat,ch):
   logging.insane('survive')
@@ -1207,7 +1207,7 @@ def survive(conf,dat,ch):
   n=len(dat.index)
   msurv1=getconf(conf,'msurv1') # minimum survivinig data (soft flag)
   msurv2=getconf(conf,'msurv2') # minimum survivinig data (hard flag)
-  
+
   # for each variable expicitly:
   for v in ec.metvar:
     logging.insane('srv: evaluating {:s}'.format(v))
@@ -1249,18 +1249,18 @@ def docovmax(conf,dat,dt):
 
   # anemometer position
   pn=['QQX','QQY','QQZ']
-  posson=[ecconfig.get(conf,x,group=ec.sonprefix,kind='float') for x in pn]
+  posson=[conf.get(x,group=ec.sonprefix,kind='float') for x in pn]
   # gas analyzer position(s)
-  poshyg=[ecconfig.get(conf,x,group=ec.hygprefix,kind='float') for x in pn]
-  posco2=[ecconfig.get(conf,x,group=ec.co2prefix,kind='float') for x in pn]
+  poshyg=[conf.get(x,group=ec.hygprefix,kind='float') for x in pn]
+  posco2=[conf.get(x,group=ec.co2prefix,kind='float') for x in pn]
   # thermocouple position
-  postco=[ecconfig.get(conf,x,group=ec.coupprefix,kind='float') for x in pn]
+  postco=[conf.get(x,group=ec.coupprefix,kind='float') for x in pn]
   # anemometer yaw angle (U-wind heading)
-  uyaw=ecconfig.get(conf,'QQYaw',group=ec.sonprefix,kind='float')
+  uyaw=conf.get('QQYaw',group=ec.sonprefix,kind='float')
   # x-axis heading
 #??? 90?
   xyaw=0.
-  
+
   # for each variable expicitly:
   for v in ec.metvar:
     logging.insane('srv: evaluating {:s}'.format(v))
@@ -1334,7 +1334,7 @@ def docovmax(conf,dat,dt):
         dygeo=0.
       #     scalar product is wind speed compunent along separation
       wsep=-ugeo*dxgeo-vgeo*dygeo
-      if wsep != 0.: 
+      if wsep != 0.:
         tsep=sep/wsep
       else:
         tsep=0.
@@ -1356,7 +1356,7 @@ def docovmax(conf,dat,dt):
         res.loc[:,v].shift(shift)
 
   return qms,res
-  
+
 # ----------------------------------------------------------------
 # ----------------------------------------------------------------
 #  end of quality checks worker routines follow below
@@ -1368,18 +1368,18 @@ def docovmax(conf,dat,dt):
 #
 #  expand start date definitions to interval times
 #  return dataframe
-#  
+#
 def init_intervals(conf):
-  db = ecconfig.get(conf,'DateBegin',kind="str")+':00 UTC'
-  de = ecconfig.get(conf,'DateEnd',kind="str")+':00 UTC'
+  db = conf.get('DateBegin',kind="str")+':00 UTC'
+  de = conf.get('DateEnd',kind="str")+':00 UTC'
 #  date_begin=dateutil.parser.parse(db)
 #  date_end=dateutil.parser.parse(de)
   date_begin=pd.to_datetime(db,utc=True)
   date_end=pd.to_datetime(de,utc=True)
-  
+
   print (date_begin.tz,date_end.tz)
-  
-  date_intv='{:d}s'.format(int(ec.string_to_interval(ecconfig.get(conf,'AvgInterval',kind='str'))))
+
+  date_intv='{:d}s'.format(int(ec.string_to_interval(conf.get('AvgInterval',kind='str'))))
   #
   begins=pd.date_range(start=date_begin,end=date_end,freq=date_intv,
                             tz='UTC',closed='left')
@@ -1391,13 +1391,13 @@ def init_intervals(conf):
 # ----------------------------------------------------------------
 #
 #  write interval file
-#  
+#
 def intervals_to_file(conf,intervals):
   #
   # get file name from config
   #
-  interpath=ecconfig.get(conf,'Parmdir')
-  interbase=ecconfig.get(conf,'InterName')
+  interpath=conf.get('Parmdir')
+  interbase=conf.get('InterName')
   intername=os.path.join(interpath,interbase)
   #
   # open file
@@ -1405,14 +1405,14 @@ def intervals_to_file(conf,intervals):
   # write header
   interfile.write(u' doy1 h1 m1 doy2 h2 m2 q p_pa ncfile imedfile\n')
   #
-  # 
+  #
   for i in intervals.to_dict(orient='rows'):
     fmt= '{:5d} {:02d} {:02d} {:5d} {:02d} {:02d} '
     fmt+='{:10.8f} {:8.1f} {:s} {:s}\n'
-    line=fmt.format( 
+    line=fmt.format(
          i['begin'].dayofyear+i['begin'].year*1000,i['begin'].hour,i['begin'].minute,
          i['end'].dayofyear+i['end'].year*1000,i['end'].hour,i['end'].minute,
-         i['s_rhov'],i['s_pp'], 
+         i['s_rhov'],i['s_pp'],
          i['ncfile'],i['ncfile'].replace('.nc','.imed')
          ).replace('nan','NaN')
 #    WRITE (intfid, '(2(i3.3,x,i2.2,x,i2.2,x)'//  &
@@ -1421,14 +1421,14 @@ def intervals_to_file(conf,intervals):
 #        invarr(4,2),invarr(5,2), s_qf(intv),s_pp(intv),  &
 #        trim(ofname(ofidx(intv)))//'.nc',trim(ofname(ofidx(intv)))//'.imed'
     interfile.write(str(line))
-    
+
   interfile.close()
 
 # ----------------------------------------------------------------
 #
 #  expand start date definitions to interval times
 #  return dataframe
-#  
+#
 def process_slow(conf,intervals,progress=100):
   #
   # construct names
@@ -1436,23 +1436,23 @@ def process_slow(conf,intervals,progress=100):
   # names of config tokens
   parnam={x:ec.sccprefix+ec.refstem[x]+'_nam' for x in ec.refvar}
   # values of config tokens
-  colnam={ x:ecconfig.get(conf,parnam[x],kind='str') for x in ec.refvar }
-  # 
+  colnam={ x:conf.get(parnam[x],kind='str') for x in ec.refvar }
+  #
   #
   # get slow data
-  # 
+  #
   columns=list(filter(lambda x: len(x) != 0, colnam.values()))
-  date_begin=dateutil.parser.parse(ecconfig.get(conf,'DateBegin',kind='str')+':00 UTC')
-  date_end=dateutil.parser.parse(ecconfig.get(conf,'DateEnd',kind='str')+':00 UTC')
+  date_begin=dateutil.parser.parse(conf.get('DateBegin',kind='str')+':00 UTC')
+  date_end=dateutil.parser.parse(conf.get('DateEnd',kind='str')+':00 UTC')
   di=ecdb.retrieve_df('raw','slow',columns,date_begin,date_end)
   di.index=di['TIMESTAMP']
   ec.progress_increment(0.5*progress)
   #
   # make averages (resample)
   #
-  rule='{:.0f}S'.format(ec.string_to_interval(ecconfig.get(conf,'AvgInterval',kind='str')))
+  rule='{:.0f}S'.format(ec.string_to_interval(conf.get('AvgInterval',kind='str')))
   logging.debug('resampling rule: {:s}'.format(rule))
-  do=di.resample(rule=rule,how='mean',closed='right',label='right')  
+  do=di.resample(rule=rule,how='mean',closed='right',label='right')
   ec.progress_increment(0.25*progress)
   #
   # copy values to interval dataframe
@@ -1471,7 +1471,7 @@ def process_slow(conf,intervals,progress=100):
       elif v=='rh':
         est=100.*6.112*np.exp(17.62*intervals['s_tc']/
                               (243.12 + intervals['s_tc'])) # Pa
-        
+
         e=est*do[colnam[v]]/100                          # % -> Pa
         intervals['s_rhov']=e/(ec.r_v*
                                (ec.Kelvin+intervals['s_tc']))  # Pa -> kg m^{-3}
@@ -1479,8 +1479,8 @@ def process_slow(conf,intervals,progress=100):
       else:
         intervals[v]=do[colnam[v]].values
   ec.progress_increment(0.25*progress)
-  return intervals    
-     
+  return intervals
+
 
 #
 #
@@ -1497,7 +1497,7 @@ def qc_raw_init(conf,interval,dat):
     t_pp=pd.Series(interval['s_pp'],dat.index)            # Pa
     logging.insane('using pressure: slow')
   else:
-    t_pp=pd.Series(np.nan,dat.index) 
+    t_pp=pd.Series(np.nan,dat.index)
     logging.insane('using pressure: nan')
   #
   # fill nan values temperature
@@ -1511,14 +1511,14 @@ def qc_raw_init(conf,interval,dat):
     t_tc=pd.Series(interval['tc'],dat.index)            # Pa
     logging.insane('using temperature: slow')
   else:
-    t_tc=pd.Series(np.nan,dat.index) 
+    t_tc=pd.Series(np.nan,dat.index)
     logging.insane('using temperature: nan')
   #
   # dry air density
   rho=t_pp/(ec.r_l*(ec.Kelvin+t_tc))               # kg/m^3
   #
   # specific humidity
-  dat['q']=dat['h2o']*0.001/rho                  #  mg/m^3   -> g/kg      
+  dat['q']=dat['h2o']*0.001/rho                  #  mg/m^3   -> g/kg
   #
   # specific co2 concentration
   dat['ppm']=(dat['co2']/44.)*8.314 *(t_tc+273.15)/(t_pp/1000.)
@@ -1526,10 +1526,10 @@ def qc_raw_init(conf,interval,dat):
 
   #
   # treat missing or scrambled diagnostics
-  if len(ecconfig.get(conf,ec.fccprefix+ec.stem['diag_csat']+'_nam')) == 0 :
+  if len(conf.get(ec.fccprefix+ec.stem['diag_csat']+'_nam')) == 0 :
     #  pretend everything is normal
     dat['diag_csat']=np.remainder(np.arange(len(dat.index)),64)
-  elif 'Campbell' in ecconfig.get(conf,'Qflags',kind='str'):
+  elif 'Campbell' in conf.get('Qflags',kind='str'):
     logging.info('expect CSAT diag to be scrambled by Campbell')
     if (dat['diag_csat'] <= 4096).all():
       #   move csat quality bits left
@@ -1539,10 +1539,10 @@ def qc_raw_init(conf,interval,dat):
       logging.critical('CSAT3 flags NOT scrambled by the'+
               'example program, remove directive to unscramble')
       raise ValueError
-  if len(ecconfig.get(conf,ec.fccprefix+ec.stem['diag_irga']+'_nam')) == 0 :
+  if len(conf.get(ec.fccprefix+ec.stem['diag_irga']+'_nam')) == 0 :
     # pretend everything is normal
     dat['diag_irga']=249
-  elif 'noirga' in ecconfig.get(conf,'Qflags',kind='str'):
+  elif 'noirga' in conf.get('Qflags',kind='str'):
     # pretend everything is normal
     dat['diag_irga']=249
     # flag unrealitsic humidities
@@ -1556,14 +1556,14 @@ def qc_raw_run(conf,interval,dat):
   #
   # get config values
   #
-  disable=ecconfig.get(conf,'QCdisable',kind='str')
-  despike=ecconfig.get(conf,'Despiking',kind='str')
-  
-  #  
+  disable=conf.get('QCdisable',kind='str')
+  despike=conf.get('Despiking',kind='str')
+
+  #
   # create data frame of same dimesion as dat
   # to record which values have changed
-  ch=pd.DataFrame(False,columns=dat.columns,index=dat.index)  
-  
+  ch=pd.DataFrame(False,columns=dat.columns,index=dat.index)
+
   # Quality checks:
   # letter mark tests after Vickers & Mahrt
   # numbers mark extended tests and corrections
@@ -1662,7 +1662,7 @@ def qc_raw_run(conf,interval,dat):
     qms,dat2=docovmax(conf,dat,dt)
     for k in qms:
       interval[k]=qms[k]
-    # track values that have changed 
+    # track values that have changed
     ch = ch | (dat != dat2)
     dat=dat2
     del dat2
@@ -1729,10 +1729,10 @@ def qc_raw_run(conf,interval,dat):
 def dat_to_netcdf(conf,dat):
   logging.insane('start writing to netcdf file')
   # read netcdf variable names from config
-  varnamf={x:ecconfig.get(conf,y,kind='str') for x,y in ec.intnamkey.items()}
+  varnamf={x:conf.get(y,kind='str') for x,y in ec.intnamkey.items()}
   #
   # file name
-  ncdfpath=ecconfig.get(conf,'DatDir')
+  ncdfpath=conf.get('DatDir')
   timestr=dat.loc[0,'TIMESTAMP'].strftime('%Y_%m_%d_%H%M')
   ncdfbase='ts_despiked_'+timestr+'.nc'
   ncdfname=os.path.join(ncdfpath,ncdfbase)
@@ -1745,12 +1745,12 @@ def dat_to_netcdf(conf,dat):
   dat['doy']=[x.dayofyear for x in dat['TIMESTAMP']]
   dat['hhmm']=[x.hour * 100 + x.minute for x in dat['TIMESTAMP']]
   dat['sec']=[float(x.second) + float(x.nanosecond) * 1.E-06  for x in dat['TIMESTAMP']]
-  dat['clock']=[float(x.hour)*1. + float(x.minute)/100. + 
-                float(x.second)/(100.*60.) + 
+  dat['clock']=[float(x.hour)*1. + float(x.minute)/100. +
+                float(x.second)/(100.*60.) +
                 float(x.nanosecond)/(100.*3600.) for x in dat['TIMESTAMP'] ]
   # replace nan by special value, if wanted
   try:
-    outnan=ecconfig.get(conf,ec.qc_prefix+'outnan',kind='float')
+    outnan=conf.get(ec.qc_prefix+'outnan',kind='float')
   except:
     pass
   else:
@@ -1787,17 +1787,17 @@ def dat_to_netcdf(conf,dat):
   # close file
   #
   ncfile.close()
-  
+
   logging.insane('done writing to netcdf file')
   return ncdfname
-  
+
 def dat_to_toa5(conf,dat):
   logging.insane('start writing to toa5 file')
   # read variable names from config
-  varnamf={x:ecconfig.get(conf,y,kind='str') for x,y in ec.intnamkey.items()}
+  varnamf={x:conf.get(y,kind='str') for x,y in ec.intnamkey.items()}
   # replace nan by special value, if wanted
   try:
-    outnan=ecconfig.get(conf,ec.qc_prefix+'outnan',kind='float')
+    outnan=conf.get(ec.qc_prefix+'outnan',kind='float')
   except:
     pass
   else:
@@ -1817,8 +1817,8 @@ def dat_to_toa5(conf,dat):
   header['table_name']='despiked'
   # read header line 2
   fields = ['TIMESTAMP','RECORD']+[varnamf[x] for x in ec.var]
-  header['column_count']=len(fields)    
-  header['column_names']=fields    
+  header['column_count']=len(fields)
+  header['column_names']=fields
   # read header line 3
   fields = ['TS','RN']+[ec.intunit[x] for x in ec.var]
   header['column_units']=fields
@@ -1833,7 +1833,7 @@ def dat_to_toa5(conf,dat):
   #
   toa5base=('TOA5'+'_'+header['station_name']+'.'+header['table_name']
                 +'_'+table_date+'.dat')
-  toa5path=ecconfig.get(conf,'DatDir')
+  toa5path=conf.get('DatDir')
   toa5name=os.path.join(toa5path,toa5base)
 
   logging.insane('writing header to toa5 file: '+toa5name)
@@ -1855,16 +1855,16 @@ def dat_to_toa5(conf,dat):
 
   logging.insane('done writing to toa5 file')
   return toa5name
-  
+
 # ----------------------------------------------------------------
 #
 #  write flags1 file
-#  
+#
 def flags1_to_file(conf,intervals):
   #
   # get file name from config
   #
-  flag1path=ecconfig.get(conf,'OutDir')
+  flag1path=conf.get('OutDir')
   flag1base='flags1.dat'
   flag1name=os.path.join(flag1path,flag1base)
   #
@@ -1873,7 +1873,7 @@ def flags1_to_file(conf,intervals):
         ' '.join(['_'.join([ec.val[v],t]) for t in ec.tst for v in ec.metvar])+
         ' '.join(['_'.join([ec.val[v],q]) for q in ec.qmn for v in ec.metvar])+
         '\n'
-       ) 
+       )
   flag1file.write(line.encode())
   fmt= '{:5d} {:02d} {:02d} {:5d} {:02d} {:02d}'
   fmt+=' {:01d}'*(len(ec.metvar)*len(ec.tst))
@@ -1881,7 +1881,7 @@ def flags1_to_file(conf,intervals):
   fmt+='\n'
   for i in intervals.to_dict(orient='rows'):
     try:
-      line=fmt.format( 
+      line=fmt.format(
          *[i['begin'].dayofyear+(i['begin'].year%100)*1000,i['begin'].hour,i['begin'].minute,
            i['end'].dayofyear+(i['end'].year%100)*1000,i['end'].hour,i['end'].minute]+
           [ ec.fint(i['_'.join([ec.val[v],t])]) for t in ec.tst for v in ec.metvar]+
@@ -1916,9 +1916,9 @@ def process_fast_interval(args):
   logging.debug('process {:s} -- {:s}'.format(
                  str(interval['begin']),str(interval['end'])))
   #
-  # get columns 
+  # get columns
   parnam={ x:'fastfmt.'+ec.stem[x]+'_nam' for x in ec.var }
-  colnam={ x:ecconfig.get(conf,parnam[x],kind='str') for x in ec.var }
+  colnam={ x:conf.get(parnam[x],kind='str') for x in ec.var }
 
   #
   # get the data
@@ -1945,7 +1945,7 @@ def process_fast_interval(args):
 
   #
   # write processed raw data
-  pof=ecconfig.get(conf,'PreOutFormat')
+  pof=conf.get('PreOutFormat')
   if pof=='NetCDF':
     ncfile=dat_to_netcdf(conf,dat.copy())
   elif pof=='TOA5':
@@ -1956,7 +1956,7 @@ def process_fast_interval(args):
 
   #
   # calibrate and store mean values
-  # 
+  #
 # ??? should be done before QC but is done here for
 #     backward consistency
   #
@@ -1976,7 +1976,7 @@ def process_fast_interval(args):
 
   #
   # store processed & calibrated raw data
-#  pof=ecconfig.get(conf,'PreOutFormat')
+#  pof=conf.get('PreOutFormat')
 #  if pof in ['NetCDF','TOA5']:
 #    pass
 #  else:
@@ -1988,7 +1988,7 @@ def process_fast_interval(args):
                  str(interval['begin']),str(interval['end'])))
   ec.progress_increment(progress)
   return interval
- 
+
 
 # ----------------------------------------------------------------
 #
@@ -2015,7 +2015,7 @@ def process_fast(conf,intervals,progress=100.):
   #
   # define number of threads
   #
-  nproc=ecconfig.get(conf,'nproc',kind='int')
+  nproc=conf.get('nproc',kind='int')
 
   logging.info('starting {:d} parallel processes'.format(nproc))
   if nproc==0:
@@ -2027,7 +2027,7 @@ def process_fast(conf,intervals,progress=100.):
   int_progress=float(progress)/float(len(intervals.index))
   #
   # pack arguments and run thread(s)
-  #  
+  #
   args=[(conf,x,int_progress) for x in intervals.to_dict(orient='rows')]
   if nproc == 1:
     #
@@ -2045,53 +2045,53 @@ def process_fast(conf,intervals,progress=100.):
   #
   # convert results into dataframe
   intervals_out = pd.DataFrame.from_records(results)
-  
+
   logging.debug('done processing "fast" data')
   return intervals_out
 
 ## ----------------------------------------------------------------
 #
 #  preprocessor main routine
-#  
+#
 def preprocessor(conf):
 
 
-#  db = ecconfig.get(conf,'DateBegin',kind="str")
-#  de = ecconfig.get(conf,'DateEnd',kind="str")
+#  db = conf.get('DateBegin',kind="str")
+#  de = conf.get('DateEnd',kind="str")
 #  logging.debug('DateBegin:  "{:s}"'.format(db))
 #  logging.debug('DateEnd  :  "{:s}"'.format(de))
 #  if len(db)==0 or len(de)==0:
-#    time_range=ecfile.get_time_range(ecconfig.get(conf,'RawDir'),ecconfig.get(conf,'RawFastData'))
+#    time_range=ecfile.get_time_range(conf.get('RawDir'),conf.get('RawFastData'))
 #    if len(db) == 0 :
 #      conf['DateBegin']=time_range[0].strftime('"%Y-%m-%d %H:%M"')
 #    if len(de) == 0 :
 #      conf['DateEnd']=time_range[1].strftime('"%Y-%m-%d %H:%M"')
-#    logging.info('auto-detected time range  "{:s}" - "{:s}"'.format(ecconfig.get(conf,'DateBegin'),ecconfig.get(conf,'DateEnd')))
+#    logging.info('auto-detected time range  "{:s}" - "{:s}"'.format(conf.get('DateBegin'),conf.get('DateEnd')))
 #  else:
-#    logging.info('requested data time range "{:s}" - "{:s}"'.format(ecconfig.get(conf,'DateBegin'),ecconfig.get(conf,'DateEnd')))
+#    logging.info('requested data time range "{:s}" - "{:s}"'.format(conf.get('DateBegin'),conf.get('DateEnd')))
 
   logging.debug('start initializing interval data')
-  intervals=init_intervals(conf)      
+  intervals=init_intervals(conf)
   logging.debug('done initializing interval data')
   ec.progress_percent(5)
 
   logging.debug('start processing slow data')
   intervals=process_slow(conf,intervals,progress=5)
   logging.debug('done  processing slow data')
-  
+
   logging.debug('start processing fast data')
   intervals=process_fast(conf,intervals,progress=90)
   logging.debug('done  processing fast data')
 
-#  dopf = ecconfig.get(conf,'DateBegin')
+#  dopf = conf.get('DateBegin')
 #  logging.insane('dopf: '+str(dopf))
 #  if not (dopf=='F' or dopf == False):
 #    intervals=planarfit(conf,intervals)
 
-  pof=ecconfig.get(conf,'PreOutFormat')
+  pof=conf.get('PreOutFormat')
   logging.insane('pof: '+str(pof))
   if pof=='NetCDF' or pof=='TOA5':
     intervals_to_file(conf,intervals)
     flags1_to_file(conf, intervals)
-  
-  return intervals  
+
+  return intervals

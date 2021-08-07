@@ -19,12 +19,55 @@ except:
 
 from .__version__ import __title__
 from . import ecfile
-from .ecutils import uncomment,unquote,sub_dict
+from .ecutils import quote,sub_dict,str_to_bool,uncomment,unquote
 
 
 home= os.path.expanduser("~")
 package_name=__title__
 cwd=os.getcwd()
+
+class Config():
+    def __init__(self,values=None,reduced=False):
+        self._dict={}
+        if not reduced:
+            for k,v in defaults.items():
+                self._dict[k]=''
+        if values is None:
+            logging.debug('Config init from defaults')
+            self._dict = defaults
+        elif not isinstance(values,dict):
+            logging.error('Config init values not of type dict')
+            raise TypeError
+        else:
+            for k,v in values.items():
+#                self.put(k,v)
+                self._dict[k]=v
+        self.changed=False
+    def put(self,k,v):
+        self._dict = put(self._dict,k,v)
+    def get(self,name,group='',kind=None,unlist=True, na=''):
+        return get(self._dict,name,group,kind,unlist,na)
+    def check(self):
+        try:
+            check_basic(self._dict)
+        except ValueError:
+            return False
+        except Exception as e:
+            raise e
+        else:
+            return True
+    def is_default(self,name,group=''):
+        k = tokenize(name,group)
+        if self.get(k) == get(defaults,k):
+            return True
+        else:
+            return False
+    def items(self):
+        return self._dict.items()
+    def keys(self):
+        return self._dict.keys()
+    def to_dict(self):
+        return self._dict
 
 # ----------------------------------------------------------------
 #
@@ -43,7 +86,7 @@ def read_file(f):
       cd[k.strip()]=v.strip()
   #
   # why was this commented?
-  #    
+  #
   for i in cd:
    cd[i]=unquote(cd[i])
   return cd
@@ -220,13 +263,12 @@ def reduce(defaults,arglist):
 #
 # replaces glob patterns in configuration by list of filenames
 #
-def glob(parlist):
-  conf=parlist.copy()
+def glob(conf):
   #
   # shorthands:
-  RawDir =conf['RawDir']
-  RawFastData=conf['RawFastData']
-  RawSlowData=conf['RawSlowData']
+  RawDir = conf.get('RawDir')
+  RawFastData=conf.get('RawFastData')
+  RawSlowData=conf.get('RawSlowData')
 
   #
   # test if RawDir exists
@@ -250,8 +292,8 @@ def glob(parlist):
     quit()
   else:
     logging.info('found %i fast-data files'%len(list_fast))
-  conf['RawFastData']=' '.join(list_fast)
-  logging.debug('RawFastData="%s"'%conf['RawFastData'])
+  conf.put('RawFastData',(list_fast))
+  logging.debug('RawFastData = {}'.format(list_fast))
 
   #
   # create slow-data file list (expand patterns)
@@ -268,8 +310,8 @@ def glob(parlist):
     quit()
   else:
     logging.info('found %i slow data files'%len(list_slow))
-  conf['RawSlowData']=' '.join(list_slow)
-  logging.debug('RawSlowData="%s"'%conf['RawSlowData'])
+  conf.put('RawSlowData', list_slow)
+  logging.debug('RawSlowData = {}'.format(list_slow))
 
   return conf
 
@@ -309,19 +351,31 @@ def write(defaults,conf,ConfName=None,full=False):
   return True
   # ----------------------------------------------------------------
 
+def tokenize(name,group=''):
+  '''
+  join name and group to dict key.
 
-#
-# get a configuration value by group + name
-#
-def get(conf,name,group='',kind=None,unlist=True):
+  :param name: Parameter name string or key
+  :param group: Group name string []
+
+  :returns token: dict key og the form [group.]name
+  :rtype string:
+
+  If no group is given or group is an empty string.
+  `group` may contain an optional trailing point.
+  Thus: \
+  name='NAME.GROUP' yields: 'NAME.GROUP' \
+  name='NAME', group='GROUP' yields: 'NAME.GROUP' \
+  name='NAME', group='GROUP.' yields: 'NAME.GROUP' \
+
+  Resulting keys not contained in the default config raise `KeyError`
+
+  '''
   if not isinstance(group,str):
     logging.error('group name must be type str but is {:s}'.format(type(group)))
     raise TypeError
   if not isinstance(name,str):
     logging.error('parameter name must be type str but is {:s}'.format(type(group)))
-    raise TypeError
-  if not isinstance(conf,dict):
-    logging.error('conf name must be type dict but is {:s}'.format(type(group)))
     raise TypeError
   if group=='':
     token=name
@@ -329,16 +383,36 @@ def get(conf,name,group='',kind=None,unlist=True):
     token=group+name
   else:
     token='.'.join([group,name])
+  for k,v in defaults.items():
+    if token.upper() == k.upper():
+      token = k
+      break
+  else:
+    # if for loop was not broken, i.e. token not found:
+    logging.error('not in configuration: {:s}'.format(token))
+    raise KeyError
+  return token
+#
+# get a configuration value by group + name
+#
+def get(conf, name, group='', kind=None, unlist=True, na=''):
+  '''
+  get a configuration value by group + name
+  '''
+  if not isinstance(conf,dict):
+    logging.error('conf name must be type dict but is %s'%format(type(group)))
+    raise TypeError
+  token = tokenize(name,group)
   for k,v in conf.items():
     if token.upper() == k.upper():
-      val=v
+      string=v
       break
   else:
     # if for loop was not broken, i.e. token not found:
     logging.error('not in configuration: {:s}'.format(token))
     raise KeyError
   # split multiple values:
-  if isinstance(val,(str,bytes)):
+  if isinstance(string,(str,bytes)):
     ## NOT aware of quotes:
     # field=val.split()
     ## THIS is aware of quotes:
@@ -348,34 +422,31 @@ def get(conf,name,group='',kind=None,unlist=True):
             ".*?" | # double quoted substring
             \S+     # all the rest
             ''', re.VERBOSE)
-    field=[unquote(x) for x in regex.findall(val)]
+    field=[unquote(x) for x in regex.findall(string)]
     ##
+  elif isinstance(string,list):
+    field=[unquote(x) if isinstance(x,(str,bytes)) else x for x in string]
   else:
-    field=[val]
+    logging.error('config value {} is not lis or string but {}'.format(token,type(string)))
+    raise ValueError
+#    field=[string]
   n=len(field)
   if n > 0:
     if kind == 'float':
       try:
-        val=[float(x) for x in field]
+        val=[float(x) if x != '' else na for x in field ]
       except:
         logging.error('value of token {:s} is no float'.format(token))
         raise ValueError
     elif kind == 'int':
       try:
-        val=[int(float(x)) for x in field]
+        val=[int(float(x)) if x != '' else na for x in field ]
       except:
-        logging.error('value of token {:s} is no float'.format(token))
+        logging.error('value of token {:s} is no number'.format(token))
         raise ValueError
     elif kind == 'bool':
       try:
-        if (isinstance(val,(str,bytes)) and
-            str(val).upper() in ['Y','YES','T','TRUE','.TRUE.']):
-          val=True
-        elif (isinstance(val,(str,bytes)) and
-             str(val).upper() in ['N','NO','F','FALSE','.FALSE.']):
-          val=False
-        else:
-          val=[bool(int(float(x))) for x in field]
+        val=[str_to_bool(x) if x != '' else na for x in field]
       except:
         logging.error('value of token {:s} is no bool'.format(token))
         raise ValueError
@@ -388,5 +459,30 @@ def get(conf,name,group='',kind=None,unlist=True):
     if unlist and hasattr(val, "__len__") and len(val)==1:
       val=val[0]
   else:
-    val=[]
+    if unlist:
+        val = na
+    else:
+        val = []
+  logging.insane('get {}: {}'.format(token,val))
   return val
+
+def put(conf,name,value,group='',kind=None,unlist=True):
+  '''
+  '''
+  if not isinstance(conf,dict):
+    logging.error('conf name must be type dict but is {:s}'.format(type(group)))
+    raise TypeError
+  token = tokenize(name,group)
+  # join multiple values:
+  if isinstance(value,(list,tuple)):
+    line = ' '.join([quote(x) for x in value])
+  else:
+    line = quote(value)
+  #
+  conf[token] = line
+  return conf
+
+# ----------------------------------------------------------------
+#
+defaults = read_file(default())
+

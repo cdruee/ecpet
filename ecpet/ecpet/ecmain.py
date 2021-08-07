@@ -20,6 +20,7 @@ import os
 # improved logging
 #
 import logging
+logging.basicConfig(format='{levelname}:{module}:{message}',style='{')
 if not hasattr(logging, 'INSANE'):
   logging.INSANE=5
   logging.addLevelName(logging.INSANE,'INSANE')
@@ -214,7 +215,7 @@ gui_set=[
   'Co2Cal.QQZ',
   'Co2Cal.QQPath',
   ]
-defaults=ecconfig.read_file(ecconfig.default())
+defaults=ecconfig.Config()
 
 # ----------------------------------------------------------------
 #
@@ -378,25 +379,25 @@ if (have_wx):
 
     def rawdir_browse(self, event):
       dlg = wx.DirDialog(self, message="Choose a directory", \
-                          defaultPath=os.path.join(os.getcwd(),self.wizard.guilist['RawDir']))
+                          defaultPath=os.path.join(os.getcwd(),self.wizard.guilist.get('RawDir')))
       if dlg.ShowModal() == wx.ID_OK:
-          self.wizard.guilist['RawDir'] = os.path.relpath(dlg.GetPath(),os.getcwd())
+          self.wizard.guilist.put('RawDir', os.path.relpath(dlg.GetPath(),os.getcwd()))
       dlg.Destroy()  # best to do this sooner than later
       self.Update()
 
     def datir_browse(self, event):
       dlg = wx.DirDialog(self, message="Choose a directory", \
-                          defaultPath=os.path.join(os.getcwd(),self.wizard.guilist['DatDir']))
+                          defaultPath=os.path.join(os.getcwd(),self.wizard.guilist.get('DatDir')))
       if dlg.ShowModal() == wx.ID_OK:
-          self.wizard.guilist['DatDir'] = os.path.relpath(dlg.GetPath(),os.getcwd())
+          self.wizard.guilist.put('DatDir', os.path.relpath(dlg.GetPath(),os.getcwd()))
       dlg.Destroy()  # best to do this sooner than later
       self.Update()
 
     def outdir_browse(self, event):
       dlg = wx.DirDialog(self, message="Choose a directory", \
-                          defaultPath=os.path.join(os.getcwd(),self.wizard.guilist['OutDir']))
+                          defaultPath=os.path.join(os.getcwd(),self.wizard.guilist.get('OutDir')))
       if dlg.ShowModal() == wx.ID_OK:
-          self.wizard.guilist['OutDir'] = os.path.relpath(dlg.GetPath(),os.getcwd())
+          self.wizard.guilist.put('OutDir', os.path.relpath(dlg.GetPath(),os.getcwd()))
       dlg.Destroy()  # best to do this sooner than later
       self.Update()
 
@@ -406,9 +407,9 @@ if (have_wx):
       self.Update()
 
     def Update(self, event=0):
-      self.rawdir_txt.ChangeValue(self.wizard.guilist['RawDir'])
-      self.datir_txt.ChangeValue(self.wizard.guilist['DatDir'])
-      self.outdir_txt.ChangeValue(self.wizard.guilist['OutDir'])
+      self.rawdir_txt.ChangeValue(self.wizard.guilist.get('RawDir'))
+      self.datir_txt.ChangeValue(self.wizard.guilist.get('DatDir'))
+      self.outdir_txt.ChangeValue(self.wizard.guilist.get('OutDir'))
 
 
   #----------------------------------------------------------------------
@@ -494,13 +495,13 @@ if (have_wx):
     def rawfast_find(self,pattern):
       logging.debug('Page_Files:rawfast_find')
       sandclock = wx.BusyCursor()
-      self.files_fast=ecfile.find(self.wizard.guilist['RawDir'],pattern.split(' '))
+      self.files_fast=ecfile.find(self.wizard.guilist.get('RawDir'),pattern.split(' '))
       del sandclock
 
     def rawslow_find(self,pattern):
       logging.debug('Page_Files:rawslow_find')
       sandclock = wx.BusyCursor()
-      self.files_slow=ecfile.find(self.wizard.guilist['RawDir'],pattern.split(' '))
+      self.files_slow=ecfile.find(self.wizard.guilist.get('RawDir'),pattern.split(' '))
       del sandclock
 
     def store_files(self):
@@ -515,11 +516,11 @@ if (have_wx):
         for i in range( self.rawfast_list.GetItemCount() ):
           if  self.rawfast_list.IsSelected(i):
             files.append(self.rawfast_list.GetItemText(i))
-        self.wizard.guilist['RawFastData']=' '.join(files)
+        self.wizard.guilist.put('RawFastData', ' '.join(files))
         self.wizard.storage['SampleFileFast']=files[0]
       else:
         # selected to store pattern
-        self.wizard.guilist['RawFastData']=self.filter_fast
+        self.wizard.guilist.put('RawFastData',self.filter_fast)
         self.wizard.storage['SampleFileFast']=self.files_fast[0]
 
       # store fast file list
@@ -531,11 +532,11 @@ if (have_wx):
         for i in range( self.rawslow_list.GetItemCount() ):
           if  self.rawslow_list.IsSelected(i):
             files.append(self.rawslow_list.GetItemText(i))
-        self.wizard.guilist['RawSlowData']=' '.join(files)
+        self.wizard.guilist.put('RawSlowData', ' '.join(files))
         self.wizard.storage['SampleFileSlow']=files[0]
       else:
         # selected to store pattern
-        self.wizard.guilist['RawSlowData']=self.filter_slow
+        self.wizard.guilist.put('RawSlowData', self.filter_slow)
         self.wizard.storage['SampleFileSlow']=self.files_slow[0]
 
     def check_toggle(self, event):
@@ -566,46 +567,46 @@ if (have_wx):
       logging.debug('Page_Files:Enter')
 
       # fill the controls for fast files
-      if ec.isglob(self.wizard.guilist['RawFastData']):
+      if ec.isglob(self.wizard.guilist.get('RawFastData')):
         self.files_fast_chk.SetValue(False)
-        self.filter_fast=self.wizard.guilist['RawFastData']
+        self.filter_fast=self.wizard.guilist.get('RawFastData')
         self.rawfast_find(self.filter_fast)
-      elif self.wizard.guilist['RawFastData']=='':
+      elif self.wizard.guilist.get('RawFastData')=='':
         self.files_fast_chk.SetValue(False)
         self.filter_fast='*'
         self.rawfast_find(self.filter_fast)
       else:
         self.files_fast_chk.SetValue(True)
         self.filter_fast=''
-        self.rawfast_find(self.wizard.guilist['RawFastData'])
+        self.rawfast_find(self.wizard.guilist.get('RawFastData'))
 
       # disable seperate list if file list/pattern are identdical
-      if self.wizard.guilist['RawSlowData'] == self.wizard.guilist['RawFastData']:
+      if self.wizard.guilist.get('RawSlowData') == self.wizard.guilist.get('RawFastData'):
         self.rawslow_chk.SetValue(False)
         self.patslow_txt.ChangeValue('')
         self.files_slow=[]
 
       # fill the controls for (separate) slow files
       else:
-        if ec.isglob(self.wizard.guilist['RawSlowData']):
+        if ec.isglob(self.wizard.guilist.get('RawSlowData')):
           self.files_slow_chk.SetValue(False)
-          self.filter_slow=self.wizard.guilist['RawSlowData']
+          self.filter_slow=self.wizard.guilist.get('RawSlowData')
           self.rawslow_find(self.filter_slow)
-        elif self.wizard.guilist['RawSlowData']=='':
+        elif self.wizard.guilist.get('RawSlowData')=='':
           self.files_slow_chk.SetValue(False)
           self.filter_slow='*'
           self.rawslow_find(self.filter_slow)
         else:
           self.files_slow_chk.SetValue(True)
           self.patslow_txt.ChangeValue('')
-          self.rawslow_find(self.wizard.guilist['RawSlowData'])
+          self.rawslow_find(self.wizard.guilist.get('RawSlowData'))
 
       # display everything
       self.Update()
 
     def Update(self, event=0):
       logging.debug('Page_Files:Update')
-      logging.debug('RawDir'+str(self.wizard.guilist['RawDir']))
+      logging.debug('RawDir'+str(self.wizard.guilist.get('RawDir')))
       logging.debug('rawslow_chk.IsChecked'+str(self.rawslow_chk.IsChecked()))
 
       if self.rawslow_chk.IsChecked():
@@ -812,35 +813,35 @@ if (have_wx):
       cols={}
       # get header of fast sample file
       file=self.wizard.storage['SampleFileFast']
-      header=ecfile.toa5_get_header(os.path.join(self.wizard.guilist['RawDir'],file))
+      header=ecfile.toa5_get_header(os.path.join(self.wizard.guilist.get('RawDir'),file))
       cols['namefast']=header['column_names']
-#      cols['unitfast']=header['column_units']
-#      cols['smplfast']=header['column_sampling']
+      cols['unitfast']=header['column_units']
+      cols['smplfast']=header['column_sampling']
       cols['num_fast']=header['column_count']
 
       # get header  of slow sample file
       file=self.wizard.storage['SampleFileSlow']
-      header=ecfile.toa5_get_header(os.path.join(self.wizard.guilist['RawDir'],file))
+      header=ecfile.toa5_get_header(os.path.join(self.wizard.guilist.get('RawDir'),file))
       cols['nameslow']=header['column_names']
-#      cols['unitslow']=header['column_units']
-#      cols['smplslow']=header['column_sampling']
+      cols['unitslow']=header['column_units']
+      cols['smplslow']=header['column_sampling']
       cols['num_slow']=header['column_count']
 
       # extract columns from fast sample file header
       self.fastcols=[]
       self.fastcols.append(self.not_present)
-#      for c in range(cols['num_fast']):
-#        self.fastcols.append('{:s}:{:s}:{:s}'.format(
-#            cols['namefast'][c],cols['unitfast'][c],cols['smplfast'][c]))
-      self.fastcols = self.fastcols + cols['namefast']
+      for c in range(cols['num_fast']):
+        self.fastcols.append('{:s}:{:s}:{:s}'.format(
+            cols['namefast'][c],cols['unitfast'][c],cols['smplfast'][c]))
+#      self.fastcols = self.fastcols + cols['namefast']
 
       # extract columns from slow sample file header
       self.slowcols=[]
       self.slowcols.append(self.not_present)
-#      for c in range(cols['num_slow']):
-#        self.slowcols.append('{:s}:{:s}:{:s}'.format(
-#            cols['nameslow'][c],cols['unitslow'][c],cols['smplslow'][c]))
-      self.slowcols = self.slowcols + cols['nameslow']
+      for c in range(cols['num_slow']):
+        self.slowcols.append('{:s}:{:s}:{:s}'.format(
+            cols['nameslow'][c],cols['unitslow'][c],cols['smplslow'][c]))
+#      self.slowcols = self.slowcols + cols['nameslow']
 
     def get_settings(self):
       # convert column numbers to column names
@@ -849,11 +850,11 @@ if (have_wx):
       for i in self.ivars:
         # get config value
         # ... get column name setting
-        setting=self.wizard.guilist[self.var_para[i]]
+        setting=self.wizard.guilist.get(self.var_para[i])
         # ... if name not set, try converting column number
         if len(setting) == 0:
             # column number in config is 1-based, 0 = undfined
-            col_num = int(self.wizard.guilist[self.col_para[i]])
+            col_num = self.wizard.guilist.get(self.col_para[i], kind='int', na=0)
             if (self.var_type[i]=='fast' and
                 col_num in range(len(self.fastcols))):
                 # number set and in range of existing colums
@@ -900,10 +901,10 @@ if (have_wx):
         else:
           raise TypeError
         # store column names
-        self.wizard.guilist[self.var_para[i]]=str(setting)
+        self.wizard.guilist.put(self.var_para[i], setting)
         # set column numbers to undefined
         # column number in config is 1-based -> '' = undefined
-        self.wizard.guilist[self.col_para[i]] = ''
+        self.wizard.guilist.put(self.col_para[i], '')
         logging.debug(' '.join(['stored',self.var_para[i],str(setting)]))
 
     def check_double(self,event=0):
@@ -1134,38 +1135,38 @@ if (have_wx):
         DateTimestop = self.calstop.GetDate()
         DateTimestart += self.timstart.GetValue(as_wxTimeSpan=True)
         DateTimestop += self.timstop.GetValue(as_wxTimeSpan=True)
-        self.wizard.guilist['DateBegin']=DateTimestart.Format('%Y-%m-%d %H:%M:%S')
-        self.wizard.guilist['DateEnd']  = DateTimestop.Format('%Y-%m-%d %H:%M:%S')
+        self.wizard.guilist.put('DateBegin', DateTimestart.Format('%Y-%m-%d %H:%M:%S'))
+        self.wizard.guilist.put('DateEnd', DateTimestop.Format('%Y-%m-%d %H:%M:%S'))
       else:
-        self.wizard.guilist['DateBegin'] = ''
-        self.wizard.guilist['DateEnd']  = ''
-      self.wizard.guilist['Par.FREQ'] = self.txt_freq.GetValue()
+        self.wizard.guilist.put('DateBegin', '')
+        self.wizard.guilist.put('DateEnd', '')
+      self.wizard.guilist.put('Par.FREQ', self.txt_freq.GetValue())
 
-      logging.debug('stored DateBegin: %s'%self.wizard.guilist['DateBegin'])
-      logging.debug('stored DateEnd  : %s'%self.wizard.guilist['DateEnd'])
-      logging.debug('stored Par.FREQ : %s'%self.wizard.guilist['Par.FREQ'])
+      logging.debug('stored DateBegin: %s'%self.wizard.guilist.get('DateBegin'))
+      logging.debug('stored DateEnd  : %s'%self.wizard.guilist.get('DateEnd'))
+      logging.debug('stored Par.FREQ : %s'%self.wizard.guilist.get('Par.FREQ'))
 
     def Enter(self, event):
       nix=wx.DateTime()
       nix.ParseDateTime('1970-01-01 00:00:00')
 
       db=wx.DateTime()
-      if db.ParseDateTime(self.wizard.guilist['DateBegin']) != -1:
+      if db.ParseDateTime(self.wizard.guilist.get('DateBegin')) != -1:
         pass
-      elif db.ParseDate(self.wizard.guilist['DateBegin']) != -1:
+      elif db.ParseDate(self.wizard.guilist.get('DateBegin')) != -1:
         pass
       else:
         db=nix
-        self.wizard.guilist['DateBegin'] = ''
+        self.wizard.guilist.put('DateBegin', '')
 
       de=wx.DateTime()
-      if de.ParseDateTime(self.wizard.guilist['DateEnd']) != -1:
+      if de.ParseDateTime(self.wizard.guilist.get('DateEnd')) != -1:
         pass
-      elif db.ParseDate(self.wizard.guilist['DateEnd']) != -1:
+      elif db.ParseDate(self.wizard.guilist.get('DateEnd')) != -1:
         pass
       else:
         de=nix
-        self.wizard.guilist['DateEnd']  = ''
+        self.wizard.guilist.put('DateEnd', '')
 
       logging.debug('found DateBegin: %s'%str(db))
       logging.debug('found DateEnd  : %s'%str(de))
@@ -1191,7 +1192,7 @@ if (have_wx):
           self.calstop.SetDate(de)
           self.timstop.SetValue(de)
 
-      self.txt_freq.ChangeValue(self.wizard.guilist['Par.FREQ'])
+      self.txt_freq.ChangeValue(self.wizard.guilist.get('Par.FREQ'))
       self.onRadioBox(0)
 
     def onRadioBox(self,event):
@@ -1216,8 +1217,8 @@ if (have_wx):
 
     def time_guess(self, event=0):
       sandclock = wx.BusyCursor
-      tr = ecfile.get_time_range(self.wizard.guilist['RawDir'],
-                         self.wizard.guilist['RawFastData'].split(' '))
+      tr = ecfile.get_time_range(self.wizard.guilist.get('RawDir'),
+                         self.wizard.guilist.get('RawFastData'))
       DateTimestart = dt2wx(tr[0])
       DateTimestop = dt2wx(tr[1])
       self.calstart.SetDate(DateTimestart)
@@ -1228,7 +1229,7 @@ if (have_wx):
 
     def freq_guess(self, event):
       sandclock = wx.BusyCursor
-      files=[os.path.join(self.wizard.guilist['RawDir'],x) for x in self.wizard.guilist['RawFastData'].split(' ')]
+      files=[os.path.join(self.wizard.guilist.get('RawDir'),x) for x in self.wizard.guilist.get('RawFastData')]
       fs=ecfile.toa5_get_times(files[0],count=True)
       time_first=dateutil.parser.parse(fs[0][0:16]+':00 UTC')
       time_last=dateutil.parser.parse(fs[1][0:16]+':00 UTC')
@@ -1381,12 +1382,15 @@ if (have_wx):
       self.Bind(wx.EVT_TEXT_ENTER, self.OnTextdms, self.txt_lon_dms)
 
       # fill in initially
-      try:
-        lat,lon=self.wizard.guilist['InstLatLon'].split(',')
-      except:
-        lat,lon=('0','0')
-      self.lat=float(lat)
-      self.lon=float(lon)
+#      try:
+#        lat,lon=self.wizard.guilist.get('InstLatLon').split(',')
+#      except:
+#        lat,lon=('0','0')
+#      self.lat=float(lat)
+#      self.lon=float(lon)
+      self.lat,self.lon=self.wizard.guilist.get('InstLatLon',
+                                                kind='float',
+                                                na=0.0)
       self.Update()
 
     if have_mpl:
@@ -1497,10 +1501,12 @@ if (have_wx):
       self.txt_lon_dms.SetBackgroundColour(color)
 
     def Leave(self, event):
-      latlon=','.join((self.txt_lat_float.GetValue(),
-                                     self.txt_lon_float.GetValue()))
+#      latlon=','.join((self.txt_lat_float.GetValue(),
+#                                     self.txt_lon_float.GetValue()))
+      latlon=[float(self.txt_lat_float.GetValue()),
+              float(self.txt_lon_float.GetValue())]
       logging.debug('stored InstLatLon %s'%latlon)
-      self.wizard.guilist['InstLatLon']=latlon
+      self.wizard.guilist.put('InstLatLon', latlon)
 
   #----------------------------------------------------------------------
   class Page_Apparatus(wx.adv.WizardPageSimple):
@@ -1655,26 +1661,26 @@ if (have_wx):
 
     def get_settings(self):
       try:
-        i=int(self.wizard.guilist['SonCal.QQType'])
+        i=self.wizard.guilist.get('SonCal.QQType', kind='int')
       except:
         i=0
       self.code_sonic=ApCodes[i]
       logging.debug('SonCal.QQType = %i -> code_sonic = %s'%(i,self.code_sonic))
       try:
-        i=int(self.wizard.guilist['CoupCal.QQType'])
+        i=self.wizard.guilist.get('CoupCal.QQType', kind='int')
       except:
         i=0
       self.code_thermo=ApCodes[i]
       logging.debug('CoupCal.QQType = %i -> code_thermo = %s'%(i,self.code_thermo))
       try:
-        i=int(self.wizard.guilist['HygCal.QQType'])
+        i=self.wizard.guilist.get('HygCal.QQType', kind='int')
       except:
         i=0
       self.code_hygro=ApCodes[i]
       logging.debug('HygCal.QQType = %i -> code_hygro = %s'%(i,self.code_hygro))
       #Co2Cal.QQType ignored since all known devices are dual-use
       try:
-        v=int(self.wizard.guilist['SonCal.QQYaw'])
+        v=self.wizard.guilist.get('SonCal.QQYaw', kind='int')
       except:
         v=0.
       self.yaw_sonic=v
@@ -1684,7 +1690,7 @@ if (have_wx):
       for i in range(3):
         key='SonCal.'+axname[i]
         try:
-          v=float(self.wizard.guilist[key])
+          v=self.wizard.guilist.get(key,kind='float')
         except:
           v=0.
         self.pos_sonic[i]=str(v)
@@ -1693,7 +1699,7 @@ if (have_wx):
       for i in range(3):
         key='CoupCal.'+axname[i]
         try:
-          v=float(self.wizard.guilist[key])
+          v=self.wizard.guilist.get(key,kind='float')
         except:
           v=0.
         self.pos_thermo[i]=str(v)
@@ -1702,7 +1708,7 @@ if (have_wx):
       for i in range(3):
         key='HygCal.'+axname[i]
         try:
-          v=float(self.wizard.guilist[key])
+          v=self.wizard.guilist.get(key,kind='float')
         except:
           v=0.
         self.pos_hygro[i]=str(v)
@@ -1711,35 +1717,35 @@ if (have_wx):
 
     def store_settings(self):
       axname=['QQX','QQY','QQZ']
-      self.wizard.guilist['SonCal.QQType']=str(ApCodes.index(self.code_sonic))
-      self.wizard.guilist['CoupCal.QQType']=str(ApCodes.index(self.code_thermo))
-      self.wizard.guilist['HygCal.QQType']=str(ApCodes.index(self.code_hygro))
-      self.wizard.guilist['Co2Cal.QQType']=str(ApCodes.index(self.code_hygro))
+      self.wizard.guilist.put('SonCal.QQType', str(ApCodes.index(self.code_sonic)))
+      self.wizard.guilist.put('CoupCal.QQType', str(ApCodes.index(self.code_thermo)))
+      self.wizard.guilist.put('HygCal.QQType', str(ApCodes.index(self.code_hygro)))
+      self.wizard.guilist.put('Co2Cal.QQType', str(ApCodes.index(self.code_hygro)))
       for k in ['Son','Coup','Hyg','Co2']:
-        logging.debug('stored '+k+'Cal.QQType %s'%self.wizard.guilist[k+'Cal.QQType'])
+        logging.debug('stored '+k+'Cal.QQType %s'%self.wizard.guilist.get(k+'Cal.QQType'))
 
 
-      self.wizard.guilist['SonCal.QQPitch']=str(0.0) # only used if fixed angles are selected
-      self.wizard.guilist['SonCal.QQRoll']=str(0.0)  # only used if fixed angles are selected
-      self.wizard.guilist['SonCal.QQYaw']=str(self.yaw_sonic)
+      self.wizard.guilist.put('SonCal.QQPitch', str(0.0)) # only used if fixed angles are selected)
+      self.wizard.guilist.put('SonCal.QQRoll', str(0.0))  # only used if fixed angles are selected)
+      self.wizard.guilist.put('SonCal.QQYaw', str(self.yaw_sonic))
       for k in ['Pitch','Roll','Yaw']:
-        logging.debug('stored SonCal.QQ'+k+' %s'%self.wizard.guilist['SonCal.QQ'+k])
+        logging.debug('stored SonCal.QQ'+k+' %s'%self.wizard.guilist.get('SonCal.QQ'+k))
 
 
-      self.wizard.guilist['SonCal.QQPath']=str(ApPath[self.code_sonic])
+      self.wizard.guilist.put('SonCal.QQPath', str(ApPath[self.code_sonic]))
       # Coup.QQPath is not used
-      self.wizard.guilist['HygCal.QQPath']=str(ApPath[self.code_hygro])
-      self.wizard.guilist['Co2Cal.QQPath']=str(ApPath[self.code_hygro])
+      self.wizard.guilist.put('HygCal.QQPath', str(ApPath[self.code_hygro]))
+      self.wizard.guilist.put('Co2Cal.QQPath', str(ApPath[self.code_hygro]))
       for k in ['Son','Hyg','Co2']:
-        logging.debug('stored '+k+'Cal.QQPath %s'%self.wizard.guilist[k+'Cal.QQPath'])
+        logging.debug('stored '+k+'Cal.QQPath %s'%self.wizard.guilist.get(k+'Cal.QQPath'))
 
       for i in range(3):
-        self.wizard.guilist['SonCal.'+axname[i]]=str(float(self.pos_sonic[i]))
-        self.wizard.guilist['CoupCal.'+axname[i]]=str(float(self.pos_thermo[i]))
-        self.wizard.guilist['HygCal.'+axname[i]]=str(float(self.pos_hygro[i]))
-        self.wizard.guilist['Co2Cal.'+axname[i]]=str(float(self.pos_hygro[i]))
+        self.wizard.guilist.put('SonCal.'+axname[i], str(float(self.pos_sonic[i])))
+        self.wizard.guilist.put('CoupCal.'+axname[i], str(float(self.pos_thermo[i])))
+        self.wizard.guilist.put('HygCal.'+axname[i], str(float(self.pos_hygro[i])))
+        self.wizard.guilist.put('Co2Cal.'+axname[i], str(float(self.pos_hygro[i])))
         for k in ['Son','Coup','Hyg','Co2']:
-          logging.debug('stored '+k+'Cal.'+axname[i]+' %s'%self.wizard.guilist[k+'Cal.'+axname[i]])
+          logging.debug('stored '+k+'Cal.'+axname[i]+' %s'%self.wizard.guilist.get(k+'Cal.'+axname[i]))
 
     def Update(self):
       self.cho_sonic.SetStringSelection(self.code_sonic)
@@ -1888,7 +1894,7 @@ if (have_wx):
     def get_settings(self):
       # get value
       try:
-        i=int(float(self.wizard.guilist['AvgInterval']))
+        i=self.wizard.guilist.get('AvgInterval', kind='int')
       except:
         i=0
       self.interval_avg=i
@@ -1904,7 +1910,7 @@ if (have_wx):
         self.unit_avg='s'
 
       try:
-        i=int(float(self.wizard.guilist['PlfitInterval']))
+        i=self.wizard.guilist.get('PlfitInterval', kind='int')
       except:
         i=0
       # convert days to seconds
@@ -1932,11 +1938,11 @@ if (have_wx):
       self.cbx_planarfit.SetValue('d')
       self.OnUnit(0)
 
-      self.wizard.guilist['AvgInterval']=str(int(float(self.txc_averaging.GetValue())))
-      logging.debug('stored AvgInterval %s s'%self.wizard.guilist['AvgInterval'])
+      self.wizard.guilist.put('AvgInterval', str(int(float(self.txc_averaging.GetValue()))))
+      logging.debug('stored AvgInterval %s s'%self.wizard.guilist.get('AvgInterval'))
 
-      self.wizard.guilist['PlfitInterval']=str(float(self.txc_planarfit.GetValue()))
-      logging.debug('stored PlfitInterval %s d'%self.wizard.guilist['PlfitInterval'])
+      self.wizard.guilist.put('PlfitInterval', str(float(self.txc_planarfit.GetValue())))
+      logging.debug('stored PlfitInterval %s d'%self.wizard.guilist.get('PlfitInterval'))
 
     def Update(self):
       self.txc_averaging.ChangeValue(str(self.interval_avg))
@@ -2087,7 +2093,7 @@ if (have_wx):
       self.guilist=pars
       self.storage=dict()
       for k,v in self.guilist.items():
-        logging.insane('old value: {:s} = {:s}'.format(k,v))
+        logging.insane('old value: {} = {}'.format(k,v))
       # catch the events
       self.Bind(wx.adv.EVT_WIZARD_CANCEL, self.on_cancel)
 
@@ -2130,7 +2136,7 @@ if (have_wx):
 
   class Project(object):
     def __init__(self,name=None):
-      self.conf=dict()
+      self.conf = ecconfig.Config()
       self.stage=None
       self.changed=bool()
       self.file=None
@@ -2139,7 +2145,8 @@ if (have_wx):
 
     def load(self,name):
       ecdb.dbfile=name
-      self.conf=ecdb.conf_from_db()
+      self.conf=ecconfig.Config(ecdb.conf_from_db())
+      logging.insane('loaded config: %s'%str(self.conf._dict))
       self.changed=False
       tables=ecdb.list_tables()
       logging.insane(tables)
@@ -2159,7 +2166,7 @@ if (have_wx):
       self.file=os.path.abspath(name)
 
     def store(self):
-      ecdb.conf_to_db(self.conf)
+      ecdb.conf_to_db(self.conf.to_dict())
       self.changed=False
 
   class ProgressBox(wx.Dialog):
@@ -2494,6 +2501,25 @@ if (have_wx):
         self.btn_start.Enabled = True
       wx.Yield()
 
+    def modifyConfig(self):
+        # make reduced config conrainig only the keys in gui_set
+        guilist = ecconfig.Config({k:self.project.conf.get(k) for k in gui_set},
+                                  reduced=True)
+        # call setup_wizard that modifies guilist
+        guilist,action=setup_wizard(guilist)
+        # put values back in project config:
+        for k in guilist.keys():
+          if k not in self.project.conf.keys():
+            logging.error(f'unknown key {k} returned by Wizard')
+            raise ValueError
+          v = guilist.get(k)
+          if self.project.conf.get(k) != v:
+            # value was changes  by wizard
+            self.project.changed=True
+            self.project.conf.put(k,v)
+            logging.debug('new value: {} = {}'.format(k,v))
+        self.Update()
+
     def ImSure(self):
       if self.project is not None and self.project.changed:
         if wx.MessageBox("Current content has not been saved! Proceed?", "Please confirm",
@@ -2507,13 +2533,14 @@ if (have_wx):
     def DisplayConfig(self):
       row=0
       sortarray=[]
-      for k,v in self.project.conf.items():
+      for k in self.project.conf.keys():
+        v = self.project.conf.get(k)
         if '.' in k:
           group,token = k.split('.', 1) # get characters before '.'
         else:
           group = ''              # sort blank at one end
           token = k
-        if (v == defaults[k]):
+        if self.project.conf.is_default(k):
           isdefault = 1
         else:
           isdefault = 0
@@ -2558,8 +2585,8 @@ if (have_wx):
         key = '.'.join(g,t)
       else:
         key = t
-      old_data = self.project.conf[key]
-      self.project.conf[key] = new_data
+      old_data = self.project.conf.get(key)
+      self.project.conf.put(key,new_data)
       logging.debug('config value "{:s}" changed from "{:s}" to "{:s}"'.format(key,old_data,new_data))
       self.Update()
 
@@ -2595,7 +2622,7 @@ if (have_wx):
         self.project=Project()
         ecdb.dbfile=pathname
         self.project.file=pathname
-        self.project.conf=defaults
+        self.project.conf=ecconfig.Config()
         logging.insane('new project filename: {:s}'.format(self.project.file))
         self.project.changed=False
         self.project.stage='start'
@@ -2664,20 +2691,10 @@ if (have_wx):
     def OnCreate(self,event):
       self.statusbar.PushStatusText('OnCreate')
       if self.ImSure():
-        self.project.conf = defaults
-# why unquote only here?
-#        guilist={ k:ec.unquote(v)  for k,v in defaults.items() if k in gui_set}
-        guilist={ k:defaults[k] for k in gui_set}
-#
-        guilist,action=setup_wizard(guilist)
-        for k,v in guilist.items():
-          if k not in defaults.keys():
-            raise ValueError
-          if defaults[k] != v:
-            self.project.changed=True
-            self.project.conf[k] = v
-            logging.debug('new value: {:s} = {:s}'.format(k,v))
-        self.Update()
+        # make full new config conrainig the defaults
+        self.project.conf = ecconfig.Config()
+        # mofify it by wizard:
+        self.modifyConfig()
       self.statusbar.PopStatusText()
 
     def OnStore(self,event):
@@ -2689,16 +2706,8 @@ if (have_wx):
     def OnModify(self,event):
       self.statusbar.PushStatusText('OnModify')
       if self.ImSure():
-        guilist={ k: v  for k,v in self.project.conf.items() if k in gui_set}
-        guilist,action=setup_wizard(guilist)
-        for k,v in guilist.items():
-          if k not in defaults.keys():
-            raise ValueError
-          if self.project.conf[k] != v:
-            self.project.changed=True
-            self.project.conf[k] = v
-            logging.debug('new value: {:s} = {:s}'.format(k,v))
-        self.Update()
+        # mofify it by wizard:
+        self.modifyConfig()
       self.statusbar.PopStatusText()
 
     def OnExport(self,event):
@@ -2802,7 +2811,7 @@ def commandline_interface():
     i.add_argument('-c', '--ConfName',
                         dest='ConfName', nargs=1,
                         help='name of the configuration file '+
-                        '[%s]'%defaults['ConfName'],
+                        '[%s]'%defaults.get('ConfName'),
                         metavar='FILE')
 
   for i in [parser_g,parser_u,what_r]:
@@ -2814,7 +2823,7 @@ def commandline_interface():
     i.add_argument('-a', '--AvgInterval',
                         dest='avgstring', nargs=1,
                         help='duration for the averaging interval in seconds'+
-                        '[%s]'%defaults['AvgInterval'],
+                        '[%s]'%defaults.get('AvgInterval'),
                         metavar='SECONDS')
     i.add_argument('-b', '--DateBegin',
                         dest='DateBegin', nargs=1,
@@ -2829,28 +2838,28 @@ def commandline_interface():
                         help='directory containing the data to process. '+
                         'all names specified under -f or -s are relative '+
                         'to this directory '+
-                        '[%s]'%defaults['RawDir'],
+                        '[%s]'%defaults.get('RawDir'),
                         metavar='DIR')
     i.add_argument('-f', '--RawFastData', dest='RawFastData', nargs='+',
                         help='fast (high frequency) data files: given as'+
                         'one or more filenames, wildcard pattern, or '+
                         'a sub-directory of RawDir (for all files within)'+
-                        '[%s]'%defaults['RawFastData'],
+                        '[%s]'%defaults.get('RawFastData'),
                         metavar='FILE')
     i.add_argument('-s', '--RawSlowData', dest='RawSlowData', nargs="+",
                         help='fast (high frequency) data files: given as'+
                         'one or more filenames, wildcard pattern, or '+
                         'a sub-directory of RawDir (for all files within)'+
-                        '[%s]'%defaults['RawSlowData'],
+                        '[%s]'%defaults.get('RawSlowData'),
                         metavar='FILE')
     i.add_argument('-o', '--OutDir', dest='OutDir', nargs=1,
                         help='directory where to store the output '+
-                        '[%s]'%defaults['OutDir'],
+                        '[%s]'%defaults.get('OutDir'),
                         metavar='DIR')
     i.add_argument('-i', '--PlfitInterval',
                         dest='plfitstring', nargs=1,
                         help='duration for the averaging interval in days'+
-                        '[%s]'%defaults['PlfitInterval'],
+                        '[%s]'%defaults.get('PlfitInterval'),
                         metavar='DAYS')
 
   verb=parser.add_mutually_exclusive_group()
@@ -2930,15 +2939,15 @@ def commandline_interface():
 def processing_console(values,options):
 
   if options['command'] == 'make':
-    conf = ecconfig.complete(defaults,values)
-    fname=ecconfig.get(conf,'ConfName',kind='str')
+    conf = ecconfig.Config(values)
+    fname=conf.get('ConfName',kind='str')
     ecconfig.write(defaults,conf,ConfName=fname,full=True)
   elif options['command'] == 'update':
     if options['project'] is not None:
       ecdb.dbfile = options['project']
     oldconf = ecconfig.complete(defaults,ecconfig.read_file(options['ConfName']))
     conf = ecconfig.apply(oldconf,values)
-    fname=ecconfig.get(conf,'ConfName',kind='str')
+    fname=conf.get('ConfName',kind='str')
     ecconfig.write(defaults,conf,ConfName=fname,full=True)
     startat=None
   elif options['command'] =='run':

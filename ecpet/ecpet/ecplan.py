@@ -188,7 +188,7 @@ def planarfit_interval(dowbias,singlerun,interval,progress=100):
     H=np.array([[flen,  su, sv ],
                 [  su, su2, suv],
                 [  sv, suv, sv2]])
-                  
+
 #    print ('H',H)
     #    g=[sw suw svw]
     g=np.array([sw, suw, svw])
@@ -198,7 +198,7 @@ def planarfit_interval(dowbias,singlerun,interval,progress=100):
     b=np.linalg.solve(H,g)
 #    print ('b',b)
     wbias=b[0]
-    
+
   logging.insane('planar fit coefs b1,b2 : '+str(b[0:2]))
   #C
   #C Construct the factors involved in the planar angles
@@ -222,7 +222,7 @@ def planarfit_interval(dowbias,singlerun,interval,progress=100):
 #  print ('cosalpha',cosalpha)
 #  print ('sinbeta',sinbeta)
 #  print ('cosbeta',cosbeta)
- 
+
   #
   #      Alpha = 180.D0/Pi*ATAN2(SinAlpha,CosAlpha)
   #      Beta = 180.D0/Pi*ATAN2(SinBeta,CosBeta)
@@ -290,13 +290,13 @@ def planarfit_interval(dowbias,singlerun,interval,progress=100):
                    index=range(3),columns=range(3))
   #
   #      CALL EC_M_MMul(Yaw,Apf,Apf)
-  apf=yaw.dot(apf)                   
+  apf=yaw.dot(apf)
 
   ad= { 'apf_{:0d}{:0d}'.format(i+1,j+1):apf.to_dict('index')[i][j]
         for j in range(3) for i in range(3) }
   an={'alpha':alpha,'beta':beta,'gamma':gamma,'wbias':wbias}
   res=an.copy()
-  res.update(ad)  
+  res.update(ad)
 
   logging.insane('planarfit calculation done')
   ec.progress_increment(progress)
@@ -305,17 +305,17 @@ def planarfit_interval(dowbias,singlerun,interval,progress=100):
 # ----------------------------------------------------------------
 #
 #  group averaging intervals into planar fit intervals
-#  
+#
 def planarfit_times(conf,intervals):
   #
   # get planar fit intervalboundaries
   #
   # processing interval
-  date_begin=dateutil.parser.parse(ecconfig.get(conf,'DateBegin',kind='str')+':00 UTC')
-  date_end=dateutil.parser.parse(ecconfig.get(conf,'DateEnd',kind='str')+':00 UTC')
+  date_begin=dateutil.parser.parse(conf.get('DateBegin',kind='str')+':00 UTC')
+  date_end=dateutil.parser.parse(conf.get('DateEnd',kind='str')+':00 UTC')
   #
   # is interval given as a number (assume unit days)
-  intervalstr=ecconfig.get(conf,'PlfitInterval',kind='str')
+  intervalstr=conf.get('PlfitInterval',kind='str')
   try:
     v = float(intervalstr)
     u = 'D'
@@ -362,11 +362,11 @@ def planarfit_times(conf,intervals):
   # https://stackoverflow.com/a/44263575
   breaks=breaks[:-1].union(pd.date_range(date_end,tz='UTC',periods=1))
   #
-  # make dataframe witch columns for start/end of each 
+  # make dataframe witch columns for start/end of each
   # planar fit interval
-  pint=pd.DataFrame(data={'begin':breaks[:-1], 
-                            'end':breaks[1:]})   
-                            
+  pint=pd.DataFrame(data={'begin':breaks[:-1],
+                            'end':breaks[1:]})
+
   logging.insane('planar fit interval boundaries:')
   for i in pint.to_dict('records'):
     logging.insane('{:s} -- {:s}'.format(
@@ -377,24 +377,24 @@ def planarfit_times(conf,intervals):
 # ----------------------------------------------------------------
 #
 #  write planar fit file
-#  
+#
 def planarfit_to_file(conf,intervals):
   #
   # get file name from config
   #
-  plfitpath=ecconfig.get(conf,'Parmdir')
-  plfitbase=ecconfig.get(conf,'PlfName')
+  plfitpath=conf.get('Parmdir')
+  plfitbase=conf.get('PlfName')
   plfitname=os.path.join(plfitpath,plfitbase)
   #
   # open file
   logging.debug('writing planarfit output to: {:s}'.format(plfitname))
   plfitfile=io.open(plfitname, 'w+')
   #
-  # 
+  #
   fmt= '{:8d} '*6+' '+'{:20.10f} '*13
   bla=['apf_{:0d}{:0d}'.format(i+1,j+1) for j in range(3) for i in range(3)]
   for i in intervals.to_dict(orient='rows'):
-    line=fmt.format( 
+    line=fmt.format(
          i['begin'].dayofyear+i['begin'].year*1000,i['begin'].hour,i['begin'].minute,
          i['end'].dayofyear+i['end'].year*1000,i['end'].hour,i['end'].minute,
          i['alpha'],i['beta'],i['gamma'],i['wbias'],
@@ -405,13 +405,13 @@ def planarfit_to_file(conf,intervals):
 #     &           ((Apf(i,j),i=1,3),j=1,3)
 # 100       FORMAT(6(I8,1X),1X,13(F20.10,1X))
     plfitfile.write(str(line))
-    
+
   plfitfile.close()
 
 # ----------------------------------------------------------------
 #
 #  perform planar fit for the whole period
-#  
+#
 def planarfit(conf,intervals):
   logging.insane('starting planarfit')
   #
@@ -420,7 +420,7 @@ def planarfit(conf,intervals):
   ec.progress_percent(10.)
 
   #
-  # apply planarfit intervals as grouping to averaging intervals 
+  # apply planarfit intervals as grouping to averaging intervals
   #
   # add column
   intervals['plfitint']=np.nan
@@ -431,20 +431,20 @@ def planarfit(conf,intervals):
       print (i['begin'].tz,p['end'].tz)
       if ( i['begin'] < p['end'] and i['end'] >= p['begin']  ):
         intervals.loc[ii,'plfitint']=pi
-    
+
   logging.insane('planar fit intervals:')
   for i in pint.to_dict('records'):
     logging.insane('{:s} - {:s}: {:d}'.format(
       i['begin'].strftime('%Y-%m-%d %H:%M'),
       i['end'].strftime('%Y-%m-%d %H:%M'),
       i['plfitint']))
-  # 
+  #
   # calculate planar fit for each planarfit interval
-  plcalc=intervals.groupby(['plfitint']).apply( 
+  plcalc=intervals.groupby(['plfitint']).apply(
             lambda x: planarfit_interval(False,False,x,85) )
-  # covert multi-index single column to multiple columns  
+  # covert multi-index single column to multiple columns
   planang=pd.DataFrame.from_records(plcalc.values)
-  
+
   # be verbose
   logging.info('fitted angles: (alpha,beta,gamma,wbias)')
   for p in planang.to_dict('records'):
@@ -452,20 +452,20 @@ def planarfit(conf,intervals):
                                p['alpha'],p['beta'],p['gamma'],p['wbias']))
   #
   # distribute planar fit results back to each averaging interval
-  #                               
+  #
   intervals=intervals.join(planang, on='plfitint')
   #
   # write output
   #
   planang=pd.merge(pint,planang,left_index=True,right_index=True)
-  pof=ecconfig.get(conf,'PreOutFormat')
+  pof=conf.get('PreOutFormat')
   if pof=='NetCDF' or pof=='TOA5':
 #           Write(PlfFile,100) (StartTime(i),i=1,3),
 #     &           (StopTime(i),i=1,3), Alpha, Beta, Gamma, WBias,
 #     &           ((Apf(i,j),i=1,3),j=1,3)
 # 100       FORMAT(6(I8,1X),1X,13(F20.10,1X))
     planarfit_to_file(conf,planang)
-  
+
   ec.progress_percent(100)
 
   logging.insane('finished planarfit')
