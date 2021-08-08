@@ -12,8 +12,8 @@ import numpy as np
 import pandas as pd
 
 
-from . import ecconfig
 from . import ecutils as ec
+from .__version__ import __release__ as version
 
 
 
@@ -1044,7 +1044,7 @@ def output_to_file(conf,intervals):
   #
   qcfluxfile=io.open(qcfluxname, 'w+b')
   datestr=pd.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-  line='# EC-PET version {:s} generated {:s}\n'.format(ec.version,datestr)
+  line='# EC-PET version {:s} generated {:s}\n'.format(version,datestr)
   qcfluxfile.write(line.encode())
 
   line=('DOY Hr Mn '+

@@ -3433,7 +3433,7 @@ def process_flux_interval(args):
 #???     whichtemp = None
     whichtemp = 'ts'
 
-  logging.debug('chose as temperature: '+str(whichtemp))
+  logging.debug('chosen temperature: '+str(whichtemp))
 
   #C
   #C If thermocouple too bad, or absent
