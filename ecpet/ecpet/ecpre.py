@@ -72,9 +72,9 @@ def vmspike (conf,dat,dt):
       nospike = 0
       trfac = (limit+inc*float(it))
       # cycle through values, initialize fast variance
-      mean=pd.Series(pd.rolling_mean(res[v],wid,center=True)
+      mean=pd.Series(res[v].rolling(wid,center=True).mean()
                      ).interpolate(limit=int(wid/2),limit_direction='both')
-      stdv=pd.Series(pd.rolling_std(res[v],wid,center=True)
+      stdv=pd.Series(res[v].rolling(wid,center=True).std()
                      ).interpolate(limit=int(wid/2),limit_direction='both')
       # flag values
       thresh = trfac*stdv
@@ -442,7 +442,7 @@ def  disco(conf,dat,dt):
       #
       # variances in the left ind right half window
       # By default,the result is set to the right edge of the window.
-      varl=pd.rolling_var(dat[v], wid, center=False)
+      varl=dat[v].rolling(wid, center=False).var()
       varr=varl.shift(-wid)
       # ratio variance, rememeber max value
       varrat=np.abs(varl-varr)/(stdv**2)
@@ -1092,7 +1092,7 @@ def varstat(conf,dat,dt):
       #
       # variances in the left ind right half window
       # By default,the result is set to the right edge of the window.
-      varl=pd.rolling_var(dat[v], wid, center=False)
+      varl=dat[v].rolling(wid, center=False).var()
       varr=varl.shift(-wid)
       # ratio variance, rememeber max value
       varrat=np.abs(varl-varr)/(stdv**2)
@@ -1151,7 +1151,7 @@ def fturb(conf,dat,dt):
       #
       # caculate subrecord variances and their sum
       #
-      # create two-column data frame an group it into subrecords
+      # create two-column data frame and group it into subrecords
       A = pd.DataFrame({'w':dat['uz'], 'a':dat[v]})
       B = A.groupby(np.arange(n) // l)
       # calculate covariance for each group (https://stackoverflow.com/a/39734585)
@@ -1165,8 +1165,7 @@ def fturb(conf,dat,dt):
       # and remember when 90% of full-record value are reached
       #
       # sort values in descending absolute value order
-      order=np.argsort(np.abs(covi))[::-1]
-      covsort= [covi[x] for x in order]
+      covsort =  np.sort(np.array(covi))[::-1]
       # cumulative sum and find last value where
       # cumulative sum is below threshold
       try:
@@ -1733,6 +1732,9 @@ def dat_to_netcdf(conf,dat):
   #
   # file name
   ncdfpath=conf.get('DatDir')
+  # make directory if nonexistent (raise Error if a file of the same name exists)
+  if not os.path.isdir(ncdfpath):
+      os.makedirs(ncdfpath)
   timestr=dat.loc[0,'TIMESTAMP'].strftime('%Y_%m_%d_%H%M')
   ncdfbase='ts_despiked_'+timestr+'.nc'
   ncdfname=os.path.join(ncdfpath,ncdfbase)

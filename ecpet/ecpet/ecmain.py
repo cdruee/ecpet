@@ -2735,17 +2735,19 @@ if (have_wx):
     def OnRun(self,stage):
       startat=self.radio.GetSelection()
       logging.debug('running stage'+ec.stages[startat])
-      dlg = wx.MessageDialog(self,'(Re)Starting processing at stage: '+
+      with wx.MessageDialog(self,'(Re)Starting processing at stage: '+
               ' {:s} '.format(r_labels[ec.stages[startat]]),
-              style=wx.ICON_QUESTION | wx.OK | wx.CANCEL)
-      yesno = dlg.ShowModal() == wx.ID_OK
-      dlg.Destroy()
+              style=wx.ICON_QUESTION | wx.OK | wx.CANCEL) as dlg:
+          yesno = dlg.ShowModal() == wx.ID_OK
+#      dlg.Destroy()
+      wx.Yield()
       if yesno:
         if have_com:
           thread = Thread(target=ecengine.process,kwargs=dict(conf=self.project.conf,startat=startat))
           dlg = ProgressBox()
           thread.start()
           dlg.ShowModal()
+          wx.Yield()
         else:
           ecengine.process(self.project.conf,startat)
       self.Update()

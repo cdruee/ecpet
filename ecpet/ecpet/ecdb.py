@@ -410,7 +410,8 @@ def ingest_df(df,station_name=None,table_name=None,time_column=None):
     if not col in df.columns:
       if col == 'TIMESTAMP':
         if time_column is not None and time_column in df.columns:
-          df['TIMESTAMP']=df[time_column].apply(lambda x: timestamp_fill(x.strftime('%Y-%m-%d %H:%M:%S.%f')))
+          df['TIMESTAMP']=[timestamp_fill(x.strftime('%Y-%m-%d %H:%M:%S.%f'))
+                           for x in df[time_column]]
         else:
           logging.error('dataframe to ingest must either have TIMESTAMP or time_column mut be a valid column')
           raise ValueError

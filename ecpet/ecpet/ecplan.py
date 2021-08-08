@@ -7,7 +7,6 @@ Created on Sat May 26 18:43:35 2018
 import logging
 import numpy as np
 import pandas as pd
-import dateutil
 import io
 import os
 
@@ -311,8 +310,10 @@ def planarfit_times(conf,intervals):
   # get planar fit intervalboundaries
   #
   # processing interval
-  date_begin=dateutil.parser.parse(conf.get('DateBegin',kind='str')+':00 UTC')
-  date_end=dateutil.parser.parse(conf.get('DateEnd',kind='str')+':00 UTC')
+#  date_begin=dateutil.parser.parse(conf.get('DateBegin',kind='str')+':00 UTC')
+#  date_end=dateutil.parser.parse(conf.get('DateEnd',kind='str')+':00 UTC')
+  date_begin=pd.to_datetime(conf.get('DateBegin',kind='str')+':00',utc=True)
+  date_end=pd.to_datetime(conf.get('DateEnd',kind='str')+':00',utc=True)
   #
   # is interval given as a number (assume unit days)
   intervalstr=conf.get('PlfitInterval',kind='str')
@@ -357,11 +358,29 @@ def planarfit_times(conf,intervals):
   freq='{:d}{:s}'.format(int(v),u)
   #
   breaks=pd.date_range(date_begin,date_end,tz='UTC',freq=freq)
+  if len(breaks) == 0:
+      too_short = True
+  else:
+      too_short = False
   #
-  # replace last value by end of processing interval
+  # replace first/last value by start/end of processing interval
   # https://stackoverflow.com/a/44263575
-  breaks=breaks[:-1].union(pd.date_range(date_end,tz='UTC',periods=1))
-  #
+  # ... start
+  if (too_short or
+      breaks[0] > pd.date_range(date_begin,tz='UTC',periods=1)):
+      # if first break is inside data interval -> prepend data begin time
+      breaks=pd.date_range(date_begin,tz='UTC',periods=1).union(breaks)  #
+  else:
+      # if first break is before data interval begin -> replace by data begin time
+      breaks=pd.date_range(date_end,tz='UTC',periods=1).union(breaks[1:])
+  # ... end
+  if (too_short or
+      breaks[-1] < pd.date_range(date_end,tz='UTC',periods=1)):
+      # if last break is inside data interval -> append data end time
+      breaks=breaks.union(pd.date_range(date_end,tz='UTC',periods=1))  #
+  else:
+      # if last break is after data interval end -> replace by data end time
+      breaks=breaks[:-1].union(pd.date_range(date_end,tz='UTC',periods=1))
   # make dataframe witch columns for start/end of each
   # planar fit interval
   pint=pd.DataFrame(data={'begin':breaks[:-1],

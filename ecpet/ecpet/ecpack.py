@@ -332,10 +332,10 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
   for i in raw.index:
     if not np.isnan(DIAG_WORD[i]):
       if DIAG_WORD[i] != 0:
-        raw.ix[i,'ux']=np.nan
-        raw.ix[i,'uy']=np.nan
-        raw.ix[i,'uz']=np.nan
-        raw.ix[i,'ts']=np.nan
+        raw.loc[i,'ux']=np.nan
+        raw.loc[i,'uy']=np.nan
+        raw.loc[i,'uz']=np.nan
+        raw.loc[i,'ts']=np.nan
     else:
       #C This is the construction when we do not have a diagnostic variable
       #   IF ((Error(U).OR.Error(V)).OR.Error(W)) THEN
@@ -343,19 +343,19 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
       #     Error(V) = (.TRUE.)
       #     Error(W) = (.TRUE.)
       #   ENDIF
-      if ( pd.isnull(raw.ix[i,'ux']) or
-           pd.isnull(raw.ix[i,'uy']) or
-           pd.isnull(raw.ix[i,'uz']) ):
-        raw.ix[i,'ux']=np.nan
-        raw.ix[i,'uy']=np.nan
-        raw.ix[i,'uz']=np.nan
-#??? muesste nicht auch:     raw.ix[i,'ts']=np.nan
+      if ( pd.isnull(raw.loc[i,'ux']) or
+           pd.isnull(raw.loc[i,'uy']) or
+           pd.isnull(raw.loc[i,'uz']) ):
+        raw.loc[i,'ux']=np.nan
+        raw.loc[i,'uy']=np.nan
+        raw.loc[i,'uz']=np.nan
+#??? muesste nicht auch:     raw.loc[i,'ts']=np.nan
 
   #  IF (.NOT.((Error(U).OR.Error(V)).OR.Error(W))) THEN
   # statement moved into each of the following block
-#      if not ( raw.ix[i,'ux'].isnull() or
-#               raw.ix[i,'uy'].isnull() or
-#               raw.ix[i,'uz'].isnull() ):
+#      if not ( raw.loc[i,'ux'].isnull() or
+#               raw.loc[i,'uy'].isnull() or
+#               raw.loc[i,'uz'].isnull() ):
 #
   #C
   #C Rotate velocity according to angle of setups north relative real north
@@ -479,13 +479,13 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
   #
   # EC-Pack makes all values invalid, if any wind is invalid
   for i in sample.index:
-    if ( np.isnan(raw.ix[i,'ux']) or
-         np.isnan(raw.ix[i,'uy']) or
-         np.isnan(raw.ix[i,'uz']) ):
-      sample.ix[i,'ux'] = np.nan
-      sample.ix[i,'uy'] = np.nan
-      sample.ix[i,'uz'] = np.nan
-      sample.ix[i,'ts'] = np.nan
+    if ( np.isnan(raw.loc[i,'ux']) or
+         np.isnan(raw.loc[i,'uy']) or
+         np.isnan(raw.loc[i,'uz']) ):
+      sample.loc[i,'ux'] = np.nan
+      sample.loc[i,'uy'] = np.nan
+      sample.loc[i,'uz'] = np.nan
+      sample.loc[i,'ts'] = np.nan
 
 
   ## --------------------------------------------------------------
@@ -541,9 +541,9 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
       # if the are real solutions choose most probable one
       if len(realr) > 0:
         invref=ec.find_nearest(realr,estim)
-        sample.ix[i,'Tcouple']=np.polyval(QQC, raw.ix[i,'Tcouple'] + invref) + ec.Kelvin
+        sample.loc[i,'Tcouple']=np.polyval(QQC, raw.loc[i,'Tcouple'] + invref) + ec.Kelvin
       else:
-        sample.ix[i,'Tcouple']=np.nan
+        sample.loc[i,'Tcouple']=np.nan
 
   elif function_type == 2 and not tref.isnull():
     logging.critical('Tcoup function type 2 (LogPoly) not implemented')
@@ -589,7 +589,7 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
     #            Sample(Humidity) = cormean(Humidity) +
     #     &         EC_M_BaseF(Dum,NINT(CalHyg(QQFunc)),
     #     &           NINT(CalHyg(QQOrder)),c)
-    sample['h2o'] = cormean['h2o'] + np.polyval(QQC, raw.ix[i,'h2o'])
+    sample['h2o'] = cormean['h2o'] + np.polyval(QQC, raw.loc[i,'h2o'])
   elif function_type == 2:
     logging.critical('h2o function type 2 (LogPoly) not implemented')
     raise ValueError
@@ -650,7 +650,7 @@ def calibrat(conf,dat,pres,cormean={x:0. for x in ec.var},badtc=False,tref=np.na
     #            Sample(Humidity) = CorMean(Humidity) +
     #     &         EC_M_BaseF(Dum,NINT(CalHyg(QQFunc)),
     #     &           NINT(CalHyg(QQOrder)),c)
-    sample['co2'] = cormean['co2'] + np.polyval(QQC, raw.ix[i,'co2'])
+    sample['co2'] = cormean['co2'] + np.polyval(QQC, raw.loc[i,'co2'])
   elif function_type == 2:
     logging.critical('co2 function type 2 (LogPoly) not implemented')
     raise ValueError
@@ -2317,9 +2317,9 @@ def scal(conf,raw):
   corr=raw[['ux','uy','uz']]
 
   for i in corr.index:
-    UDum = corr.ix[i,'ux']
-    VDum = corr.ix[i,'uy']
-    WDum = corr.ix[i,'uz']
+    UDum = corr.loc[i,'ux']
+    VDum = corr.loc[i,'uy']
+    WDum = corr.loc[i,'uz']
 
     NITER = 0
     AziOld = 9999.
@@ -2391,9 +2391,9 @@ def scal(conf,raw):
       VCorr = np.nan
       WCorr = np.nan
 
-    corr.ix[i,'ux'] = UCorr
-    corr.ix[i,'uy'] = VCorr
-    corr.ix[i,'uz'] = WCorr
+    corr.loc[i,'ux'] = UCorr
+    corr.loc[i,'uy'] = VCorr
+    corr.loc[i,'uz'] = WCorr
 
   return corr
 
@@ -2820,7 +2820,7 @@ def tilt_rot_speed(Sample, Map):
 
   xyz=['ux','uy','uz']
   Speed=Sample[xyz]
-  Speed=Speed.apply( Map.values.dot , axis=1)
+  Speed=pd.DataFrame.from_records(Speed.apply( Map.values.dot , axis=1))
   Rotated=Sample.copy()
   Rotated[xyz]=Speed
 
@@ -3627,8 +3627,10 @@ def process_flux_interval(args):
         #C     CALL EC_M_MapVec(a,x,y)
         #C FUNCTION
         #C     Calculates the image of "x" under the map "a"; y(i) = a(ij)x(j)
-    dumout=speed.apply( Apf.values.dot , axis=1)
+    dumout = pd.DataFrame.from_records(speed.apply(Apf.values.dot, axis=1))
     sample[['ux','uy','uz']]=dumout
+#    for i,x in enumerate(['ux','uy','uz']):
+#        sample[x] = [dumout[x][i] for x in dumout]
     #      CALL EC_M_Averag(Sample,NMax,N,MMax,M,Flag,
     #     &                       Mean,TolMean,Cov,TolCov,
     #     &                 MIndep,CIndep,Mok,Cok)

@@ -44,8 +44,7 @@ from . import ecutils as ec
 #
 #  convert column numbers into column names
 #
-def check_raw_columns(conf_in):
-  conf=conf_in.copy()
+def check_raw_columns(conf):
   rawformat=conf.get('RawFormat',kind='str')
   #
   # default -- toa5
@@ -130,9 +129,9 @@ def check_raw_columns(conf_in):
         for i in range(len(colnum)):
           if colnam[i] is not None:
             nampar=colpar[i].replace('_col','_nam')
-            conf[nampar]='"{:s}"'.format(colnam[i])
+            conf.put(nampar, '"{:s}"'.format(colnam[i]))
             logging.debug('added to config: {:s} = {:s}'.format(nampar,colnam[i]))
-          conf[colpar[i]]=''
+          conf.put(colpar[i], '')
     else:
       logging.debug('toa5 columns not given (numbers {:d}, names {:d})'.format(numcols,numnams))
       raise ValueError
@@ -189,12 +188,12 @@ def collectdata(conf,fname):
     time_range=ecfile.get_time_range(conf1.get('RawDir'),
                                      conf1.get('RawFastData',unlist=False))
     if len(db) == 0 :
-      conf1['DateBegin']=time_range[0].strftime('"%Y-%m-%d %H:%M"')
+      conf1.put('DateBegin',time_range[0].strftime('%Y-%m-%d %H:%M'))
     if len(de) == 0 :
-      conf1['DateEnd']=time_range[1].strftime('"%Y-%m-%d %H:%M"')
-    logging.info('auto-detected time range  "{:s}" - "{:s}"'.format(conf1.get('DateBegin'),conf1.get('DateEnd')))
+      conf1.put('DateEnd',time_range[1].strftime('%Y-%m-%d %H:%M'))
+    logging.info('auto-detected time range  "{}" - "{}"'.format(conf1.get('DateBegin'),conf1.get('DateEnd')))
   else:
-    logging.info('requested data time range "{:s}" - "{:s}"'.format(conf1.get('DateBegin'),conf1.get('DateEnd')))
+    logging.info('requested data time range "{}" - "{}"'.format(conf1.get('DateBegin'),conf1.get('DateEnd')))
   # set progress display
   ec.progress_percent(1)
 
@@ -252,6 +251,7 @@ def process(conf,startat):
       ec.pub.sendMessage('stage',msg='pre')
     intervals=ecpre.preprocessor(conf)
     logging.info('finished preprocessor')
+    logging.debug('{}'.format(intervals))
     ecdb.ingest_df(intervals,station_name='pre',table_name='intervals',time_column='begin')
   if startat <= 2:
     try:
