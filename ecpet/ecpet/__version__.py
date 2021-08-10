@@ -2,10 +2,13 @@
 # -*- coding: utf-8 -*-
 import os
 from datetime import datetime
+
+
 def srcdate():
-  dirdate=os.path.getmtime('.')
-  date=datetime.fromtimestamp(dirdate).strftime('%Y%m%d_%H%M')
-  return date
+    dirdate = os.path.getmtime('.')
+    date = datetime.fromtimestamp(dirdate).strftime('%Y%m%d_%H%M')
+    return date
+
 
 __title__ = 'ecpet'
 __description__ = 'A modern eddy-covariance software based on EC-PACK.'

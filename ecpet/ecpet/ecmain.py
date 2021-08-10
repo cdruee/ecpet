@@ -11,2023 +11,2169 @@
 # ##############################################################
 
 
+from . import __version__ as version
+from . import ecengine
+from . import ecdb
+from . import ecconfig
+from . import ecfile
+from . import ecutils as ec
+#
+#
+#
 import argparse
 import dateutil.parser
 import sys
 import re
 import os
 #
+#
+#
+from numpy import version as ver_np
+from pandas import __version__ as ver_pd
+from scipy import __version__ as ver_scipy
+from matplotlib import __version__ as ver_mpl
+#
 # improved logging
 #
 import logging
-logging.basicConfig(format='{levelname}:{module}:{message}',style='{')
+logging.basicConfig(format='{levelname}:{module}:{message}', style='{')
 if not hasattr(logging, 'INSANE'):
-  logging.INSANE=5
-  logging.addLevelName(logging.INSANE,'INSANE')
-  def INSANE(self, message, *args, **kws):
-    self.log(logging.INSANE, message, *args, **kws)
-  logging.Logger.insane=INSANE
-  logging.insane=logging.root.insane
-  #
+    logging.INSANE = 5
+    logging.addLevelName(logging.INSANE, 'INSANE')
+
+    def INSANE(self, message, *args, **kws):
+        self.log(logging.INSANE, message, *args, **kws)
+    logging.Logger.insane = INSANE
+    logging.insane = logging.root.insane
+    #
 if not hasattr(logging, 'NORMAL'):
-  logging.NORMAL=25
-  logging.addLevelName(logging.NORMAL,'NORMAL')
-  def NORMAL(self, message, *args, **kws):
-    self.log(logging.NORMAL, message, *args, **kws)
-  logging.Logger.normal=NORMAL
-  logging.normal=logging.root.normal
+    logging.NORMAL = 25
+    logging.addLevelName(logging.NORMAL, 'NORMAL')
+
+    def NORMAL(self, message, *args, **kws):
+        self.log(logging.NORMAL, message, *args, **kws)
+    logging.Logger.normal = NORMAL
+    logging.normal = logging.root.normal
 #
 #  optional : GUI framework
 #
 try:
-  import wx
-  import wx.adv
-  from wx.lib.masked import TimeCtrl
-  import wx.lib.agw.pygauge
-  import wx.lib.mixins.listctrl  as  listmix
-  have_wx=True
-  global imagepath
+    import wx
+    import wx.adv
+    from wx.lib.masked import TimeCtrl
+    import wx.lib.agw.pygauge
+    import wx.lib.mixins.listctrl as listmix
+    have_wx = True
+    global imagepath
 except:
-  have_wx=False
+    have_wx = False
 #
 #  optional : inter-tread communication
 #
 try:
-  # from wx.lib.pubsub import pub
-  from pubsub import pub
-  from threading import Thread
-  have_com=True
+    # from wx.lib.pubsub import pub
+    from pubsub import pub
+    from threading import Thread
+    have_com = True
 except:
-  have_com=False
+    have_com = False
 #
 #  optional : maps
 #
 try:
-  import matplotlib as mpl
-  mpl.use('WXAgg')
-  from matplotlib.backends.backend_wxagg import FigureCanvasWxAgg as FigureCanvas
+    import matplotlib as mpl
+    mpl.use('WXAgg')
+    from matplotlib.backends.backend_wxagg import FigureCanvasWxAgg as FigureCanvas
 #  from matplotlib.backends.backend_wx import NavigationToolbar2Wx
-  from mpl_toolkits.basemap import Basemap as Basemap
-  import numpy as np
-  have_mpl=True
+    from mpl_toolkits.basemap import Basemap as Basemap
+    import numpy as np
+    have_mpl = True
 except:
-  have_mpl=False
+    have_mpl = False
 #
 # import common modules
 #
-from . import ecutils as ec
-from . import ecfile
-from . import ecconfig
-from . import ecdb
-from . import ecengine
 
-verb=logging.NORMAL
+verb = logging.NORMAL
 logging.basicConfig(level=verb)
 global command
 
-ApCodes=['Not present',
-         'CSATSonic','TCouple','CampKrypton','Pt100','Psychro',
-         'Son3Dcal', 'MierijLyma', 'LiCor7500', 'KaijoTR90',
-         'KaijoTR61', 'GillSolent', 'GenericSonic']
-ApType={'Not present':'Select'
-       ,'CSATSonic':'Sonic'
-       ,'TCouple':'Thermo'
-       ,'CampKrypton':'Hygro'
-       ,'Pt100':'Thermo'
-       ,'Psychro':'Hygro'
-       ,'Son3Dcal':'Sonic'
-       ,'MierijLyma':'Hygro'
-       ,'LiCor7500':'Hygro'
-       ,'KaijoTR90':'Sonic'
-       ,'KaijoTR61':'Sonic'
-       ,'GillSolent':'Sonic'
-       ,'GenericSonic':'Sonic'
-       }
-ApCompany={'Not present':'',
-       'CSATSonic':'Campbell Scientific'
-       ,'TCouple':'generic'
-       ,'CampKrypton':'Campbell Scientific Inc'
-       ,'Pt100':'generic'
-       ,'Psychro':'generic'
-       ,'Son3Dcal':'various'
-       ,'MierijLyma':'Mierij Meteo BV'
-       ,'LiCor7500':'LiCor Inc'
-       ,'KaijoTR90':'Sonic Corporation (ex Kaijo Denki)'
-       ,'KaijoTR61':'Sonic Corporation (ex Kaijo Denki)'
-       ,'GillSolent':'Gill Instruments'
-       ,'GenericSonic':''
-       }
-ApMake={'Not present':''
-       ,'CSATSonic':'CSAT3'
-       ,'TCouple':'Thermocouple'
-       ,'CampKrypton':'KH20'
-       ,'Pt100':'Pt100'
-       ,'Psychro':'Psychrometer'
-       ,'Son3Dcal':'KNMI-calibrated'
-       ,'MierijLyma':'Lyman-alpha hygrometer'
-       ,'LiCor7500':'Li-7500'
-       ,'KaijoTR90':'TR90-AH probe'
-       ,'KaijoTR61':'TR-61 probe'
-       ,'GillSolent':'Gill Solent'
-       ,'GenericSonic':'3-D Sonic Anemometer'
-       }
-ApPath={'Not present':0
-       ,'CSATSonic':0.10
-       ,'TCouple':None
-       ,'CampKrypton':0
-       ,'Pt100':None
-       ,'Psychro':None
-       ,'Son3Dcal':0
-       ,'MierijLyma':0
-       ,'LiCor7500':0.10
-       ,'KaijoTR90':0.05
-       ,'KaijoTR61':0
-       ,'GillSolent':0
-       ,'GenericSonic':-1
-       }
+ApCodes = ['Not present',
+           'CSATSonic', 'TCouple', 'CampKrypton', 'Pt100', 'Psychro',
+           'Son3Dcal', 'MierijLyma', 'LiCor7500', 'KaijoTR90',
+           'KaijoTR61', 'GillSolent', 'GenericSonic']
+ApType = {'Not present': 'Select',
+          'CSATSonic': 'Sonic',
+          'TCouple': 'Thermo',
+          'CampKrypton': 'Hygro',
+          'Pt100': 'Thermo',
+          'Psychro': 'Hygro',
+          'Son3Dcal': 'Sonic',
+          'MierijLyma': 'Hygro',
+          'LiCor7500': 'Hygro',
+          'KaijoTR90': 'Sonic',
+          'KaijoTR61': 'Sonic',
+          'GillSolent': 'Sonic',
+          'GenericSonic': 'Sonic'
+          }
+ApCompany = {'Not present': '',
+             'CSATSonic': 'Campbell Scientific',
+             'TCouple': 'generic',
+             'CampKrypton': 'Campbell Scientific Inc',
+             'Pt100': 'generic',
+             'Psychro': 'generic',
+             'Son3Dcal': 'various',
+             'MierijLyma': 'Mierij Meteo BV',
+             'LiCor7500': 'LiCor Inc',
+             'KaijoTR90': 'Sonic Corporation (ex Kaijo Denki)',
+             'KaijoTR61': 'Sonic Corporation (ex Kaijo Denki)',
+             'GillSolent': 'Gill Instruments', 'GenericSonic': ''
+             }
+ApMake = {'Not present': '',
+          'CSATSonic': 'CSAT3',
+          'TCouple': 'Thermocouple',
+          'CampKrypton': 'KH20',
+          'Pt100': 'Pt100',
+          'Psychro': 'Psychrometer',
+          'Son3Dcal': 'KNMI-calibrated',
+          'MierijLyma': 'Lyman-alpha hygrometer',
+          'LiCor7500': 'Li-7500',
+          'KaijoTR90': 'TR90-AH probe',
+          'KaijoTR61': 'TR-61 probe',
+          'GillSolent': 'Gill Solent',
+          'GenericSonic': '3-D Sonic Anemometer'
+          }
+ApPath = {'Not present': 0,
+          'CSATSonic': 0.10,
+          'TCouple': None,
+          'CampKrypton': 0,
+          'Pt100': None,
+          'Psychro': None,
+          'Son3Dcal': 0,
+          'MierijLyma': 0,
+          'LiCor7500': 0.10,
+          'KaijoTR90': 0.05,
+          'KaijoTR61': 0,
+          'GillSolent': 0,
+          'GenericSonic': -1
+          }
 #
 # stages descriptions
 #
-r_labels={'start':'start over  ',
-          'pre':  'preprocessor',
-          'plan': 'planar fit  ',
-          'flux': 'flux calc.  ',
-          'post': 'postprocesor',
-          'out':  'write output'}
-  #
+r_labels = {'start': 'start over  ',
+            'pre':  'preprocessor',
+            'plan': 'planar fit  ',
+            'flux': 'flux calc.  ',
+            'post': 'postprocesor',
+            'out':  'write output'}
+#
 #
 # List of variables that are set by the GUI
 #
-gui_set=[
-  'ConfName',
-  'AvgInterval',
-  'PlfitInterval',
-  'RawDir','DatDir','OutDir',
-  'RawFastData','RawSlowData',
-  'fastfmt.U_col',
-  'fastfmt.V_col',
-  'fastfmt.W_col',
-  'fastfmt.Tsonic_col',
-  'fastfmt.Tcouple_col',
-  'fastfmt.Humidity_col',
-  'fastfmt.CO2_col',
-  'fastfmt.Press_col',
-  'fastfmt.diag_col',
-  'fastfmt.agc_col',
-  'slowfmt.Tref_col',
-  'slowfmt.RelHum_col',
-  'slowfmt.Pref_col',
-  'fastfmt.U_nam',
-  'fastfmt.V_nam',
-  'fastfmt.W_nam',
-  'fastfmt.Tsonic_nam',
-  'fastfmt.Tcouple_nam',
-  'fastfmt.Humidity_nam',
-  'fastfmt.CO2_nam',
-  'fastfmt.Press_nam',
-  'fastfmt.diag_nam',
-  'fastfmt.agc_nam',
-  'slowfmt.Tref_nam',
-  'slowfmt.RelHum_nam',
-  'slowfmt.Pref_nam',
-  'DateBegin','DateEnd',
-  'Par.FREQ',
-  'InstLatLon',
-  'SourceArea',
-  'SonCal.QQType',
-  'SonCal.QQX',
-  'SonCal.QQY',
-  'SonCal.QQZ',
-  'SonCal.QQYaw',
-  'SonCal.QQPath',
-  'CoupCal.QQType',
-  'CoupCal.QQX',
-  'CoupCal.QQY',
-  'CoupCal.QQZ',
-  'HygCal.QQType',
-  'HygCal.QQX',
-  'HygCal.QQY',
-  'HygCal.QQZ',
-  'HygCal.QQPath',
-  'Co2Cal.QQType',
-  'Co2Cal.QQX',
-  'Co2Cal.QQY',
-  'Co2Cal.QQZ',
-  'Co2Cal.QQPath',
-  ]
-defaults=ecconfig.Config()
+gui_set = [
+    'ConfName',
+    'AvgInterval',
+    'PlfitInterval',
+    'RawDir', 'DatDir', 'OutDir',
+    'RawFastData', 'RawSlowData',
+    'fastfmt.U_col',
+    'fastfmt.V_col',
+    'fastfmt.W_col',
+    'fastfmt.Tsonic_col',
+    'fastfmt.Tcouple_col',
+    'fastfmt.Humidity_col',
+    'fastfmt.CO2_col',
+    'fastfmt.Press_col',
+    'fastfmt.diag_col',
+    'fastfmt.agc_col',
+    'slowfmt.Tref_col',
+    'slowfmt.RelHum_col',
+    'slowfmt.Pref_col',
+    'fastfmt.U_nam',
+    'fastfmt.V_nam',
+    'fastfmt.W_nam',
+    'fastfmt.Tsonic_nam',
+    'fastfmt.Tcouple_nam',
+    'fastfmt.Humidity_nam',
+    'fastfmt.CO2_nam',
+    'fastfmt.Press_nam',
+    'fastfmt.diag_nam',
+    'fastfmt.agc_nam',
+    'slowfmt.Tref_nam',
+    'slowfmt.RelHum_nam',
+    'slowfmt.Pref_nam',
+    'DateBegin', 'DateEnd',
+    'Par.FREQ',
+    'InstLatLon',
+    'SourceArea',
+    'SonCal.QQType',
+    'SonCal.QQX',
+    'SonCal.QQY',
+    'SonCal.QQZ',
+    'SonCal.QQYaw',
+    'SonCal.QQPath',
+    'CoupCal.QQType',
+    'CoupCal.QQX',
+    'CoupCal.QQY',
+    'CoupCal.QQZ',
+    'HygCal.QQType',
+    'HygCal.QQX',
+    'HygCal.QQY',
+    'HygCal.QQZ',
+    'HygCal.QQPath',
+    'Co2Cal.QQType',
+    'Co2Cal.QQX',
+    'Co2Cal.QQY',
+    'Co2Cal.QQZ',
+    'Co2Cal.QQPath',
+]
+defaults = ecconfig.Config()
 
 # ----------------------------------------------------------------
 #
 # graphical interface  using wxpython
 #
 if (have_wx):
-#
-# ----------------------------------------------------------------
-  def ErrorBox(parent, message, caption = 'Error!'):
-    dlg = wx.MessageDialog(parent, message, caption, wx.OK | wx.ICON_WARNING)
-    dlg.ShowModal()
-    dlg.Destroy()
-    return
-  def WarningBox(parent, message, caption = 'Warning!'):
-    dlg = wx.MessageDialog(parent, message, caption, wx.OK | wx.ICON_WARNING)
-    result=dlg.ShowModal()
-    dlg.Destroy()
-    return ( result == wx.ID_OK )
-  def Font_Title():
-    font=wx.SystemSettings.GetFont(wx.SYS_SYSTEM_FONT)
-    font.SetPointSize(18)
-    font.SetWeight(wx.BOLD)
-    return font
-  def Font_Welcome():
-    font=wx.SystemSettings.GetFont(wx.SYS_SYSTEM_FONT)
-    font.SetPointSize(round(wx.SystemSettings.GetFont(wx.SYS_SYSTEM_FONT).GetPointSize()*1.25))
-    return font
-  def Font_bf():
-    font=wx.SystemSettings.GetFont(wx.SYS_SYSTEM_FONT)
-    font.SetWeight(wx.FONTWEIGHT_BOLD)
-    return font
-  def Font_em():
-    font=wx.SystemSettings.GetFont(wx.SYS_SYSTEM_FONT)
-    font.SetStyle(wx.FONTSTYLE_SLANT)
-    font.SetWeight(wx.FONTWEIGHT_BOLD)
-    return font
-
-
-  # ----------------------------------------------------------------
-  class Page_Welcome(wx.adv.WizardPageSimple):
-
-    #----------------------------------------------------------------------
-    def __init__(self, parent):
-      """Constructor"""
-      wx.adv.WizardPageSimple.__init__(self, parent)
-      self.wizard=parent
-
-      # define the elements
-      self.right_sizer = wx.BoxSizer(wx.VERTICAL)
-      self.title = wx.StaticText(self,wx.ID_ANY,'Weclome to EC-PeT')
-      self.title.SetFont(Font_Title())
-      self.title.Size=wx.Size(-1, int(Font_Title().GetPointSize()*1.2))
-
-      self.info = wx.StaticText(self, wx.ID_ANY, 'This wizard will guide you '+
-        'creating or editing a configuration.\n'+
-        'Please press "Next".')
-      self.info.SetFont(Font_Welcome())
-
-      # assemble the page
-      self.SetSizer(self.right_sizer)
-      self.right_sizer.Add(self.title, 0, wx.ALIGN_CENTRE|wx.ALL, 5)
-      self.right_sizer.AddSpacer(20)
-      self.right_sizer.Add(self.info, 0, wx.EXPAND|wx.ALL, 5)
-      self.right_sizer.AddSpacer(20)
-
-      # event bindings
-
-
-    def Leave(self, event):
-      pass
-
-  #----------------------------------------------------------------------
-  class Page_Dirs(wx.adv.WizardPageSimple):
-
-    #----------------------------------------------------------------------
-    def __init__(self, parent):
-      # call generic constructor
-      wx.adv.WizardPageSimple.__init__(self, parent)
-      self.wizard=parent
-
-      # define the elements
-      self.right_sizer = wx.BoxSizer(wx.VERTICAL)
-
-      self.title = wx.StaticText(self, wx.ID_ANY, 'Step1: Select directories',
-                                 style=wx.ALIGN_CENTRE,
-                                 size=(-1,Font_Title().GetPointSize()*2))
-      self.title.SetFont(Font_Title())
-
-      self.curdir_box = wx.StaticBox(self, wx.ID_ANY,label="Working Directory")
-      self.curdir_bsz = wx.StaticBoxSizer(self.curdir_box,wx.VERTICAL)
-      self.curdir_desc = wx.StaticText(self, wx.ID_ANY,
-          'All paths below are relative to this directory.')
-      self.curdir_txt = wx.StaticText(self,wx.ID_ANY,os.getcwd())
-      self.curdir_txt.SetFont(Font_em())
-
-
-      self.rawdir_box = wx.StaticBox(self, wx.ID_ANY,label="RawDir")
-      self.rawdir_bsz = wx.StaticBoxSizer(self.rawdir_box,wx.VERTICAL)
-      self.rawdir_desc = wx.StaticText(self, wx.ID_ANY,
-          'Select directory, where the raw data are located:')
-      self.rawdir_sizer = wx.BoxSizer(wx.HORIZONTAL)
-      self.rawdir_txt = wx.TextCtrl(self,wx.ID_ANY,size=(480,-1),
-                                  style=wx.TE_RIGHT)
-      self.rawdir_btn = wx.Button(self,wx.ID_ANY, 'Browse')
-
-      self.datdir_box = wx.StaticBox(self, wx.ID_ANY,label="DatDir")
-      self.datdir_bsz = wx.StaticBoxSizer(self.datdir_box,wx.VERTICAL)
-      self.datdir_desc = wx.StaticText(self, wx.ID_ANY,
-          'Select directory, where intermediate data will be stored:')
-      self.datdir_sizer = wx.BoxSizer(wx.HORIZONTAL)
-      self.datir_txt = wx.TextCtrl(self,wx.ID_ANY,size=(480,-1),
-                                  style=wx.TE_RIGHT)
-      self.datir_btn = wx.Button(self,wx.ID_ANY, 'Browse')
-
-      self.outdir_box = wx.StaticBox(self, wx.ID_ANY,label="OutDir")
-      self.outdir_bsz = wx.StaticBoxSizer(self.outdir_box,wx.VERTICAL)
-      self.outdir_desc = wx.StaticText(self, wx.ID_ANY,
-          'Select directory, where the result files will be stored):')
-      self.outdir_sizer = wx.BoxSizer(wx.HORIZONTAL)
-      self.outdir_txt = wx.TextCtrl(self,wx.ID_ANY,size=(480,-1),
-                                  style=wx.TE_RIGHT)
-      self.outdir_btn = wx.Button(self,wx.ID_ANY, 'Browse')
-
-      # assemble the page
-      self.SetSizer(self.right_sizer)
-      self.right_sizer.Add(self.title, 0, wx.EXPAND|wx.ALL, 5)
-      self.right_sizer.Add(self.curdir_bsz, 0, wx.EXPAND|wx.ALL, 5)
-      self.curdir_bsz.Add(self.curdir_txt, 0, wx.EXPAND|wx.ALL, 5)
-      self.curdir_bsz.Add(self.curdir_desc, 0, wx.EXPAND|wx.ALL, 5)
-
-
-      self.right_sizer.Add(self.rawdir_bsz, 0, wx.EXPAND|wx.ALL, 5)
-      self.rawdir_bsz.Add(self.rawdir_desc, 0, wx.EXPAND|wx.ALL, 5)
-      self.rawdir_bsz.Add(self.rawdir_sizer, 0, wx.EXPAND|wx.ALL, 5)
-      #
-      self.rawdir_sizer.Add(self.rawdir_txt, 0, wx.EXPAND|wx.ALL, 5)
-      self.rawdir_sizer.Add(self.rawdir_btn, 0, wx.ALL, 5)
-
-      self.right_sizer.Add(self.datdir_bsz, 0, wx.EXPAND|wx.ALL, 5)
-      self.datdir_bsz.Add(self.datdir_desc, 0, wx.EXPAND|wx.ALL, 5)
-      self.datdir_bsz.Add(self.datdir_sizer, 0, wx.EXPAND|wx.ALL, 5)
-      #
-      self.datdir_sizer.Add(self.datir_txt, 0, wx.EXPAND|wx.ALL, 5)
-      self.datdir_sizer.Add(self.datir_btn, 0, wx.ALL, 5)
-
-      self.right_sizer.Add(self.outdir_bsz, 0, wx.EXPAND|wx.ALL, 5)
-      self.outdir_bsz.Add(self.outdir_desc, 0, wx.EXPAND|wx.ALL, 5)
-      self.outdir_bsz.Add(self.outdir_sizer, 0, wx.EXPAND|wx.ALL, 5)
-      #
-      self.outdir_sizer.Add(self.outdir_txt, 0, wx.EXPAND|wx.ALL, 5)
-      self.outdir_sizer.Add(self.outdir_btn, 0, wx.ALL, 5)
-      self.right_sizer.Add(wx.StaticLine(self, -1), 0, wx.EXPAND|wx.ALL, 5)
-
-      # set design
-
-      # event bindings
-      self.Bind(wx.EVT_BUTTON, self.rawdir_browse, self.rawdir_btn)
-      self.Bind(wx.EVT_BUTTON, self.datir_browse, self.datir_btn)
-      self.Bind(wx.EVT_BUTTON, self.outdir_browse, self.outdir_btn)
-      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
-
-    def rawdir_browse(self, event):
-      dlg = wx.DirDialog(self, message="Choose a directory", \
-                          defaultPath=os.path.join(os.getcwd(),self.wizard.guilist.get('RawDir')))
-      if dlg.ShowModal() == wx.ID_OK:
-          self.wizard.guilist.put('RawDir', os.path.relpath(dlg.GetPath(),os.getcwd()))
-      dlg.Destroy()  # best to do this sooner than later
-      self.Update()
-
-    def datir_browse(self, event):
-      dlg = wx.DirDialog(self, message="Choose a directory", \
-                          defaultPath=os.path.join(os.getcwd(),self.wizard.guilist.get('DatDir')))
-      if dlg.ShowModal() == wx.ID_OK:
-          self.wizard.guilist.put('DatDir', os.path.relpath(dlg.GetPath(),os.getcwd()))
-      dlg.Destroy()  # best to do this sooner than later
-      self.Update()
-
-    def outdir_browse(self, event):
-      dlg = wx.DirDialog(self, message="Choose a directory", \
-                          defaultPath=os.path.join(os.getcwd(),self.wizard.guilist.get('OutDir')))
-      if dlg.ShowModal() == wx.ID_OK:
-          self.wizard.guilist.put('OutDir', os.path.relpath(dlg.GetPath(),os.getcwd()))
-      dlg.Destroy()  # best to do this sooner than later
-      self.Update()
-
-    def Enter(self, event=0):
-      logging.debug('actual working directory:'+str(os.getcwd()))
-      self.curdir_txt.SetLabel(os.getcwd())
-      self.Update()
-
-    def Update(self, event=0):
-      self.rawdir_txt.ChangeValue(self.wizard.guilist.get('RawDir'))
-      self.datir_txt.ChangeValue(self.wizard.guilist.get('DatDir'))
-      self.outdir_txt.ChangeValue(self.wizard.guilist.get('OutDir'))
-
-
-  #----------------------------------------------------------------------
-  class Page_Files(wx.adv.WizardPageSimple):
-
-    #----------------------------------------------------------------------
-    def __init__(self, parent):
-      # call generic constructor
-      wx.adv.WizardPageSimple.__init__(self, parent)
-      self.wizard=parent
-
-      # define the elements
-      self.right_sizer = wx.BoxSizer(wx.VERTICAL)
-
-      self.title = wx.StaticText(self, wx.ID_ANY,
-                                 'Step2: Select raw data files',
-                                 style=wx.ALIGN_CENTRE,
-                                 size=(-1,Font_Title().GetPointSize()*2))
-      self.patfast_sizer = wx.BoxSizer(wx.HORIZONTAL)
-      self.patfast_lbl = wx.StaticText(self, wx.ID_ANY, 'Filter:')
-      self.patfast_txt = wx.TextCtrl(self,wx.ID_ANY,size=(300,-1))
-      self.patfast_btn = wx.Button(self,wx.ID_ANY, 'Apply')
-      self.rawfast_sizer = wx.BoxSizer(wx.HORIZONTAL)
-      self.rawfast_list = wx.ListCtrl(self,wx.ID_ANY,size=(360,180),
-                                    style=wx.LC_REPORT)
-      self.rawfast_list.InsertColumn(0,'Fast raw data files',width=360)
-      self.files_slow_chk = wx.CheckBox(self,wx.ID_ANY,size=(120,-1), label='Use individual\nfile names')
-
-      self.patslow_sizer = wx.BoxSizer(wx.HORIZONTAL)
-      self.patslow_lbl = wx.StaticText(self, wx.ID_ANY, 'Filter:')
-      self.patslow_txt = wx.TextCtrl(self,wx.ID_ANY,size=(300,-1))
-      self.patslow_btn = wx.Button(self,wx.ID_ANY, 'Apply')
-      self.rawslow_chk = wx.CheckBox(self,wx.ID_ANY,size=(120,-1), label='Use different\nfiles for slow\n(refercence)\ndata:')
-      self.rawslow_chk.SetValue(True)
-      self.rawslow_sizer = wx.BoxSizer(wx.HORIZONTAL)
-      self.rawslow_list = wx.ListCtrl(self,wx.ID_ANY,size=(360,180),
-                                    style=wx.LC_REPORT)
-      self.rawslow_list.InsertColumn(0,'Slow raw data files',width=360)
-      self.files_fast_chk = wx.CheckBox(self,wx.ID_ANY,size=(120,-1), label='Use individual\nfile names')
-
-      # assemble the page
-      self.SetSizer(self.right_sizer)
-
-      self.right_sizer.Add(self.title, 0, wx.ALIGN_CENTRE|wx.ALL, 5)
-      self.right_sizer.Add(self.patfast_sizer)
-      self.patfast_sizer.AddSpacer(120)
-      self.patfast_sizer.Add(self.patfast_lbl, 0, wx.ALL, 5)
-      self.patfast_sizer.Add(self.patfast_txt, 0, wx.EXPAND|wx.ALL, 5)
-      self.patfast_sizer.Add(self.patfast_btn, 0, wx.ALL, 5)
-      self.right_sizer.Add(self.rawfast_sizer)
-      self.rawfast_sizer.AddSpacer(120)
-      self.rawfast_sizer.Add(self.rawfast_list, 0, wx.EXPAND|wx.ALL, 5)
-      self.rawfast_sizer.Add(self.files_fast_chk)
-
-      self.right_sizer.Add(self.patslow_sizer)
-      self.patslow_sizer.AddSpacer(120)
-      self.patslow_sizer.Add(self.patslow_lbl, 0, wx.ALL, 5)
-      self.patslow_sizer.Add(self.patslow_txt, 0, wx.EXPAND|wx.ALL, 5)
-      self.patslow_sizer.Add(self.patslow_btn, 0, wx.ALL, 5)
-      self.right_sizer.Add(self.rawslow_sizer)
-      self.rawslow_sizer.Add(self.rawslow_chk)
-      self.rawslow_sizer.Add(self.rawslow_list, 0, wx.EXPAND|wx.ALL, 5)
-      self.rawslow_sizer.Add(self.files_slow_chk)
-      self.right_sizer.Add(wx.StaticLine(self, -1), 0, wx.EXPAND|wx.ALL, 5)
-
-      # set design
-      self.title.SetFont(Font_Title())
-
-      # event bindings
-      self.Bind(wx.EVT_BUTTON, self.patfast_apply, self.patfast_btn)
-      self.Bind(wx.EVT_BUTTON, self.patslow_apply, self.patslow_btn)
-      self.Bind(wx.EVT_CHECKBOX, self.check_toggle)
-      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
-      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
-
-      # fill in initially
-      self.filter_fast=''
-      self.files_fast=[]
-      self.filter_slow=''
-      self.files_slow=[]
-
-
-    def rawfast_find(self,pattern):
-      logging.debug('Page_Files:rawfast_find')
-      sandclock = wx.BusyCursor()
-      self.files_fast=ecfile.find(self.wizard.guilist.get('RawDir'),pattern.split(' '))
-      del sandclock
-
-    def rawslow_find(self,pattern):
-      logging.debug('Page_Files:rawslow_find')
-      sandclock = wx.BusyCursor()
-      self.files_slow=ecfile.find(self.wizard.guilist.get('RawDir'),pattern.split(' '))
-      del sandclock
-
-    def store_files(self):
-      logging.debug('Page_Files:store_files')
-
-      # store fast file list
-      if self.files_fast_chk.IsChecked():
-        # selected to store individual files
-        nf=self.rawfast_list.GetSelectedItemCount()
-        logging.debug('fast files selcted: '+str(nf))
-        files=[]
-        for i in range( self.rawfast_list.GetItemCount() ):
-          if  self.rawfast_list.IsSelected(i):
-            files.append(self.rawfast_list.GetItemText(i))
-        self.wizard.guilist.put('RawFastData', ' '.join(files))
-        self.wizard.storage['SampleFileFast']=files[0]
-      else:
-        # selected to store pattern
-        self.wizard.guilist.put('RawFastData',self.filter_fast)
-        self.wizard.storage['SampleFileFast']=self.files_fast[0]
-
-      # store fast file list
-      if self.files_slow_chk.IsChecked():
-        # selected to store individual files
-        ns=self.rawslow_list.GetSelectedItemCount()
-        logging.debug('slow files selcted: '+str(ns))
-        files=[]
-        for i in range( self.rawslow_list.GetItemCount() ):
-          if  self.rawslow_list.IsSelected(i):
-            files.append(self.rawslow_list.GetItemText(i))
-        self.wizard.guilist.put('RawSlowData', ' '.join(files))
-        self.wizard.storage['SampleFileSlow']=files[0]
-      else:
-        # selected to store pattern
-        self.wizard.guilist.put('RawSlowData', self.filter_slow)
-        self.wizard.storage['SampleFileSlow']=self.files_slow[0]
-
-    def check_toggle(self, event):
-      logging.debug('Page_Files:check_toggle')
-      # empty list if one of the files_*_chk was unchecked
-      origin=event.GetEventObject()
-      if origin == self.files_fast_chk and event.IsChecked() == False:
-        self.rawfast_find(self.filter_fast)
-      if origin == self.files_slow_chk and event.IsChecked() == False:
-        self.rawslow_find(self.filter_slow)
-      # show new state
-      self.Update()
-
-
-    def patfast_apply(self, event):
-      logging.debug('Page_Files:patfast_apply')
-      self.filter_fast=self.patfast_txt.GetValue()
-      self.rawfast_find(self.filter_fast)
-      self.Update()
-
-    def patslow_apply(self, event):
-      logging.debug('Page_Files:patslow_apply')
-      self.filter_slow=self.patslow_txt.GetValue()
-      self.rawslow_find(self.filter_slow)
-      self.Update()
-
-    def Enter(self,event):
-      logging.debug('Page_Files:Enter')
-
-      # fill the controls for fast files
-      if ec.isglob(self.wizard.guilist.get('RawFastData')):
-        self.files_fast_chk.SetValue(False)
-        self.filter_fast=self.wizard.guilist.get('RawFastData')
-        self.rawfast_find(self.filter_fast)
-      elif self.wizard.guilist.get('RawFastData')=='':
-        self.files_fast_chk.SetValue(False)
-        self.filter_fast='*'
-        self.rawfast_find(self.filter_fast)
-      else:
-        self.files_fast_chk.SetValue(True)
-        self.filter_fast=''
-        self.rawfast_find(self.wizard.guilist.get('RawFastData'))
-
-      # disable seperate list if file list/pattern are identdical
-      if self.wizard.guilist.get('RawSlowData') == self.wizard.guilist.get('RawFastData'):
-        self.rawslow_chk.SetValue(False)
-        self.patslow_txt.ChangeValue('')
-        self.files_slow=[]
-
-      # fill the controls for (separate) slow files
-      else:
-        if ec.isglob(self.wizard.guilist.get('RawSlowData')):
-          self.files_slow_chk.SetValue(False)
-          self.filter_slow=self.wizard.guilist.get('RawSlowData')
-          self.rawslow_find(self.filter_slow)
-        elif self.wizard.guilist.get('RawSlowData')=='':
-          self.files_slow_chk.SetValue(False)
-          self.filter_slow='*'
-          self.rawslow_find(self.filter_slow)
-        else:
-          self.files_slow_chk.SetValue(True)
-          self.patslow_txt.ChangeValue('')
-          self.rawslow_find(self.wizard.guilist.get('RawSlowData'))
-
-      # display everything
-      self.Update()
-
-    def Update(self, event=0):
-      logging.debug('Page_Files:Update')
-      logging.debug('RawDir'+str(self.wizard.guilist.get('RawDir')))
-      logging.debug('rawslow_chk.IsChecked'+str(self.rawslow_chk.IsChecked()))
-
-      if self.rawslow_chk.IsChecked():
-        # slow files seperatly controlled
-        self.patslow_txt.Enabled = True
-        self.patslow_btn.Enabled = True
-        self.files_slow_chk.Enabled = True
-      else:
-        # slow files identical to fast files
-        self.rawslow_list.Enabled = False
-        self.patslow_txt.Enabled = False
-        self.patslow_btn.Enabled = False
-        self.files_slow_chk.Enabled = False
-        self.filter_slow = ''
-        self.files_slow = self.files_fast
-
-
-      # fill files lists
-      self.rawslow_list.DeleteAllItems()
-      for i in range(len(self.files_slow)):
-        logging.debug('rawslow_list:'+sorted(self.files_slow)[i])
-        self.rawslow_list.InsertItem(0,sorted(self.files_slow)[i])
-      self.rawslow_list.Refresh()
-      #
-      self.rawfast_list.DeleteAllItems()
-      for i in range(len(self.files_fast)):
-        logging.debug('rawfast_list:'+sorted(self.files_fast)[i])
-        self.rawfast_list.InsertItem(0,sorted(self.files_fast)[i])
-      self.rawfast_list.Refresh()
-
-      # select display mode
-      if self.files_fast_chk.IsChecked():
-        # individual files selected
-        self.rawfast_list.Enabled = True
-        for i in range(len(self.files_fast)):
-          self.rawfast_list.Select(i,True)
-        self.filter_fast = ''
-      else:
-        # pattern selected
-        self.rawfast_list.Enabled = False
-      #
-      if self.rawslow_chk.IsChecked():
-        # slow files seperatly controlled
-        if self.files_slow_chk.IsChecked():
-          # individual files selected
-          self.rawslow_list.Enabled = True
-          for i in range(len(self.files_fast)):
-            self.rawslow_list.Select(i,True)
-            self.filter_slow = ''
-        else:
-          # pattern selected
-          self.rawslow_list.Enabled = False
-
-      # display filter  values
-      self.patfast_txt.ChangeValue(self.filter_fast)
-      self.patslow_txt.ChangeValue(self.filter_slow)
-
-
-      # make list text grey if list is disabled
-      if self.rawfast_list.IsEnabled():
-        self.rawfast_list.SetTextColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT))
-      else:
-        self.rawfast_list.SetTextColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT))
-      #
-      if self.rawslow_list.IsEnabled():
-        self.rawslow_list.SetTextColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT))
-      else:
-        self.rawslow_list.SetTextColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT))
-
-
-    def Leave(self, event):
-      logging.debug('Page_Files:Leave')
-
-      # do nothing if we're going backward
-      if event.GetDirection() == False:
-        return
-
-      # check if selection contains files
-      if self.files_fast_chk.IsChecked():
-        # count files selected if files are selected
-        nf=self.rawfast_list.GetSelectedItemCount()
-      else:
-        # count files found if pattern are selected
-        nf=len(self.files_fast)
-      if self.files_slow_chk.IsChecked():
-        # count files selected if files are selected
-        ns=self.rawfast_list.GetSelectedItemCount()
-      else:
-        # count files found if pattern selected
-        ns=len(self.files_slow)
-
-      # contact user if no files are in selection
-      if nf == 0 or ns == 0:
-        dlg = wx.MessageDialog(self,'No file(s) selected',
-                               style=wx.OK)
-        # why does ShowModal raise an exeption here
-        # although it works fine ???
-        try:
-          dlg.ShowModal()
-        except:
-          pass
+    #
+    # ----------------------------------------------------------------
+    def ErrorBox(parent, message, caption='Error!'):
+        dlg = wx.MessageDialog(parent, message, caption,
+                               wx.OK | wx.ICON_WARNING)
+        dlg.ShowModal()
         dlg.Destroy()
-        event.Veto()
-        logging.debug('wizard page next blocked')
         return
 
-      # store selection
-      logging.debug('files selected: {:d} fast, {:d} slow'.format(nf,ns))
-      self.store_files()
+    def WarningBox(parent, message, caption='Warning!'):
+        dlg = wx.MessageDialog(parent, message, caption,
+                               wx.OK | wx.ICON_WARNING)
+        result = dlg.ShowModal()
+        dlg.Destroy()
+        return (result == wx.ID_OK)
 
-  #----------------------------------------------------------------------
-  class Page_Columns(wx.adv.WizardPageSimple):
+    def Font_Title():
+        font = wx.SystemSettings.GetFont(wx.SYS_SYSTEM_FONT)
+        font.SetPointSize(18)
+        font.SetWeight(wx.BOLD)
+        return font
 
-    #----------------------------------------------------------------------
-    def __init__(self, parent):
-      # call generic constructor
-      wx.adv.WizardPageSimple.__init__(self, parent)
-      self.wizard=parent
+    def Font_Welcome():
+        font = wx.SystemSettings.GetFont(wx.SYS_SYSTEM_FONT)
+        font.SetPointSize(round(wx.SystemSettings.GetFont(
+            wx.SYS_SYSTEM_FONT).GetPointSize()*1.25))
+        return font
 
-      #definitions
+    def Font_bf():
+        font = wx.SystemSettings.GetFont(wx.SYS_SYSTEM_FONT)
+        font.SetWeight(wx.FONTWEIGHT_BOLD)
+        return font
 
-      self.vars=['U','V','W','Tsonic','Tcouple','Humidity','CO2','Press',
-                 'diag','agc',
-                 'Tref','RelHum','Pref']
-      self.var_type=['fast','fast','fast','fast','fast','fast','fast','fast',
-                     'fast','fast',
-                     'slow','slow','slow']
-      self.var_desc=['eastward wind component',
-                     'northward wind component',
-                     'upward wind component',
-                     'Sonic temperature',
-                     'Fast Thermometer temperature',
-                     'Water vapor density',
-                     'CO2 density',
-                     'Barometric pressure',
-                     'CSAT diagnostic word',
-                     'Li-7xxx diagnostic word',
-                     'reference air temperature',
-                     'reference relative himidity',
-                     'reference barometric pressure']
-      self.ivars=range(len(self.vars))
-      self.var_para=[ self.var_type[i]+'fmt.'+self.vars[i]+'_nam'
-                      for i in self.ivars]
-      self.col_para=[ self.var_type[i]+'fmt.'+self.vars[i]+'_col'
-                      for i in self.ivars]
-      self.not_present = '(not present)'
-      self.fastcols=[]
-      self.slowcols=[]
+    def Font_em():
+        font = wx.SystemSettings.GetFont(wx.SYS_SYSTEM_FONT)
+        font.SetStyle(wx.FONTSTYLE_SLANT)
+        font.SetWeight(wx.FONTWEIGHT_BOLD)
+        return font
 
-      # define the elements
-      self.right_sizer = wx.BoxSizer(wx.VERTICAL)
-      self.title = wx.StaticText(self, wx.ID_ANY,
-                                 'Step3: Select data columns',
-                                 style=wx.ALIGN_CENTRE,
-                                 size=(-1,Font_Title().GetPointSize()*2))
-      self.grid = wx.FlexGridSizer(rows=len(self.vars)+1, cols=4, hgap=5, vgap=5)
-      self.tit_var=wx.StaticText(self, wx.ID_ANY, 'Symbol:')
-      self.tit_typ=wx.StaticText(self, wx.ID_ANY, 'Type:')
-      self.tit_dsc=wx.StaticText(self, wx.ID_ANY, 'Description:')
-      self.tit_nam=wx.StaticText(self, wx.ID_ANY, 'Select column:')
-      self.txt_var=[]
-      self.txt_typ=[]
-      self.txt_dsc=[]
-      self.box_nam=[]
-      for i in self.ivars:
-        self.txt_var.append(wx.StaticText(self, wx.ID_ANY, self.vars[i]))
-        self.txt_typ.append(wx.StaticText(self, wx.ID_ANY, self.var_type[i]))
-        self.txt_dsc.append(wx.StaticText(self, wx.ID_ANY, self.var_desc[i]))
-        self.box_nam.append(wx.ComboBox(self,   wx.ID_ANY,
-                                               choices=[],
-                                               style=wx.CB_DROPDOWN|wx.CB_READONLY ))
+    # ----------------------------------------------------------------
+    class Page_Welcome(wx.adv.WizardPageSimple):
 
-      # assemble the page
-      self.SetSizer(self.right_sizer)
+        # ----------------------------------------------------------------------
+        def __init__(self, parent):
+            """Constructor"""
+            wx.adv.WizardPageSimple.__init__(self, parent)
+            self.wizard = parent
 
-      self.right_sizer.Add(self.title, 0, wx.ALIGN_CENTRE|wx.ALL, 5)
-      self.right_sizer.Add(self.grid, 0, wx.ALIGN_CENTRE|wx.ALL, 5)
-      self.grid.Add(self.tit_var, 0, wx.ALIGN_LEFT|wx.ALL, 0)
-      self.grid.Add(self.tit_typ, 0, wx.ALIGN_LEFT|wx.ALL, 0)
-      self.grid.Add(self.tit_dsc, 0, wx.ALIGN_LEFT|wx.ALL, 0)
-      self.grid.Add(self.tit_nam, 0, wx.ALIGN_LEFT|wx.ALL, 0)
-      for i in self.ivars:
-        self.grid.Add(self.txt_var[i], 0, wx.ALIGN_LEFT|wx.ALL, 0)
-        self.grid.Add(self.txt_typ[i], 0, wx.ALIGN_LEFT|wx.ALL, 0)
-        self.grid.Add(self.txt_dsc[i], 0, wx.ALIGN_LEFT|wx.ALL, 0)
-        self.grid.Add(self.box_nam[i], 0, wx.ALIGN_LEFT|wx.ALL, 0)
-      self.right_sizer.Add(wx.StaticLine(self, -1), 0, wx.EXPAND|wx.ALL, 5)
+            # define the elements
+            self.right_sizer = wx.BoxSizer(wx.VERTICAL)
+            self.title = wx.StaticText(self, wx.ID_ANY, 'Weclome to EC-PeT')
+            self.title.SetFont(Font_Title())
+            self.title.Size = wx.Size(-1, int(Font_Title().GetPointSize()*1.2))
 
-      # set design
-      self.title.SetFont(Font_Title())
-      self.tit_var.SetFont(Font_bf())
-      self.tit_typ.SetFont(Font_bf())
-      self.tit_dsc.SetFont(Font_bf())
-      self.tit_nam.SetFont(Font_bf())
+            self.info = wx.StaticText(self, wx.ID_ANY, 'This wizard will guide you ' +
+                                      'creating or editing a configuration.\n' +
+                                      'Please press "Next".')
+            self.info.SetFont(Font_Welcome())
 
-      # event bindings
-      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
-      for i in self.ivars:
-        self.Bind(wx.EVT_COMBOBOX, self.Update, self.box_nam[i])
-      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+            # assemble the page
+            self.SetSizer(self.right_sizer)
+            self.right_sizer.Add(self.title, 0, wx.ALIGN_CENTRE | wx.ALL, 5)
+            self.right_sizer.AddSpacer(20)
+            self.right_sizer.Add(self.info, 0, wx.EXPAND | wx.ALL, 5)
+            self.right_sizer.AddSpacer(20)
 
+            # event bindings
 
-    def get_column_info(self):
-      cols={}
-      # get header of fast sample file
-      file=self.wizard.storage['SampleFileFast']
-      header=ecfile.toa5_get_header(os.path.join(self.wizard.guilist.get('RawDir'),file))
-      cols['namefast']=header['column_names']
-      cols['unitfast']=header['column_units']
-      cols['smplfast']=header['column_sampling']
-      cols['num_fast']=header['column_count']
+        def Leave(self, event):
+            pass
 
-      # get header  of slow sample file
-      file=self.wizard.storage['SampleFileSlow']
-      header=ecfile.toa5_get_header(os.path.join(self.wizard.guilist.get('RawDir'),file))
-      cols['nameslow']=header['column_names']
-      cols['unitslow']=header['column_units']
-      cols['smplslow']=header['column_sampling']
-      cols['num_slow']=header['column_count']
+    # ----------------------------------------------------------------------
+    class Page_Dirs(wx.adv.WizardPageSimple):
 
-      # extract columns from fast sample file header
-      self.fastcols=[]
-      self.fastcols.append(self.not_present)
-      for c in range(cols['num_fast']):
-        self.fastcols.append('{:s}:{:s}:{:s}'.format(
-            cols['namefast'][c],cols['unitfast'][c],cols['smplfast'][c]))
+        # ----------------------------------------------------------------------
+        def __init__(self, parent):
+            # call generic constructor
+            wx.adv.WizardPageSimple.__init__(self, parent)
+            self.wizard = parent
+
+            # define the elements
+            self.right_sizer = wx.BoxSizer(wx.VERTICAL)
+
+            self.title = wx.StaticText(self, wx.ID_ANY, 'Step1: Select directories',
+                                       style=wx.ALIGN_CENTRE,
+                                       size=(-1, Font_Title().GetPointSize()*2))
+            self.title.SetFont(Font_Title())
+
+            self.curdir_box = wx.StaticBox(
+                self, wx.ID_ANY, label="Working Directory")
+            self.curdir_bsz = wx.StaticBoxSizer(self.curdir_box, wx.VERTICAL)
+            self.curdir_desc = wx.StaticText(self, wx.ID_ANY,
+                                             'All paths below are relative to this directory.')
+            self.curdir_txt = wx.StaticText(self, wx.ID_ANY, os.getcwd())
+            self.curdir_txt.SetFont(Font_em())
+
+            self.rawdir_box = wx.StaticBox(self, wx.ID_ANY, label="RawDir")
+            self.rawdir_bsz = wx.StaticBoxSizer(self.rawdir_box, wx.VERTICAL)
+            self.rawdir_desc = wx.StaticText(self, wx.ID_ANY,
+                                             'Select directory, where the raw data are located:')
+            self.rawdir_sizer = wx.BoxSizer(wx.HORIZONTAL)
+            self.rawdir_txt = wx.TextCtrl(self, wx.ID_ANY, size=(480, -1),
+                                          style=wx.TE_RIGHT)
+            self.rawdir_btn = wx.Button(self, wx.ID_ANY, 'Browse')
+
+            self.datdir_box = wx.StaticBox(self, wx.ID_ANY, label="DatDir")
+            self.datdir_bsz = wx.StaticBoxSizer(self.datdir_box, wx.VERTICAL)
+            self.datdir_desc = wx.StaticText(self, wx.ID_ANY,
+                                             'Select directory, where intermediate data will be stored:')
+            self.datdir_sizer = wx.BoxSizer(wx.HORIZONTAL)
+            self.datir_txt = wx.TextCtrl(self, wx.ID_ANY, size=(480, -1),
+                                         style=wx.TE_RIGHT)
+            self.datir_btn = wx.Button(self, wx.ID_ANY, 'Browse')
+
+            self.outdir_box = wx.StaticBox(self, wx.ID_ANY, label="OutDir")
+            self.outdir_bsz = wx.StaticBoxSizer(self.outdir_box, wx.VERTICAL)
+            self.outdir_desc = wx.StaticText(self, wx.ID_ANY,
+                                             'Select directory, where the result files will be stored):')
+            self.outdir_sizer = wx.BoxSizer(wx.HORIZONTAL)
+            self.outdir_txt = wx.TextCtrl(self, wx.ID_ANY, size=(480, -1),
+                                          style=wx.TE_RIGHT)
+            self.outdir_btn = wx.Button(self, wx.ID_ANY, 'Browse')
+
+            # assemble the page
+            self.SetSizer(self.right_sizer)
+            self.right_sizer.Add(self.title, 0, wx.EXPAND | wx.ALL, 5)
+            self.right_sizer.Add(self.curdir_bsz, 0, wx.EXPAND | wx.ALL, 5)
+            self.curdir_bsz.Add(self.curdir_txt, 0, wx.EXPAND | wx.ALL, 5)
+            self.curdir_bsz.Add(self.curdir_desc, 0, wx.EXPAND | wx.ALL, 5)
+
+            self.right_sizer.Add(self.rawdir_bsz, 0, wx.EXPAND | wx.ALL, 5)
+            self.rawdir_bsz.Add(self.rawdir_desc, 0, wx.EXPAND | wx.ALL, 5)
+            self.rawdir_bsz.Add(self.rawdir_sizer, 0, wx.EXPAND | wx.ALL, 5)
+            #
+            self.rawdir_sizer.Add(self.rawdir_txt, 0, wx.EXPAND | wx.ALL, 5)
+            self.rawdir_sizer.Add(self.rawdir_btn, 0, wx.ALL, 5)
+
+            self.right_sizer.Add(self.datdir_bsz, 0, wx.EXPAND | wx.ALL, 5)
+            self.datdir_bsz.Add(self.datdir_desc, 0, wx.EXPAND | wx.ALL, 5)
+            self.datdir_bsz.Add(self.datdir_sizer, 0, wx.EXPAND | wx.ALL, 5)
+            #
+            self.datdir_sizer.Add(self.datir_txt, 0, wx.EXPAND | wx.ALL, 5)
+            self.datdir_sizer.Add(self.datir_btn, 0, wx.ALL, 5)
+
+            self.right_sizer.Add(self.outdir_bsz, 0, wx.EXPAND | wx.ALL, 5)
+            self.outdir_bsz.Add(self.outdir_desc, 0, wx.EXPAND | wx.ALL, 5)
+            self.outdir_bsz.Add(self.outdir_sizer, 0, wx.EXPAND | wx.ALL, 5)
+            #
+            self.outdir_sizer.Add(self.outdir_txt, 0, wx.EXPAND | wx.ALL, 5)
+            self.outdir_sizer.Add(self.outdir_btn, 0, wx.ALL, 5)
+            self.right_sizer.Add(wx.StaticLine(self, -1),
+                                 0, wx.EXPAND | wx.ALL, 5)
+
+            # set design
+
+            # event bindings
+            self.Bind(wx.EVT_BUTTON, self.rawdir_browse, self.rawdir_btn)
+            self.Bind(wx.EVT_BUTTON, self.datir_browse, self.datir_btn)
+            self.Bind(wx.EVT_BUTTON, self.outdir_browse, self.outdir_btn)
+            self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+
+        def rawdir_browse(self, event):
+            dlg = wx.DirDialog(self, message="Choose a directory",
+                               defaultPath=os.path.join(os.getcwd(), self.wizard.guilist.get('RawDir')))
+            if dlg.ShowModal() == wx.ID_OK:
+                self.wizard.guilist.put(
+                    'RawDir', os.path.relpath(dlg.GetPath(), os.getcwd()))
+            dlg.Destroy()  # best to do this sooner than later
+            self.Update()
+
+        def datir_browse(self, event):
+            dlg = wx.DirDialog(self, message="Choose a directory",
+                               defaultPath=os.path.join(os.getcwd(), self.wizard.guilist.get('DatDir')))
+            if dlg.ShowModal() == wx.ID_OK:
+                self.wizard.guilist.put(
+                    'DatDir', os.path.relpath(dlg.GetPath(), os.getcwd()))
+            dlg.Destroy()  # best to do this sooner than later
+            self.Update()
+
+        def outdir_browse(self, event):
+            dlg = wx.DirDialog(self, message="Choose a directory",
+                               defaultPath=os.path.join(os.getcwd(), self.wizard.guilist.get('OutDir')))
+            if dlg.ShowModal() == wx.ID_OK:
+                self.wizard.guilist.put(
+                    'OutDir', os.path.relpath(dlg.GetPath(), os.getcwd()))
+            dlg.Destroy()  # best to do this sooner than later
+            self.Update()
+
+        def Enter(self, event=0):
+            logging.debug('actual working directory:'+str(os.getcwd()))
+            self.curdir_txt.SetLabel(os.getcwd())
+            self.Update()
+
+        def Update(self, event=0):
+            self.rawdir_txt.ChangeValue(self.wizard.guilist.get('RawDir'))
+            self.datir_txt.ChangeValue(self.wizard.guilist.get('DatDir'))
+            self.outdir_txt.ChangeValue(self.wizard.guilist.get('OutDir'))
+
+    # ----------------------------------------------------------------------
+    class Page_Files(wx.adv.WizardPageSimple):
+
+        # ----------------------------------------------------------------------
+        def __init__(self, parent):
+            # call generic constructor
+            wx.adv.WizardPageSimple.__init__(self, parent)
+            self.wizard = parent
+
+            # define the elements
+            self.right_sizer = wx.BoxSizer(wx.VERTICAL)
+
+            self.title = wx.StaticText(self, wx.ID_ANY,
+                                       'Step2: Select raw data files',
+                                       style=wx.ALIGN_CENTRE,
+                                       size=(-1, Font_Title().GetPointSize()*2))
+            self.patfast_sizer = wx.BoxSizer(wx.HORIZONTAL)
+            self.patfast_lbl = wx.StaticText(self, wx.ID_ANY, 'Filter:')
+            self.patfast_txt = wx.TextCtrl(self, wx.ID_ANY, size=(300, -1))
+            self.patfast_btn = wx.Button(self, wx.ID_ANY, 'Apply')
+            self.rawfast_sizer = wx.BoxSizer(wx.HORIZONTAL)
+            self.rawfast_list = wx.ListCtrl(self, wx.ID_ANY, size=(360, 180),
+                                            style=wx.LC_REPORT)
+            self.rawfast_list.InsertColumn(0, 'Fast raw data files', width=360)
+            self.files_slow_chk = wx.CheckBox(self, wx.ID_ANY, size=(
+                120, -1), label='Use individual\nfile names')
+
+            self.patslow_sizer = wx.BoxSizer(wx.HORIZONTAL)
+            self.patslow_lbl = wx.StaticText(self, wx.ID_ANY, 'Filter:')
+            self.patslow_txt = wx.TextCtrl(self, wx.ID_ANY, size=(300, -1))
+            self.patslow_btn = wx.Button(self, wx.ID_ANY, 'Apply')
+            self.rawslow_chk = wx.CheckBox(self, wx.ID_ANY, size=(
+                120, -1), label='Use different\nfiles for slow\n(refercence)\ndata:')
+            self.rawslow_chk.SetValue(True)
+            self.rawslow_sizer = wx.BoxSizer(wx.HORIZONTAL)
+            self.rawslow_list = wx.ListCtrl(self, wx.ID_ANY, size=(360, 180),
+                                            style=wx.LC_REPORT)
+            self.rawslow_list.InsertColumn(0, 'Slow raw data files', width=360)
+            self.files_fast_chk = wx.CheckBox(self, wx.ID_ANY, size=(
+                120, -1), label='Use individual\nfile names')
+
+            # assemble the page
+            self.SetSizer(self.right_sizer)
+
+            self.right_sizer.Add(self.title, 0, wx.ALIGN_CENTRE | wx.ALL, 5)
+            self.right_sizer.Add(self.patfast_sizer)
+            self.patfast_sizer.AddSpacer(120)
+            self.patfast_sizer.Add(self.patfast_lbl, 0, wx.ALL, 5)
+            self.patfast_sizer.Add(self.patfast_txt, 0, wx.EXPAND | wx.ALL, 5)
+            self.patfast_sizer.Add(self.patfast_btn, 0, wx.ALL, 5)
+            self.right_sizer.Add(self.rawfast_sizer)
+            self.rawfast_sizer.AddSpacer(120)
+            self.rawfast_sizer.Add(self.rawfast_list, 0, wx.EXPAND | wx.ALL, 5)
+            self.rawfast_sizer.Add(self.files_fast_chk)
+
+            self.right_sizer.Add(self.patslow_sizer)
+            self.patslow_sizer.AddSpacer(120)
+            self.patslow_sizer.Add(self.patslow_lbl, 0, wx.ALL, 5)
+            self.patslow_sizer.Add(self.patslow_txt, 0, wx.EXPAND | wx.ALL, 5)
+            self.patslow_sizer.Add(self.patslow_btn, 0, wx.ALL, 5)
+            self.right_sizer.Add(self.rawslow_sizer)
+            self.rawslow_sizer.Add(self.rawslow_chk)
+            self.rawslow_sizer.Add(self.rawslow_list, 0, wx.EXPAND | wx.ALL, 5)
+            self.rawslow_sizer.Add(self.files_slow_chk)
+            self.right_sizer.Add(wx.StaticLine(self, -1),
+                                 0, wx.EXPAND | wx.ALL, 5)
+
+            # set design
+            self.title.SetFont(Font_Title())
+
+            # event bindings
+            self.Bind(wx.EVT_BUTTON, self.patfast_apply, self.patfast_btn)
+            self.Bind(wx.EVT_BUTTON, self.patslow_apply, self.patslow_btn)
+            self.Bind(wx.EVT_CHECKBOX, self.check_toggle)
+            self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+            self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+
+            # fill in initially
+            self.filter_fast = ''
+            self.files_fast = []
+            self.filter_slow = ''
+            self.files_slow = []
+
+        def rawfast_find(self, pattern):
+            logging.debug('Page_Files:rawfast_find')
+            sandclock = wx.BusyCursor()
+            self.files_fast = ecfile.find(
+                self.wizard.guilist.get('RawDir'), pattern.split(' '))
+            del sandclock
+
+        def rawslow_find(self, pattern):
+            logging.debug('Page_Files:rawslow_find')
+            sandclock = wx.BusyCursor()
+            self.files_slow = ecfile.find(
+                self.wizard.guilist.get('RawDir'), pattern.split(' '))
+            del sandclock
+
+        def store_files(self):
+            logging.debug('Page_Files:store_files')
+
+            # store fast file list
+            if self.files_fast_chk.IsChecked():
+                # selected to store individual files
+                nf = self.rawfast_list.GetSelectedItemCount()
+                logging.debug('fast files selcted: '+str(nf))
+                files = []
+                for i in range(self.rawfast_list.GetItemCount()):
+                    if self.rawfast_list.IsSelected(i):
+                        files.append(self.rawfast_list.GetItemText(i))
+                self.wizard.guilist.put('RawFastData', ' '.join(files))
+                self.wizard.storage['SampleFileFast'] = files[0]
+            else:
+                # selected to store pattern
+                self.wizard.guilist.put('RawFastData', self.filter_fast)
+                self.wizard.storage['SampleFileFast'] = self.files_fast[0]
+
+            # store fast file list
+            if self.files_slow_chk.IsChecked():
+                # selected to store individual files
+                ns = self.rawslow_list.GetSelectedItemCount()
+                logging.debug('slow files selcted: '+str(ns))
+                files = []
+                for i in range(self.rawslow_list.GetItemCount()):
+                    if self.rawslow_list.IsSelected(i):
+                        files.append(self.rawslow_list.GetItemText(i))
+                self.wizard.guilist.put('RawSlowData', ' '.join(files))
+                self.wizard.storage['SampleFileSlow'] = files[0]
+            else:
+                # selected to store pattern
+                self.wizard.guilist.put('RawSlowData', self.filter_slow)
+                self.wizard.storage['SampleFileSlow'] = self.files_slow[0]
+
+        def check_toggle(self, event):
+            logging.debug('Page_Files:check_toggle')
+            # empty list if one of the files_*_chk was unchecked
+            origin = event.GetEventObject()
+            if origin == self.files_fast_chk and event.IsChecked() == False:
+                self.rawfast_find(self.filter_fast)
+            if origin == self.files_slow_chk and event.IsChecked() == False:
+                self.rawslow_find(self.filter_slow)
+            # show new state
+            self.Update()
+
+        def patfast_apply(self, event):
+            logging.debug('Page_Files:patfast_apply')
+            self.filter_fast = self.patfast_txt.GetValue()
+            self.rawfast_find(self.filter_fast)
+            self.Update()
+
+        def patslow_apply(self, event):
+            logging.debug('Page_Files:patslow_apply')
+            self.filter_slow = self.patslow_txt.GetValue()
+            self.rawslow_find(self.filter_slow)
+            self.Update()
+
+        def Enter(self, event):
+            logging.debug('Page_Files:Enter')
+
+            # fill the controls for fast files
+            if ec.isglob(self.wizard.guilist.get('RawFastData')):
+                self.files_fast_chk.SetValue(False)
+                self.filter_fast = self.wizard.guilist.get('RawFastData')
+                self.rawfast_find(self.filter_fast)
+            elif self.wizard.guilist.get('RawFastData') == '':
+                self.files_fast_chk.SetValue(False)
+                self.filter_fast = '*'
+                self.rawfast_find(self.filter_fast)
+            else:
+                self.files_fast_chk.SetValue(True)
+                self.filter_fast = ''
+                self.rawfast_find(self.wizard.guilist.get('RawFastData'))
+
+            # disable seperate list if file list/pattern are identdical
+            if self.wizard.guilist.get('RawSlowData') == self.wizard.guilist.get('RawFastData'):
+                self.rawslow_chk.SetValue(False)
+                self.patslow_txt.ChangeValue('')
+                self.files_slow = []
+
+            # fill the controls for (separate) slow files
+            else:
+                if ec.isglob(self.wizard.guilist.get('RawSlowData')):
+                    self.files_slow_chk.SetValue(False)
+                    self.filter_slow = self.wizard.guilist.get('RawSlowData')
+                    self.rawslow_find(self.filter_slow)
+                elif self.wizard.guilist.get('RawSlowData') == '':
+                    self.files_slow_chk.SetValue(False)
+                    self.filter_slow = '*'
+                    self.rawslow_find(self.filter_slow)
+                else:
+                    self.files_slow_chk.SetValue(True)
+                    self.patslow_txt.ChangeValue('')
+                    self.rawslow_find(self.wizard.guilist.get('RawSlowData'))
+
+            # display everything
+            self.Update()
+
+        def Update(self, event=0):
+            logging.debug('Page_Files:Update')
+            logging.debug('RawDir'+str(self.wizard.guilist.get('RawDir')))
+            logging.debug('rawslow_chk.IsChecked' +
+                          str(self.rawslow_chk.IsChecked()))
+
+            if self.rawslow_chk.IsChecked():
+                # slow files seperatly controlled
+                self.patslow_txt.Enabled = True
+                self.patslow_btn.Enabled = True
+                self.files_slow_chk.Enabled = True
+            else:
+                # slow files identical to fast files
+                self.rawslow_list.Enabled = False
+                self.patslow_txt.Enabled = False
+                self.patslow_btn.Enabled = False
+                self.files_slow_chk.Enabled = False
+                self.filter_slow = ''
+                self.files_slow = self.files_fast
+
+            # fill files lists
+            self.rawslow_list.DeleteAllItems()
+            for i in range(len(self.files_slow)):
+                logging.debug('rawslow_list:'+sorted(self.files_slow)[i])
+                self.rawslow_list.InsertItem(0, sorted(self.files_slow)[i])
+            self.rawslow_list.Refresh()
+            #
+            self.rawfast_list.DeleteAllItems()
+            for i in range(len(self.files_fast)):
+                logging.debug('rawfast_list:'+sorted(self.files_fast)[i])
+                self.rawfast_list.InsertItem(0, sorted(self.files_fast)[i])
+            self.rawfast_list.Refresh()
+
+            # select display mode
+            if self.files_fast_chk.IsChecked():
+                # individual files selected
+                self.rawfast_list.Enabled = True
+                for i in range(len(self.files_fast)):
+                    self.rawfast_list.Select(i, True)
+                self.filter_fast = ''
+            else:
+                # pattern selected
+                self.rawfast_list.Enabled = False
+            #
+            if self.rawslow_chk.IsChecked():
+                # slow files seperatly controlled
+                if self.files_slow_chk.IsChecked():
+                    # individual files selected
+                    self.rawslow_list.Enabled = True
+                    for i in range(len(self.files_fast)):
+                        self.rawslow_list.Select(i, True)
+                        self.filter_slow = ''
+                else:
+                    # pattern selected
+                    self.rawslow_list.Enabled = False
+
+            # display filter  values
+            self.patfast_txt.ChangeValue(self.filter_fast)
+            self.patslow_txt.ChangeValue(self.filter_slow)
+
+            # make list text grey if list is disabled
+            if self.rawfast_list.IsEnabled():
+                self.rawfast_list.SetTextColour(
+                    wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT))
+            else:
+                self.rawfast_list.SetTextColour(
+                    wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT))
+            #
+            if self.rawslow_list.IsEnabled():
+                self.rawslow_list.SetTextColour(
+                    wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOWTEXT))
+            else:
+                self.rawslow_list.SetTextColour(
+                    wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT))
+
+        def Leave(self, event):
+            logging.debug('Page_Files:Leave')
+
+            # do nothing if we're going backward
+            if event.GetDirection() == False:
+                return
+
+            # check if selection contains files
+            if self.files_fast_chk.IsChecked():
+                # count files selected if files are selected
+                nf = self.rawfast_list.GetSelectedItemCount()
+            else:
+                # count files found if pattern are selected
+                nf = len(self.files_fast)
+            if self.files_slow_chk.IsChecked():
+                # count files selected if files are selected
+                ns = self.rawfast_list.GetSelectedItemCount()
+            else:
+                # count files found if pattern selected
+                ns = len(self.files_slow)
+
+            # contact user if no files are in selection
+            if nf == 0 or ns == 0:
+                dlg = wx.MessageDialog(self, 'No file(s) selected',
+                                       style=wx.OK)
+                # why does ShowModal raise an exeption here
+                # although it works fine ???
+                try:
+                    dlg.ShowModal()
+                except:
+                    pass
+                dlg.Destroy()
+                event.Veto()
+                logging.debug('wizard page next blocked')
+                return
+
+            # store selection
+            logging.debug(
+                'files selected: {:d} fast, {:d} slow'.format(nf, ns))
+            self.store_files()
+
+    # ----------------------------------------------------------------------
+    class Page_Columns(wx.adv.WizardPageSimple):
+
+        # ----------------------------------------------------------------------
+        def __init__(self, parent):
+            # call generic constructor
+            wx.adv.WizardPageSimple.__init__(self, parent)
+            self.wizard = parent
+
+            # definitions
+
+            self.vars = ['U', 'V', 'W', 'Tsonic', 'Tcouple', 'Humidity', 'CO2', 'Press',
+                         'diag', 'agc',
+                         'Tref', 'RelHum', 'Pref']
+            self.var_type = ['fast', 'fast', 'fast', 'fast', 'fast', 'fast', 'fast', 'fast',
+                             'fast', 'fast',
+                             'slow', 'slow', 'slow']
+            self.var_desc = ['eastward wind component',
+                             'northward wind component',
+                             'upward wind component',
+                             'Sonic temperature',
+                             'Fast Thermometer temperature',
+                             'Water vapor density',
+                             'CO2 density',
+                             'Barometric pressure',
+                             'CSAT diagnostic word',
+                             'Li-7xxx diagnostic word',
+                             'reference air temperature',
+                             'reference relative himidity',
+                             'reference barometric pressure']
+            self.ivars = range(len(self.vars))
+            self.var_para = [self.var_type[i]+'fmt.'+self.vars[i]+'_nam'
+                             for i in self.ivars]
+            self.col_para = [self.var_type[i]+'fmt.'+self.vars[i]+'_col'
+                             for i in self.ivars]
+            self.not_present = '(not present)'
+            self.fastcols = []
+            self.slowcols = []
+
+            # define the elements
+            self.right_sizer = wx.BoxSizer(wx.VERTICAL)
+            self.title = wx.StaticText(self, wx.ID_ANY,
+                                       'Step3: Select data columns',
+                                       style=wx.ALIGN_CENTRE,
+                                       size=(-1, Font_Title().GetPointSize()*2))
+            self.grid = wx.FlexGridSizer(
+                rows=len(self.vars)+1, cols=4, hgap=5, vgap=5)
+            self.tit_var = wx.StaticText(self, wx.ID_ANY, 'Symbol:')
+            self.tit_typ = wx.StaticText(self, wx.ID_ANY, 'Type:')
+            self.tit_dsc = wx.StaticText(self, wx.ID_ANY, 'Description:')
+            self.tit_nam = wx.StaticText(self, wx.ID_ANY, 'Select column:')
+            self.txt_var = []
+            self.txt_typ = []
+            self.txt_dsc = []
+            self.box_nam = []
+            for i in self.ivars:
+                self.txt_var.append(wx.StaticText(
+                    self, wx.ID_ANY, self.vars[i]))
+                self.txt_typ.append(wx.StaticText(
+                    self, wx.ID_ANY, self.var_type[i]))
+                self.txt_dsc.append(wx.StaticText(
+                    self, wx.ID_ANY, self.var_desc[i]))
+                self.box_nam.append(wx.ComboBox(self,   wx.ID_ANY,
+                                                choices=[],
+                                                style=wx.CB_DROPDOWN | wx.CB_READONLY))
+
+            # assemble the page
+            self.SetSizer(self.right_sizer)
+
+            self.right_sizer.Add(self.title, 0, wx.ALIGN_CENTRE | wx.ALL, 5)
+            self.right_sizer.Add(self.grid, 0, wx.ALIGN_CENTRE | wx.ALL, 5)
+            self.grid.Add(self.tit_var, 0, wx.ALIGN_LEFT | wx.ALL, 0)
+            self.grid.Add(self.tit_typ, 0, wx.ALIGN_LEFT | wx.ALL, 0)
+            self.grid.Add(self.tit_dsc, 0, wx.ALIGN_LEFT | wx.ALL, 0)
+            self.grid.Add(self.tit_nam, 0, wx.ALIGN_LEFT | wx.ALL, 0)
+            for i in self.ivars:
+                self.grid.Add(self.txt_var[i], 0, wx.ALIGN_LEFT | wx.ALL, 0)
+                self.grid.Add(self.txt_typ[i], 0, wx.ALIGN_LEFT | wx.ALL, 0)
+                self.grid.Add(self.txt_dsc[i], 0, wx.ALIGN_LEFT | wx.ALL, 0)
+                self.grid.Add(self.box_nam[i], 0, wx.ALIGN_LEFT | wx.ALL, 0)
+            self.right_sizer.Add(wx.StaticLine(self, -1),
+                                 0, wx.EXPAND | wx.ALL, 5)
+
+            # set design
+            self.title.SetFont(Font_Title())
+            self.tit_var.SetFont(Font_bf())
+            self.tit_typ.SetFont(Font_bf())
+            self.tit_dsc.SetFont(Font_bf())
+            self.tit_nam.SetFont(Font_bf())
+
+            # event bindings
+            self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+            for i in self.ivars:
+                self.Bind(wx.EVT_COMBOBOX, self.Update, self.box_nam[i])
+            self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+
+        def get_column_info(self):
+            cols = {}
+            # get header of fast sample file
+            file = self.wizard.storage['SampleFileFast']
+            header = ecfile.toa5_get_header(os.path.join(
+                self.wizard.guilist.get('RawDir'), file))
+            cols['namefast'] = header['column_names']
+            cols['unitfast'] = header['column_units']
+            cols['smplfast'] = header['column_sampling']
+            cols['num_fast'] = header['column_count']
+
+            # get header  of slow sample file
+            file = self.wizard.storage['SampleFileSlow']
+            header = ecfile.toa5_get_header(os.path.join(
+                self.wizard.guilist.get('RawDir'), file))
+            cols['nameslow'] = header['column_names']
+            cols['unitslow'] = header['column_units']
+            cols['smplslow'] = header['column_sampling']
+            cols['num_slow'] = header['column_count']
+
+            # extract columns from fast sample file header
+            self.fastcols = []
+            self.fastcols.append(self.not_present)
+            for c in range(cols['num_fast']):
+                self.fastcols.append('{:s}:{:s}:{:s}'.format(
+                    cols['namefast'][c], cols['unitfast'][c], cols['smplfast'][c]))
 #      self.fastcols = self.fastcols + cols['namefast']
 
-      # extract columns from slow sample file header
-      self.slowcols=[]
-      self.slowcols.append(self.not_present)
-      for c in range(cols['num_slow']):
-        self.slowcols.append('{:s}:{:s}:{:s}'.format(
-            cols['nameslow'][c],cols['unitslow'][c],cols['smplslow'][c]))
+            # extract columns from slow sample file header
+            self.slowcols = []
+            self.slowcols.append(self.not_present)
+            for c in range(cols['num_slow']):
+                self.slowcols.append('{:s}:{:s}:{:s}'.format(
+                    cols['nameslow'][c], cols['unitslow'][c], cols['smplslow'][c]))
 #      self.slowcols = self.slowcols + cols['nameslow']
 
-    def get_settings(self):
-      # convert column numbers to column names
-      text=[]
-      # loop variables
-      for i in self.ivars:
-        # get config value
-        # ... get column name setting
-        setting=self.wizard.guilist.get(self.var_para[i])
-        # ... if name not set, try converting column number
-        if len(setting) == 0:
-            # column number in config is 1-based, 0 = undfined
-            col_num = self.wizard.guilist.get(self.col_para[i], kind='int', na=0)
-            if (self.var_type[i]=='fast' and
-                col_num in range(len(self.fastcols))):
-                # number set and in range of existing colums
-                setting = str(self.fastcols[col_num])
-            elif (self.var_type[i]=='slow' and
-                  col_num in range(len(self.slowcols))):
-                # number set and in range of existing colums
-                setting = str(self.slowcols[col_num])
+        def get_settings(self):
+            # convert column numbers to column names
+            text = []
+            # loop variables
+            for i in self.ivars:
+                # get config value
+                # ... get column name setting
+                setting = self.wizard.guilist.get(self.var_para[i])
+                # ... if name not set, try converting column number
+                if len(setting) == 0:
+                    # column number in config is 1-based, 0 = undfined
+                    col_num = self.wizard.guilist.get(
+                        self.col_para[i], kind='int', na=0)
+                    if (self.var_type[i] == 'fast' and
+                            col_num in range(len(self.fastcols))):
+                        # number set and in range of existing colums
+                        setting = str(self.fastcols[col_num])
+                    elif (self.var_type[i] == 'slow' and
+                          col_num in range(len(self.slowcols))):
+                        # number set and in range of existing colums
+                        setting = str(self.slowcols[col_num])
+                    else:
+                        # number set and in range of existing colums
+                        setting = ''
+                    logging.debug(
+                        f'{i}: convert col {col_num} -> nam {setting}')
+                if self.var_type[i] == 'fast':
+                    if setting in self.fastcols:
+                        text.append(setting)
+                    else:
+                        text.append(self.fastcols[0])  # not present
+                elif self.var_type[i] == 'slow':
+                    if setting in self.slowcols:
+                        text.append(setting)
+                    else:
+                        text.append(self.slowcols[0])  # not present
+                else:
+                    raise TypeError
+
+            return text
+
+        def store_settings(self):
+            # loop variables
+            for i in self.ivars:
+                # get config value
+                if self.var_type[i] == 'fast':
+                    text = self.box_nam[i].GetValue()
+                    if text == self.fastcols[0]:
+                        setting = ''
+                    else:
+                        setting = text
+                elif self.var_type[i] == 'slow':
+                    text = self.box_nam[i].GetValue()
+                    if text == self.slowcols[0]:
+                        setting = ''
+                    else:
+                        setting = text
+                else:
+                    raise TypeError
+                # store column names
+                self.wizard.guilist.put(self.var_para[i], setting)
+                # set column numbers to undefined
+                # column number in config is 1-based -> '' = undefined
+                self.wizard.guilist.put(self.col_para[i], '')
+                logging.debug(
+                    ' '.join(['stored', self.var_para[i], str(setting)]))
+
+        def check_double(self, event=0):
+            double = False
+            for t in ['fast', 'slow']:
+                selected = []
+                for i in self.ivars:
+                    if self.var_type[i] == t:
+                        b = self.box_nam[i]
+                        selected.append(b.GetValue())
+                    else:
+                        selected.append(None)
+                for i in self.ivars:
+                    if selected[i] is None:
+                        # nothing selected
+                        pass
+                    elif selected.count(selected[i]) > 1 and selected[i] != self.not_present:
+                        # same item selected in other column
+                        self.box_nam[i].SetBackgroundColour(wx.RED)
+                        double = True
+                        logging.debug(
+                            'column selection not unique '+selected[i])
+                    else:
+                        self.box_nam[i].SetBackgroundColour(
+                            wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
+            return double
+
+        def Enter(self, event):
+            # get values to choose from
+            self.get_column_info()
+            # pot them into each combobox
+            for i in self.ivars:
+                self.box_nam[i].Clear()
+                if self.var_type[i] == 'fast':
+                    for c in self.fastcols:
+                        self.box_nam[i].Append(c)
+                elif self.var_type[i] == 'slow':
+                    for c in self.slowcols:
+                        self.box_nam[i].Append(c)
+                else:
+                    raise TypeError
+            # get previous values
+            text = self.get_settings()
+            for i in self.ivars:
+                self.box_nam[i].SetValue(text[i])
+            self.Update()
+
+        def Update(self, event=0):
+            self.check_double(event)
+
+        def Leave(self, event):
+            if event.GetDirection() == True:
+                # only brag around if were going foreward
+                if self.check_double():
+                    dlg = wx.MessageDialog(self, 'Warning: duplicate selections',
+                                           style=wx.OK | wx.CANCEL)
+                    result = dlg.ShowModal()
+                    dlg.Destroy()
+                    ok = (result == wx.ID_OK)
+                else:
+                    ok = True
+                if ok:
+                    self.store_settings()
+                else:
+                    event.Veto()
+                    logging.debug('wizard page next blocked')
             else:
-                # number set and in range of existing colums
-                setting = ''
-            logging.debug(f'{i}: convert col {col_num} -> nam {setting}')
-        if self.var_type[i]=='fast':
-          if setting in self.fastcols:
-            text.append(setting)
-          else:
-            text.append(self.fastcols[0])  # not present
-        elif self.var_type[i]=='slow':
-          if setting in self.slowcols:
-            text.append(setting)
-          else:
-            text.append(self.slowcols[0])  # not present
-        else:
-          raise TypeError
+                pass
 
-      return text
+    # ----------------------------------------------------------------
+    # convert datetime.datetime to wx.DateTime
+    #
 
-    def store_settings(self):
-      # loop variables
-      for i in self.ivars:
-        # get config value
-        if self.var_type[i]=='fast':
-          text=self.box_nam[i].GetValue()
-          if text == self.fastcols[0]:
-            setting = ''
-          else:
-            setting = text
-        elif self.var_type[i]=='slow':
-          text=self.box_nam[i].GetValue()
-          if text == self.slowcols[0]:
-            setting = ''
-          else:
-            setting = text
-        else:
-          raise TypeError
-        # store column names
-        self.wizard.guilist.put(self.var_para[i], setting)
-        # set column numbers to undefined
-        # column number in config is 1-based -> '' = undefined
-        self.wizard.guilist.put(self.col_para[i], '')
-        logging.debug(' '.join(['stored',self.var_para[i],str(setting)]))
+    def dt2wx(tt):
+        fmt = "%Y-%m-%d %H:%M:%S"
+        string = tt.strftime("%Y-%m-%d %H:%M:%S")
+        wxt = wx.DateTime()
+        wx.DateTime.ParseFormat(wxt, string, fmt)
+        return wxt
+    # ----------------------------------------------------------------------
+    class Page_Time(wx.adv.WizardPageSimple):
 
-    def check_double(self,event=0):
-      double=False
-      for t in ['fast','slow']:
-        selected=[]
-        for i in self.ivars:
-          if self.var_type[i] == t:
-            b = self.box_nam[i]
-            selected.append(b.GetValue())
-          else:
-            selected.append(None)
-        for i in self.ivars:
-          if selected[i] is None:
-            # nothing selected
-            pass
-          elif selected.count(selected[i]) > 1 and selected[i] != self.not_present:
-            # same item selected in other column
-            self.box_nam[i].SetBackgroundColour(wx.RED)
-            double=True
-            logging.debug('column selection not unique '+selected[i])
-          else:
-            self.box_nam[i].SetBackgroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
-      return double
+        # ----------------------------------------------------------------------
+        def __init__(self, parent):
+            # call generic constructor
+            wx.adv.WizardPageSimple.__init__(self, parent)
+            self.wizard = parent
 
+            # definitions
 
-    def Enter(self,event):
-      # get values to choose from
-      self.get_column_info()
-      # pot them into each combobox
-      for i in self.ivars:
-        self.box_nam[i].Clear()
-        if self.var_type[i]=='fast':
-          for c in self.fastcols:
-            self.box_nam[i].Append(c)
-        elif self.var_type[i]=='slow':
-          for c in self.slowcols:
-            self.box_nam[i].Append(c)
-        else:
-          raise TypeError
-      # get previous values
-      text=self.get_settings()
-      for i in self.ivars:
-        self.box_nam[i].SetValue(text[i])
-      self.Update()
+            # define the elements
+            self.right_sizer = wx.BoxSizer(wx.VERTICAL)
+            self.title = wx.StaticText(self, wx.ID_ANY,
+                                       'Step4: Select time to process',
+                                       style=wx.ALIGN_CENTRE,
+                                       size=(-1, Font_Title().GetPointSize()*2))
+            self.radio_auto = wx.RadioBox(self, label='Processing begin/end times',
+                                          choices=['automatic',
+                                                   'set manually'],
+                                          majorDimension=1,
+                                          style=wx.RA_SPECIFY_ROWS)
+            self.box_time = wx.StaticBox(
+                self, wx.ID_ANY, label="Manual selection")
+            self.bsz_time = wx.StaticBoxSizer(self.box_time, wx.VERTICAL)
+            self.grd_time = wx.FlexGridSizer(rows=3, cols=2, hgap=25, vgap=10)
+            self.txtstart = wx.StaticText(
+                self, wx.ID_ANY, 'Processing begin date')
+            self.calstart = wx.adv.CalendarCtrl(self, wx.ID_ANY,
+                                                date=wx.DateTime.Now(),
+                                                style=wx.adv.CAL_MONDAY_FIRST | wx.adv.CAL_SEQUENTIAL_MONTH_SELECTION)
+            self.time_sizer_start = wx.BoxSizer(wx.HORIZONTAL)
+            self.tx2start = wx.StaticText(self, wx.ID_ANY, 'begin time: ')
+            self.spbstart = wx.SpinButton(
+                self, wx.ID_ANY, style=wx.SP_VERTICAL)
+            self.timstart = TimeCtrl(self, wx.ID_ANY,
+                                     value='00:00',
+                                     style=wx.TE_PROCESS_TAB,
+                                     format='24HHMM',
+                                     fmt24hr=True,
+                                     displaySeconds=False,
+                                     spinButton=self.spbstart)
+            self.txtstop = wx.StaticText(
+                self, wx.ID_ANY, 'Processing end date')
+            self.calstop = wx.adv.CalendarCtrl(self, wx.ID_ANY,
+                                               date=wx.DateTime.Now(),
+                                               style=wx.adv.CAL_MONDAY_FIRST | wx.adv.CAL_SEQUENTIAL_MONTH_SELECTION)
+            self.time_sizer_stop = wx.BoxSizer(wx.HORIZONTAL)
+            self.tx2stop = wx.StaticText(self, wx.ID_ANY, 'end time: ')
+            self.spbstop = wx.SpinButton(self, wx.ID_ANY, style=wx.SP_VERTICAL)
+            self.timstop = TimeCtrl(self, wx.ID_ANY,
+                                    value='00:00',
+                                    style=wx.TE_PROCESS_TAB,
+                                    format='24HHMM',
+                                    fmt24hr=True,
+                                    displaySeconds=False,
+                                    spinButton=self.spbstop)
+            self.low_time = wx.BoxSizer(wx.VERTICAL)
+            self.btn_time_guess = wx.Button(self, wx.ID_ANY,
+                                            label='Guess from fast raw-data files')
+            self.box_freq = wx.StaticBox(
+                self, wx.ID_ANY, label="Measurement Rate")
+            self.bsz_freq = wx.StaticBoxSizer(self.box_freq, wx.HORIZONTAL)
+            self.lbl_freq = wx.StaticText(self, wx.ID_ANY, 'Frequency (Hz):')
+            self.txt_freq = wx.TextCtrl(self, value='0', size=(120, -1))
+            self.btn_freq_guess = wx.Button(self, wx.ID_ANY,
+                                            label='Guess from fast raw-data files')
 
-    def Update(self, event=0):
-      self.check_double(event)
+            # assemble the page
+            self.SetSizer(self.right_sizer)
 
-    def Leave(self, event):
-      if event.GetDirection() == True:
-        # only brag around if were going foreward
-        if self.check_double():
-          dlg=wx.MessageDialog(self,'Warning: duplicate selections',
-                                    style=wx.OK|wx.CANCEL)
-          result = dlg.ShowModal()
-          dlg.Destroy()
-          ok = ( result == wx.ID_OK )
-        else:
-          ok = True
-        if ok:
-          self.store_settings()
-        else:
-          event.Veto()
-          logging.debug('wizard page next blocked')
-      else:
-        pass
+            self.right_sizer.Add(
+                self.title, flag=wx.ALIGN_CENTRE | wx.ALL, border=5)
+            self.right_sizer.Add(self.radio_auto, flag=wx.EXPAND)
+            self.right_sizer.AddSpacer(15)
+            self.right_sizer.Add(self.bsz_time, flag=wx.EXPAND)
+            self.bsz_time.Add(self.grd_time, 0, wx.EXPAND | wx.ALL, 5)
+            self.grd_time.Add(self.txtstart)
+            self.grd_time.Add(self.txtstop)
+            self.grd_time.Add(self.calstart, 0, wx.EXPAND | wx.ALL, 5)
+            self.grd_time.Add(self.calstop, 0, wx.EXPAND | wx.ALL, 5)
+            self.grd_time.Add(self.time_sizer_start, 0, wx.EXPAND | wx.ALL, 5)
+            self.time_sizer_start.Add(self.tx2start)
+            self.time_sizer_start.Add(self.timstart)
+            self.time_sizer_start.Add(self.spbstart)
+            self.grd_time.Add(self.time_sizer_stop, 0, wx.EXPAND | wx.ALL, 5)
+            self.time_sizer_stop.Add(self.tx2stop)
+            self.time_sizer_stop.Add(self.timstop)
+            self.time_sizer_stop.Add(self.spbstop)
+            self.bsz_time.Add(self.low_time, flag=wx.EXPAND)
+            self.low_time.Add(self.btn_time_guess,
+                              flag=wx.ALIGN_CENTRE | wx.ALL)
 
+            self.right_sizer.AddSpacer(15)
+            self.right_sizer.Add(self.bsz_freq, flag=wx.EXPAND)
+            self.bsz_freq.Add(self.lbl_freq, flag=wx.EXPAND |
+                              wx.ALL, border=15)
+            self.bsz_freq.Add(self.txt_freq, flag=wx.EXPAND |
+                              wx.ALL, border=15)
+            self.bsz_freq.Add(self.btn_freq_guess,
+                              flag=wx.EXPAND | wx.ALL, border=15)
 
-  # ----------------------------------------------------------------
-  # convert datetime.datetime to wx.DateTime
-  #
-  def dt2wx(tt):
-    fmt="%Y-%m-%d %H:%M:%S"
-    string=tt.strftime("%Y-%m-%d %H:%M:%S")
-    wxt=wx.DateTime()
-    wx.DateTime.ParseFormat(wxt,string,fmt)
-    return wxt
-  #----------------------------------------------------------------------
-  class Page_Time(wx.adv.WizardPageSimple):
+            # set design
+            self.title.SetFont(Font_Title())
 
-    #----------------------------------------------------------------------
-    def __init__(self, parent):
-      # call generic constructor
-      wx.adv.WizardPageSimple.__init__(self, parent)
-      self.wizard=parent
+            # event bindings
+            self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+            self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+            self.Bind(wx.EVT_RADIOBOX, self.onRadioBox, self.radio_auto)
+            self.Bind(wx.adv.EVT_CALENDAR_SEL_CHANGED,
+                      self.time_check, self.calstart)
+            self.Bind(wx.adv.EVT_CALENDAR_SEL_CHANGED,
+                      self.time_check, self.calstop)
+            self.Bind(wx.lib.masked.EVT_TIMEUPDATE,
+                      self.time_check, self.timstart)
+            self.Bind(wx.lib.masked.EVT_TIMEUPDATE,
+                      self.time_check, self.timstop)
+            self.Bind(wx.EVT_BUTTON, self.time_guess, self.btn_time_guess)
+            self.Bind(wx.EVT_TEXT, self.freq_check, self.txt_freq)
+            self.Bind(wx.EVT_BUTTON, self.freq_guess, self.btn_freq_guess)
 
-      #definitions
+        def time_check(self, event=0):
+            ok = None
+            DateTimestart = self.calstart.GetDate()
+            DateTimestop = self.calstop.GetDate()
+            DateTimestart += self.timstart.GetValue(as_wxTimeSpan=True)
+            DateTimestop += self.timstop.GetValue(as_wxTimeSpan=True)
+            if DateTimestart >= DateTimestop:
+                logging.debug('begin datetime after end datetime')
+                ok = False
+                color = wx.RED
+            else:
+                ok = True
+                color = wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW)
+            self.calstart.SetBackgroundColour(color)
+            self.calstop.SetBackgroundColour(color)
+            self.timstart.SetBackgroundColour(color)
+            self.timstop.SetBackgroundColour(color)
+            return ok
 
-      # define the elements
-      self.right_sizer = wx.BoxSizer(wx.VERTICAL)
-      self.title = wx.StaticText(self, wx.ID_ANY,
-                                 'Step4: Select time to process',
-                                 style=wx.ALIGN_CENTRE,
-                                 size=(-1,Font_Title().GetPointSize()*2))
-      self.radio_auto = wx.RadioBox(self, label='Processing begin/end times',
-           choices=['automatic','set manually'],
-           majorDimension=1,
-           style = wx.RA_SPECIFY_ROWS)
-      self.box_time = wx.StaticBox(self, wx.ID_ANY,label="Manual selection")
-      self.bsz_time = wx.StaticBoxSizer(self.box_time,wx.VERTICAL)
-      self.grd_time = wx.FlexGridSizer(rows=3, cols=2, hgap=25, vgap=10)
-      self.txtstart = wx.StaticText(self, wx.ID_ANY, 'Processing begin date')
-      self.calstart = wx.adv.CalendarCtrl(self, wx.ID_ANY,
-           date=wx.DateTime.Now(),
-           style=wx.adv.CAL_MONDAY_FIRST|wx.adv.CAL_SEQUENTIAL_MONTH_SELECTION)
-      self.time_sizer_start = wx.BoxSizer(wx.HORIZONTAL)
-      self.tx2start = wx.StaticText(self, wx.ID_ANY, 'begin time: ')
-      self.spbstart = wx.SpinButton( self, wx.ID_ANY, style=wx.SP_VERTICAL )
-      self.timstart = TimeCtrl(self, wx.ID_ANY,
-           value = '00:00',
-           style = wx.TE_PROCESS_TAB,
-           format = '24HHMM',
-           fmt24hr = True,
-           displaySeconds = False,
-           spinButton = self.spbstart)
-      self.txtstop = wx.StaticText(self, wx.ID_ANY, 'Processing end date')
-      self.calstop = wx.adv.CalendarCtrl(self, wx.ID_ANY,
-           date=wx.DateTime.Now(),
-           style=wx.adv.CAL_MONDAY_FIRST|wx.adv.CAL_SEQUENTIAL_MONTH_SELECTION)
-      self.time_sizer_stop = wx.BoxSizer(wx.HORIZONTAL)
-      self.tx2stop = wx.StaticText(self, wx.ID_ANY, 'end time: ')
-      self.spbstop = wx.SpinButton( self, wx.ID_ANY, style=wx.SP_VERTICAL )
-      self.timstop = TimeCtrl(self, wx.ID_ANY,
-           value = '00:00',
-           style = wx.TE_PROCESS_TAB,
-           format = '24HHMM',
-           fmt24hr = True,
-           displaySeconds = False,
-           spinButton = self.spbstop)
-      self.low_time = wx.BoxSizer(wx.VERTICAL)
-      self.btn_time_guess = wx.Button(self, wx.ID_ANY,
-                                      label='Guess from fast raw-data files')
-      self.box_freq = wx.StaticBox(self, wx.ID_ANY,label="Measurement Rate")
-      self.bsz_freq = wx.StaticBoxSizer(self.box_freq,wx.HORIZONTAL)
-      self.lbl_freq = wx.StaticText(self, wx.ID_ANY,'Frequency (Hz):')
-      self.txt_freq = wx.TextCtrl(self,value='0',size=(120,-1))
-      self.btn_freq_guess = wx.Button(self, wx.ID_ANY,
-                                      label='Guess from fast raw-data files')
+        def freq_check(self, event=0):
+            ok = None
+            try:
+                f = float(self.txt_freq.GetValue())
+            except:
+                self.txt_freq.SetBackgroundColour(wx.RED)
+                logging.debug('non-numeric value entered for frequency')
+                ok = False
+            else:
+                if f < 1 or f > 50:
+                    self.txt_freq.SetBackgroundColour(wx.RED)
+                    logging.debug('frequency out of range 0.1..50 Hz')
+                    ok = False
+                else:
+                    self.txt_freq.SetBackgroundColour(
+                        wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
+                    ok = True
+            return ok
 
+        def store_settings(self):
+            if self.radio_auto.GetSelection() == 1:
+                DateTimestart = self.calstart.GetDate()
+                DateTimestop = self.calstop.GetDate()
+                DateTimestart += self.timstart.GetValue(as_wxTimeSpan=True)
+                DateTimestop += self.timstop.GetValue(as_wxTimeSpan=True)
+                self.wizard.guilist.put(
+                    'DateBegin', DateTimestart.Format('%Y-%m-%d %H:%M:%S'))
+                self.wizard.guilist.put(
+                    'DateEnd', DateTimestop.Format('%Y-%m-%d %H:%M:%S'))
+            else:
+                self.wizard.guilist.put('DateBegin', '')
+                self.wizard.guilist.put('DateEnd', '')
+            self.wizard.guilist.put('Par.FREQ', self.txt_freq.GetValue())
 
+            logging.debug('stored DateBegin: %s' %
+                          self.wizard.guilist.get('DateBegin'))
+            logging.debug('stored DateEnd  : %s' %
+                          self.wizard.guilist.get('DateEnd'))
+            logging.debug('stored Par.FREQ : %s' %
+                          self.wizard.guilist.get('Par.FREQ'))
 
-      # assemble the page
-      self.SetSizer(self.right_sizer)
+        def Enter(self, event):
+            nix = wx.DateTime()
+            nix.ParseDateTime('1970-01-01 00:00:00')
 
-      self.right_sizer.Add(self.title, flag=wx.ALIGN_CENTRE|wx.ALL, border=5)
-      self.right_sizer.Add(self.radio_auto, flag=wx.EXPAND)
-      self.right_sizer.AddSpacer(15)
-      self.right_sizer.Add(self.bsz_time, flag=wx.EXPAND)
-      self.bsz_time.Add(self.grd_time, 0, wx.EXPAND|wx.ALL, 5)
-      self.grd_time.Add(self.txtstart)
-      self.grd_time.Add(self.txtstop)
-      self.grd_time.Add(self.calstart, 0, wx.EXPAND|wx.ALL, 5)
-      self.grd_time.Add(self.calstop, 0, wx.EXPAND|wx.ALL, 5)
-      self.grd_time.Add(self.time_sizer_start, 0, wx.EXPAND|wx.ALL, 5)
-      self.time_sizer_start.Add(self.tx2start)
-      self.time_sizer_start.Add(self.timstart)
-      self.time_sizer_start.Add(self.spbstart)
-      self.grd_time.Add(self.time_sizer_stop, 0, wx.EXPAND|wx.ALL, 5)
-      self.time_sizer_stop.Add(self.tx2stop)
-      self.time_sizer_stop.Add(self.timstop)
-      self.time_sizer_stop.Add(self.spbstop)
-      self.bsz_time.Add(self.low_time, flag=wx.EXPAND)
-      self.low_time.Add(self.btn_time_guess, flag=wx.ALIGN_CENTRE|wx.ALL)
+            db = wx.DateTime()
+            if db.ParseDateTime(self.wizard.guilist.get('DateBegin')) != -1:
+                pass
+            elif db.ParseDate(self.wizard.guilist.get('DateBegin')) != -1:
+                pass
+            else:
+                db = nix
+                self.wizard.guilist.put('DateBegin', '')
 
-      self.right_sizer.AddSpacer(15)
-      self.right_sizer.Add(self.bsz_freq, flag=wx.EXPAND)
-      self.bsz_freq.Add(self.lbl_freq, flag=wx.EXPAND|wx.ALL, border=15)
-      self.bsz_freq.Add(self.txt_freq, flag=wx.EXPAND|wx.ALL, border=15)
-      self.bsz_freq.Add(self.btn_freq_guess, flag=wx.EXPAND|wx.ALL, border=15)
+            de = wx.DateTime()
+            if de.ParseDateTime(self.wizard.guilist.get('DateEnd')) != -1:
+                pass
+            elif db.ParseDate(self.wizard.guilist.get('DateEnd')) != -1:
+                pass
+            else:
+                de = nix
+                self.wizard.guilist.put('DateEnd', '')
 
+            logging.debug('found DateBegin: %s' % str(db))
+            logging.debug('found DateEnd  : %s' % str(de))
 
-      # set design
-      self.title.SetFont(Font_Title())
+            # no times specified in config:
+            if db == nix and de == nix:
+                logging.debug('switched to auto')
+                self.radio_auto.SetSelection(0)
+            # start AND end time specified in config:
+            elif db != nix and de != nix:
+                logging.debug('switched manual (both)')
+                self.radio_auto.SetSelection(1)
+                self.timstart.SetValue(db)
+                self.calstart.SetDate(db)
+            # only one date specified
+            else:
+                logging.debug('switched manual (one)')
+                self.time_guess()
+                if db != nix:
+                    self.calstart.SetDate(db)
+                    self.timstart.SetValue(db)
+                if de != nix:
+                    self.calstop.SetDate(de)
+                    self.timstop.SetValue(de)
 
-      # event bindings
-      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
-      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
-      self.Bind(wx.EVT_RADIOBOX,self.onRadioBox,self.radio_auto)
-      self.Bind(wx.adv.EVT_CALENDAR_SEL_CHANGED,self.time_check,self.calstart)
-      self.Bind(wx.adv.EVT_CALENDAR_SEL_CHANGED,self.time_check,self.calstop)
-      self.Bind(wx.lib.masked.EVT_TIMEUPDATE,self.time_check,self.timstart)
-      self.Bind(wx.lib.masked.EVT_TIMEUPDATE,self.time_check,self.timstop)
-      self.Bind(wx.EVT_BUTTON,self.time_guess,self.btn_time_guess)
-      self.Bind(wx.EVT_TEXT,self.freq_check,self.txt_freq)
-      self.Bind(wx.EVT_BUTTON,self.freq_guess,self.btn_freq_guess)
+            self.txt_freq.ChangeValue(self.wizard.guilist.get('Par.FREQ'))
+            self.onRadioBox(0)
 
-    def time_check(self,event=0):
-      ok=None
-      DateTimestart = self.calstart.GetDate()
-      DateTimestop = self.calstop.GetDate()
-      DateTimestart += self.timstart.GetValue(as_wxTimeSpan=True)
-      DateTimestop += self.timstop.GetValue(as_wxTimeSpan=True)
-      if DateTimestart >= DateTimestop :
-        logging.debug('begin datetime after end datetime')
-        ok=False
-        color=wx.RED
-      else:
-        ok=True
-        color=wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW)
-      self.calstart.SetBackgroundColour(color)
-      self.calstop.SetBackgroundColour(color)
-      self.timstart.SetBackgroundColour(color)
-      self.timstop.SetBackgroundColour(color)
-      return ok
+        def onRadioBox(self, event):
+            if self.radio_auto.GetSelection() == 0:
+                self.box_time.Disable()
+                self.calstart.Disable()
+                self.calstop.Disable()
+                self.timstart.Disable()
+                self.timstop.Disable()
+                self.spbstart.Disable()
+                self.spbstop.Disable()
+                self.btn_time_guess.Disable()
+            else:
+                self.box_time.Enable()
+                self.calstart.Enable()
+                self.calstop.Enable()
+                self.timstart.Enable()
+                self.timstop.Enable()
+                self.spbstart.Enable()
+                self.spbstop.Enable()
+                self.btn_time_guess.Enable()
 
-    def freq_check(self,event=0):
-      ok=None
-      try:
-        f=float(self.txt_freq.GetValue())
-      except:
-        self.txt_freq.SetBackgroundColour(wx.RED)
-        logging.debug('non-numeric value entered for frequency')
-        ok=False
-      else:
-        if f < 1 or f > 50 :
-          self.txt_freq.SetBackgroundColour(wx.RED)
-          logging.debug('frequency out of range 0.1..50 Hz')
-          ok=False
-        else:
-          self.txt_freq.SetBackgroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
-          ok=True
-      return ok
+        def time_guess(self, event=0):
+            sandclock = wx.BusyCursor
+            tr = ecfile.get_time_range(self.wizard.guilist.get('RawDir'),
+                                       self.wizard.guilist.get('RawFastData'))
+            DateTimestart = dt2wx(tr[0])
+            DateTimestop = dt2wx(tr[1])
+            self.calstart.SetDate(DateTimestart)
+            self.calstop.SetDate(DateTimestop)
+            self.timstart.SetValue(DateTimestart)
+            self.timstop.SetValue(DateTimestop)
+            del sandclock
 
-    def store_settings(self):
-      if self.radio_auto.GetSelection() == 1 :
-        DateTimestart = self.calstart.GetDate()
-        DateTimestop = self.calstop.GetDate()
-        DateTimestart += self.timstart.GetValue(as_wxTimeSpan=True)
-        DateTimestop += self.timstop.GetValue(as_wxTimeSpan=True)
-        self.wizard.guilist.put('DateBegin', DateTimestart.Format('%Y-%m-%d %H:%M:%S'))
-        self.wizard.guilist.put('DateEnd', DateTimestop.Format('%Y-%m-%d %H:%M:%S'))
-      else:
-        self.wizard.guilist.put('DateBegin', '')
-        self.wizard.guilist.put('DateEnd', '')
-      self.wizard.guilist.put('Par.FREQ', self.txt_freq.GetValue())
+        def freq_guess(self, event):
+            sandclock = wx.BusyCursor
+            files = [os.path.join(self.wizard.guilist.get('RawDir'), x)
+                     for x in self.wizard.guilist.get('RawFastData')]
+            fs = ecfile.toa5_get_times(files[0], count=True)
+            time_first = dateutil.parser.parse(fs[0][0:16]+':00 UTC')
+            time_last = dateutil.parser.parse(fs[1][0:16]+':00 UTC')
+            f_raw = (fs[2]-1)/(time_last-time_first).total_seconds()
+            logging.debug('raw frequeny estimate %f' % f_raw)
+            f = round(f_raw)
+            self.txt_freq.SetValue('%3i' % f)
+            del sandclock
 
-      logging.debug('stored DateBegin: %s'%self.wizard.guilist.get('DateBegin'))
-      logging.debug('stored DateEnd  : %s'%self.wizard.guilist.get('DateEnd'))
-      logging.debug('stored Par.FREQ : %s'%self.wizard.guilist.get('Par.FREQ'))
+        def Leave(self, event):
+            if self.radio_auto.GetSelection() == 1 and not self.time_check():
+                ErrorBox('beginning date/time is not earlier than end date/time')
+                ok = False
+            else:
+                ok = True
+            if ok and not self.freq_check():
+                ok = WarningBox('Warning: frequency out of range 0.1..50 Hz')
+            else:
+                ok = True
+            if ok:
+                self.store_settings()
+            else:
+                event.Veto()
 
-    def Enter(self, event):
-      nix=wx.DateTime()
-      nix.ParseDateTime('1970-01-01 00:00:00')
+    class Page_Location(wx.adv.WizardPageSimple):
 
-      db=wx.DateTime()
-      if db.ParseDateTime(self.wizard.guilist.get('DateBegin')) != -1:
-        pass
-      elif db.ParseDate(self.wizard.guilist.get('DateBegin')) != -1:
-        pass
-      else:
-        db=nix
-        self.wizard.guilist.put('DateBegin', '')
+        lat = None
+        lon = None
 
-      de=wx.DateTime()
-      if de.ParseDateTime(self.wizard.guilist.get('DateEnd')) != -1:
-        pass
-      elif db.ParseDate(self.wizard.guilist.get('DateEnd')) != -1:
-        pass
-      else:
-        de=nix
-        self.wizard.guilist.put('DateEnd', '')
+        # ----------------------------------------------------------------------
+        def __init__(self, parent):
+            # call generic constructor
+            wx.adv.WizardPageSimple.__init__(self, parent)
+            self.wizard = parent
 
-      logging.debug('found DateBegin: %s'%str(db))
-      logging.debug('found DateEnd  : %s'%str(de))
+            # define the elements
+            self.right_sizer = wx.BoxSizer(wx.VERTICAL)
+            self.title = wx.StaticText(self, wx.ID_ANY,
+                                       'Step5: Specify sensor locations',
+                                       style=wx.ALIGN_CENTRE,
+                                       size=(-1, Font_Title().GetPointSize()*2))
 
-      # no times specified in config:
-      if db == nix and de == nix :
-        logging.debug('switched to auto')
-        self.radio_auto.SetSelection(0)
-      # start AND end time specified in config:
-      elif db != nix and de != nix :
-        logging.debug('switched manual (both)')
-        self.radio_auto.SetSelection(1)
-        self.timstart.SetValue(db)
-        self.calstart.SetDate(db)
-      # only one date specified
-      else:
-        logging.debug('switched manual (one)')
-        self.time_guess()
-        if db != nix:
-          self.calstart.SetDate(db)
-          self.timstart.SetValue(db)
-        if de != nix:
-          self.calstop.SetDate(de)
-          self.timstop.SetValue(de)
+            self.box_loc = wx.StaticBox(
+                self, wx.ID_ANY, label="Measurement Location")
+            self.bsz_loc = wx.StaticBoxSizer(self.box_loc, wx.HORIZONTAL)
 
-      self.txt_freq.ChangeValue(self.wizard.guilist.get('Par.FREQ'))
-      self.onRadioBox(0)
+            if have_mpl:
+                self.fig_map = mpl.figure.Figure(figsize=(4.8, 3.6), dpi=75)
+                self.axs_map = self.fig_map.add_subplot(111)
+                self.fig_map.subplots_adjust(
+                    left=0.0, right=1.0, top=1.0, bottom=0.0)
+                self.can_map = FigureCanvas(self, -1, self.fig_map)
 
-    def onRadioBox(self,event):
-      if self.radio_auto.GetSelection() == 0:
-        self.box_time.Disable()
-        self.calstart.Disable()
-        self.calstop.Disable()
-        self.timstart.Disable()
-        self.timstop.Disable()
-        self.spbstart.Disable()
-        self.spbstop.Disable()
-        self.btn_time_guess.Disable()
-      else:
-        self.box_time.Enable()
-        self.calstart.Enable()
-        self.calstop.Enable()
-        self.timstart.Enable()
-        self.timstop.Enable()
-        self.spbstart.Enable()
-        self.spbstop.Enable()
-        self.btn_time_guess.Enable()
+                self.sizer_nav = wx.BoxSizer(wx.VERTICAL)
+                self.sizer_nav_zoom = wx.BoxSizer(wx.HORIZONTAL)
+                self.label_nav_zoom = wx.StaticText(self, wx.ID_ANY, 'Zoom')
+                self.spin_nav_zoom = wx.SpinButton(self, wx.ID_ANY,
+                                                   style=wx.SP_HORIZONTAL | wx.SP_ARROW_KEYS)
+                self.delta_step = [90, 20, 10, 5, 2,
+                                   1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01]
+                self.detail_step = ['c', 'c', 'c', 'l',
+                                    'l', 'l', 'i', 'i', 'i', 'h', 'h', 'h']
+                self.spin_nav_zoom.SetMin(0)
+                self.spin_nav_zoom.SetMax(len(self.delta_step)-1)
+                self.spin_nav_zoom.SetValue(4)
+                self.label_nav_move = wx.StaticText(self, wx.ID_ANY, 'Center')
+                self.btn_nav_move_u = wx.Button(self, wx.ID_ANY, label=' Up  ')
+                self.sizer_nav_move = wx.BoxSizer(wx.HORIZONTAL)
+                self.btn_nav_move_l = wx.Button(self, wx.ID_ANY, label='Left ',
+                                                style=wx.BU_EXACTFIT)
+                self.btn_nav_move_r = wx.Button(self, wx.ID_ANY, label='Right',
+                                                style=wx.BU_EXACTFIT)
+                self.btn_nav_move_d = wx.Button(self, wx.ID_ANY, label='Down ')
 
-    def time_guess(self, event=0):
-      sandclock = wx.BusyCursor
-      tr = ecfile.get_time_range(self.wizard.guilist.get('RawDir'),
-                         self.wizard.guilist.get('RawFastData'))
-      DateTimestart = dt2wx(tr[0])
-      DateTimestop = dt2wx(tr[1])
-      self.calstart.SetDate(DateTimestart)
-      self.calstop.SetDate(DateTimestop)
-      self.timstart.SetValue(DateTimestart)
-      self.timstop.SetValue(DateTimestop)
-      del sandclock
+            self.sizer_latlon = wx.FlexGridSizer(3, 5, 15, 5)
+            self.label_latlon = wx.StaticText(self, wx.ID_ANY, 'Postion')
+            self.label_latlon_float = wx.StaticText(
+                self, wx.ID_ANY, 'in degrees /w decimals')
+            self.label_lat_float = wx.StaticText(self, wx.ID_ANY, 'Lat:')
+            self.label_lon_float = wx.StaticText(self, wx.ID_ANY, 'Lon:')
+            self.txt_lat_float = wx.TextCtrl(self, value='-000.0000',
+                                             style=wx.TE_PROCESS_ENTER,
+                                             size=(100, -1))
+            self.txt_lon_float = wx.TextCtrl(self, value='-000.0000',
+                                             style=wx.TE_PROCESS_ENTER,
+                                             size=(100, -1))
+            self.label_latlon_dms = wx.StaticText(
+                self, wx.ID_ANY, 'in degrees, minutes, and seconds')
+            self.label_lat_dms = wx.StaticText(self, wx.ID_ANY, 'Lat:')
+            self.label_lon_dms = wx.StaticText(self, wx.ID_ANY, 'Lon:')
+            self.txt_lat_dms = wx.TextCtrl(self, value='-000°00\'00\'\'',
+                                           style=wx.TE_PROCESS_ENTER,
+                                           size=(120, -1))
+            self.txt_lon_dms = wx.TextCtrl(self, value='-000°00\'00\'\'',
+                                           style=wx.TE_PROCESS_ENTER,
+                                           size=(120, -1))
 
-    def freq_guess(self, event):
-      sandclock = wx.BusyCursor
-      files=[os.path.join(self.wizard.guilist.get('RawDir'),x) for x in self.wizard.guilist.get('RawFastData')]
-      fs=ecfile.toa5_get_times(files[0],count=True)
-      time_first=dateutil.parser.parse(fs[0][0:16]+':00 UTC')
-      time_last=dateutil.parser.parse(fs[1][0:16]+':00 UTC')
-      f_raw=(fs[2]-1)/(time_last-time_first).total_seconds()
-      logging.debug('raw frequeny estimate %f'%f_raw)
-      f=round(f_raw)
-      self.txt_freq.SetValue('%3i'%f)
-      del sandclock
+            # assemble the page
+            self.SetSizer(self.right_sizer)
 
+            self.right_sizer.Add(self.title, 0, wx.ALIGN_CENTRE | wx.ALL, 5)
+            if have_mpl:
+                self.right_sizer.Add(self.bsz_loc, 0, wx.EXPAND | wx.ALL, 5)
+                self.bsz_loc.Add(self.can_map, 0, wx.EXPAND | wx.ALL, 5)
+                self.bsz_loc.Add(self.sizer_nav, 0, wx.EXPAND | wx.ALL, 5)
+                self.sizer_nav.Add(self.sizer_nav_zoom)
+                self.sizer_nav_zoom.Add(
+                    self.label_nav_zoom, 0, wx.EXPAND | wx.ALL, 5)
+                self.sizer_nav_zoom.Add(
+                    self.spin_nav_zoom, 0, wx.EXPAND | wx.ALL, 5)
+                self.sizer_nav.AddSpacer(25)
 
-    def Leave(self, event):
-      if self.radio_auto.GetSelection() == 1 and not self.time_check():
-        ErrorBox('beginning date/time is not earlier than end date/time')
-        ok = False
-      else:
-        ok = True
-      if ok and not self.freq_check():
-        ok = WarningBox('Warning: frequency out of range 0.1..50 Hz')
-      else:
-        ok = True
-      if ok:
-        self.store_settings()
-      else:
-        event.Veto()
+                self.sizer_nav.Add(self.label_nav_move, 0,
+                                   wx.EXPAND | wx.ALL, 5)
+                self.sizer_nav.AddSpacer(10)
+                self.sizer_nav.Add(self.btn_nav_move_u, 0,
+                                   wx.CENTER | wx.ALL, 5)
+                self.sizer_nav.Add(self.sizer_nav_move, 0,
+                                   wx.EXPAND | wx.ALL, 5)
+                self.sizer_nav_move.Add(
+                    self.btn_nav_move_l, 0, wx.CENTER | wx.ALL, 5)
+                self.sizer_nav_move.Add(
+                    self.btn_nav_move_r, 0, wx.CENTER | wx.ALL, 5)
+                self.sizer_nav.Add(self.btn_nav_move_d, 0,
+                                   wx.CENTER | wx.ALL, 5)
 
+            self.right_sizer.Add(self.sizer_latlon, 0, wx.EXPAND | wx.ALL, 5)
+            self.sizer_latlon.Add(self.label_latlon)
+            self.sizer_latlon.Add((0, 0))
+            self.sizer_latlon.Add(self.label_latlon_float)
+            self.sizer_latlon.Add((0, 0))
+            self.sizer_latlon.Add(self.label_latlon_dms)
+            self.sizer_latlon.Add((0, 0))
+            self.sizer_latlon.Add(self.label_lat_float, 0, wx.RIGHT | wx.ALL)
+            self.sizer_latlon.Add(self.txt_lat_float)
+            self.sizer_latlon.Add(self.label_lat_dms, 0, wx.RIGHT | wx.ALL)
+            self.sizer_latlon.Add(self.txt_lat_dms)
+            self.sizer_latlon.Add((0, 0))
+            self.sizer_latlon.Add(self.label_lon_float, 0, wx.RIGHT | wx.ALL)
+            self.sizer_latlon.Add(self.txt_lon_float)
+            self.sizer_latlon.Add(self.label_lon_dms, 0, wx.RIGHT | wx.ALL)
+            self.sizer_latlon.Add(self.txt_lon_dms)
 
-  class Page_Location(wx.adv.WizardPageSimple):
+            # set design
+            self.title.SetFont(Font_Title())
 
-    lat=None
-    lon=None
+            # event bindings
+            self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+            self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+            if have_mpl:
+                self.Bind(wx.EVT_SPIN, self.OnZoom, self.spin_nav_zoom)
+                self.Bind(wx.EVT_BUTTON, self.OnMoveU, self.btn_nav_move_u)
+                self.Bind(wx.EVT_BUTTON, self.OnMoveL, self.btn_nav_move_l)
+                self.Bind(wx.EVT_BUTTON, self.OnMoveR, self.btn_nav_move_r)
+                self.Bind(wx.EVT_BUTTON, self.OnMoveD, self.btn_nav_move_d)
+            self.Bind(wx.EVT_TEXT_ENTER, self.OnTextdeg, self.txt_lat_float)
+            self.Bind(wx.EVT_TEXT_ENTER, self.OnTextdeg, self.txt_lon_float)
+            self.Bind(wx.EVT_TEXT_ENTER, self.OnTextdms, self.txt_lat_dms)
+            self.Bind(wx.EVT_TEXT_ENTER, self.OnTextdms, self.txt_lon_dms)
 
-    #----------------------------------------------------------------------
-    def __init__(self, parent):
-      # call generic constructor
-      wx.adv.WizardPageSimple.__init__(self, parent)
-      self.wizard=parent
-
-      # define the elements
-      self.right_sizer = wx.BoxSizer(wx.VERTICAL)
-      self.title = wx.StaticText(self, wx.ID_ANY,
-                                 'Step5: Specify sensor locations',
-                                 style=wx.ALIGN_CENTRE,
-                                 size=(-1,Font_Title().GetPointSize()*2))
-
-      self.box_loc= wx.StaticBox(self, wx.ID_ANY, label="Measurement Location")
-      self.bsz_loc = wx.StaticBoxSizer(self.box_loc,wx.HORIZONTAL)
-
-      if have_mpl:
-        self.fig_map = mpl.figure.Figure(figsize=(4.8,3.6),dpi=75)
-        self.axs_map=self.fig_map.add_subplot(111)
-        self.fig_map.subplots_adjust(left=0.0, right=1.0, top=1.0, bottom=0.0)
-        self.can_map = FigureCanvas(self, -1, self.fig_map)
-
-        self.sizer_nav = wx.BoxSizer(wx.VERTICAL)
-        self.sizer_nav_zoom = wx.BoxSizer(wx.HORIZONTAL)
-        self.label_nav_zoom = wx.StaticText(self, wx.ID_ANY, 'Zoom')
-        self.spin_nav_zoom = wx.SpinButton( self, wx.ID_ANY,
-                                           style=wx.SP_HORIZONTAL|wx.SP_ARROW_KEYS)
-        self.delta_step=[90,20,10,5,2,1,0.5,0.2,0.1,0.05,0.02,0.01]
-        self.detail_step=['c','c','c','l','l','l','i','i','i','h','h','h']
-        self.spin_nav_zoom.SetMin(0)
-        self.spin_nav_zoom.SetMax(len(self.delta_step)-1)
-        self.spin_nav_zoom.SetValue(4)
-        self.label_nav_move = wx.StaticText(self, wx.ID_ANY, 'Center')
-        self.btn_nav_move_u = wx.Button(self, wx.ID_ANY, label=' Up  ')
-        self.sizer_nav_move = wx.BoxSizer(wx.HORIZONTAL)
-        self.btn_nav_move_l = wx.Button(self, wx.ID_ANY, label='Left ',
-                                        style=wx.BU_EXACTFIT)
-        self.btn_nav_move_r = wx.Button(self, wx.ID_ANY, label='Right',
-                                        style=wx.BU_EXACTFIT)
-        self.btn_nav_move_d = wx.Button(self, wx.ID_ANY, label='Down ')
-
-
-      self.sizer_latlon = wx.FlexGridSizer(3,5,15,5)
-      self.label_latlon = wx.StaticText(self, wx.ID_ANY, 'Postion')
-      self.label_latlon_float = wx.StaticText(self, wx.ID_ANY, 'in degrees /w decimals')
-      self.label_lat_float = wx.StaticText(self, wx.ID_ANY, 'Lat:')
-      self.label_lon_float = wx.StaticText(self, wx.ID_ANY, 'Lon:')
-      self.txt_lat_float=wx.TextCtrl(self, value='-000.0000',
-                                   style=wx.TE_PROCESS_ENTER,
-                                   size=(100,-1))
-      self.txt_lon_float=wx.TextCtrl(self, value='-000.0000',
-                                   style=wx.TE_PROCESS_ENTER,
-                                   size=(100,-1))
-      self.label_latlon_dms = wx.StaticText(self, wx.ID_ANY, 'in degrees, minutes, and seconds')
-      self.label_lat_dms = wx.StaticText(self, wx.ID_ANY, 'Lat:')
-      self.label_lon_dms = wx.StaticText(self, wx.ID_ANY, 'Lon:')
-      self.txt_lat_dms=wx.TextCtrl(self, value='-000°00\'00\'\'',
-                                   style=wx.TE_PROCESS_ENTER,
-                                   size=(120,-1))
-      self.txt_lon_dms=wx.TextCtrl(self, value='-000°00\'00\'\'',
-                                   style=wx.TE_PROCESS_ENTER,
-                                   size=(120,-1))
-
-
-      # assemble the page
-      self.SetSizer(self.right_sizer)
-
-      self.right_sizer.Add(self.title, 0, wx.ALIGN_CENTRE|wx.ALL, 5)
-      if have_mpl:
-        self.right_sizer.Add(self.bsz_loc,0 , wx.EXPAND|wx.ALL, 5)
-        self.bsz_loc.Add(self.can_map, 0, wx.EXPAND|wx.ALL, 5)
-        self.bsz_loc.Add(self.sizer_nav,0 , wx.EXPAND|wx.ALL, 5)
-        self.sizer_nav.Add(self.sizer_nav_zoom)
-        self.sizer_nav_zoom.Add(self.label_nav_zoom,0,wx.EXPAND|wx.ALL,5)
-        self.sizer_nav_zoom.Add(self.spin_nav_zoom,0,wx.EXPAND|wx.ALL,5)
-        self.sizer_nav.AddSpacer(25)
-
-        self.sizer_nav.Add(self.label_nav_move,0,wx.EXPAND|wx.ALL,5)
-        self.sizer_nav.AddSpacer(10)
-        self.sizer_nav.Add(self.btn_nav_move_u,0,wx.CENTER|wx.ALL,5)
-        self.sizer_nav.Add(self.sizer_nav_move,0,wx.EXPAND|wx.ALL,5)
-        self.sizer_nav_move.Add(self.btn_nav_move_l,0,wx.CENTER|wx.ALL,5)
-        self.sizer_nav_move.Add(self.btn_nav_move_r,0,wx.CENTER|wx.ALL,5)
-        self.sizer_nav.Add(self.btn_nav_move_d,0,wx.CENTER|wx.ALL,5)
-
-      self.right_sizer.Add(self.sizer_latlon,0 , wx.EXPAND|wx.ALL, 5)
-      self.sizer_latlon.Add(self.label_latlon)
-      self.sizer_latlon.Add((0,0))
-      self.sizer_latlon.Add(self.label_latlon_float)
-      self.sizer_latlon.Add((0,0))
-      self.sizer_latlon.Add(self.label_latlon_dms)
-      self.sizer_latlon.Add((0,0))
-      self.sizer_latlon.Add(self.label_lat_float,0,wx.RIGHT|wx.ALL)
-      self.sizer_latlon.Add(self.txt_lat_float)
-      self.sizer_latlon.Add(self.label_lat_dms,0,wx.RIGHT|wx.ALL)
-      self.sizer_latlon.Add(self.txt_lat_dms)
-      self.sizer_latlon.Add((0,0))
-      self.sizer_latlon.Add(self.label_lon_float,0,wx.RIGHT|wx.ALL)
-      self.sizer_latlon.Add(self.txt_lon_float)
-      self.sizer_latlon.Add(self.label_lon_dms,0,wx.RIGHT|wx.ALL)
-      self.sizer_latlon.Add(self.txt_lon_dms)
-
-
-      # set design
-      self.title.SetFont(Font_Title())
-
-      # event bindings
-      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
-      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
-      if have_mpl:
-        self.Bind(wx.EVT_SPIN, self.OnZoom, self.spin_nav_zoom)
-        self.Bind(wx.EVT_BUTTON, self.OnMoveU, self.btn_nav_move_u)
-        self.Bind(wx.EVT_BUTTON, self.OnMoveL, self.btn_nav_move_l)
-        self.Bind(wx.EVT_BUTTON, self.OnMoveR, self.btn_nav_move_r)
-        self.Bind(wx.EVT_BUTTON, self.OnMoveD, self.btn_nav_move_d)
-      self.Bind(wx.EVT_TEXT_ENTER, self.OnTextdeg, self.txt_lat_float)
-      self.Bind(wx.EVT_TEXT_ENTER, self.OnTextdeg, self.txt_lon_float)
-      self.Bind(wx.EVT_TEXT_ENTER, self.OnTextdms, self.txt_lat_dms)
-      self.Bind(wx.EVT_TEXT_ENTER, self.OnTextdms, self.txt_lon_dms)
-
-      # fill in initially
+            # fill in initially
 #      try:
 #        lat,lon=self.wizard.guilist.get('InstLatLon').split(',')
 #      except:
 #        lat,lon=('0','0')
 #      self.lat=float(lat)
 #      self.lon=float(lon)
-      self.lat,self.lon=self.wizard.guilist.get('InstLatLon',
-                                                kind='float',
-                                                na=0.0)
-      self.Update()
-
-    if have_mpl:
-      def draw_map(self):
-        sandclock = wx.BusyCursor()
-        zoom = self.spin_nav_zoom.GetValue()
-        delta = self.delta_step[zoom]
-        detail= self.detail_step[zoom]
-        self.axs_map.clear()
-        self.map = Basemap(projection='merc',
-                           llcrnrlat=self.lat-delta,
-                           urcrnrlat=self.lat+delta,
-                           llcrnrlon=self.lon-2*delta,
-                           urcrnrlon=self.lon+2*delta,
-                           lat_ts=20,resolution=detail,
-                           ax=self.axs_map)
-        # draw coastlines, country boundaries, fill continents.
-        self.map.drawcoastlines(linewidth=0.25)
-        self.map.drawcountries(linewidth=0.25)
-        self.map.fillcontinents(color='coral',lake_color='aqua')
-        # draw the edge of the map projection region (the projection limb)
-        self.map.drawmapboundary(fill_color='aqua')
-        self.map.drawrivers(linewidth=0.25,color='blue')
-        # draw lat/lon grid lines every 30 degrees.
-        self.map.drawmeridians(np.arange(self.lon-2*delta,
-                                         self.lon+2*delta,
-                                         delta))
-        self.map.drawparallels(np.arange(self.lat-delta,
-                                         self.lat+delta,
-                                         0.5*delta))
-        self.can_map.draw()
-        del sandclock
-
-      def OnZoom(self,event):
-        zoom=self.spin_nav_zoom.GetValue()
-        self.spin_nav_zoom.Disable()
-        logging.debug('request zoom level %i'%zoom)
-        self.draw_map()
-        self.spin_nav_zoom.Enable()
-
-      def OnMoveU(self,event):
-        logging.debug('move center up')
-        self.Update(move=(0,0.5))
-      def OnMoveL(self,event):
-        logging.debug('move center left')
-        self.Update(move=(-1,0))
-      def OnMoveR(self,event):
-        logging.debug('move center right')
-        self.Update(move=( 1,0))
-      def OnMoveD(self,event):
-        logging.debug('move center down')
-        self.Update(move=(0,-0.5))
-
-    def OnTextdeg(self,event):
-      err=False
-      try:
-        self.lat=float(self.txt_lat_float.GetValue())
-      except:
-        self.txt_lat_float.SetBackgroundColour(wx.RED)
-        err=True
-      try:
-        self.lon=float(self.txt_lon_float.GetValue())
-      except:
-        self.txt_lon_float.SetBackgroundColour(wx.RED)
-        err=True
-      if err:
-        event.Skip()
-      else:
-        pass
-        self.Update()
-
-    def OnTextdms(self,event):
-      err=False
-      try:
-        d,m,s=[ x for x in re.split('[°\']',self.txt_lat_dms.GetValue()) if x ]
-        self.lat=ec.dms2deg(d,m,s)
-      except:
-        self.txt_lat_dms.SetBackgroundColour(wx.RED)
-        err=True
-      try:
-        d,m,s=[ x for x in re.split('[°\']',self.txt_lon_dms.GetValue()) if x ]
-        self.lon=ec.dms2deg(d,m,s)
-      except:
-        self.txt_lon_dms.SetBackgroundColour(wx.RED)
-        err=True
-      if err:
-        event.Skip()
-      else:
-        self.Update()
-
-    def Enter(self, event):
-      pass
-
-    def Update(self,event=0,move=(0,0)):
-      color=wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW)
-      if have_mpl:
-        zoom = self.spin_nav_zoom.GetValue()
-        self.lat += move[1]*self.delta_step[zoom]
-        self.lon += move[0]*self.delta_step[zoom]
-        self.draw_map()
-      self.txt_lat_float.ChangeValue('%10.5f'%self.lat)
-      self.txt_lon_float.ChangeValue('%10.5f'%self.lon)
-      self.txt_lat_float.SetBackgroundColour(color)
-      self.txt_lon_float.SetBackgroundColour(color)
-      self.txt_lat_dms.ChangeValue(u'%4i°%02i\'%5.2f\'\''%ec.deg2dms(self.lat))
-      self.txt_lon_dms.ChangeValue(u'%4i°%02i\'%5.2f\'\''%ec.deg2dms(self.lon))
-      self.txt_lat_dms.SetBackgroundColour(color)
-      self.txt_lon_dms.SetBackgroundColour(color)
-
-    def Leave(self, event):
-#      latlon=','.join((self.txt_lat_float.GetValue(),
-#                                     self.txt_lon_float.GetValue()))
-      latlon=[float(self.txt_lat_float.GetValue()),
-              float(self.txt_lon_float.GetValue())]
-      logging.debug('stored InstLatLon %s'%latlon)
-      self.wizard.guilist.put('InstLatLon', latlon)
-
-  #----------------------------------------------------------------------
-  class Page_Apparatus(wx.adv.WizardPageSimple):
-
-    #----------------------------------------------------------------------
-    def __init__(self, parent):
-      # call generic constructor
-      wx.adv.WizardPageSimple.__init__(self, parent)
-      self.wizard=parent
-
-      #definitions
-      lbl=['X:','Y:','Z:']
-      ApImage={'Not present':'not-present.png'
-             ,'CSATSonic':'CSATSonic.png'
-             ,'TCouple':'TCouple.png'
-             ,'CampKrypton':'CampKrypton.png'
-             ,'Pt100':'Open-Wire.png'
-             ,'Psychro':'missing.png'
-             ,'Son3Dcal':'MetekUSA1.png'
-             ,'MierijLyma':'missing.png'
-             ,'LiCor7500':'LiCor7500.png'
-             ,'KaijoTR90':'KaijoTR90.png'
-             ,'KaijoTR61':'KaijoTR61.png'
-             ,'GillSolent':'GillSolent.png'
-             ,'GenericSonic':'MetekUSA1.png'
-             }
-      self.aparatus_bmp={x:wx.Bitmap(os.path.join(imagepath,ApImage[x]),wx.BITMAP_TYPE_PNG) for x in ApCodes }
-
-      # define the elements
-      self.right_sizer = wx.BoxSizer(wx.VERTICAL)
-      self.select_sizer = wx.BoxSizer(wx.HORIZONTAL)
-      self.title = wx.StaticText(self, wx.ID_ANY,
-                                 'Step6: Select devices',
-                                 style=wx.ALIGN_CENTRE,
-                                 size=(-1,Font_Title().GetPointSize()*2))
-      self.box_sonic = wx.StaticBox(self, wx.ID_ANY,label="Anemometer")
-      self.bsz_sonic = wx.StaticBoxSizer(self.box_sonic,wx.VERTICAL)
-      lst_sonic=['Not present']+[ x for x in ApCodes if ApType[x] == 'Sonic' ]
-      self.cho_sonic = wx.Choice(self, wx.ID_ANY,choices=lst_sonic)
-      self.bmp_sonic = wx.StaticBitmap(self, wx.ID_ANY, self.aparatus_bmp['Not present'],)
-      self.txt_sonic_manu = wx.StaticText(self, wx.ID_ANY, 'Manufacturer:')
-      self.txt_sonic_make = wx.StaticText(self, wx.ID_ANY, 'Model:')
-      self.txt_sonic_path = wx.StaticText(self, wx.ID_ANY, 'Path length (m):')
-      self.txc_sonic_manu = wx.TextCtrl(self, wx.ID_ANY, '')
-      self.txc_sonic_make = wx.TextCtrl(self, wx.ID_ANY, '')
-      self.txc_sonic_path = wx.TextCtrl(self, wx.ID_ANY, '')
-      self.txt_sonic_pos = wx.StaticText(self, wx.ID_ANY, 'Position (m):')
-      self.szr_sonic_pos = [wx.BoxSizer(wx.HORIZONTAL) for i in range(3) ]
-      self.lbl_sonic_pos = [wx.StaticText(self, wx.ID_ANY, lbl[i]) for i in range(3) ]
-      self.txc_sonic_pos = [wx.TextCtrl(self, wx.ID_ANY, '') for i in range(3)]
-
-      self.box_thermo = wx.StaticBox(self, wx.ID_ANY,label="Thermometer")
-      self.bsz_thermo = wx.StaticBoxSizer(self.box_thermo,wx.VERTICAL)
-      lst_thermo=['Not present']+[ x for x in ApCodes if ApType[x] == 'Thermo' ]
-      self.cho_thermo = wx.Choice(self, wx.ID_ANY, choices=lst_thermo)
-      self.bmp_thermo = wx.StaticBitmap(self, wx.ID_ANY, self.aparatus_bmp['Not present'])
-      self.txt_thermo_manu = wx.StaticText(self, wx.ID_ANY, 'Manufacturer:')
-      self.txt_thermo_make = wx.StaticText(self, wx.ID_ANY, 'Model:')
-      self.txt_thermo_path = wx.StaticText(self, wx.ID_ANY, '')
-      self.txc_thermo_manu = wx.TextCtrl(self, wx.ID_ANY, '')
-      self.txc_thermo_make = wx.TextCtrl(self, wx.ID_ANY, '')
-      self.txc_thermo_path = wx.TextCtrl(self, wx.ID_ANY, '')
-      self.txt_thermo_pos = wx.StaticText(self, wx.ID_ANY, 'Position (m):')
-      self.szr_thermo_pos = [wx.BoxSizer(wx.HORIZONTAL) for i in range(3) ]
-      self.lbl_thermo_pos = [wx.StaticText(self, wx.ID_ANY, lbl[i]) for i in range(3) ]
-      self.txc_thermo_pos = [wx.TextCtrl(self, wx.ID_ANY, '') for i in range(3)]
-
-      self.box_hygro = wx.StaticBox(self, wx.ID_ANY,label="Gas analyzer")
-      self.bsz_hygro = wx.StaticBoxSizer(self.box_hygro,wx.VERTICAL)
-      lst_hygro=['Not present']+[ x for x in ApCodes if ApType[x] == 'Hygro' ]
-      self.cho_hygro = wx.Choice(self, wx.ID_ANY, choices=lst_hygro)
-      self.bmp_hygro = wx.StaticBitmap(self, wx.ID_ANY, self.aparatus_bmp['Not present'])
-      self.txt_hygro_manu = wx.StaticText(self, wx.ID_ANY, 'Manufacturer:')
-      self.txt_hygro_make = wx.StaticText(self, wx.ID_ANY, 'Model:')
-      self.txt_hygro_path = wx.StaticText(self, wx.ID_ANY, 'Path length (m):')
-      self.txc_hygro_manu = wx.TextCtrl(self, wx.ID_ANY, '')
-      self.txc_hygro_make = wx.TextCtrl(self, wx.ID_ANY, '')
-      self.txc_hygro_path = wx.TextCtrl(self, wx.ID_ANY, '')
-      self.txt_hygro_pos = wx.StaticText(self, wx.ID_ANY, 'Position (m):')
-      self.szr_hygro_pos = [wx.BoxSizer(wx.HORIZONTAL) for i in range(3) ]
-      self.lbl_hygro_pos = [wx.StaticText(self, wx.ID_ANY, lbl[i]) for i in range(3) ]
-      self.txc_hygro_pos = [wx.TextCtrl(self, wx.ID_ANY, '') for i in range(3)]
-
-      # assemble the page
-      self.SetSizer(self.right_sizer)
-
-      self.right_sizer.Add(self.title, flag=wx.ALIGN_CENTRE|wx.ALL, border=5)
-      self.right_sizer.Add(self.select_sizer, flag=wx.EXPAND)
-
-      self.select_sizer.AddSpacer(15)
-      self.select_sizer.Add(self.bsz_sonic, flag=wx.EXPAND)
-      self.bsz_sonic.Add(self.cho_sonic, 0, wx.EXPAND|wx.ALL, 5)
-      self.bsz_sonic.Add(self.bmp_sonic, 0, wx.EXPAND|wx.ALL, 5)
-      self.bsz_sonic.Add(self.txt_sonic_manu, 0, wx.EXPAND|wx.TOP|wx.LEFT|wx.RIGHT, 5)
-      self.bsz_sonic.Add(self.txc_sonic_manu, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
-      self.bsz_sonic.Add(self.txt_sonic_make, 0, wx.EXPAND|wx.TOP|wx.LEFT|wx.RIGHT, 5)
-      self.bsz_sonic.Add(self.txc_sonic_make, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
-      self.bsz_sonic.Add(self.txt_sonic_path, 0, wx.EXPAND|wx.TOP|wx.LEFT|wx.RIGHT, 5)
-      self.bsz_sonic.Add(self.txc_sonic_path, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
-      self.bsz_sonic.Add(self.txt_sonic_pos, 0, wx.EXPAND|wx.TOP|wx.LEFT|wx.RIGHT, 5)
-      for i in range(3):
-        self.bsz_sonic.Add(self.szr_sonic_pos[i], 0, wx.EXPAND|wx.ALL, 5)
-        self.szr_sonic_pos[i].Add(self.lbl_sonic_pos[i])
-        self.szr_sonic_pos[i].Add(self.txc_sonic_pos[i], flag=wx.EXPAND)
-
-      self.select_sizer.AddSpacer(15)
-      self.select_sizer.Add(self.bsz_thermo, flag=wx.EXPAND)
-      self.bsz_thermo.Add(self.cho_thermo, 0, wx.EXPAND|wx.ALL, 5)
-      self.bsz_thermo.Add(self.bmp_thermo, 0, wx.EXPAND|wx.ALL, 5)
-      self.bsz_thermo.Add(self.txt_thermo_manu, 0, wx.EXPAND|wx.TOP|wx.LEFT|wx.RIGHT, 5)
-      self.bsz_thermo.Add(self.txc_thermo_manu, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
-      self.bsz_thermo.Add(self.txt_thermo_make, 0, wx.EXPAND|wx.TOP|wx.LEFT|wx.RIGHT, 5)
-      self.bsz_thermo.Add(self.txc_thermo_make, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
-      self.bsz_thermo.Add(self.txt_thermo_path, 0, wx.EXPAND|wx.TOP|wx.LEFT|wx.RIGHT, 5)
-      self.bsz_thermo.Add(self.txc_thermo_path, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
-      self.bsz_thermo.Add(self.txt_thermo_pos, 0, wx.EXPAND|wx.TOP|wx.LEFT|wx.RIGHT, 5)
-      for i in range(3):
-        self.bsz_thermo.Add(self.szr_thermo_pos[i], 0, wx.EXPAND|wx.ALL, 5)
-        self.szr_thermo_pos[i].Add(self.lbl_thermo_pos[i])
-        self.szr_thermo_pos[i].Add(self.txc_thermo_pos[i], flag=wx.EXPAND)
-
-      self.select_sizer.AddSpacer(15)
-      self.select_sizer.Add(self.bsz_hygro, flag=wx.EXPAND)
-      self.bsz_hygro.Add(self.cho_hygro, 0, wx.EXPAND|wx.ALL, 5)
-      self.bsz_hygro.Add(self.bmp_hygro, 0, wx.EXPAND|wx.ALL, 5)
-      self.bsz_hygro.Add(self.txt_hygro_manu, 0, wx.EXPAND|wx.TOP|wx.LEFT|wx.RIGHT, 5)
-      self.bsz_hygro.Add(self.txc_hygro_manu, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
-      self.bsz_hygro.Add(self.txt_hygro_make, 0, wx.EXPAND|wx.TOP|wx.LEFT|wx.RIGHT, 5)
-      self.bsz_hygro.Add(self.txc_hygro_make, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
-      self.bsz_hygro.Add(self.txt_hygro_path, 0, wx.EXPAND|wx.TOP|wx.LEFT|wx.RIGHT, 5)
-      self.bsz_hygro.Add(self.txc_hygro_path, 0, wx.EXPAND|wx.LEFT|wx.RIGHT, 5)
-      self.bsz_hygro.Add(self.txt_hygro_pos, 0, wx.EXPAND|wx.TOP|wx.LEFT|wx.RIGHT, 5)
-      for i in range(3):
-        self.bsz_hygro.Add(self.szr_hygro_pos[i], 0, wx.EXPAND|wx.ALL, 5)
-        self.szr_hygro_pos[i].Add(self.lbl_hygro_pos[i])
-        self.szr_hygro_pos[i].Add(self.txc_hygro_pos[i], flag=wx.EXPAND)
-
-      # set design
-      self.title.SetFont(Font_Title())
-
-      # event bindings
-      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
-      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
-      self.Bind(wx.EVT_CHOICE, self.OnSelection, self.cho_sonic)
-      self.Bind(wx.EVT_CHOICE, self.OnSelection, self.cho_thermo)
-      self.Bind(wx.EVT_CHOICE, self.OnSelection, self.cho_hygro)
-      for i in range(3):
-        self.Bind(wx.EVT_TEXT, self.OnEdit, self.txc_sonic_pos[i])
-        self.Bind(wx.EVT_TEXT, self.OnEdit, self.txc_thermo_pos[i])
-        self.Bind(wx.EVT_TEXT, self.OnEdit, self.txc_hygro_pos[i])
-
-
-    def get_settings(self):
-      try:
-        i=self.wizard.guilist.get('SonCal.QQType', kind='int')
-      except:
-        i=0
-      self.code_sonic=ApCodes[i]
-      logging.debug('SonCal.QQType = %i -> code_sonic = %s'%(i,self.code_sonic))
-      try:
-        i=self.wizard.guilist.get('CoupCal.QQType', kind='int')
-      except:
-        i=0
-      self.code_thermo=ApCodes[i]
-      logging.debug('CoupCal.QQType = %i -> code_thermo = %s'%(i,self.code_thermo))
-      try:
-        i=self.wizard.guilist.get('HygCal.QQType', kind='int')
-      except:
-        i=0
-      self.code_hygro=ApCodes[i]
-      logging.debug('HygCal.QQType = %i -> code_hygro = %s'%(i,self.code_hygro))
-      #Co2Cal.QQType ignored since all known devices are dual-use
-      try:
-        v=self.wizard.guilist.get('SonCal.QQYaw', kind='int')
-      except:
-        v=0.
-      self.yaw_sonic=v
-      logging.debug('SonCal.QQYaw = %f -> code_hygro = %f'%(v,self.yaw_sonic))
-      axname=['QQX','QQY','QQZ']
-      self.pos_sonic=[0,0,0]
-      for i in range(3):
-        key='SonCal.'+axname[i]
-        try:
-          v=self.wizard.guilist.get(key,kind='float')
-        except:
-          v=0.
-        self.pos_sonic[i]=str(v)
-        logging.debug('%s -> pos_sonic[%i] = %f'%(key,i,v))
-      self.pos_thermo=[0,0,0]
-      for i in range(3):
-        key='CoupCal.'+axname[i]
-        try:
-          v=self.wizard.guilist.get(key,kind='float')
-        except:
-          v=0.
-        self.pos_thermo[i]=str(v)
-        logging.debug('%s -> pos_thermo[%i] = %f'%(key,i,v))
-      self.pos_hygro=[0,0,0]
-      for i in range(3):
-        key='HygCal.'+axname[i]
-        try:
-          v=self.wizard.guilist.get(key,kind='float')
-        except:
-          v=0.
-        self.pos_hygro[i]=str(v)
-        logging.debug('%s -> pos_hygro[%i] = %f'%(key,i,v))
-
-
-    def store_settings(self):
-      axname=['QQX','QQY','QQZ']
-      self.wizard.guilist.put('SonCal.QQType', str(ApCodes.index(self.code_sonic)))
-      self.wizard.guilist.put('CoupCal.QQType', str(ApCodes.index(self.code_thermo)))
-      self.wizard.guilist.put('HygCal.QQType', str(ApCodes.index(self.code_hygro)))
-      self.wizard.guilist.put('Co2Cal.QQType', str(ApCodes.index(self.code_hygro)))
-      for k in ['Son','Coup','Hyg','Co2']:
-        logging.debug('stored '+k+'Cal.QQType %s'%self.wizard.guilist.get(k+'Cal.QQType'))
-
-
-      self.wizard.guilist.put('SonCal.QQPitch', str(0.0)) # only used if fixed angles are selected)
-      self.wizard.guilist.put('SonCal.QQRoll', str(0.0))  # only used if fixed angles are selected)
-      self.wizard.guilist.put('SonCal.QQYaw', str(self.yaw_sonic))
-      for k in ['Pitch','Roll','Yaw']:
-        logging.debug('stored SonCal.QQ'+k+' %s'%self.wizard.guilist.get('SonCal.QQ'+k))
-
-
-      self.wizard.guilist.put('SonCal.QQPath', str(ApPath[self.code_sonic]))
-      # Coup.QQPath is not used
-      self.wizard.guilist.put('HygCal.QQPath', str(ApPath[self.code_hygro]))
-      self.wizard.guilist.put('Co2Cal.QQPath', str(ApPath[self.code_hygro]))
-      for k in ['Son','Hyg','Co2']:
-        logging.debug('stored '+k+'Cal.QQPath %s'%self.wizard.guilist.get(k+'Cal.QQPath'))
-
-      for i in range(3):
-        self.wizard.guilist.put('SonCal.'+axname[i], str(float(self.pos_sonic[i])))
-        self.wizard.guilist.put('CoupCal.'+axname[i], str(float(self.pos_thermo[i])))
-        self.wizard.guilist.put('HygCal.'+axname[i], str(float(self.pos_hygro[i])))
-        self.wizard.guilist.put('Co2Cal.'+axname[i], str(float(self.pos_hygro[i])))
-        for k in ['Son','Coup','Hyg','Co2']:
-          logging.debug('stored '+k+'Cal.'+axname[i]+' %s'%self.wizard.guilist.get(k+'Cal.'+axname[i]))
-
-    def Update(self):
-      self.cho_sonic.SetStringSelection(self.code_sonic)
-      self.cho_thermo.SetStringSelection(self.code_thermo)
-      self.cho_hygro.SetStringSelection(self.code_hygro)
-
-      self.bmp_sonic.SetBitmap(self.aparatus_bmp[self.code_sonic])
-      self.bmp_thermo.SetBitmap(self.aparatus_bmp[self.code_thermo])
-      self.bmp_hygro.SetBitmap(self.aparatus_bmp[self.code_hygro])
-
-      self.txc_sonic_manu.SetValue(ApCompany[self.code_sonic])
-      self.txc_thermo_manu.SetValue(ApCompany[self.code_thermo])
-      self.txc_hygro_manu.SetValue(ApCompany[self.code_hygro])
-
-      self.txc_sonic_make.SetValue(ApMake[self.code_sonic])
-      self.txc_thermo_make.SetValue(ApMake[self.code_thermo])
-      self.txc_hygro_make.SetValue(ApMake[self.code_hygro])
-
-      self.txc_sonic_path.SetValue(str(ApPath[self.code_sonic]))
-      if self.code_sonic in ['Son3Dcal', 'GenericSonic']:
-        self.txc_sonic_path.SetEditable(True)
-      else:
-        self.txc_sonic_path.SetEditable(False)
-      self.txc_hygro_path.SetValue(str(ApPath[self.code_hygro]))
-      if self.code_hygro in ['MierijLyma']:
-        self.txc_hygro_path.SetEditable(True)
-      else:
-        self.txc_hygro_path.SetEditable(False)
-
-      for i in range(3):
-        self.txc_sonic_pos[i].ChangeValue(self.pos_sonic[i])
-        self.txc_thermo_pos[i].ChangeValue(self.pos_thermo[i])
-        self.txc_hygro_pos[i].ChangeValue(self.pos_hygro[i])
-
-    def Enter(self, event):
-      self.get_settings()
-      self.Update()
-
-    def OnSelection(self, event):
-      self.code_sonic=self.cho_sonic.GetStringSelection()
-      self.code_thermo=self.cho_thermo.GetStringSelection()
-      self.code_hygro=self.cho_hygro.GetStringSelection()
-      self.Update()
-
-    def OnEdit(self, event):
-      for i in range(3):
-        logging.debug(self.txc_sonic_pos[i].GetValue())
-        self.pos_sonic[i]=self.txc_sonic_pos[i].GetValue()
-        try:
-          qq=float(self.pos_sonic[i])
-        except:
-          self.txc_sonic_pos[i].SetBackgroundColour(wx.RED)
-        else:
-          self.txc_sonic_pos[i].SetBackgroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
-        self.pos_thermo[i]=self.txc_thermo_pos[i].GetValue()
-        try:
-          qq=float(self.pos_thermo[i])
-        except:
-          self.txc_thermo_pos[i].SetBackgroundColour(wx.RED)
-        else:
-          self.txc_thermo_pos[i].SetBackgroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
-        self.pos_hygro[i]=self.txc_hygro_pos[i].GetValue()
-        try:
-          qq=float(self.pos_hygro[i])
-        except:
-          self.txc_hygro_pos[i].SetBackgroundColour(wx.RED)
-        else:
-          self.txc_hygro_pos[i].SetBackgroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
-
-    def Leave(self, event):
-      self.store_settings()
-
-
-  #----------------------------------------------------------------------
-  class Page_Intervals(wx.adv.WizardPageSimple):
-
-    interval_avg=None
-    interval_plfit=None
-    unit_avg=None
-    unit_plfit=None
-
-    #----------------------------------------------------------------------
-    def __init__(self, parent):
-      # call generic constructor
-      wx.adv.WizardPageSimple.__init__(self, parent)
-      self.wizard=parent
-
-      # define the elements
-      self.right_sizer = wx.BoxSizer(wx.VERTICAL)
-      self.title = wx.StaticText(self, wx.ID_ANY,
-                                 'Step7: Select intervals',
-                                 style=wx.ALIGN_CENTRE,
-                                 size=(-1,Font_Title().GetPointSize()*2))
-
-      self.box_averaging = wx.StaticBox(self, wx.ID_ANY,label="Averaging interval")
-      self.bsz_averaging = wx.StaticBoxSizer(self.box_averaging,wx.HORIZONTAL)
-      self.txt_averaging = wx.StaticText(self, wx.ID_ANY, 'Duration:')
-      self.txc_averaging = wx.TextCtrl(self, wx.ID_ANY, '',
-                                       size=(100,-1),
-                                       style=wx.TE_PROCESS_ENTER)
-      self.cbx_averaging = wx.ComboBox(self, wx.ID_ANY,
-                                       choices=['s','m','h','d','w'],
-                                       style=wx.CB_DROPDOWN|wx.CB_READONLY)
-
-      self.box_planarfit = wx.StaticBox(self, wx.ID_ANY,label="Planar-fit interval")
-      self.bsz_planarfit = wx.StaticBoxSizer(self.box_planarfit,wx.HORIZONTAL)
-      self.txt_planarfit = wx.StaticText(self, wx.ID_ANY, 'Duration:')
-      self.txc_planarfit = wx.TextCtrl(self, wx.ID_ANY, '',
-                                       size=(100,-1),
-                                       style=wx.TE_PROCESS_ENTER)
-      self.cbx_planarfit = wx.ComboBox(self, wx.ID_ANY,
-                                       choices=['s','m','h','d','w'],
-                                       style=wx.CB_DROPDOWN|wx.CB_READONLY)
-
-
-      # assemble the page
-      self.SetSizer(self.right_sizer)
-
-      self.right_sizer.Add(self.title, flag=wx.ALIGN_CENTRE|wx.ALL, border=10)
-
-      self.right_sizer.Add(self.bsz_averaging, flag=wx.EXPAND|wx.ALL, border=5)
-      self.bsz_averaging.Add(self.txt_averaging, flag=wx.EXPAND|wx.ALL, border=10)
-      self.bsz_averaging.AddSpacer(10)
-      self.bsz_averaging.Add(self.txc_averaging, flag=wx.EXPAND|wx.ALL, border=10)
-      self.bsz_averaging.Add(self.cbx_averaging,
-                             flag=wx.EXPAND|wx.TOP|wx.RIGHT|wx.BOTTOM, border=10)
-
-      self.right_sizer.Add(self.bsz_planarfit, flag=wx.EXPAND|wx.ALL, border=5)
-      self.bsz_planarfit.Add(self.txt_planarfit, flag=wx.EXPAND|wx.ALL, border=10)
-      self.bsz_planarfit.AddSpacer(10)
-      self.bsz_planarfit.Add(self.txc_planarfit, flag=wx.EXPAND|wx.ALL, border=10)
-      self.bsz_planarfit.Add(self.cbx_planarfit,
-                             flag=wx.EXPAND|wx.TOP|wx.RIGHT|wx.BOTTOM, border=10)
-
-      # set design
-      self.title.SetFont(Font_Title())
-
-      # event bindings
-      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
-      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
-      self.Bind(wx.EVT_TEXT, self.OnEdit, self.txc_averaging)
-      self.Bind(wx.EVT_TEXT, self.OnEdit, self.txc_planarfit)
-      self.Bind(wx.EVT_COMBOBOX, self.OnUnit, self.cbx_averaging)
-      self.Bind(wx.EVT_COMBOBOX, self.OnUnit, self.cbx_planarfit)
-
-    def get_settings(self):
-      # get value
-      try:
-        i=self.wizard.guilist.get('AvgInterval', kind='int')
-      except:
-        i=0
-      self.interval_avg=i
-      logging.debug('AvgInterval = %i s'%self.interval_avg)
-      # convert longer intervals to longer units
-      if self.interval_avg%3600 ==0:
-        self.unit_avg='h'
-        self.interval_avg=self.interval_avg/3600
-      elif  self.interval_avg%60 ==0:
-        self.unit_avg='m'
-        self.interval_avg=self.interval_avg/60
-      else:
-        self.unit_avg='s'
-
-      try:
-        i=self.wizard.guilist.get('PlfitInterval', kind='int')
-      except:
-        i=0
-      # convert days to seconds
-      self.interval_plfit=i*86400
-      logging.debug('PlfitInterval = %i s'%self.interval_plfit)
-      # convert longer intervals to longer units
-      if self.interval_plfit%(7*86400) ==0:
-        self.unit_plfit='w'
-        self.interval_plfit=self.interval_plfit/(7*86400)
-      elif self.interval_plfit%86400 ==0:
-        self.unit_plfit='d'
-        self.interval_plfit=self.interval_plfit/86400
-      elif self.interval_plfit%3600 ==0:
-        self.unit_plfit='h'
-        self.interval_plfit=self.interval_plfit/3600
-      elif  self.interval_plfit%60 ==0:
-        self.unit_plfit='m'
-        self.interval_plfit=self.interval_plfit/60
-      else:
-        self.unit_plfit='s'
-
-
-    def store_settings(self):
-      self.cbx_averaging.SetValue('s')
-      self.cbx_planarfit.SetValue('d')
-      self.OnUnit(0)
-
-      self.wizard.guilist.put('AvgInterval', str(int(float(self.txc_averaging.GetValue()))))
-      logging.debug('stored AvgInterval %s s'%self.wizard.guilist.get('AvgInterval'))
-
-      self.wizard.guilist.put('PlfitInterval', str(float(self.txc_planarfit.GetValue())))
-      logging.debug('stored PlfitInterval %s d'%self.wizard.guilist.get('PlfitInterval'))
-
-    def Update(self):
-      self.txc_averaging.ChangeValue(str(self.interval_avg))
-      self.cbx_averaging.SetValue(self.unit_avg)
-      self.txc_planarfit.ChangeValue(str(self.interval_plfit))
-      self.cbx_planarfit.SetValue(self.unit_plfit)
-
-    def Enter(self, event):
-      self.get_settings()
-      self.Update()
-
-    def OnEdit(self, event):
-      try:
-        self.interval_avg=int(self.txc_averaging.GetValue())
-        if self.interval_avg <= 0: raise ValueError
-      except:
-        self.txc_averaging.SetBackgroundColour(wx.RED)
-      else:
-        self.txc_averaging.SetBackgroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
-      self.unit_avg=self.cbx_averaging.GetValue()
-
-      try:
-        self.interval_plfit=float(self.txc_planarfit.GetValue())
-        if self.interval_plfit <= 0: raise ValueError
-      except:
-        self.txc_planarfit.SetBackgroundColour(wx.RED)
-      else:
-        self.txc_planarfit.SetBackgroundColour(wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
-      self.unit_plfit=self.cbx_planarfit.GetValue()
-
-
-    def OnUnit(self, event):
-      mult={'s':1,
-            'm':60,
-            'h':3600,
-            'd':86400,
-            'w':604800}
-
-      # averaging
-      mult_avg_old=mult[self.unit_avg]
-      unit_avg_new=self.cbx_averaging.GetValue()
-      mult_avg_new=mult[unit_avg_new]
-      interval_avg_new=self.interval_avg*mult_avg_old/mult_avg_new
-      if interval_avg_new > 0.1 :
-        self.interval_avg=interval_avg_new
-        self.unit_avg=unit_avg_new
-
-      # planar fit
-      mult_plfit_old=mult[self.unit_plfit]
-      unit_plfit_new=self.cbx_planarfit.GetValue()
-      mult_plfit_new=mult[unit_plfit_new]
-      interval_plfit_new=self.interval_plfit*mult_plfit_old/mult_plfit_new
-      if interval_plfit_new > 0.1 :
-        self.interval_plfit=interval_plfit_new
-        self.unit_plfit=unit_plfit_new
-      #
-      self.Update()
-
-    def Leave(self, event):
-      ok=True
-      if ok:
-        self.store_settings()
-      else:
-        event.Veto()
-
-  #----------------------------------------------------------------------
-  class Page_Confirm(wx.adv.WizardPageSimple):
-
-    #----------------------------------------------------------------------
-    def __init__(self, parent):
-      # call generic constructor
-      wx.adv.WizardPageSimple.__init__(self, parent)
-      self.wizard=parent
-
-      # define the elements
-      self.right_sizer = wx.BoxSizer(wx.VERTICAL)
-      self.title = wx.StaticText(self, wx.ID_ANY,
-                                 'Step8: Confirm',
-                                 style=wx.ALIGN_CENTRE,
-                                 size=(-1,Font_Title().GetPointSize()*2))
-
-      self.box_ready = wx.StaticBox(self, wx.ID_ANY,label="Ready to go")
-      self.bsz_ready = wx.StaticBoxSizer(self.box_ready,wx.HORIZONTAL)
-      self.txt_ready = wx.StaticText(self, wx.ID_ANY
-      ,'''
+            self.lat, self.lon = self.wizard.guilist.get('InstLatLon',
+                                                         kind='float',
+                                                         na=0.0)
+            self.Update()
+
+        if have_mpl:
+            def draw_map(self):
+                sandclock = wx.BusyCursor()
+                zoom = self.spin_nav_zoom.GetValue()
+                delta = self.delta_step[zoom]
+                detail = self.detail_step[zoom]
+                self.axs_map.clear()
+                self.map = Basemap(projection='merc',
+                                   llcrnrlat=self.lat-delta,
+                                   urcrnrlat=self.lat+delta,
+                                   llcrnrlon=self.lon-2*delta,
+                                   urcrnrlon=self.lon+2*delta,
+                                   lat_ts=20, resolution=detail,
+                                   ax=self.axs_map)
+                # draw coastlines, country boundaries, fill continents.
+                self.map.drawcoastlines(linewidth=0.25)
+                self.map.drawcountries(linewidth=0.25)
+                self.map.fillcontinents(color='coral', lake_color='aqua')
+                # draw the edge of the map projection region (the projection limb)
+                self.map.drawmapboundary(fill_color='aqua')
+                self.map.drawrivers(linewidth=0.25, color='blue')
+                # draw lat/lon grid lines every 30 degrees.
+                self.map.drawmeridians(np.arange(self.lon-2*delta,
+                                                 self.lon+2*delta,
+                                                 delta))
+                self.map.drawparallels(np.arange(self.lat-delta,
+                                                 self.lat+delta,
+                                                 0.5*delta))
+                self.can_map.draw()
+                del sandclock
+
+            def OnZoom(self, event):
+                zoom = self.spin_nav_zoom.GetValue()
+                self.spin_nav_zoom.Disable()
+                logging.debug('request zoom level %i' % zoom)
+                self.draw_map()
+                self.spin_nav_zoom.Enable()
+
+            def OnMoveU(self, event):
+                logging.debug('move center up')
+                self.Update(move=(0, 0.5))
+
+            def OnMoveL(self, event):
+                logging.debug('move center left')
+                self.Update(move=(-1, 0))
+
+            def OnMoveR(self, event):
+                logging.debug('move center right')
+                self.Update(move=(1, 0))
+
+            def OnMoveD(self, event):
+                logging.debug('move center down')
+                self.Update(move=(0, -0.5))
+
+        def OnTextdeg(self, event):
+            err = False
+            try:
+                self.lat = float(self.txt_lat_float.GetValue())
+            except:
+                self.txt_lat_float.SetBackgroundColour(wx.RED)
+                err = True
+            try:
+                self.lon = float(self.txt_lon_float.GetValue())
+            except:
+                self.txt_lon_float.SetBackgroundColour(wx.RED)
+                err = True
+            if err:
+                event.Skip()
+            else:
+                pass
+                self.Update()
+
+        def OnTextdms(self, event):
+            err = False
+            try:
+                d, m, s = [x for x in re.split(
+                    '[°\']', self.txt_lat_dms.GetValue()) if x]
+                self.lat = ec.dms2deg(d, m, s)
+            except:
+                self.txt_lat_dms.SetBackgroundColour(wx.RED)
+                err = True
+            try:
+                d, m, s = [x for x in re.split(
+                    '[°\']', self.txt_lon_dms.GetValue()) if x]
+                self.lon = ec.dms2deg(d, m, s)
+            except:
+                self.txt_lon_dms.SetBackgroundColour(wx.RED)
+                err = True
+            if err:
+                event.Skip()
+            else:
+                self.Update()
+
+        def Enter(self, event):
+            pass
+
+        def Update(self, event=0, move=(0, 0)):
+            color = wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW)
+            if have_mpl:
+                zoom = self.spin_nav_zoom.GetValue()
+                self.lat += move[1]*self.delta_step[zoom]
+                self.lon += move[0]*self.delta_step[zoom]
+                self.draw_map()
+            self.txt_lat_float.ChangeValue('%10.5f' % self.lat)
+            self.txt_lon_float.ChangeValue('%10.5f' % self.lon)
+            self.txt_lat_float.SetBackgroundColour(color)
+            self.txt_lon_float.SetBackgroundColour(color)
+            self.txt_lat_dms.ChangeValue(
+                u'%4i°%02i\'%5.2f\'\'' % ec.deg2dms(self.lat))
+            self.txt_lon_dms.ChangeValue(
+                u'%4i°%02i\'%5.2f\'\'' % ec.deg2dms(self.lon))
+            self.txt_lat_dms.SetBackgroundColour(color)
+            self.txt_lon_dms.SetBackgroundColour(color)
+
+        def Leave(self, event):
+            #      latlon=','.join((self.txt_lat_float.GetValue(),
+            #                                     self.txt_lon_float.GetValue()))
+            latlon = [float(self.txt_lat_float.GetValue()),
+                      float(self.txt_lon_float.GetValue())]
+            logging.debug('stored InstLatLon %s' % latlon)
+            self.wizard.guilist.put('InstLatLon', latlon)
+
+    # ----------------------------------------------------------------------
+    class Page_Apparatus(wx.adv.WizardPageSimple):
+
+        # ----------------------------------------------------------------------
+        def __init__(self, parent):
+            # call generic constructor
+            wx.adv.WizardPageSimple.__init__(self, parent)
+            self.wizard = parent
+
+            # definitions
+            lbl = ['X:', 'Y:', 'Z:']
+            ApImage = {'Not present': 'not-present.png', 'CSATSonic': 'CSATSonic.png', 'TCouple': 'TCouple.png', 'CampKrypton': 'CampKrypton.png', 'Pt100': 'Open-Wire.png', 'Psychro': 'missing.png', 'Son3Dcal': 'MetekUSA1.png', 'MierijLyma': 'missing.png', 'LiCor7500': 'LiCor7500.png', 'KaijoTR90': 'KaijoTR90.png', 'KaijoTR61': 'KaijoTR61.png', 'GillSolent': 'GillSolent.png', 'GenericSonic': 'MetekUSA1.png'
+                       }
+            self.aparatus_bmp = {x: wx.Bitmap(os.path.join(
+                imagepath, ApImage[x]), wx.BITMAP_TYPE_PNG) for x in ApCodes}
+
+            # define the elements
+            self.right_sizer = wx.BoxSizer(wx.VERTICAL)
+            self.select_sizer = wx.BoxSizer(wx.HORIZONTAL)
+            self.title = wx.StaticText(self, wx.ID_ANY,
+                                       'Step6: Select devices',
+                                       style=wx.ALIGN_CENTRE,
+                                       size=(-1, Font_Title().GetPointSize()*2))
+            self.box_sonic = wx.StaticBox(self, wx.ID_ANY, label="Anemometer")
+            self.bsz_sonic = wx.StaticBoxSizer(self.box_sonic, wx.VERTICAL)
+            lst_sonic = ['Not present'] + \
+                [x for x in ApCodes if ApType[x] == 'Sonic']
+            self.cho_sonic = wx.Choice(self, wx.ID_ANY, choices=lst_sonic)
+            self.bmp_sonic = wx.StaticBitmap(
+                self, wx.ID_ANY, self.aparatus_bmp['Not present'],)
+            self.txt_sonic_manu = wx.StaticText(
+                self, wx.ID_ANY, 'Manufacturer:')
+            self.txt_sonic_make = wx.StaticText(self, wx.ID_ANY, 'Model:')
+            self.txt_sonic_path = wx.StaticText(
+                self, wx.ID_ANY, 'Path length (m):')
+            self.txc_sonic_manu = wx.TextCtrl(self, wx.ID_ANY, '')
+            self.txc_sonic_make = wx.TextCtrl(self, wx.ID_ANY, '')
+            self.txc_sonic_path = wx.TextCtrl(self, wx.ID_ANY, '')
+            self.txt_sonic_pos = wx.StaticText(
+                self, wx.ID_ANY, 'Position (m):')
+            self.szr_sonic_pos = [wx.BoxSizer(wx.HORIZONTAL) for i in range(3)]
+            self.lbl_sonic_pos = [wx.StaticText(
+                self, wx.ID_ANY, lbl[i]) for i in range(3)]
+            self.txc_sonic_pos = [wx.TextCtrl(
+                self, wx.ID_ANY, '') for i in range(3)]
+
+            self.box_thermo = wx.StaticBox(
+                self, wx.ID_ANY, label="Thermometer")
+            self.bsz_thermo = wx.StaticBoxSizer(self.box_thermo, wx.VERTICAL)
+            lst_thermo = ['Not present'] + \
+                [x for x in ApCodes if ApType[x] == 'Thermo']
+            self.cho_thermo = wx.Choice(self, wx.ID_ANY, choices=lst_thermo)
+            self.bmp_thermo = wx.StaticBitmap(
+                self, wx.ID_ANY, self.aparatus_bmp['Not present'])
+            self.txt_thermo_manu = wx.StaticText(
+                self, wx.ID_ANY, 'Manufacturer:')
+            self.txt_thermo_make = wx.StaticText(self, wx.ID_ANY, 'Model:')
+            self.txt_thermo_path = wx.StaticText(self, wx.ID_ANY, '')
+            self.txc_thermo_manu = wx.TextCtrl(self, wx.ID_ANY, '')
+            self.txc_thermo_make = wx.TextCtrl(self, wx.ID_ANY, '')
+            self.txc_thermo_path = wx.TextCtrl(self, wx.ID_ANY, '')
+            self.txt_thermo_pos = wx.StaticText(
+                self, wx.ID_ANY, 'Position (m):')
+            self.szr_thermo_pos = [wx.BoxSizer(
+                wx.HORIZONTAL) for i in range(3)]
+            self.lbl_thermo_pos = [wx.StaticText(
+                self, wx.ID_ANY, lbl[i]) for i in range(3)]
+            self.txc_thermo_pos = [wx.TextCtrl(
+                self, wx.ID_ANY, '') for i in range(3)]
+
+            self.box_hygro = wx.StaticBox(
+                self, wx.ID_ANY, label="Gas analyzer")
+            self.bsz_hygro = wx.StaticBoxSizer(self.box_hygro, wx.VERTICAL)
+            lst_hygro = ['Not present'] + \
+                [x for x in ApCodes if ApType[x] == 'Hygro']
+            self.cho_hygro = wx.Choice(self, wx.ID_ANY, choices=lst_hygro)
+            self.bmp_hygro = wx.StaticBitmap(
+                self, wx.ID_ANY, self.aparatus_bmp['Not present'])
+            self.txt_hygro_manu = wx.StaticText(
+                self, wx.ID_ANY, 'Manufacturer:')
+            self.txt_hygro_make = wx.StaticText(self, wx.ID_ANY, 'Model:')
+            self.txt_hygro_path = wx.StaticText(
+                self, wx.ID_ANY, 'Path length (m):')
+            self.txc_hygro_manu = wx.TextCtrl(self, wx.ID_ANY, '')
+            self.txc_hygro_make = wx.TextCtrl(self, wx.ID_ANY, '')
+            self.txc_hygro_path = wx.TextCtrl(self, wx.ID_ANY, '')
+            self.txt_hygro_pos = wx.StaticText(
+                self, wx.ID_ANY, 'Position (m):')
+            self.szr_hygro_pos = [wx.BoxSizer(wx.HORIZONTAL) for i in range(3)]
+            self.lbl_hygro_pos = [wx.StaticText(
+                self, wx.ID_ANY, lbl[i]) for i in range(3)]
+            self.txc_hygro_pos = [wx.TextCtrl(
+                self, wx.ID_ANY, '') for i in range(3)]
+
+            # assemble the page
+            self.SetSizer(self.right_sizer)
+
+            self.right_sizer.Add(
+                self.title, flag=wx.ALIGN_CENTRE | wx.ALL, border=5)
+            self.right_sizer.Add(self.select_sizer, flag=wx.EXPAND)
+
+            self.select_sizer.AddSpacer(15)
+            self.select_sizer.Add(self.bsz_sonic, flag=wx.EXPAND)
+            self.bsz_sonic.Add(self.cho_sonic, 0, wx.EXPAND | wx.ALL, 5)
+            self.bsz_sonic.Add(self.bmp_sonic, 0, wx.EXPAND | wx.ALL, 5)
+            self.bsz_sonic.Add(self.txt_sonic_manu, 0,
+                               wx.EXPAND | wx.TOP | wx.LEFT | wx.RIGHT, 5)
+            self.bsz_sonic.Add(self.txc_sonic_manu, 0,
+                               wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
+            self.bsz_sonic.Add(self.txt_sonic_make, 0,
+                               wx.EXPAND | wx.TOP | wx.LEFT | wx.RIGHT, 5)
+            self.bsz_sonic.Add(self.txc_sonic_make, 0,
+                               wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
+            self.bsz_sonic.Add(self.txt_sonic_path, 0,
+                               wx.EXPAND | wx.TOP | wx.LEFT | wx.RIGHT, 5)
+            self.bsz_sonic.Add(self.txc_sonic_path, 0,
+                               wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
+            self.bsz_sonic.Add(self.txt_sonic_pos, 0,
+                               wx.EXPAND | wx.TOP | wx.LEFT | wx.RIGHT, 5)
+            for i in range(3):
+                self.bsz_sonic.Add(
+                    self.szr_sonic_pos[i], 0, wx.EXPAND | wx.ALL, 5)
+                self.szr_sonic_pos[i].Add(self.lbl_sonic_pos[i])
+                self.szr_sonic_pos[i].Add(
+                    self.txc_sonic_pos[i], flag=wx.EXPAND)
+
+            self.select_sizer.AddSpacer(15)
+            self.select_sizer.Add(self.bsz_thermo, flag=wx.EXPAND)
+            self.bsz_thermo.Add(self.cho_thermo, 0, wx.EXPAND | wx.ALL, 5)
+            self.bsz_thermo.Add(self.bmp_thermo, 0, wx.EXPAND | wx.ALL, 5)
+            self.bsz_thermo.Add(self.txt_thermo_manu, 0,
+                                wx.EXPAND | wx.TOP | wx.LEFT | wx.RIGHT, 5)
+            self.bsz_thermo.Add(self.txc_thermo_manu, 0,
+                                wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
+            self.bsz_thermo.Add(self.txt_thermo_make, 0,
+                                wx.EXPAND | wx.TOP | wx.LEFT | wx.RIGHT, 5)
+            self.bsz_thermo.Add(self.txc_thermo_make, 0,
+                                wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
+            self.bsz_thermo.Add(self.txt_thermo_path, 0,
+                                wx.EXPAND | wx.TOP | wx.LEFT | wx.RIGHT, 5)
+            self.bsz_thermo.Add(self.txc_thermo_path, 0,
+                                wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
+            self.bsz_thermo.Add(self.txt_thermo_pos, 0,
+                                wx.EXPAND | wx.TOP | wx.LEFT | wx.RIGHT, 5)
+            for i in range(3):
+                self.bsz_thermo.Add(
+                    self.szr_thermo_pos[i], 0, wx.EXPAND | wx.ALL, 5)
+                self.szr_thermo_pos[i].Add(self.lbl_thermo_pos[i])
+                self.szr_thermo_pos[i].Add(
+                    self.txc_thermo_pos[i], flag=wx.EXPAND)
+
+            self.select_sizer.AddSpacer(15)
+            self.select_sizer.Add(self.bsz_hygro, flag=wx.EXPAND)
+            self.bsz_hygro.Add(self.cho_hygro, 0, wx.EXPAND | wx.ALL, 5)
+            self.bsz_hygro.Add(self.bmp_hygro, 0, wx.EXPAND | wx.ALL, 5)
+            self.bsz_hygro.Add(self.txt_hygro_manu, 0,
+                               wx.EXPAND | wx.TOP | wx.LEFT | wx.RIGHT, 5)
+            self.bsz_hygro.Add(self.txc_hygro_manu, 0,
+                               wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
+            self.bsz_hygro.Add(self.txt_hygro_make, 0,
+                               wx.EXPAND | wx.TOP | wx.LEFT | wx.RIGHT, 5)
+            self.bsz_hygro.Add(self.txc_hygro_make, 0,
+                               wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
+            self.bsz_hygro.Add(self.txt_hygro_path, 0,
+                               wx.EXPAND | wx.TOP | wx.LEFT | wx.RIGHT, 5)
+            self.bsz_hygro.Add(self.txc_hygro_path, 0,
+                               wx.EXPAND | wx.LEFT | wx.RIGHT, 5)
+            self.bsz_hygro.Add(self.txt_hygro_pos, 0,
+                               wx.EXPAND | wx.TOP | wx.LEFT | wx.RIGHT, 5)
+            for i in range(3):
+                self.bsz_hygro.Add(
+                    self.szr_hygro_pos[i], 0, wx.EXPAND | wx.ALL, 5)
+                self.szr_hygro_pos[i].Add(self.lbl_hygro_pos[i])
+                self.szr_hygro_pos[i].Add(
+                    self.txc_hygro_pos[i], flag=wx.EXPAND)
+
+            # set design
+            self.title.SetFont(Font_Title())
+
+            # event bindings
+            self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+            self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+            self.Bind(wx.EVT_CHOICE, self.OnSelection, self.cho_sonic)
+            self.Bind(wx.EVT_CHOICE, self.OnSelection, self.cho_thermo)
+            self.Bind(wx.EVT_CHOICE, self.OnSelection, self.cho_hygro)
+            for i in range(3):
+                self.Bind(wx.EVT_TEXT, self.OnEdit, self.txc_sonic_pos[i])
+                self.Bind(wx.EVT_TEXT, self.OnEdit, self.txc_thermo_pos[i])
+                self.Bind(wx.EVT_TEXT, self.OnEdit, self.txc_hygro_pos[i])
+
+        def get_settings(self):
+            try:
+                i = self.wizard.guilist.get('SonCal.QQType', kind='int')
+            except:
+                i = 0
+            self.code_sonic = ApCodes[i]
+            logging.debug('SonCal.QQType = %i -> code_sonic = %s' %
+                          (i, self.code_sonic))
+            try:
+                i = self.wizard.guilist.get('CoupCal.QQType', kind='int')
+            except:
+                i = 0
+            self.code_thermo = ApCodes[i]
+            logging.debug('CoupCal.QQType = %i -> code_thermo = %s' %
+                          (i, self.code_thermo))
+            try:
+                i = self.wizard.guilist.get('HygCal.QQType', kind='int')
+            except:
+                i = 0
+            self.code_hygro = ApCodes[i]
+            logging.debug('HygCal.QQType = %i -> code_hygro = %s' %
+                          (i, self.code_hygro))
+            # Co2Cal.QQType ignored since all known devices are dual-use
+            try:
+                v = self.wizard.guilist.get('SonCal.QQYaw', kind='int')
+            except:
+                v = 0.
+            self.yaw_sonic = v
+            logging.debug('SonCal.QQYaw = %f -> code_hygro = %f' %
+                          (v, self.yaw_sonic))
+            axname = ['QQX', 'QQY', 'QQZ']
+            self.pos_sonic = [0, 0, 0]
+            for i in range(3):
+                key = 'SonCal.'+axname[i]
+                try:
+                    v = self.wizard.guilist.get(key, kind='float')
+                except:
+                    v = 0.
+                self.pos_sonic[i] = str(v)
+                logging.debug('%s -> pos_sonic[%i] = %f' % (key, i, v))
+            self.pos_thermo = [0, 0, 0]
+            for i in range(3):
+                key = 'CoupCal.'+axname[i]
+                try:
+                    v = self.wizard.guilist.get(key, kind='float')
+                except:
+                    v = 0.
+                self.pos_thermo[i] = str(v)
+                logging.debug('%s -> pos_thermo[%i] = %f' % (key, i, v))
+            self.pos_hygro = [0, 0, 0]
+            for i in range(3):
+                key = 'HygCal.'+axname[i]
+                try:
+                    v = self.wizard.guilist.get(key, kind='float')
+                except:
+                    v = 0.
+                self.pos_hygro[i] = str(v)
+                logging.debug('%s -> pos_hygro[%i] = %f' % (key, i, v))
+
+        def store_settings(self):
+            axname = ['QQX', 'QQY', 'QQZ']
+            self.wizard.guilist.put('SonCal.QQType', str(
+                ApCodes.index(self.code_sonic)))
+            self.wizard.guilist.put('CoupCal.QQType', str(
+                ApCodes.index(self.code_thermo)))
+            self.wizard.guilist.put('HygCal.QQType', str(
+                ApCodes.index(self.code_hygro)))
+            self.wizard.guilist.put('Co2Cal.QQType', str(
+                ApCodes.index(self.code_hygro)))
+            for k in ['Son', 'Coup', 'Hyg', 'Co2']:
+                logging.debug('stored '+k+'Cal.QQType %s' %
+                              self.wizard.guilist.get(k+'Cal.QQType'))
+
+            # only used if fixed angles are selected)
+            self.wizard.guilist.put('SonCal.QQPitch', str(0.0))
+            # only used if fixed angles are selected)
+            self.wizard.guilist.put('SonCal.QQRoll', str(0.0))
+            self.wizard.guilist.put('SonCal.QQYaw', str(self.yaw_sonic))
+            for k in ['Pitch', 'Roll', 'Yaw']:
+                logging.debug('stored SonCal.QQ'+k+' %s' %
+                              self.wizard.guilist.get('SonCal.QQ'+k))
+
+            self.wizard.guilist.put(
+                'SonCal.QQPath', str(ApPath[self.code_sonic]))
+            # Coup.QQPath is not used
+            self.wizard.guilist.put(
+                'HygCal.QQPath', str(ApPath[self.code_hygro]))
+            self.wizard.guilist.put(
+                'Co2Cal.QQPath', str(ApPath[self.code_hygro]))
+            for k in ['Son', 'Hyg', 'Co2']:
+                logging.debug('stored '+k+'Cal.QQPath %s' %
+                              self.wizard.guilist.get(k+'Cal.QQPath'))
+
+            for i in range(3):
+                self.wizard.guilist.put(
+                    'SonCal.'+axname[i], str(float(self.pos_sonic[i])))
+                self.wizard.guilist.put(
+                    'CoupCal.'+axname[i], str(float(self.pos_thermo[i])))
+                self.wizard.guilist.put(
+                    'HygCal.'+axname[i], str(float(self.pos_hygro[i])))
+                self.wizard.guilist.put(
+                    'Co2Cal.'+axname[i], str(float(self.pos_hygro[i])))
+                for k in ['Son', 'Coup', 'Hyg', 'Co2']:
+                    logging.debug(
+                        'stored '+k+'Cal.'+axname[i]+' %s' % self.wizard.guilist.get(k+'Cal.'+axname[i]))
+
+        def Update(self):
+            self.cho_sonic.SetStringSelection(self.code_sonic)
+            self.cho_thermo.SetStringSelection(self.code_thermo)
+            self.cho_hygro.SetStringSelection(self.code_hygro)
+
+            self.bmp_sonic.SetBitmap(self.aparatus_bmp[self.code_sonic])
+            self.bmp_thermo.SetBitmap(self.aparatus_bmp[self.code_thermo])
+            self.bmp_hygro.SetBitmap(self.aparatus_bmp[self.code_hygro])
+
+            self.txc_sonic_manu.SetValue(ApCompany[self.code_sonic])
+            self.txc_thermo_manu.SetValue(ApCompany[self.code_thermo])
+            self.txc_hygro_manu.SetValue(ApCompany[self.code_hygro])
+
+            self.txc_sonic_make.SetValue(ApMake[self.code_sonic])
+            self.txc_thermo_make.SetValue(ApMake[self.code_thermo])
+            self.txc_hygro_make.SetValue(ApMake[self.code_hygro])
+
+            self.txc_sonic_path.SetValue(str(ApPath[self.code_sonic]))
+            if self.code_sonic in ['Son3Dcal', 'GenericSonic']:
+                self.txc_sonic_path.SetEditable(True)
+            else:
+                self.txc_sonic_path.SetEditable(False)
+            self.txc_hygro_path.SetValue(str(ApPath[self.code_hygro]))
+            if self.code_hygro in ['MierijLyma']:
+                self.txc_hygro_path.SetEditable(True)
+            else:
+                self.txc_hygro_path.SetEditable(False)
+
+            for i in range(3):
+                self.txc_sonic_pos[i].ChangeValue(self.pos_sonic[i])
+                self.txc_thermo_pos[i].ChangeValue(self.pos_thermo[i])
+                self.txc_hygro_pos[i].ChangeValue(self.pos_hygro[i])
+
+        def Enter(self, event):
+            self.get_settings()
+            self.Update()
+
+        def OnSelection(self, event):
+            self.code_sonic = self.cho_sonic.GetStringSelection()
+            self.code_thermo = self.cho_thermo.GetStringSelection()
+            self.code_hygro = self.cho_hygro.GetStringSelection()
+            self.Update()
+
+        def OnEdit(self, event):
+            for i in range(3):
+                logging.debug(self.txc_sonic_pos[i].GetValue())
+                self.pos_sonic[i] = self.txc_sonic_pos[i].GetValue()
+                try:
+                    qq = float(self.pos_sonic[i])
+                except:
+                    self.txc_sonic_pos[i].SetBackgroundColour(wx.RED)
+                else:
+                    self.txc_sonic_pos[i].SetBackgroundColour(
+                        wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
+                self.pos_thermo[i] = self.txc_thermo_pos[i].GetValue()
+                try:
+                    qq = float(self.pos_thermo[i])
+                except:
+                    self.txc_thermo_pos[i].SetBackgroundColour(wx.RED)
+                else:
+                    self.txc_thermo_pos[i].SetBackgroundColour(
+                        wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
+                self.pos_hygro[i] = self.txc_hygro_pos[i].GetValue()
+                try:
+                    qq = float(self.pos_hygro[i])
+                except:
+                    self.txc_hygro_pos[i].SetBackgroundColour(wx.RED)
+                else:
+                    self.txc_hygro_pos[i].SetBackgroundColour(
+                        wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
+
+        def Leave(self, event):
+            self.store_settings()
+
+    # ----------------------------------------------------------------------
+    class Page_Intervals(wx.adv.WizardPageSimple):
+
+        interval_avg = None
+        interval_plfit = None
+        unit_avg = None
+        unit_plfit = None
+
+        # ----------------------------------------------------------------------
+        def __init__(self, parent):
+            # call generic constructor
+            wx.adv.WizardPageSimple.__init__(self, parent)
+            self.wizard = parent
+
+            # define the elements
+            self.right_sizer = wx.BoxSizer(wx.VERTICAL)
+            self.title = wx.StaticText(self, wx.ID_ANY,
+                                       'Step7: Select intervals',
+                                       style=wx.ALIGN_CENTRE,
+                                       size=(-1, Font_Title().GetPointSize()*2))
+
+            self.box_averaging = wx.StaticBox(
+                self, wx.ID_ANY, label="Averaging interval")
+            self.bsz_averaging = wx.StaticBoxSizer(
+                self.box_averaging, wx.HORIZONTAL)
+            self.txt_averaging = wx.StaticText(self, wx.ID_ANY, 'Duration:')
+            self.txc_averaging = wx.TextCtrl(self, wx.ID_ANY, '',
+                                             size=(100, -1),
+                                             style=wx.TE_PROCESS_ENTER)
+            self.cbx_averaging = wx.ComboBox(self, wx.ID_ANY,
+                                             choices=['s', 'm', 'h', 'd', 'w'],
+                                             style=wx.CB_DROPDOWN | wx.CB_READONLY)
+
+            self.box_planarfit = wx.StaticBox(
+                self, wx.ID_ANY, label="Planar-fit interval")
+            self.bsz_planarfit = wx.StaticBoxSizer(
+                self.box_planarfit, wx.HORIZONTAL)
+            self.txt_planarfit = wx.StaticText(self, wx.ID_ANY, 'Duration:')
+            self.txc_planarfit = wx.TextCtrl(self, wx.ID_ANY, '',
+                                             size=(100, -1),
+                                             style=wx.TE_PROCESS_ENTER)
+            self.cbx_planarfit = wx.ComboBox(self, wx.ID_ANY,
+                                             choices=['s', 'm', 'h', 'd', 'w'],
+                                             style=wx.CB_DROPDOWN | wx.CB_READONLY)
+
+            # assemble the page
+            self.SetSizer(self.right_sizer)
+
+            self.right_sizer.Add(
+                self.title, flag=wx.ALIGN_CENTRE | wx.ALL, border=10)
+
+            self.right_sizer.Add(self.bsz_averaging,
+                                 flag=wx.EXPAND | wx.ALL, border=5)
+            self.bsz_averaging.Add(
+                self.txt_averaging, flag=wx.EXPAND | wx.ALL, border=10)
+            self.bsz_averaging.AddSpacer(10)
+            self.bsz_averaging.Add(
+                self.txc_averaging, flag=wx.EXPAND | wx.ALL, border=10)
+            self.bsz_averaging.Add(self.cbx_averaging,
+                                   flag=wx.EXPAND | wx.TOP | wx.RIGHT | wx.BOTTOM, border=10)
+
+            self.right_sizer.Add(self.bsz_planarfit,
+                                 flag=wx.EXPAND | wx.ALL, border=5)
+            self.bsz_planarfit.Add(
+                self.txt_planarfit, flag=wx.EXPAND | wx.ALL, border=10)
+            self.bsz_planarfit.AddSpacer(10)
+            self.bsz_planarfit.Add(
+                self.txc_planarfit, flag=wx.EXPAND | wx.ALL, border=10)
+            self.bsz_planarfit.Add(self.cbx_planarfit,
+                                   flag=wx.EXPAND | wx.TOP | wx.RIGHT | wx.BOTTOM, border=10)
+
+            # set design
+            self.title.SetFont(Font_Title())
+
+            # event bindings
+            self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+            self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+            self.Bind(wx.EVT_TEXT, self.OnEdit, self.txc_averaging)
+            self.Bind(wx.EVT_TEXT, self.OnEdit, self.txc_planarfit)
+            self.Bind(wx.EVT_COMBOBOX, self.OnUnit, self.cbx_averaging)
+            self.Bind(wx.EVT_COMBOBOX, self.OnUnit, self.cbx_planarfit)
+
+        def get_settings(self):
+            # get value
+            try:
+                i = self.wizard.guilist.get('AvgInterval', kind='int')
+            except:
+                i = 0
+            self.interval_avg = i
+            logging.debug('AvgInterval = %i s' % self.interval_avg)
+            # convert longer intervals to longer units
+            if self.interval_avg % 3600 == 0:
+                self.unit_avg = 'h'
+                self.interval_avg = self.interval_avg/3600
+            elif self.interval_avg % 60 == 0:
+                self.unit_avg = 'm'
+                self.interval_avg = self.interval_avg/60
+            else:
+                self.unit_avg = 's'
+
+            try:
+                i = self.wizard.guilist.get('PlfitInterval', kind='int')
+            except:
+                i = 0
+            # convert days to seconds
+            self.interval_plfit = i*86400
+            logging.debug('PlfitInterval = %i s' % self.interval_plfit)
+            # convert longer intervals to longer units
+            if self.interval_plfit % (7*86400) == 0:
+                self.unit_plfit = 'w'
+                self.interval_plfit = self.interval_plfit/(7*86400)
+            elif self.interval_plfit % 86400 == 0:
+                self.unit_plfit = 'd'
+                self.interval_plfit = self.interval_plfit/86400
+            elif self.interval_plfit % 3600 == 0:
+                self.unit_plfit = 'h'
+                self.interval_plfit = self.interval_plfit/3600
+            elif self.interval_plfit % 60 == 0:
+                self.unit_plfit = 'm'
+                self.interval_plfit = self.interval_plfit/60
+            else:
+                self.unit_plfit = 's'
+
+        def store_settings(self):
+            self.cbx_averaging.SetValue('s')
+            self.cbx_planarfit.SetValue('d')
+            self.OnUnit(0)
+
+            self.wizard.guilist.put('AvgInterval', str(
+                int(float(self.txc_averaging.GetValue()))))
+            logging.debug('stored AvgInterval %s s' %
+                          self.wizard.guilist.get('AvgInterval'))
+
+            self.wizard.guilist.put('PlfitInterval', str(
+                float(self.txc_planarfit.GetValue())))
+            logging.debug('stored PlfitInterval %s d' %
+                          self.wizard.guilist.get('PlfitInterval'))
+
+        def Update(self):
+            self.txc_averaging.ChangeValue(str(self.interval_avg))
+            self.cbx_averaging.SetValue(self.unit_avg)
+            self.txc_planarfit.ChangeValue(str(self.interval_plfit))
+            self.cbx_planarfit.SetValue(self.unit_plfit)
+
+        def Enter(self, event):
+            self.get_settings()
+            self.Update()
+
+        def OnEdit(self, event):
+            try:
+                self.interval_avg = int(self.txc_averaging.GetValue())
+                if self.interval_avg <= 0:
+                    raise ValueError
+            except:
+                self.txc_averaging.SetBackgroundColour(wx.RED)
+            else:
+                self.txc_averaging.SetBackgroundColour(
+                    wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
+            self.unit_avg = self.cbx_averaging.GetValue()
+
+            try:
+                self.interval_plfit = float(self.txc_planarfit.GetValue())
+                if self.interval_plfit <= 0:
+                    raise ValueError
+            except:
+                self.txc_planarfit.SetBackgroundColour(wx.RED)
+            else:
+                self.txc_planarfit.SetBackgroundColour(
+                    wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
+            self.unit_plfit = self.cbx_planarfit.GetValue()
+
+        def OnUnit(self, event):
+            mult = {'s': 1,
+                    'm': 60,
+                    'h': 3600,
+                    'd': 86400,
+                    'w': 604800}
+
+            # averaging
+            mult_avg_old = mult[self.unit_avg]
+            unit_avg_new = self.cbx_averaging.GetValue()
+            mult_avg_new = mult[unit_avg_new]
+            interval_avg_new = self.interval_avg*mult_avg_old/mult_avg_new
+            if interval_avg_new > 0.1:
+                self.interval_avg = interval_avg_new
+                self.unit_avg = unit_avg_new
+
+            # planar fit
+            mult_plfit_old = mult[self.unit_plfit]
+            unit_plfit_new = self.cbx_planarfit.GetValue()
+            mult_plfit_new = mult[unit_plfit_new]
+            interval_plfit_new = self.interval_plfit*mult_plfit_old/mult_plfit_new
+            if interval_plfit_new > 0.1:
+                self.interval_plfit = interval_plfit_new
+                self.unit_plfit = unit_plfit_new
+            #
+            self.Update()
+
+        def Leave(self, event):
+            ok = True
+            if ok:
+                self.store_settings()
+            else:
+                event.Veto()
+
+    # ----------------------------------------------------------------------
+    class Page_Confirm(wx.adv.WizardPageSimple):
+
+        # ----------------------------------------------------------------------
+        def __init__(self, parent):
+            # call generic constructor
+            wx.adv.WizardPageSimple.__init__(self, parent)
+            self.wizard = parent
+
+            # define the elements
+            self.right_sizer = wx.BoxSizer(wx.VERTICAL)
+            self.title = wx.StaticText(self, wx.ID_ANY,
+                                       'Step8: Confirm',
+                                       style=wx.ALIGN_CENTRE,
+                                       size=(-1, Font_Title().GetPointSize()*2))
+
+            self.box_ready = wx.StaticBox(self, wx.ID_ANY, label="Ready to go")
+            self.bsz_ready = wx.StaticBoxSizer(self.box_ready, wx.HORIZONTAL)
+            self.txt_ready = wx.StaticText(self, wx.ID_ANY, '''
       Select which action you want to take now.\n
       If you wish to refine configuration setting before running
       the actual processing, you should\n
@@ -2036,980 +2182,1061 @@ if (have_wx):
       3) run this program again using the "run" subcommand\n
       Clicking "Finish" will immediately start the processing.
       ''')
-      self.rbx_defs=wx.RadioBox(self, wx.ID_ANY, label='Select action',
-                                choices=['exit saving configuration (only non-default settings)',
-                                         'exit saving full configuration (all available settings)',
-                                         'start processing now'],
-                                style=wx.RA_VERTICAL)
-
-      # assemble the page
-      self.SetSizer(self.right_sizer)
-
-      self.right_sizer.Add(self.title, flag=wx.ALIGN_CENTRE|wx.ALL, border=10)
-
-      self.right_sizer.Add(self.bsz_ready, flag=wx.EXPAND|wx.ALL, border=5)
-      self.bsz_ready.Add(self.txt_ready, flag=wx.EXPAND|wx.ALL, border=10)
-
-      self.right_sizer.AddSpacer(10)
-      self.right_sizer.Add(self.rbx_defs, 0, wx.EXPAND|wx.ALL, 5)
-      self.right_sizer.AddSpacer(10)
-
-      # set design
-      self.title.SetFont(Font_Title())
-
-      # event bindings
-      self.Bind(wx.EVT_RADIOBOX, self.Update, self.rbx_defs)
-      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
-      self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
-
-
-      # fill in initially
-
-
-    def Enter(self, event):
-      self.rbx_defs.SetSelection(0)
-
-    def Update(self, event=0):
-      n=self.rbx_defs.GetSelection()
-      actions=['save','savefull','execute']
-      if n in range(len(actions)):
-        self.wizard.action=actions[n]
-      else:
-        raise ValueError('internal error (unknown action)')
-
-    def Leave(self, event):
-      self.Update()
-
-  #----------------------------------------------------------------------
-
-  class Wizard(wx.adv.Wizard):
-    action=None
-    def __init__(self, parent, id=wx.ID_ANY, title=wx.EmptyString,
-                 bitmap=wx.NullBitmap, pos=wx.DefaultPosition,
-                 style=wx.DEFAULT_DIALOG_STYLE, pars={}):
-      # original constructor
-      wx.adv.Wizard.__init__(self, parent, id, title, bitmap, pos, style)
-      # custom additions
-      self.guilist=pars
-      self.storage=dict()
-      for k,v in self.guilist.items():
-        logging.insane('old value: {} = {}'.format(k,v))
-      # catch the events
-      self.Bind(wx.adv.EVT_WIZARD_CANCEL, self.on_cancel)
-
-    def on_cancel(self, evt):
-      # Cancel button has been pressed
-      logging.info('cancelled by user')
-      self.Destroy()
-
-  def setup_wizard(guilist):
-    wizard = Wizard(None, -1, "EC-PeT Setup Wizard",
-                    bitmap=wx.Bitmap(os.path.join(imagepath,'gui-image_text.png'),
-                                     wx.BITMAP_TYPE_PNG), pars=guilist)
-    page1 = Page_Welcome(wizard)
-    page2 = Page_Dirs(wizard)
-    page3 = Page_Files(wizard)
-    page4 = Page_Columns(wizard)
-    page5 = Page_Time(wizard)
-    page6 = Page_Location(wizard)
-    page7 = Page_Apparatus(wizard)
-    page8 = Page_Intervals(wizard)
-    page9 = Page_Confirm(wizard)
-
-    wx.adv.WizardPageSimple.Chain(page1, page2)
-    wx.adv.WizardPageSimple.Chain(page2, page3)
-    wx.adv.WizardPageSimple.Chain(page3, page4)
-    wx.adv.WizardPageSimple.Chain(page4, page5)
-    wx.adv.WizardPageSimple.Chain(page5, page6)
-    wx.adv.WizardPageSimple.Chain(page6, page7)
-    wx.adv.WizardPageSimple.Chain(page7, page8)
-    wx.adv.WizardPageSimple.Chain(page8, page9)
-    wizard.FitToPage(page1)
-
-    wizard.RunWizard(page1)
-
-    guilist=wizard.guilist
-    action=wizard.action
-    logging.debug('setup_wizard: action = %s'%action)
-    wizard.Destroy()
-    return (guilist,action)
-
-  class Project(object):
-    def __init__(self,name=None):
-      self.conf = ecconfig.Config()
-      self.stage=None
-      self.changed=bool()
-      self.file=None
-      if name is not None:
-        self.load(name)
-
-    def load(self,name):
-      ecdb.dbfile=name
-      self.conf=ecconfig.Config(ecdb.conf_from_db())
-      logging.insane('loaded config: %s'%str(self.conf._dict))
-      self.changed=False
-      tables=ecdb.list_tables()
-      logging.insane(tables)
-      if 'out:files' in tables:
-        self.stage='out'
-      elif 'post:intervals' in tables:
-        self.stage='post'
-      elif 'flux:intervals' in tables:
-        self.stage='flux'
-      elif 'plan:intervals' in tables:
-        self.stage='plan'
-      elif 'pre:intervals' in tables:
-        self.stage='pre'
-      else:
-        self.stage='start'
-      logging.insane(self.stage)
-      self.file=os.path.abspath(name)
-
-    def store(self):
-      ecdb.conf_to_db(self.conf.to_dict())
-      self.changed=False
-
-  class ProgressBox(wx.Dialog):
-
-    def __init__(self):
-      wx.Dialog.__init__(self, None, title="Progress")
-
-      self.info = wx.StaticText(self, wx.ID_ANY,
-                              label="Running stage:        ",
-                              style=wx.ALIGN_CENTRE_HORIZONTAL|wx.ST_NO_AUTORESIZE)
-      self.stage = wx.Gauge(self, range=len(ec.stages))
-      self.number= wx.StaticText(self, wx.ID_ANY,
-                              label="completed:       ",
-                              style=wx.ALIGN_CENTRE_HORIZONTAL|wx.ST_NO_AUTORESIZE)
-      self.progress = wx.Gauge(self, range=100)
-      self.percent = 0.
-      self.progress.SetValue(int(self.percent))
-
-      sizer = wx.BoxSizer(wx.VERTICAL)
-      sizer.AddStretchSpacer()
-      sizer.Add(self.info, 0, wx.EXPAND)
-      sizer.AddSpacer(10)
-      sizer.Add(self.stage, 0, wx.EXPAND)
-      sizer.AddSpacer(20)
-      sizer.Add(self.number, 0, wx.EXPAND)
-      sizer.AddSpacer(10)
-      sizer.Add(self.progress, 0, wx.EXPAND)
-      self.SetSizer(sizer)
-      sizer.Layout()
-
-      # create a pubsub receiver
-      pub.subscribe(self.noProgress,  "pulse")
-      pub.subscribe(self.setProgress, "progress")
-      pub.subscribe(self.incProgress, "increment")
-      pub.subscribe(self.setStage,    "stage")
-      pub.subscribe(self.Done,        "done")
-
-    def noProgress(self):
-      logging.insane('ProgressBox.Pulse')
-      self.progress.Pulse()
-      wx.Yield()
-
-    def setProgress(self, msg):
-      logging.insane('ProgressBox.SetProgress')
-      try:
-        self.percent=float(msg)
-      except:
-        self.percent=0.
-      if self.percent > 100.: self.percent = 100.
-      if self.percent <   0.: self.percent =   0.
-      self.number.SetLabel("completed: {:5.1f}%".format(self.percent))
-      self.progress.SetValue(int(self.percent))
-      wx.Yield()
-
-    def incProgress(self, msg):
-      logging.insane('ProgressBox.incProgress')
-      try:
-        inc=float(msg)
-      except:
-        inc=0
-      self.percent += inc
-      logging.insane(str(self))
-      logging.insane('percent: {:5.2f}% ( + {:.2f}% )'.format(self.percent,inc))
-      if self.percent > 100.: self.percent = 100.
-      if self.percent <   0.: self.percent =   0.
-      self.number.SetLabel("completed: {:5.1f}%".format(self.percent))
-      self.progress.SetValue(int(self.percent))
-      wx.Yield()
-
-    def setStage(self, msg):
-      logging.insane('ProgressBox.SetStage')
-      if msg in ec.stages:
-        sn=r_labels[msg]
-        st=ec.stages.index(msg)
-        per=0.
-      elif msg in range(len(ec.stages)):
-        sn=r_labels[ec.stages[msg]]
-        st=msg
-        per=0.
-      else:
-        sn=''
-        st=0
-        per=0.
-      self.info.SetLabel("Running stage: {:s}".format(sn))
-      self.stage.SetValue(st)
-      self.percent = per
-      self.number.SetLabel("completed: {:5.1f}%".format(self.percent))
-      self.progress.SetValue(int(self.percent))
-      wx.Yield()
-
-    def Done(self):
-      logging.insane('ProgressBox.Done')
-      self.Destroy()
-
-
-#----------------------------------------------------------------------
-
-  class EditableListCtrl(wx.ListCtrl, listmix.TextEditMixin, listmix.ColumnSorterMixin):
-    '''
-    TextEditMixin allows any column to be edited.
-    '''
-    def __init__(self, parent, ID=wx.ID_ANY, pos=wx.DefaultPosition,
-               size=wx.DefaultSize, style=0):
-      """Constructor"""
-
-      wx.ListCtrl.__init__(self, parent, ID, pos, size, style)
-      listmix.TextEditMixin.__init__(self)
-      self.Bind(wx.EVT_SCROLLWIN,self.OnScroll)
-
-
-    def OpenEditor(self, col, row):
-      """allow only editing of column #2 (Values)"""
-      logging.insane('CLICK column {:d}, row {:d}'.format(col,row))
-      print('CLICK column {:d}, row {:d}'.format(col,row))
-      if col != 3:
-        logging.insane('column {:d}, row {:d} not editable'.format(col,row))
-        print('column {:d}, row {:d} not editable'.format(col,row))
-        return
-
-      ## orginal code follows here
-
-      # give the derived class a chance to Allow/Veto this edit.
-      evt = wx.ListEvent(wx.wxEVT_COMMAND_LIST_BEGIN_LABEL_EDIT, self.GetId())
-      evt.Index = row
-      evt.Column = col
-      item = self.GetItem(row, col)
-      evt.Item.SetId(item.GetId())
-      evt.Item.SetColumn(item.GetColumn())
-      evt.Item.SetData(item.GetData())
-      evt.Item.SetText(item.GetText())
-      ret = self.GetEventHandler().ProcessEvent(evt)
-      if ret and not evt.IsAllowed():
-          return   # user code doesn't allow the edit.
-
-      if self.GetColumn(col).Align != self.col_style:
-          self.make_editor(self.GetColumn(col).Align)
-
-      editor = self.editor
-      # orgiginal code  causes GTK warning and no editor is shown
-      # this is the hack:
-      rect=wx.Rect()
-      void=self.GetSubItemRect(row, col,rect)
-      editor.SetSize(rect)
-      # end hack
-
-      editor.SetValue(self.GetItem(row, col).GetText())
-      editor.Show()
-      editor.Raise()
-      editor.SetSelection(-1,-1)
-      editor.SetFocus()
-
-      self.curRow = row
-      self.curCol = col
-
-    def OnScroll(self,event):
-      ''' lock scrolling during editing. '''
-      if hasattr(self, 'editor') and self.editor.Shown == True:
-        pass
-      else:
-        event.Skip()
-
-
-
-#----------------------------------------------------------------------
-#----------------------------------------------------------------------
-
-  class Run_Window(wx.Frame):
-    ''' EC-PeT main mindow. '''
-    #
-    #
-    def __init__(self, parent, id=-1, title=wx.EmptyString,
-                   pos=wx.DefaultPosition, size=(640,480),
-                   style=wx.DEFAULT_FRAME_STYLE, name=wx.FrameNameStr,
-                   opts={}):
-      wx.Frame.__init__(self, None, id, title, pos, size, style, name)
-      #- - - - - - - - - - -
-      # define window elements
-      #
-      # Menu bar
-      #
-      self.menuBar = wx.MenuBar()
-      self.m_file = wx.Menu()
-      self.m_new  = self.m_file.Append(wx.ID_ANY, "&New Project", "Create new project.")
-      self.Bind(wx.EVT_MENU, self.OnNew, self.m_new)
-      self.m_open = self.m_file.Append(wx.ID_ANY, "&Open Project", "Open existing project.")
-      self.Bind(wx.EVT_MENU, self.OnOpen, self.m_open)
-      self.m_close = self.m_file.Append(wx.ID_ANY, "&Close Project", "Close current project.")
-      self.Bind(wx.EVT_MENU, self.OnClose, self.m_close)
-      self.m_exit = self.m_file.Append(wx.ID_ANY, "E&xit\tAlt-X", "Close window and exit program.")
-      self.Bind(wx.EVT_MENU, self.OnExit, self.m_exit)
-      self.menuBar.Append(self.m_file, "&File")
-      self.m_conf = wx.Menu()
-      self.m_import  = self.m_conf.Append(wx.ID_ANY, "&Import", "Import a configuration file.")
-      self.Bind(wx.EVT_MENU, self.OnImport, self.m_import)
-      self.m_modify = self.m_conf.Append(wx.ID_ANY, "&Modify", "Modify current configuration.")
-      self.Bind(wx.EVT_MENU, self.OnModify, self.m_modify)
-      self.m_create = self.m_conf.Append(wx.ID_ANY, "&Create", "Create new configuration.")
-      self.Bind(wx.EVT_MENU, self.OnCreate, self.m_create)
-      self.m_store = self.m_conf.Append(wx.ID_ANY, "&Store", "Store configuration in project.")
-      self.Bind(wx.EVT_MENU, self.OnStore, self.m_store)
-      self.m_export  = self.m_conf.Append(wx.ID_ANY, "&Export", "Export configuration to file.")
-      self.Bind(wx.EVT_MENU, self.OnExport, self.m_export)
-      self.menuBar.Append(self.m_conf, "&Config")
-      self.SetMenuBar(self.menuBar)
-      #
-      # status bar
-      #
-      self.statusbar = self.CreateStatusBar(2)
-      #
-      # main content
-      #
-      sizer=wx.BoxSizer(wx.HORIZONTAL)
-      box=wx.BoxSizer(wx.VERTICAL)
-
-      logo=wx.Bitmap(os.path.join(imagepath,'gui-image_text.png'),
-                                     wx.BITMAP_TYPE_PNG)
-      self.pic=wx.StaticBitmap(self,wx.ID_ANY,logo)
-
-      sizer.Add(self.pic, 0, wx.ALL, 5)
-
-      self.conlist = EditableListCtrl(self,wx.ID_ANY,
-                                 style=wx.LC_REPORT,
-                                 size=(640,400))
-      self.conlist.InsertColumn(0,'Group')
-      self.conlist.InsertColumn(1,'Token')
-      self.conlist.InsertColumn(2,'*')
-      self.conlist.InsertColumn(3,'Value')
-      self.conlist.SetColumnWidth(0,80)
-      self.conlist.SetColumnWidth(1,80)
-      self.conlist.SetColumnWidth(2,15)
-      self.conlist.SetColumnWidth(3,465)
-      self.conlist.Bind(wx.EVT_LIST_END_LABEL_EDIT, self.OnEndEdit)
-      self.conlist.Bind(wx.EVT_LIST_COL_CLICK, self.OnColClick)
-
-      box.Add(self.conlist,0, wx.EXPAND|wx.ALL, 5)
-
-      self.progress = wx.Gauge(self,wx.ID_ANY,
-                               size=(640,20),
-                               style=wx.GA_HORIZONTAL,
-                               range=100)
-      box.Add(self.progress,0, wx.EXPAND|wx.ALL, 5)
-
-      szr_buttons=wx.BoxSizer(wx.HORIZONTAL)
-
-      self.radio=wx.RadioBox(self,wx.ID_ANY,choices=[r_labels[x] for x in ec.stages])
-      szr_buttons.Add(self.radio,flag=wx.ALIGN_CENTRE_VERTICAL)
-
-      szr_buttons.AddStretchSpacer()
-      self.btn_start=wx.Button(self,wx.ID_ANY,label="START")
-      self.Bind(wx.EVT_BUTTON, self.OnRun, self.btn_start)
-      szr_buttons.Add(self.btn_start,flag=wx.ALIGN_CENTRE_VERTICAL)
-
-      box.Add(szr_buttons,0, wx.EXPAND|wx.ALL, 5)
-
-      sizer.Add(box,0, wx.ALL,5 )
-      self.SetAutoLayout(True)
-      self.SetSizer(sizer)
-      self.Fit()
-
-      self.Layout()
-
-      # startup
-      self.options=opts
-      if 'project' in self.options and self.options['project'] is not None:
-        self.project=Project(self.options['project'])
-      else:
-        self.project=None
-
-      self.sortby=[2,1]
-
-      self.Update()
-
-    #---------------
-    # object methods
-    #
-    def Update(self):
-      logging.debug('current dir: {:s}'.format(os.getcwd()))
-      if self.project is None:
-        #
-        # disable controls
-        self.m_close.Enabled = False
-        self.m_import.Enabled = False
-        self.m_create.Enabled = False
-        self.m_store.Enabled = False
-        self.m_modify.Enabled = False
-        self.m_export.Enabled = False
-        #
-        # empty status bar
-        self.statusbar.SetStatusText('no project', 1)
-        #
-        # empty process completeness
-        self.progress.SetValue(0)
-        #
-        # empty config display
-        self.conlist.DeleteAllItems()
-        self.sortby=[2,1]
-        #
-        # disable start options
-        for i in range(len(ec.stages)):
-          self.radio.EnableItem(i,False)
-        self.radio.Enabled = False
-        self.btn_start.Enabled = False
-      else:
-        #
-        # enable controls
-        self.m_close.Enabled = True
-        self.m_import.Enabled = True
-        self.m_create.Enabled = True
-        self.m_modify.Enabled = True
-        self.m_store.Enabled = True
-        self.m_export.Enabled = True
-        #
-        # show name in status bar
-        self.statusbar.SetStatusText(os.path.basename(self.project.file), 1)
-        #
-        # display config
-        self.DisplayConfig()
-        #
-        # show process completeness
-        perc=int(self.progress.GetRange()*( float(ec.stages.index(self.project.stage))
-                                           /float(len(ec.stages)-1)) )
-        logging.insane('percentage: {:d} ({:d}/{:d})'.format(perc,ec.stages.index(self.project.stage),len(ec.stages)-1))
-        self.progress.SetValue(perc)
-        #
-        # enable start options
-        self.radio.Enabled = True
-        for i in range(len(ec.stages)):
-          if ec.stages.index(self.project.stage) >= i-1:
-            self.radio.EnableItem(i,True)
-          else:
-            self.radio.EnableItem(i,False)
-        self.btn_start.Enabled = True
-      wx.Yield()
-
-    def modifyConfig(self):
-        # make reduced config conrainig only the keys in gui_set
-        guilist = ecconfig.Config({k:self.project.conf.get(k) for k in gui_set},
-                                  reduced=True)
-        # call setup_wizard that modifies guilist
-        guilist,action=setup_wizard(guilist)
-        # put values back in project config:
-        for k in guilist.keys():
-          if k not in self.project.conf.keys():
-            logging.error(f'unknown key {k} returned by Wizard')
-            raise ValueError
-          v = guilist.get(k)
-          if self.project.conf.get(k) != v:
-            # value was changes  by wizard
-            self.project.changed=True
-            self.project.conf.put(k,v)
-            logging.debug('new value: {} = {}'.format(k,v))
-        self.Update()
-
-    def ImSure(self):
-      if self.project is not None and self.project.changed:
-        if wx.MessageBox("Current content has not been saved! Proceed?", "Please confirm",
-                         wx.ICON_QUESTION | wx.YES_NO, self) == wx.NO:
-          return False
-        else:
-          return True
-      else:
-        return True
-
-    def DisplayConfig(self):
-      row=0
-      sortarray=[]
-      for k in self.project.conf.keys():
-        v = self.project.conf.get(k)
-        if '.' in k:
-          group,token = k.split('.', 1) # get characters before '.'
-        else:
-          group = ''              # sort blank at one end
-          token = k
-        if self.project.conf.is_default(k):
-          isdefault = 1
-        else:
-          isdefault = 0
-        sortarray.append((group,token,isdefault,v))
-      for by in self.sortby:
-        # by is 1-based, negative means reversed sort
-        sortarray=sorted(sortarray, key=lambda x: x[abs(by)-1], reverse=(by<0))
-      # (re) fill listctrl
-      self.conlist.DeleteAllItems()
-      for k in sortarray:
-        g,t,d,v = k
-        if d==1:
-          self.conlist.Append((g,t,'',v))
-          self.conlist.SetItemTextColour(row,wx.TheColourDatabase.Find('GREY'))
-        else:
-          self.conlist.Append((g,t,'*',v))
-          self.conlist.SetItemTextColour(row,wx.TheColourDatabase.Find('BLACK'))
-        row+=1
-
-    def OnColClick(self,event):
-      # Get the column clicked (values in array are 1-based to have a meaningful sign)
-      col = event.GetColumn() + 1
-      # reverse sort order if column is clicked again
-      if abs(col) == abs(self.sortby[-1]):
-        self.sortby[-1] = -self.sortby[-1]
-      else:
-        self.sortby.append(col)
-      # limit length of arry
-      if len(self.sortby) > 4:
-        self.sortby = self.sortby[-4:]
-      self.Update()
-
-    def OnEndEdit(self,event):
-      row_id = event.GetIndex() #Get the current row
-#      col_id = event.GetColumn () #Get the current column
-      new_data = event.GetLabel() #Get the changed data
-
-      # construct key of changed value
-      g=self.conlist.GetItem(row_id, 0).GetText()
-      t=self.conlist.GetItem(row_id, 1).GetText()
-      if g != '':
-        key = '.'.join(g,t)
-      else:
-        key = t
-      old_data = self.project.conf.get(key)
-      self.project.conf.put(key,new_data)
-      logging.debug('config value "{:s}" changed from "{:s}" to "{:s}"'.format(key,old_data,new_data))
-      self.Update()
-
-    def OnExit(self,event):
-      if self.ImSure():
-        self.Destroy()
-
-    def OnNew(self,event):
-      self.statusbar.PushStatusText('OnNew')
-      if self.ImSure():
-        # ask the user what new file to open
-        wildcard='EC-PeT project (.ecp)|*.ecp|SQLite3 files (.sqlite)|*.sqlite'
-        with wx.FileDialog(self, "Open project file",
-                           wildcard=wildcard,
-                           style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as fileDialog:
-
-          if fileDialog.ShowModal() == wx.ID_CANCEL:
-              return     # the user changed their mind
-
-          # file chosen by the user
-          pathname = fileDialog.GetPath()
-
-          # every second elemnt from wilcdard string is an extension
-          ext = wildcard.replace('*','').split( '|' )[1::2]
-          # get the extension chosen by user
-          iext = fileDialog.GetFilterIndex()
-          # make sure pathname ends with a proper extension:
-          if not pathname.endswith(ext[iext]):
-            pathname = pathname+ext[iext]
-
-
-        os.chdir(os.path.dirname(pathname))
-        self.project=Project()
-        ecdb.dbfile=pathname
-        self.project.file=pathname
-        self.project.conf=ecconfig.Config()
-        logging.insane('new project filename: {:s}'.format(self.project.file))
-        self.project.changed=False
-        self.project.stage='start'
-        self.Update()
-      self.statusbar.PopStatusText()
-
-
-
-    def OnOpen(self,event):
-      self.statusbar.PushStatusText('OnOpen')
-      if self.ImSure():
-        # ask the user what new file to open
-        wildcard='EC-PeT project (.ecp)|*.ecp|SQLite3 files (.sqlite)|*.sqlite|All files|*'
-        with wx.FileDialog(self, "Open project file", wildcard=wildcard,
-                         style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST) as fileDialog:
-
-          if fileDialog.ShowModal() == wx.ID_CANCEL:
-              return     # the user changed their mind
-
-          # if project is loaded, unload it first
-          self.project=None
-          self.Update()
-
-          # Proceed loading the file chosen by the user
-          pathname = fileDialog.GetPath()
-          try:
-              self.project=Project(pathname)
-          except IOError:
-              wx.LogError("Cannot open file '%s'." % pathname)
-          else:
-            os.chdir(os.path.dirname(pathname))
+            self.rbx_defs = wx.RadioBox(self, wx.ID_ANY, label='Select action',
+                                        choices=['exit saving configuration (only non-default settings)',
+                                                 'exit saving full configuration (all available settings)',
+                                                 'start processing now'],
+                                        style=wx.RA_VERTICAL)
+
+            # assemble the page
+            self.SetSizer(self.right_sizer)
+
+            self.right_sizer.Add(
+                self.title, flag=wx.ALIGN_CENTRE | wx.ALL, border=10)
+
+            self.right_sizer.Add(
+                self.bsz_ready, flag=wx.EXPAND | wx.ALL, border=5)
+            self.bsz_ready.Add(
+                self.txt_ready, flag=wx.EXPAND | wx.ALL, border=10)
+
+            self.right_sizer.AddSpacer(10)
+            self.right_sizer.Add(self.rbx_defs, 0, wx.EXPAND | wx.ALL, 5)
+            self.right_sizer.AddSpacer(10)
+
+            # set design
+            self.title.SetFont(Font_Title())
+
+            # event bindings
+            self.Bind(wx.EVT_RADIOBOX, self.Update, self.rbx_defs)
+            self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
+            self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
+
+            # fill in initially
+
+        def Enter(self, event):
+            self.rbx_defs.SetSelection(0)
+
+        def Update(self, event=0):
+            n = self.rbx_defs.GetSelection()
+            actions = ['save', 'savefull', 'execute']
+            if n in range(len(actions)):
+                self.wizard.action = actions[n]
+            else:
+                raise ValueError('internal error (unknown action)')
+
+        def Leave(self, event):
             self.Update()
-      self.statusbar.PopStatusText()
 
-    def OnClose(self,event):
-      self.statusbar.PushStatusText('OnClose')
-      if self.ImSure():
-        if self.project is not None:
-          self.project=None
-        self.Update()
-      self.statusbar.PopStatusText()
+    # ----------------------------------------------------------------------
+
+    class Wizard(wx.adv.Wizard):
+        action = None
+
+        def __init__(self, parent, id=wx.ID_ANY, title=wx.EmptyString,
+                     bitmap=wx.NullBitmap, pos=wx.DefaultPosition,
+                     style=wx.DEFAULT_DIALOG_STYLE, pars={}):
+            # original constructor
+            wx.adv.Wizard.__init__(self, parent, id, title, bitmap, pos, style)
+            # custom additions
+            self.guilist = pars
+            self.storage = dict()
+            for k, v in self.guilist.items():
+                logging.insane('old value: {} = {}'.format(k, v))
+            # catch the events
+            self.Bind(wx.adv.EVT_WIZARD_CANCEL, self.on_cancel)
+
+        def on_cancel(self, evt):
+            # Cancel button has been pressed
+            logging.info('cancelled by user')
+            self.Destroy()
+
+    def setup_wizard(guilist):
+        wizard = Wizard(None, -1, "EC-PeT Setup Wizard",
+                        bitmap=wx.Bitmap(os.path.join(imagepath, 'gui-image_text.png'),
+                                         wx.BITMAP_TYPE_PNG), pars=guilist)
+        page1 = Page_Welcome(wizard)
+        page2 = Page_Dirs(wizard)
+        page3 = Page_Files(wizard)
+        page4 = Page_Columns(wizard)
+        page5 = Page_Time(wizard)
+        page6 = Page_Location(wizard)
+        page7 = Page_Apparatus(wizard)
+        page8 = Page_Intervals(wizard)
+        page9 = Page_Confirm(wizard)
+
+        wx.adv.WizardPageSimple.Chain(page1, page2)
+        wx.adv.WizardPageSimple.Chain(page2, page3)
+        wx.adv.WizardPageSimple.Chain(page3, page4)
+        wx.adv.WizardPageSimple.Chain(page4, page5)
+        wx.adv.WizardPageSimple.Chain(page5, page6)
+        wx.adv.WizardPageSimple.Chain(page6, page7)
+        wx.adv.WizardPageSimple.Chain(page7, page8)
+        wx.adv.WizardPageSimple.Chain(page8, page9)
+        wizard.FitToPage(page1)
+
+        wizard.RunWizard(page1)
+
+        guilist = wizard.guilist
+        action = wizard.action
+        logging.debug('setup_wizard: action = %s' % action)
+        wizard.Destroy()
+        return (guilist, action)
+
+    class Project(object):
+        def __init__(self, name=None):
+            self.conf = ecconfig.Config()
+            self.stage = None
+            self.changed = bool()
+            self.file = None
+            if name is not None:
+                self.load(name)
+
+        def load(self, name):
+            ecdb.dbfile = name
+            self.conf = ecconfig.Config(ecdb.conf_from_db())
+            logging.insane('loaded config: %s' % str(self.conf._dict))
+            self.changed = False
+            tables = ecdb.list_tables()
+            logging.insane(tables)
+            if 'out:files' in tables:
+                self.stage = 'out'
+            elif 'post:intervals' in tables:
+                self.stage = 'post'
+            elif 'flux:intervals' in tables:
+                self.stage = 'flux'
+            elif 'plan:intervals' in tables:
+                self.stage = 'plan'
+            elif 'pre:intervals' in tables:
+                self.stage = 'pre'
+            else:
+                self.stage = 'start'
+            logging.insane(self.stage)
+            self.file = os.path.abspath(name)
+
+        def store(self):
+            ecdb.conf_to_db(self.conf.to_dict())
+            self.changed = False
+
+    class ProgressBox(wx.Dialog):
+
+        def __init__(self):
+            wx.Dialog.__init__(self, None, title="Progress")
+
+            self.info = wx.StaticText(self, wx.ID_ANY,
+                                      label="Running stage:        ",
+                                      style=wx.ALIGN_CENTRE_HORIZONTAL | wx.ST_NO_AUTORESIZE)
+            self.stage = wx.Gauge(self, range=len(ec.stages))
+            self.number = wx.StaticText(self, wx.ID_ANY,
+                                        label="completed:       ",
+                                        style=wx.ALIGN_CENTRE_HORIZONTAL | wx.ST_NO_AUTORESIZE)
+            self.progress = wx.Gauge(self, range=100)
+            self.percent = 0.
+            self.progress.SetValue(int(self.percent))
+
+            sizer = wx.BoxSizer(wx.VERTICAL)
+            sizer.AddStretchSpacer()
+            sizer.Add(self.info, 0, wx.EXPAND)
+            sizer.AddSpacer(10)
+            sizer.Add(self.stage, 0, wx.EXPAND)
+            sizer.AddSpacer(20)
+            sizer.Add(self.number, 0, wx.EXPAND)
+            sizer.AddSpacer(10)
+            sizer.Add(self.progress, 0, wx.EXPAND)
+            self.SetSizer(sizer)
+            sizer.Layout()
+
+            # create a pubsub receiver
+            pub.subscribe(self.noProgress,  "pulse")
+            pub.subscribe(self.setProgress, "progress")
+            pub.subscribe(self.incProgress, "increment")
+            pub.subscribe(self.setStage,    "stage")
+            pub.subscribe(self.Done,        "done")
+
+        def noProgress(self):
+            logging.insane('ProgressBox.Pulse')
+            self.progress.Pulse()
+            wx.Yield()
+
+        def setProgress(self, msg):
+            logging.insane('ProgressBox.SetProgress')
+            try:
+                self.percent = float(msg)
+            except:
+                self.percent = 0.
+            if self.percent > 100.:
+                self.percent = 100.
+            if self.percent < 0.:
+                self.percent = 0.
+            self.number.SetLabel("completed: {:5.1f}%".format(self.percent))
+            self.progress.SetValue(int(self.percent))
+            wx.Yield()
+
+        def incProgress(self, msg):
+            logging.insane('ProgressBox.incProgress')
+            try:
+                inc = float(msg)
+            except:
+                inc = 0
+            self.percent += inc
+            logging.insane(str(self))
+            logging.insane(
+                'percent: {:5.2f}% ( + {:.2f}% )'.format(self.percent, inc))
+            if self.percent > 100.:
+                self.percent = 100.
+            if self.percent < 0.:
+                self.percent = 0.
+            self.number.SetLabel("completed: {:5.1f}%".format(self.percent))
+            self.progress.SetValue(int(self.percent))
+            wx.Yield()
+
+        def setStage(self, msg):
+            logging.insane('ProgressBox.SetStage')
+            if msg in ec.stages:
+                sn = r_labels[msg]
+                st = ec.stages.index(msg)
+                per = 0.
+            elif msg in range(len(ec.stages)):
+                sn = r_labels[ec.stages[msg]]
+                st = msg
+                per = 0.
+            else:
+                sn = ''
+                st = 0
+                per = 0.
+            self.info.SetLabel("Running stage: {:s}".format(sn))
+            self.stage.SetValue(st)
+            self.percent = per
+            self.number.SetLabel("completed: {:5.1f}%".format(self.percent))
+            self.progress.SetValue(int(self.percent))
+            wx.Yield()
+
+        def Done(self):
+            logging.insane('ProgressBox.Done')
+            self.Destroy()
 
 
-    def OnImport(self,event):
-      self.statusbar.PushStatusText('OnImport')
-      if self.ImSure():
-        # ask the user what new file to open
-        with wx.FileDialog(self, "Open config file", wildcard="config files (*.conf)|*.conf|All files|*",
-                         style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST) as fileDialog:
+# ----------------------------------------------------------------------
 
-          if fileDialog.ShowModal() == wx.ID_CANCEL:
-            return     # the user changed their mind
 
-          # Proceed loading the file chosen by the user
-          pathname = fileDialog.GetPath()
-          try:
-            arglist=ecconfig.read_file(pathname)
-          except IOError:
-            wx.LogError("Cannot open file '%s'." % pathname)
-          else:
-            self.project.conf=ecconfig.complete(defaults,arglist)
-            self.project.changed=True
-        self.Update()
-      self.statusbar.PopStatusText()
+    class EditableListCtrl(wx.ListCtrl, listmix.TextEditMixin, listmix.ColumnSorterMixin):
+        '''
+        TextEditMixin allows any column to be edited.
+        '''
 
-    def OnCreate(self,event):
-      self.statusbar.PushStatusText('OnCreate')
-      if self.ImSure():
-        # make full new config conrainig the defaults
-        self.project.conf = ecconfig.Config()
-        # mofify it by wizard:
-        self.modifyConfig()
-      self.statusbar.PopStatusText()
+        def __init__(self, parent, ID=wx.ID_ANY, pos=wx.DefaultPosition,
+                     size=wx.DefaultSize, style=0):
+            """Constructor"""
 
-    def OnStore(self,event):
-      self.statusbar.PushStatusText('OnModify')
-      if self.ImSure():
-        self.project.store()
-      self.statusbar.PopStatusText()
+            wx.ListCtrl.__init__(self, parent, ID, pos, size, style)
+            listmix.TextEditMixin.__init__(self)
+            self.Bind(wx.EVT_SCROLLWIN, self.OnScroll)
 
-    def OnModify(self,event):
-      self.statusbar.PushStatusText('OnModify')
-      if self.ImSure():
-        # mofify it by wizard:
-        self.modifyConfig()
-      self.statusbar.PopStatusText()
+        def OpenEditor(self, col, row):
+            """allow only editing of column #2 (Values)"""
+            logging.insane('CLICK column {:d}, row {:d}'.format(col, row))
+            print('CLICK column {:d}, row {:d}'.format(col, row))
+            if col != 3:
+                logging.insane(
+                    'column {:d}, row {:d} not editable'.format(col, row))
+                print('column {:d}, row {:d} not editable'.format(col, row))
+                return
 
-    def OnExport(self,event):
-      self.statusbar.PushStatusText('OnExport')
-      if True:
-        # ask the user what new file to open
-        with wx.FileDialog(self, "Save config file", wildcard="config files (*.conf)|*.conf",
-                         style=wx.SAVE | wx.OVERWRITE_PROMPT) as fileDialog:
+            # orginal code follows here
 
-          if fileDialog.ShowModal() == wx.ID_CANCEL:
-            return     # the user changed their mind
+            # give the derived class a chance to Allow/Veto this edit.
+            evt = wx.ListEvent(
+                wx.wxEVT_COMMAND_LIST_BEGIN_LABEL_EDIT, self.GetId())
+            evt.Index = row
+            evt.Column = col
+            item = self.GetItem(row, col)
+            evt.Item.SetId(item.GetId())
+            evt.Item.SetColumn(item.GetColumn())
+            evt.Item.SetData(item.GetData())
+            evt.Item.SetText(item.GetText())
+            ret = self.GetEventHandler().ProcessEvent(evt)
+            if ret and not evt.IsAllowed():
+                return   # user code doesn't allow the edit.
 
-          # Proceed loading the file chosen by the user
-          pathname = fileDialog.GetPath()
-          if not pathname.endswith('.conf'):
-            pathname = pathname + '.conf'
-          arglist=ecconfig.reduce(defaults,self.project.conf)
-          try:
-            ecconfig.write_file(pathname,arglist)
-          except IOError:
-            wx.LogError("Cannot write file '%s'." % pathname)
-        self.Update()
-      self.statusbar.PopStatusText()
+            if self.GetColumn(col).Align != self.col_style:
+                self.make_editor(self.GetColumn(col).Align)
 
-    def OnRun(self,stage):
-      startat=self.radio.GetSelection()
-      logging.debug('running stage'+ec.stages[startat])
-      with wx.MessageDialog(self,'(Re)Starting processing at stage: '+
-              ' {:s} '.format(r_labels[ec.stages[startat]]),
-              style=wx.ICON_QUESTION | wx.OK | wx.CANCEL) as dlg:
-          yesno = dlg.ShowModal() == wx.ID_OK
+            editor = self.editor
+            # orgiginal code  causes GTK warning and no editor is shown
+            # this is the hack:
+            rect = wx.Rect()
+            self.GetSubItemRect(row, col, rect)
+            editor.SetSize(rect)
+            # end hack
+
+            editor.SetValue(self.GetItem(row, col).GetText())
+            editor.Show()
+            editor.Raise()
+            editor.SetSelection(-1, -1)
+            editor.SetFocus()
+
+            self.curRow = row
+            self.curCol = col
+
+        def OnScroll(self, event):
+            ''' lock scrolling during editing. '''
+            if hasattr(self, 'editor') and self.editor.Shown == True:
+                pass
+            else:
+                event.Skip()
+
+
+# ----------------------------------------------------------------------
+# ----------------------------------------------------------------------
+
+
+    class Run_Window(wx.Frame):
+        ''' EC-PeT main mindow. '''
+        #
+        #
+
+        def __init__(self, parent, id=-1, title=wx.EmptyString,
+                     pos=wx.DefaultPosition, size=(640, 480),
+                     style=wx.DEFAULT_FRAME_STYLE, name=wx.FrameNameStr,
+                     opts={}):
+            wx.Frame.__init__(self, None, id, title, pos, size, style, name)
+            # - - - - - - - - - - -
+            # define window elements
+            #
+            # Menu bar
+            #
+            self.menuBar = wx.MenuBar()
+            self.m_file = wx.Menu()
+            self.m_new = self.m_file.Append(
+                wx.ID_ANY, "&New Project", "Create new project.")
+            self.Bind(wx.EVT_MENU, self.OnNew, self.m_new)
+            self.m_open = self.m_file.Append(
+                wx.ID_ANY, "&Open Project", "Open existing project.")
+            self.Bind(wx.EVT_MENU, self.OnOpen, self.m_open)
+            self.m_close = self.m_file.Append(
+                wx.ID_ANY, "&Close Project", "Close current project.")
+            self.Bind(wx.EVT_MENU, self.OnClose, self.m_close)
+            self.m_exit = self.m_file.Append(
+                wx.ID_ANY, "E&xit\tAlt-X", "Close window and exit program.")
+            self.Bind(wx.EVT_MENU, self.OnExit, self.m_exit)
+            self.menuBar.Append(self.m_file, "&File")
+            self.m_conf = wx.Menu()
+            self.m_import = self.m_conf.Append(
+                wx.ID_ANY, "&Import", "Import a configuration file.")
+            self.Bind(wx.EVT_MENU, self.OnImport, self.m_import)
+            self.m_modify = self.m_conf.Append(
+                wx.ID_ANY, "&Modify", "Modify current configuration.")
+            self.Bind(wx.EVT_MENU, self.OnModify, self.m_modify)
+            self.m_create = self.m_conf.Append(
+                wx.ID_ANY, "&Create", "Create new configuration.")
+            self.Bind(wx.EVT_MENU, self.OnCreate, self.m_create)
+            self.m_store = self.m_conf.Append(
+                wx.ID_ANY, "&Store", "Store configuration in project.")
+            self.Bind(wx.EVT_MENU, self.OnStore, self.m_store)
+            self.m_export = self.m_conf.Append(
+                wx.ID_ANY, "&Export", "Export configuration to file.")
+            self.Bind(wx.EVT_MENU, self.OnExport, self.m_export)
+            self.menuBar.Append(self.m_conf, "&Config")
+            self.m_about = wx.Menu()
+            self.m_status = self.m_about.Append(
+                wx.ID_ANY, "&Status", "Program status and environment.")
+            self.Bind(wx.EVT_MENU, self.OnStatus, self.m_status)
+            self.menuBar.Append(self.m_about, "&About")
+            self.SetMenuBar(self.menuBar)
+            #
+            # status bar
+            #
+            self.statusbar = self.CreateStatusBar(2)
+            #
+            # main content
+            #
+            sizer = wx.BoxSizer(wx.HORIZONTAL)
+            box = wx.BoxSizer(wx.VERTICAL)
+
+            logo = wx.Bitmap(os.path.join(imagepath, 'gui-image_text.png'),
+                             wx.BITMAP_TYPE_PNG)
+            self.pic = wx.StaticBitmap(self, wx.ID_ANY, logo)
+
+            sizer.Add(self.pic, 0, wx.ALL, 5)
+
+            self.conlist = EditableListCtrl(self, wx.ID_ANY,
+                                            style=wx.LC_REPORT,
+                                            size=(640, 400))
+            self.conlist.InsertColumn(0, 'Group')
+            self.conlist.InsertColumn(1, 'Token')
+            self.conlist.InsertColumn(2, '*')
+            self.conlist.InsertColumn(3, 'Value')
+            self.conlist.SetColumnWidth(0, 80)
+            self.conlist.SetColumnWidth(1, 80)
+            self.conlist.SetColumnWidth(2, 15)
+            self.conlist.SetColumnWidth(3, 465)
+            self.conlist.Bind(wx.EVT_LIST_END_LABEL_EDIT, self.OnEndEdit)
+            self.conlist.Bind(wx.EVT_LIST_COL_CLICK, self.OnColClick)
+
+            box.Add(self.conlist, 0, wx.EXPAND | wx.ALL, 5)
+
+            self.progress = wx.Gauge(self, wx.ID_ANY,
+                                     size=(640, 20),
+                                     style=wx.GA_HORIZONTAL,
+                                     range=100)
+            box.Add(self.progress, 0, wx.EXPAND | wx.ALL, 5)
+
+            szr_buttons = wx.BoxSizer(wx.HORIZONTAL)
+
+            self.radio = wx.RadioBox(self, wx.ID_ANY, choices=[
+                                     r_labels[x] for x in ec.stages])
+            szr_buttons.Add(self.radio, flag=wx.ALIGN_CENTRE_VERTICAL)
+
+            szr_buttons.AddStretchSpacer()
+            self.btn_start = wx.Button(self, wx.ID_ANY, label="START")
+            self.Bind(wx.EVT_BUTTON, self.OnRun, self.btn_start)
+            szr_buttons.Add(self.btn_start, flag=wx.ALIGN_CENTRE_VERTICAL)
+
+            box.Add(szr_buttons, 0, wx.EXPAND | wx.ALL, 5)
+
+            sizer.Add(box, 0, wx.ALL, 5)
+            self.SetAutoLayout(True)
+            self.SetSizer(sizer)
+            self.Fit()
+
+            self.Layout()
+
+            # startup
+            self.options = opts
+            if 'project' in self.options and self.options['project'] is not None:
+                self.project = Project(self.options['project'])
+            else:
+                self.project = None
+
+            self.sortby = [2, 1]
+
+            self.Update()
+
+        # ---------------
+        # object methods
+        #
+        def Update(self):
+            logging.debug('current dir: {:s}'.format(os.getcwd()))
+            if self.project is None:
+                #
+                # disable controls
+                self.m_close.Enabled = False
+                self.m_import.Enabled = False
+                self.m_create.Enabled = False
+                self.m_store.Enabled = False
+                self.m_modify.Enabled = False
+                self.m_export.Enabled = False
+                #
+                # empty status bar
+                self.statusbar.SetStatusText('no project', 1)
+                #
+                # empty process completeness
+                self.progress.SetValue(0)
+                #
+                # empty config display
+                self.conlist.DeleteAllItems()
+                self.sortby = [2, 1]
+                #
+                # disable start options
+                for i in range(len(ec.stages)):
+                    self.radio.EnableItem(i, False)
+                self.radio.Enabled = False
+                self.btn_start.Enabled = False
+            else:
+                #
+                # enable controls
+                self.m_close.Enabled = True
+                self.m_import.Enabled = True
+                self.m_create.Enabled = True
+                self.m_modify.Enabled = True
+                self.m_store.Enabled = True
+                self.m_export.Enabled = True
+                #
+                # show name in status bar
+                self.statusbar.SetStatusText(
+                    os.path.basename(self.project.file), 1)
+                #
+                # display config
+                self.DisplayConfig()
+                #
+                # show process completeness
+                perc = int(self.progress.GetRange()*(float(ec.stages.index(self.project.stage))
+                                                     / float(len(ec.stages)-1)))
+                logging.insane('percentage: {:d} ({:d}/{:d})'.format(
+                    perc, ec.stages.index(self.project.stage), len(ec.stages)-1))
+                self.progress.SetValue(perc)
+                #
+                # enable start options
+                self.radio.Enabled = True
+                for i in range(len(ec.stages)):
+                    if ec.stages.index(self.project.stage) >= i-1:
+                        self.radio.EnableItem(i, True)
+                    else:
+                        self.radio.EnableItem(i, False)
+                self.btn_start.Enabled = True
+            wx.Yield()
+
+        def modifyConfig(self):
+            # make reduced config containig only the keys in gui_set
+            guilist = ecconfig.Config({k: self.project.conf.get(k) for k in gui_set},
+                                      reduced=True)
+            # call setup_wizard that modifies guilist
+            guilist, action = setup_wizard(guilist)
+            # put values back in project config:
+            for k in guilist.keys():
+                if k not in self.project.conf.keys():
+                    logging.error(f'unknown key {k} returned by Wizard')
+                    raise ValueError
+                v = guilist.get(k)
+                if self.project.conf.get(k) != v:
+                    # value was changes  by wizard
+                    self.project.changed = True
+                    self.project.conf.put(k, v)
+                    logging.debug('new value: {} = {}'.format(k, v))
+            self.Update()
+
+        def ImSure(self):
+            if self.project is not None and self.project.changed:
+                if wx.MessageBox("Current content has not been saved! Proceed?", "Please confirm",
+                                 wx.ICON_QUESTION | wx.YES_NO, self) == wx.NO:
+                    return False
+                else:
+                    return True
+            else:
+                return True
+
+        def DisplayConfig(self):
+            row = 0
+            sortarray = []
+            for k in self.project.conf.keys():
+                v = self.project.conf.get(k)
+                if '.' in k:
+                    group, token = k.split('.', 1)  # get characters before '.'
+                else:
+                    group = ''              # sort blank at one end
+                    token = k
+                if self.project.conf.is_default(k):
+                    isdefault = 1
+                else:
+                    isdefault = 0
+                sortarray.append((group, token, isdefault, v))
+            for by in self.sortby:
+                # by is 1-based, negative means reversed sort
+                sortarray = sorted(
+                    sortarray, key=lambda x: x[abs(by)-1], reverse=(by < 0))
+            # (re) fill listctrl
+            self.conlist.DeleteAllItems()
+            for k in sortarray:
+                g, t, d, v = k
+                if d == 1:
+                    self.conlist.Append((g, t, '', v))
+                    self.conlist.SetItemTextColour(
+                        row, wx.TheColourDatabase.Find('GREY'))
+                else:
+                    self.conlist.Append((g, t, '*', v))
+                    self.conlist.SetItemTextColour(
+                        row, wx.TheColourDatabase.Find('BLACK'))
+                row += 1
+
+        def OnColClick(self, event):
+            # Get the column clicked (values in array are 1-based to have a meaningful sign)
+            col = event.GetColumn() + 1
+            # reverse sort order if column is clicked again
+            if abs(col) == abs(self.sortby[-1]):
+                self.sortby[-1] = -self.sortby[-1]
+            else:
+                self.sortby.append(col)
+            # limit length of arry
+            if len(self.sortby) > 4:
+                self.sortby = self.sortby[-4:]
+            self.Update()
+
+        def OnEndEdit(self, event):
+            row_id = event.GetIndex()  # Get the current row
+#      col_id = event.GetColumn () #Get the current column
+            new_data = event.GetLabel()  # Get the changed data
+
+            # construct key of changed value
+            g = self.conlist.GetItem(row_id, 0).GetText()
+            t = self.conlist.GetItem(row_id, 1).GetText()
+            if g != '':
+                key = '.'.join(g, t)
+            else:
+                key = t
+            old_data = self.project.conf.get(key)
+            self.project.conf.put(key, new_data)
+            logging.debug('config value "{:s}" changed from "{:s}" to "{:s}"'.format(
+                key, old_data, new_data))
+            self.Update()
+
+        def OnExit(self, event):
+            if self.ImSure():
+                self.Destroy()
+
+        def OnStatus(self, event):
+            self.statusbar.PushStatusText('Status')
+            ver={}
+            ver['python'] = sys.version.split()[0]
+            ver['numpy'] = ver_np.version
+            ver['pandas'] = ver_pd
+            ver['scipy'] = ver_scipy
+            ver['wxPython'] = wx.__version__
+            if have_com:
+                ver['Pubsub'] = 'is installed'
+            else:
+                ver['Pubsub'] = 'not available'
+            if have_mpl:
+                ver['matplotlib'] = wx.__version__
+            else:
+                ver['matplotlib'] = 'not vailable'
+
+            message = ('EC-PeT -- '+
+                'elaboratio concursuum perturbationum Treverensis *)\n' +
+                'Release: '+version.__release__+'\n' +
+                '(C) 2017-2021 Clemens Drüe, Universität Trier\n'+
+                '\n'+
+                'Versions:\n'
+                )
+            for k,v in ver.items():
+                message += f'{k}: {v}\n'
+            msg = wx.MessageDialog(self,
+                                   message,
+                                   style=wx.OK | wx.ICON_INFORMATION | wx.CENTRE
+                                   )
+            msg.ShowModal()
+            self.statusbar.PopStatusText()
+
+        def OnNew(self, event):
+            self.statusbar.PushStatusText('OnNew')
+            if self.ImSure():
+                # ask the user what new file to open
+                wildcard = 'EC-PeT project (.ecp)|*.ecp|SQLite3 files (.sqlite)|*.sqlite'
+                with wx.FileDialog(self, "Open project file",
+                                   wildcard=wildcard,
+                                   style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as fileDialog:
+
+                    if fileDialog.ShowModal() == wx.ID_CANCEL:
+                        return     # the user changed their mind
+
+                    # file chosen by the user
+                    pathname = fileDialog.GetPath()
+
+                    # every second elemnt from wilcdard string is an extension
+                    ext = wildcard.replace('*', '').split('|')[1::2]
+                    # get the extension chosen by user
+                    iext = fileDialog.GetFilterIndex()
+                    # make sure pathname ends with a proper extension:
+                    if not pathname.endswith(ext[iext]):
+                        pathname = pathname+ext[iext]
+
+                os.chdir(os.path.dirname(pathname))
+                self.project = Project()
+                ecdb.dbfile = pathname
+                self.project.file = pathname
+                self.project.conf = ecconfig.Config()
+                logging.insane(
+                    'new project filename: {:s}'.format(self.project.file))
+                self.project.changed = False
+                self.project.stage = 'start'
+                self.Update()
+            self.statusbar.PopStatusText()
+
+        def OnOpen(self, event):
+            self.statusbar.PushStatusText('OnOpen')
+            if self.ImSure():
+                # ask the user what new file to open
+                wildcard = 'EC-PeT project (.ecp)|*.ecp|SQLite3 files (.sqlite)|*.sqlite|All files|*'
+                with wx.FileDialog(self, "Open project file", wildcard=wildcard,
+                                   style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST) as fileDialog:
+
+                    if fileDialog.ShowModal() == wx.ID_CANCEL:
+                        return     # the user changed their mind
+
+                    # if project is loaded, unload it first
+                    self.project = None
+                    self.Update()
+
+                    # Proceed loading the file chosen by the user
+                    pathname = fileDialog.GetPath()
+                    try:
+                        self.project = Project(pathname)
+                    except IOError:
+                        wx.LogError("Cannot open file '%s'." % pathname)
+                    else:
+                        os.chdir(os.path.dirname(pathname))
+                        self.Update()
+            self.statusbar.PopStatusText()
+
+        def OnClose(self, event):
+            self.statusbar.PushStatusText('OnClose')
+            if self.ImSure():
+                if self.project is not None:
+                    self.project = None
+                self.Update()
+            self.statusbar.PopStatusText()
+
+        def OnImport(self, event):
+            self.statusbar.PushStatusText('OnImport')
+            if self.ImSure():
+                # ask the user what new file to open
+                with wx.FileDialog(self, "Open config file", wildcard="config files (*.conf)|*.conf|All files|*",
+                                   style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST) as fileDialog:
+
+                    if fileDialog.ShowModal() == wx.ID_CANCEL:
+                        return     # the user changed their mind
+
+                    # Proceed loading the file chosen by the user
+                    pathname = fileDialog.GetPath()
+                    try:
+                        arglist = ecconfig.read_file(pathname)
+                    except IOError:
+                        wx.LogError("Cannot open file '%s'." % pathname)
+                    else:
+                        self.project.conf = ecconfig.complete(
+                            defaults, arglist)
+                        self.project.changed = True
+                self.Update()
+            self.statusbar.PopStatusText()
+
+        def OnCreate(self, event):
+            self.statusbar.PushStatusText('OnCreate')
+            if self.ImSure():
+                # make full new config conrainig the defaults
+                self.project.conf = ecconfig.Config()
+                # mofify it by wizard:
+                self.modifyConfig()
+            self.statusbar.PopStatusText()
+
+        def OnStore(self, event):
+            self.statusbar.PushStatusText('OnModify')
+            if self.ImSure():
+                self.project.store()
+            self.statusbar.PopStatusText()
+
+        def OnModify(self, event):
+            self.statusbar.PushStatusText('OnModify')
+            if self.ImSure():
+                # mofify it by wizard:
+                self.modifyConfig()
+            self.statusbar.PopStatusText()
+
+        def OnExport(self, event):
+            self.statusbar.PushStatusText('OnExport')
+            if True:
+                # ask the user what new file to open
+                with wx.FileDialog(self, "Save config file", wildcard="config files (*.conf)|*.conf",
+                                   style=wx.SAVE | wx.OVERWRITE_PROMPT) as fileDialog:
+
+                    if fileDialog.ShowModal() == wx.ID_CANCEL:
+                        return     # the user changed their mind
+
+                    # Proceed loading the file chosen by the user
+                    pathname = fileDialog.GetPath()
+                    if not pathname.endswith('.conf'):
+                        pathname = pathname + '.conf'
+                    arglist = ecconfig.reduce(defaults, self.project.conf)
+                    try:
+                        ecconfig.write_file(pathname, arglist)
+                    except IOError:
+                        wx.LogError("Cannot write file '%s'." % pathname)
+                self.Update()
+            self.statusbar.PopStatusText()
+
+        def OnRun(self, stage):
+            startat = self.radio.GetSelection()
+            logging.debug('running stage'+ec.stages[startat])
+            with wx.MessageDialog(self, '(Re)Starting processing at stage: ' +
+                                  ' {:s} '.format(
+                                      r_labels[ec.stages[startat]]),
+                                  style=wx.ICON_QUESTION | wx.OK | wx.CANCEL) as dlg:
+                yesno = dlg.ShowModal() == wx.ID_OK
 #      dlg.Destroy()
-      wx.Yield()
-      if yesno:
-        if have_com:
-          thread = Thread(target=ecengine.process,kwargs=dict(conf=self.project.conf,startat=startat))
-          dlg = ProgressBox()
-          thread.start()
-          dlg.ShowModal()
-          wx.Yield()
-        else:
-          ecengine.process(self.project.conf,startat)
-      self.Update()
+            wx.Yield()
+            if yesno:
+                if have_com:
+                    thread = Thread(target=ecengine.process, kwargs=dict(
+                        conf=self.project.conf, startat=startat))
+                    dlg = ProgressBox()
+                    thread.start()
+                    dlg.ShowModal()
+                    wx.Yield()
+                else:
+                    ecengine.process(self.project.conf, startat)
+            self.Update()
 
 # end "if have_wx" -------------------------------------------
 
 # ----------------------------------------------------------------
 #
+
+
 def graphical_interface(options):
 
-  global imagepath
-  imagepath=ecconfig.find_imagepath()
-  global gui_image
-  gui_image=os.path.join(imagepath,'gui-image_text.png')
+    global imagepath
+    imagepath = ecconfig.find_imagepath()
+    global gui_image
+    gui_image = os.path.join(imagepath, 'gui-image_text.png')
 
-  app = wx.App(False)
-  top = Run_Window(None,title='EC-PeT - Main window',opts=options)
-  top.Show()
-  app.MainLoop()
-  app.Destroy()
-  return
+    app = wx.App(False)
+    top = Run_Window(None, title='EC-PeT - Main window', opts=options)
+    top.Show()
+    app.MainLoop()
+    app.Destroy()
+    return
 
 # ----------------------------------------------------------------
 #
 # switch user interface
 #
+
+
 def commandline_interface():
 
-#  all_values=['AvgInterval','ConfName','DateBegin','DateEnd',
-#            'RawDir','RawFastData','RawSlowData',
-#            'OutDir','PlfitInterval']
-  options={'command':None,
-           'project':None,
-           'config':None
-          }
+    #  all_values=['AvgInterval','ConfName','DateBegin','DateEnd',
+    #            'RawDir','RawFastData','RawSlowData',
+    #            'OutDir','PlfitInterval']
+    options = {'command': None,
+               'project': None,
+               'config': None
+               }
 
+    # read command line
+    parser = argparse.ArgumentParser(description='EC-PeT ' +
+                                     '-- elaboratio concursuum perturbationum Treverensis *)\n' +
+                                     'Release: '+version.__release__+'\n' +
+                                     '(C) 2017-2021 Clemens Drüe, Universität Trier',
+                                     epilog='*)= eddy-covariance software from Trier')
+    subparsers = parser.add_subparsers(dest='run_command')
+    parser_g = subparsers.add_parser('gui',
+                                     help='start graphic user interface (GUI)')
+    parser_r = subparsers.add_parser('run',
+                                     help='use existing configuration, create new project and run it')
+    parser_u = subparsers.add_parser('update',
+                                     help='use existing configuration, alter it ' +
+                                     'according to the command-line options, ' +
+                                     'create new project and run it')
+    parser_m = subparsers.add_parser('make',
+                                     help='generate a new default configuration file ' +
+                                     '(including the command-line options)')
 
-  #read command line
-  parser = argparse.ArgumentParser(description='EC-PeT '+
-                      '-- elaboratio concursuum perturbationum Treverensis *)',
-                      epilog='*)= eddy-covariance software from Trier')
-  subparsers = parser.add_subparsers(dest='run_command')
-  parser_g = subparsers.add_parser('gui',
-                      help='start graphic user interface (GUI)')
-  parser_r = subparsers.add_parser('run',
-                      help='use existing configuration, create new project and run it')
-  parser_u = subparsers.add_parser('update',
-                      help='use existing configuration, alter it '+
-                       'according to the command-line options, '+
-                       'create new project and run it')
-  parser_m = subparsers.add_parser('make',
-                      help='generate a new default configuration file '+
-                      '(including the command-line options)')
+    for i in [parser_r]:
+        i.add_argument('-r', '--restart',
+                       dest='stage', metavar='STAGE',
+                       choices=ec.stages, nargs=1, default='start',
+                       help='restart at processing stage ["start"]')
+        what_r = i.add_mutually_exclusive_group()
 
-  for i in [parser_r]:
-    i.add_argument('-r', '--restart',
-                     dest='stage', metavar='STAGE',
-                     choices=ec.stages,nargs=1,default='start',
-                     help='restart at processing stage ["start"]')
-    what_r=i.add_mutually_exclusive_group()
+    for i in [parser_u, parser_m, what_r]:
+        i.add_argument('-c', '--ConfName',
+                       dest='ConfName', nargs=1,
+                            help='name of the configuration file ' +
+                       '[%s]' % defaults.get('ConfName'),
+                            metavar='FILE')
 
-  for i in [parser_u,parser_m,what_r]:
-    i.add_argument('-c', '--ConfName',
-                        dest='ConfName', nargs=1,
-                        help='name of the configuration file '+
-                        '[%s]'%defaults.get('ConfName'),
-                        metavar='FILE')
+    for i in [parser_g, parser_u, what_r]:
+        i.add_argument('-p', '--project', default=None, nargs=1,
+                       help='name of the project (file) ',
+                       metavar='PROJECT')
 
-  for i in [parser_g,parser_u,what_r]:
-    i.add_argument( '-p','--project', default=None,nargs=1,
-                        help='name of the project (file) ',
-                        metavar='PROJECT')
+    for i in [parser_u, parser_m]:
+        i.add_argument('-a', '--AvgInterval',
+                       dest='avgstring', nargs=1,
+                            help='duration for the averaging interval in seconds' +
+                       '[%s]' % defaults.get('AvgInterval'),
+                            metavar='SECONDS')
+        i.add_argument('-b', '--DateBegin',
+                       dest='DateBegin', nargs=1,
+                       help='start time of fist averaging interval',
+                       metavar='TIMESTAMNP')
+        i.add_argument('-e', '--DateEnd',
+                       dest='DateEnd', nargs=1,
+                       help='end time of fist averaging interval',
+                       metavar='TIMESTAMNP')
+        i.add_argument('-d', '--RawDir',
+                       dest='RawDir', nargs=1,
+                            help='directory containing the data to process. ' +
+                            'all names specified under -f or -s are relative ' +
+                            'to this directory ' +
+                            '[%s]' % defaults.get('RawDir'),
+                            metavar='DIR')
+        i.add_argument('-f', '--RawFastData', dest='RawFastData', nargs='+',
+                       help='fast (high frequency) data files: given as' +
+                       'one or more filenames, wildcard pattern, or ' +
+                            'a sub-directory of RawDir (for all files within)' +
+                            '[%s]' % defaults.get('RawFastData'),
+                            metavar='FILE')
+        i.add_argument('-s', '--RawSlowData', dest='RawSlowData', nargs="+",
+                       help='fast (high frequency) data files: given as' +
+                       'one or more filenames, wildcard pattern, or ' +
+                            'a sub-directory of RawDir (for all files within)' +
+                            '[%s]' % defaults.get('RawSlowData'),
+                            metavar='FILE')
+        i.add_argument('-o', '--OutDir', dest='OutDir', nargs=1,
+                       help='directory where to store the output ' +
+                       '[%s]' % defaults.get('OutDir'),
+                       metavar='DIR')
+        i.add_argument('-i', '--PlfitInterval',
+                       dest='plfitstring', nargs=1,
+                            help='duration for the averaging interval in days' +
+                       '[%s]' % defaults.get('PlfitInterval'),
+                            metavar='DAYS')
 
-  for i in [parser_u,parser_m]:
-    i.add_argument('-a', '--AvgInterval',
-                        dest='avgstring', nargs=1,
-                        help='duration for the averaging interval in seconds'+
-                        '[%s]'%defaults.get('AvgInterval'),
-                        metavar='SECONDS')
-    i.add_argument('-b', '--DateBegin',
-                        dest='DateBegin', nargs=1,
-                        help='start time of fist averaging interval',
-                        metavar='TIMESTAMNP')
-    i.add_argument('-e', '--DateEnd',
-                        dest='DateEnd', nargs=1,
-                        help='end time of fist averaging interval',
-                        metavar='TIMESTAMNP')
-    i.add_argument('-d', '--RawDir',
-                        dest='RawDir', nargs=1,
-                        help='directory containing the data to process. '+
-                        'all names specified under -f or -s are relative '+
-                        'to this directory '+
-                        '[%s]'%defaults.get('RawDir'),
-                        metavar='DIR')
-    i.add_argument('-f', '--RawFastData', dest='RawFastData', nargs='+',
-                        help='fast (high frequency) data files: given as'+
-                        'one or more filenames, wildcard pattern, or '+
-                        'a sub-directory of RawDir (for all files within)'+
-                        '[%s]'%defaults.get('RawFastData'),
-                        metavar='FILE')
-    i.add_argument('-s', '--RawSlowData', dest='RawSlowData', nargs="+",
-                        help='fast (high frequency) data files: given as'+
-                        'one or more filenames, wildcard pattern, or '+
-                        'a sub-directory of RawDir (for all files within)'+
-                        '[%s]'%defaults.get('RawSlowData'),
-                        metavar='FILE')
-    i.add_argument('-o', '--OutDir', dest='OutDir', nargs=1,
-                        help='directory where to store the output '+
-                        '[%s]'%defaults.get('OutDir'),
-                        metavar='DIR')
-    i.add_argument('-i', '--PlfitInterval',
-                        dest='plfitstring', nargs=1,
-                        help='duration for the averaging interval in days'+
-                        '[%s]'%defaults.get('PlfitInterval'),
-                        metavar='DAYS')
+    verb = parser.add_mutually_exclusive_group()
+    verb.add_argument('-v', dest='verbose', action='count',
+                      help='increase output verbosity')
+    verb.add_argument('-q', dest='quiet', action='count',
+                      help='decrease output verbosity')
 
-  verb=parser.add_mutually_exclusive_group()
-  verb.add_argument('-v', dest='verbose', action='count'
-            ,help='increase output verbosity')
-  verb.add_argument('-q', dest='quiet', action='count'
-            ,help='decrease output verbosity')
+    # parse
+    arglist = vars(parser.parse_args())
 
+    # convert lengt1-1 lists into strings
+    for a in arglist:
+        if isinstance(arglist[a], list):
+            if len(arglist[a]) == 1:
+                arglist[a] = arglist[a][0]
 
-  # parse
-  arglist = vars(parser.parse_args())
+    # collect the conf values among the arguments
+    print(arglist)
+    values = {k: v for k, v in arglist.items()}  # if k in all_values }
+    print(values)
 
-  # convert lengt1-1 lists into strings
-  for a in arglist:
-    if isinstance(arglist[a],list):
-      if len(arglist[a])==1: arglist[a]=arglist[a][0]
+    logging_levels = [logging.CRITICAL, logging.ERROR, logging.WARNING,
+                      logging.NORMAL, logging.INFO, logging.DEBUG, logging.INSANE]
+    logging_numeric = logging_levels.index(logging.NORMAL)
+    if arglist['verbose'] != None:
+        logging_numeric = min(len(logging_levels)-1,
+                              logging_numeric+arglist['verbose'])
+    elif arglist['quiet'] != None:
+        logging_numeric = max(0, logging_numeric-arglist['quiet'])
+    logging.root.setLevel(logging_levels[logging_numeric])
+    logging.normal('logging level: {:s}'.format(
+        logging.getLevelName(logging.root.getEffectiveLevel())))
 
+    # set command
+    if arglist['run_command'] != None:
+        options['command'] = arglist['run_command']
+    # set project file
+    if arglist['project'] != None:
+        options['project'] = arglist['project']
+    # set config file
+    if 'stage' in arglist and arglist['stage'] != None:
+        options['stage'] = arglist['stage']
 
-  # collect the conf values among the arguments
-  print(arglist)
-  values={ k: v for k, v in arglist.items()} # if k in all_values }
-  print(values)
-
-
-  logging_levels=[logging.CRITICAL,logging.ERROR,logging.WARNING,
-                  logging.NORMAL,logging.INFO,logging.DEBUG,logging.INSANE]
-  logging_numeric=logging_levels.index(logging.NORMAL)
-  if arglist['verbose'] != None:
-    logging_numeric=min(len(logging_levels)-1, logging_numeric+arglist['verbose'])
-  elif arglist['quiet'] != None:
-    logging_numeric=max(0, logging_numeric-arglist['quiet'])
-  logging.root.setLevel(logging_levels[logging_numeric])
-  logging.normal('logging level: {:s}'.format(logging.getLevelName(logging.root.getEffectiveLevel())))
-
-  #set command
-  if arglist['run_command'] != None:
-    options['command']=arglist['run_command']
-  #set project file
-  if arglist['project'] != None:
-    options['project']=arglist['project']
-  #set config file
-  if 'stage' in arglist and arglist['stage'] != None:
-    options['stage']=arglist['stage']
-
-  # convert averaging string into seconds
-  if 'avgstring' in values and values['avgstring'] != None:
-    logging.debug('got averaging string "%s"'%values['avgstring'])
-    values['AvgInterval']=ec.string_to_interval(values['avgstring'])
-    logging.debug('converted to AvgInterval=%is'%values['AvgInterval'])
-    del(values['avgstring'])
-  else:
-    values['AvgInterval']=None
-
-  # convert planarfit interval string into seconds
-  if 'plfitstring' in values and values['plfitstring'] != None:
-    logging.debug('got planar-fit interval string "%s"'%values['plfitstring'])
-    values['PlfitInterval']=ec.string_to_interval(values['plfitstring'])
-    logging.debug('converted to PlfitInterval=%is'%values['PlfitInterval'])
-    del(values['plfitstring'])
-  else:
-    values['PlfitInterval']=None
-
-  # make sure only set values are there
-  for k,v in list(values.items()):
-    if v is None:
-      del values[k]
-      logging.insane('values: %s deleted'%(k))
+    # convert averaging string into seconds
+    if 'avgstring' in values and values['avgstring'] != None:
+        logging.debug('got averaging string "%s"' % values['avgstring'])
+        values['AvgInterval'] = ec.string_to_interval(values['avgstring'])
+        logging.debug('converted to AvgInterval=%is' % values['AvgInterval'])
+        del(values['avgstring'])
     else:
-      logging.debug('values: %s = %s'%(k,v))
+        values['AvgInterval'] = None
 
-  return (values,options)
+    # convert planarfit interval string into seconds
+    if 'plfitstring' in values and values['plfitstring'] != None:
+        logging.debug('got planar-fit interval string "%s"' %
+                      values['plfitstring'])
+        values['PlfitInterval'] = ec.string_to_interval(values['plfitstring'])
+        logging.debug('converted to PlfitInterval=%is' %
+                      values['PlfitInterval'])
+        del(values['plfitstring'])
+    else:
+        values['PlfitInterval'] = None
+
+    # make sure only set values are there
+    for k, v in list(values.items()):
+        if v is None:
+            del values[k]
+            logging.insane('values: %s deleted' % (k))
+        else:
+            logging.debug('values: %s = %s' % (k, v))
+
+    return (values, options)
 
 # ----------------------------------------------------------------
 #
 # run in text mode
 #
-def processing_console(values,options):
 
-  if options['command'] == 'make':
-    conf = ecconfig.Config(values)
-    fname=conf.get('ConfName',kind='str')
-    ecconfig.write(defaults,conf,ConfName=fname,full=True)
-  elif options['command'] == 'update':
-    if options['project'] is not None:
-      ecdb.dbfile = options['project']
-    oldconf = ecconfig.complete(defaults,ecconfig.read_file(options['ConfName']))
-    conf = ecconfig.apply(oldconf,values)
-    fname=conf.get('ConfName',kind='str')
-    ecconfig.write(defaults,conf,ConfName=fname,full=True)
-    startat=None
-  elif options['command'] =='run':
-    if 'ConfName' in values and options['project'] is not None:
-      logging.critical('error: project and ConfName given at the same time')
-      sys.exit(2)
-    elif 'ConfName' in options and options['project'] is None:
-      conf = ecconfig.complete(defaults,ecconfig.read_file(options['ConfName']))
-      ecdb.dbfile = os.path.join(ecconfig.get(conf,'DatDir'),'database.sqlite')
-    elif 'ConfName' not in options and options['project'] is not None:
-      ecdb.dbfile = options['project']
-      print (options['project'])
-      conf = ecdb.conf_from_db()
-    else:
-      options['ConfName']=ecconfig.get(defaults,'ConfName')
-    #
-    if options['stage'] is not None:
-      startat = ec.stages.index(options['stage'])
-    else:
-      startat = None
 
-    ecdb.conf_to_db(conf)
-    ecengine.process(conf,startat)
-  else:
-    raise ValueError('unknown command "%s"'%options['command'])
+def processing_console(values, options):
+
+    if options['command'] == 'make':
+        conf = ecconfig.Config(values)
+        fname = conf.get('ConfName', kind='str')
+        ecconfig.write(defaults, conf, ConfName=fname, full=True)
+    elif options['command'] == 'update':
+        if options['project'] is not None:
+            ecdb.dbfile = options['project']
+        oldconf = ecconfig.complete(
+            defaults, ecconfig.read_file(options['ConfName']))
+        conf = ecconfig.apply(oldconf, values)
+        fname = conf.get('ConfName', kind='str')
+        ecconfig.write(defaults, conf, ConfName=fname, full=True)
+        startat = None
+    elif options['command'] == 'run':
+        if 'ConfName' in values and options['project'] is not None:
+            logging.critical(
+                'error: project and ConfName given at the same time')
+            sys.exit(2)
+        elif 'ConfName' in options and options['project'] is None:
+            conf = ecconfig.complete(
+                defaults, ecconfig.read_file(options['ConfName']))
+            ecdb.dbfile = os.path.join(ecconfig.get(
+                conf, 'DatDir'), 'database.sqlite')
+        elif 'ConfName' not in options and options['project'] is not None:
+            ecdb.dbfile = options['project']
+            print(options['project'])
+            conf = ecdb.conf_from_db()
+        else:
+            options['ConfName'] = ecconfig.get(defaults, 'ConfName')
+        #
+        if options['stage'] is not None:
+            startat = ec.stages.index(options['stage'])
+        else:
+            startat = None
+
+        ecdb.conf_to_db(conf)
+        ecengine.process(conf, startat)
+    else:
+        raise ValueError('unknown command "%s"' % options['command'])
 
 # ----------------------------------------------------------------
 #
 # switch user interface
 #
+
+
 def user_interface():
 
-  # check number of command line arguments (  1 = only command given )
-  if len(sys.argv) > 1 :
-    # if command line arguments are present, get them
-    values,options = commandline_interface()
-  else:
-    values={}
-    options={}
-    if not (have_wx):
-      # quit if no graphic environment is available
-      logging.critical('only command-line interface availabe.')
-      logging.critical('Run '+__file__+' -h for help')
-      sys.exit(1)
+    # check number of command line arguments (  1 = only command given )
+    if len(sys.argv) > 1:
+        # if command line arguments are present, get them
+        values, options = commandline_interface()
     else:
-      options={ 'command':'gui',
-                'project':None,
-                'stage':None }
+        values = {}
+        options = {}
+        if not (have_wx):
+            # quit if no graphic environment is available
+            logging.critical('only command-line interface availabe.')
+            logging.critical('Run '+__file__+' -h for help')
+            sys.exit(1)
+        else:
+            options = {'command': 'gui',
+                       'project': None,
+                       'stage': None}
 
-  logging.debug('selected command: {:s}'.format(options['command']))
-  # create a complete config with all the user settings
-  if options['command'] == 'gui':
-    if 'project' in values.keys():
-      options['project']=values['project']
-    graphical_interface(options)
-  else:
-    processing_console(values,options)
-  logging.normal('finished successfully')
+    logging.debug('selected command: {:s}'.format(options['command']))
+    # create a complete config with all the user settings
+    if options['command'] == 'gui':
+        if 'project' in values.keys():
+            options['project'] = values['project']
+        graphical_interface(options)
+    else:
+        processing_console(values, options)
+    logging.normal('finished successfully')
 
-#----------------------------------------------------------------
+
+# ----------------------------------------------------------------
 #
 # main call
 #

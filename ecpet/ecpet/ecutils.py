@@ -13,111 +13,111 @@ import logging
 #  optional : inter-tread communication
 #
 try:
-  #  from wx.lib.pubsub import pub
-  from pubsub import pub
-  have_com=True
+    #  from wx.lib.pubsub import pub
+    from pubsub import pub
+    have_com = True
 except:
-  have_com=False
+    have_com = False
 #
 # globals
 #
 #
 # project stages:
-stages=['start','pre', 'plan', 'flux','post','out']
+stages = ['start', 'pre', 'plan', 'flux', 'post', 'out']
 #
 # slow variables
-refvar=['pp','tc','rh']
+refvar = ['pp', 'tc', 'rh']
 # corresponding config name stems
-refstem={'pp':'Pref','rh':'RelHum','tc':'Tref'}
+refstem = {'pp': 'Pref', 'rh': 'RelHum', 'tc': 'Tref'}
 #
 # fast variables
-metvar=['ux','uy','uz',
-       'co2','h2o','ts',
-       'pres','tcoup']
-diavar=['diag_csat',
-       'diag_irga']
-var=metvar+diavar
-specvar=['q','qco2']
-ecvar=metvar+specvar
+metvar = ['ux', 'uy', 'uz',
+          'co2', 'h2o', 'ts',
+          'pres', 'tcoup']
+diavar = ['diag_csat',
+          'diag_irga']
+var = metvar+diavar
+specvar = ['q', 'qco2']
+ecvar = metvar+specvar
 # corresponding flag name stems (metvar)
-val={'ux':'ux_','uy':'uy_','uz':'uz_',
-     'co2':'co2','h2o':'h2o','ts':'ts_',
-     'pres':'prs','tcoup':'tc_'}
+val = {'ux': 'ux_', 'uy': 'uy_', 'uz': 'uz_',
+       'co2': 'co2', 'h2o': 'h2o', 'ts': 'ts_',
+       'pres': 'prs', 'tcoup': 'tc_'}
 # corresponding config name stems (var)
-stem={'ux':'U','uy':'V','uz':'W',
-      'co2':'CO2','h2o':'Humidity','ts':'Tsonic',
-      'pres':'Press','tcoup':'Tcouple',
-      'diag_csat':'diag','diag_irga':'agc'}
+stem = {'ux': 'U', 'uy': 'V', 'uz': 'W',
+        'co2': 'CO2', 'h2o': 'Humidity', 'ts': 'Tsonic',
+        'pres': 'Press', 'tcoup': 'Tcouple',
+        'diag_csat': 'diag', 'diag_irga': 'agc'}
 
 #
 # flux values ("physical quantities")
 #
-qpvar =['rhoson','rhocoup',
-        'meanw','vectwind','dirfrom'
-        'hson','hcoup','ecov','ewebb','esum',
-        'ustar','tausum',
-        'fco2','fco2webb','fco2sum']
-qpname={'rhoson':'RhoSon','rhocoup':'RhoTc',
-        'meanw':'Wnorot','vectwind':'U_vect','dirfrom':'U_dir',
-        'hson':'HSonic','hcoup':'HTc',
-        'ecov':'LvEcov','ewebb':'LvEWebb','esum':'SumLvE',
-        'ustar':'Ustar','tausum':'Tau',
-        'fco2':'FCO2cov','fco2webb':'FCO2Webb','fco2sum':'SumFCO2'}
-qpunit={'rhoson':'[kg/m^3]','rhocoup':'[kg/m^3]',
-        'meanw':'[m/s]','vectwind':'[m/s]','dirfrom':'[deg]',
-        'hson':'[W/m^2]','hcoup':'[W/m^2]',
-        'ecov':'[W/m^2]','ewebb':'[W/m^2]','esum':'[W/m^2]',
-        'ustar':'[m/s]','tausum':'[N/m^2]',
-        'fco2':'[kg/m^2/s]','fco2webb':'[kg/m^2/s]','fco2sum':'[kg/m^2/s]'}
+qpvar = ['rhoson', 'rhocoup',
+         'meanw', 'vectwind', 'dirfrom'
+         'hson', 'hcoup', 'ecov', 'ewebb', 'esum',
+         'ustar', 'tausum',
+         'fco2', 'fco2webb', 'fco2sum']
+qpname = {'rhoson': 'RhoSon', 'rhocoup': 'RhoTc',
+          'meanw': 'Wnorot', 'vectwind': 'U_vect', 'dirfrom': 'U_dir',
+          'hson': 'HSonic', 'hcoup': 'HTc',
+          'ecov': 'LvEcov', 'ewebb': 'LvEWebb', 'esum': 'SumLvE',
+          'ustar': 'Ustar', 'tausum': 'Tau',
+          'fco2': 'FCO2cov', 'fco2webb': 'FCO2Webb', 'fco2sum': 'SumFCO2'}
+qpunit = {'rhoson': '[kg/m^3]', 'rhocoup': '[kg/m^3]',
+          'meanw': '[m/s]', 'vectwind': '[m/s]', 'dirfrom': '[deg]',
+          'hson': '[W/m^2]', 'hcoup': '[W/m^2]',
+          'ecov': '[W/m^2]', 'ewebb': '[W/m^2]', 'esum': '[W/m^2]',
+          'ustar': '[m/s]', 'tausum': '[N/m^2]',
+          'fco2': '[kg/m^2/s]', 'fco2webb': '[kg/m^2/s]', 'fco2sum': '[kg/m^2/s]'}
 
 # postprocessor variables
-flx=['tau','h_0','e_0','fc2']
+flx = ['tau', 'h_0', 'e_0', 'fc2']
 
 # internal storage variable names and units
 #
-intvar=['year','doy','hhmm','sec']+var
+intvar = ['year', 'doy', 'hhmm', 'sec']+var
 # units
-intunit={'year':'-','doy':'-','hhmm':'-','sec':'-',
-    'ux':'m/s','uy':'m/s','uz':'m/s',
-    'co2':'mg/m^3','h2o':'g/m^3','ts':'C',
-    'pres':'Press','tcoup':'C',
-    'diag_csat':'-','diag_irga':'-'}
-intstem=stem.copy()
-intstem.update({'hhmm':'Hourmin', 'doy':'Doy',
-    'sec':'sec','year':'year'})
+intunit = {'year': '-', 'doy': '-', 'hhmm': '-', 'sec': '-',
+           'ux': 'm/s', 'uy': 'm/s', 'uz': 'm/s',
+           'co2': 'mg/m^3', 'h2o': 'g/m^3', 'ts': 'C',
+           'pres': 'Press', 'tcoup': 'C',
+           'diag_csat': '-', 'diag_irga': '-'}
+intstem = stem.copy()
+intstem.update({'hhmm': 'Hourmin', 'doy': 'Doy',
+                'sec': 'sec', 'year': 'year'})
 # build names of config tokens to read
-intnamkey={x:intstem[x]+'_var' for x in intvar }
+intnamkey = {x: intstem[x]+'_var' for x in intvar}
 
 #
 # qc test ids
-tst=['spk','res','drp','lim','mom','dis','nst','lag',
-     'chr','mad','fws','cot','bet','vst','ftu','srv' ,'cmx']
-pts=['mnw','itc','exs','fkm','exe']
+tst = ['spk', 'res', 'drp', 'lim', 'mom', 'dis', 'nst', 'lag',
+       'chr', 'mad', 'fws', 'cot', 'bet', 'vst', 'ftu', 'srv', 'cmx']
+pts = ['mnw', 'itc', 'exs', 'fkm', 'exe']
 # qc test measurer ids
-qmn=['qmnan','qmspk','qmebi','qmcon','qmskw','qmkrt',
-     'qmtrs','qmvrn','qmred','qmrnu','qmrnv',
-     'qmrns','qmlag','qmcsp','qmrat','qmmsp','qmfwd',
-     'qmtrd','qmbdv','qmbpp','qmbpq','qmbpi','qmbpx',
-     'qmvst','qmftu','qmsrv','qmcmx']
-q2n=['qmmnw','qmitu','qmitw','qmitq','qmitt' ,'qmfkf','qmfkx']
- #
+qmn = ['qmnan', 'qmspk', 'qmebi', 'qmcon', 'qmskw', 'qmkrt',
+       'qmtrs', 'qmvrn', 'qmred', 'qmrnu', 'qmrnv',
+       'qmrns', 'qmlag', 'qmcsp', 'qmrat', 'qmmsp', 'qmfwd',
+       'qmtrd', 'qmbdv', 'qmbpp', 'qmbpq', 'qmbpi', 'qmbpx',
+       'qmvst', 'qmftu', 'qmsrv', 'qmcmx']
+q2n = ['qmmnw', 'qmitu', 'qmitw', 'qmitq', 'qmitt', 'qmfkf', 'qmfkx']
+#
 # config group name prefixes
-sonprefix= 'SonCal.'
-coupprefix='CoupCal.'
-hygprefix= 'HygCal.'
-co2prefix= 'Co2Cal.'
-parprefix= 'par.'
-qc_prefix= 'qcconf.'
-sccprefix= 'slowfmt.'
-fccprefix= 'fastfmt.'
+sonprefix = 'SonCal.'
+coupprefix = 'CoupCal.'
+hygprefix = 'HygCal.'
+co2prefix = 'Co2Cal.'
+parprefix = 'par.'
+qc_prefix = 'qcconf.'
+sccprefix = 'slowfmt.'
+fccprefix = 'fastfmt.'
 #
 # physical constants
-Kelvin=273.15      # Kelvin - Celsius offset
+Kelvin = 273.15      # Kelvin - Celsius offset
 cp = 1004.         # specific heat of dry air (J/(kgK))
 g = 9.81           # standard gravity (m/s²)
 kappa = 0.4        # von-Karman constant
 l_v = 2.50E6       # evaporation heat of water (J/kg)
-pnull= 100000.     # potential temperature reference pressure (Pa)
+pnull = 100000.     # potential temperature reference pressure (Pa)
 r_l = 287.         # gas constant of dry air
 r_v = 461.         # gas constant of water vapor
 r_gas = 8314.      # Universal gas constant (J/kmol.K)
@@ -129,39 +129,41 @@ M_vapour = 18.016  # molecular weight of water vapour (g/mol)
 
 #
 # mathematical constants
-pi=3.141592654
-deg2rad=pi/180.
+pi = 3.141592654
+deg2rad = pi/180.
 #
 # other constants
 GammaR = 403.      # gamma*R Constant in correction of sonic temperature
-                   # for cross-wind (part of the Schotanus correction)
-                   # m^2 s^-2 K^-1
+# for cross-wind (part of the Schotanus correction)
+# m^2 s^-2 K^-1
 Epsilon = 1.E-30   # Infinitesimal small number
 
-## ----------------------------------------------------------------
+# ----------------------------------------------------------------
 #
 # Constants to characterize types of measurement apparatus, all starting
 # with ''Ap''
 #
+
+
 def code_ap(i):
-  ap=['Undefined',
-      'ApCSATSonic',   # 1
-      'ApTCouple',
-      'ApCampKrypton',
-      'ApPt100',
-      'ApPsychro',
-      'ApSon3Dcal',
-      'ApMierijLyma',
-      'ApLiCor7500',
-      'ApKaijoTR90',
-      'ApKaijoTR61',
-      'ApGillSolent',
-      'ApGenericSonic']
-  i=int(i)
-  if not i in range(len(ap)):
-    i=0
-  logging.insane('code Ap {:d}: "{:s}"'.format(i,ap[i]))
-  return ap[i]
+    ap = ['Undefined',
+          'ApCSATSonic',   # 1
+          'ApTCouple',
+          'ApCampKrypton',
+          'ApPt100',
+          'ApPsychro',
+          'ApSon3Dcal',
+          'ApMierijLyma',
+          'ApLiCor7500',
+          'ApKaijoTR90',
+          'ApKaijoTR61',
+          'ApGillSolent',
+          'ApGenericSonic']
+    i = int(i)
+    if not i in range(len(ap)):
+        i = 0
+    logging.insane('code Ap {:d}: "{:s}"'.format(i, ap[i]))
+    return ap[i]
 
 # ----------------------------------------------------------------
 # ----------------------------------------------------------------
@@ -173,39 +175,51 @@ def code_ap(i):
 #
 # anounce stage in gui progress dialog
 #
+
+
 def progress_stage(stage):
-  if have_com:
-    pub.sendMessage('stage',msg=stage)
-  else:
-    logging.info('[-- Entering stage: {:s} --]'.format(stage))
+    if have_com:
+        pub.sendMessage('stage', msg=stage)
+    else:
+        logging.info('[-- Entering stage: {:s} --]'.format(stage))
+
+
 def progress_percent(perc):
-  if have_com:
-    pub.sendMessage('progress',msg=perc)
-  else:
-    logging.info('[-- Stage progress: {:d} --]'.format(int(float(perc))))
+    if have_com:
+        pub.sendMessage('progress', msg=perc)
+    else:
+        logging.info('[-- Stage progress: {:d} --]'.format(int(float(perc))))
+
+
 def progress_pulse():
-  if have_com:
-    pub.sendMessage('pulse')
+    if have_com:
+        pub.sendMessage('pulse')
+
+
 def progress_increment(perc):
-  if have_com:
-    pub.sendMessage('increment',msg=perc)
-  else:
-    logging.info('[-- Stage progress: {:d} --]'.format(int(float(perc))))
+    if have_com:
+        pub.sendMessage('increment', msg=perc)
+    else:
+        logging.info('[-- Stage progress: {:d} --]'.format(int(float(perc))))
+
+
 def progress_info(txt):
-  if have_com:
-    pub.sendMessage('info',msg=txt)
+    if have_com:
+        pub.sendMessage('info', msg=txt)
+
+
 def progress_done():
-  if have_com:
-    pub.sendMessage('done')
-  else:
-    logging.info('[-- Stage finished. --]')
+    if have_com:
+        pub.sendMessage('done')
+    else:
+        logging.info('[-- Stage finished. --]')
 
 
 #
 # conditionally quote a string
 #
 def escape(string, chars=' ,'):
-#    res = re.escape(string)
+    #    res = re.escape(string)
     res = ''
     for x in string:
         if x in chars:
@@ -214,8 +228,10 @@ def escape(string, chars=' ,'):
             res += x
     return res
 #
+
+
 def unescape(string, chars=' ,'):
-#    res = re.escape(string)
+    #    res = re.escape(string)
     inp = string
     res = ''
     while len(inp) > 0:
@@ -232,19 +248,20 @@ def unescape(string, chars=' ,'):
 
 
 def str_to_bool(string):
-    if (isinstance(string,(str,bytes)) and
-        str(string).upper() in ['Y','YES','T','TRUE','.TRUE.']):
-        res=True
-    elif (isinstance(string,(str,bytes)) and
-        str(string).upper() in ['N','NO','F','FALSE','.FALSE.']):
-        res=False
+    if (isinstance(string, (str, bytes)) and
+            str(string).upper() in ['Y', 'YES', 'T', 'TRUE', '.TRUE.']):
+        res = True
+    elif (isinstance(string, (str, bytes)) and
+          str(string).upper() in ['N', 'NO', 'F', 'FALSE', '.FALSE.']):
+        res = False
     else:
         res = bool(int(float(string)))
     return res
 
+
 def bool_to_str(val):
-    if not isinstance(val,bool):
-        logging.error('val %s is not bool'%val)
+    if not isinstance(val, bool):
+        logging.error('val %s is not bool' % val)
         raise TypeError
     if val:
         string = 'T'
@@ -254,144 +271,163 @@ def bool_to_str(val):
 
 
 def quote(string, always=False, required=False):
-  '''
-  contionally quote string
+    '''
+    contionally quote string
 
-  :param always: always quote, regeardless of content [False]
-  :param required: only quote if quoting protects characters that nedd escaoing [False]
+    :param always: always quote, regeardless of content [False]
+    :param required: only quote if quoting protects characters that nedd escaoing [False]
 
-  By default, numbers are not quoted, non-numeric strings are quoted
-  '''
-  # convert None to empty string
-  if string is None:
-      string = ''
-  # format known types
-  elif isinstance(string, int):
-      string = '{:d}'.format(string)
-  elif isinstance(string, float):
-      string = '{:f}'.format(string)
-  elif isinstance(string, bool):
-      string = bool_to_str(string)
-  # format anything else using format()
-  elif not isinstance(string, str):
-      string = format(string)
-  # test if we have a number string
-  try:
-      float(string)
-  except ValueError:
-      number = False
-  else:
-      number = True
-  if escape(string) != string:
-      special = True
-  else:
-      special = False
-  if always or (not number and not required) or special:
-      return '"'+string+'"'
-  else:
-      return string
+    By default, numbers are not quoted, non-numeric strings are quoted
+    '''
+    # convert None to empty string
+    if string is None:
+        string = ''
+    # format known types
+    elif isinstance(string, int):
+        string = '{:d}'.format(string)
+    elif isinstance(string, float):
+        string = '{:f}'.format(string)
+    elif isinstance(string, bool):
+        string = bool_to_str(string)
+    # format anything else using format()
+    elif not isinstance(string, str):
+        string = format(string)
+    # test if we have a number string
+    try:
+        float(string)
+    except ValueError:
+        number = False
+    else:
+        number = True
+    if escape(string) != string:
+        special = True
+    else:
+        special = False
+    if always or (not number and not required) or special:
+        return '"'+string+'"'
+    else:
+        return string
 #
 # remove quotes around a string
 #
+
+
 def unquote(string):
-  if string.startswith('"') and string.endswith('"'):
-    string = string[1:-1]
-  elif string.startswith('\'') and string.endswith('\''):
-    string = string[1:-1]
-  return string
+    if string.startswith('"') and string.endswith('"'):
+        string = string[1:-1]
+    elif string.startswith('\'') and string.endswith('\''):
+        string = string[1:-1]
+    return string
 # ----------------------------------------------------------------
 #
 # remove quotes around a string
 #
+
+
 def uncomment(string):
-  for sep in ['#','//']:
-    if sep in string:
-      string=string.split(sep, 1)[0]
-  return string
+    for sep in ['#', '//']:
+        if sep in string:
+            string = string.split(sep, 1)[0]
+    return string
 # ----------------------------------------------------------------
 #
 # remove quotes around a string
 #
+
+
 def isglob(string):
-  if ( '*' in string or
-       '?' in string or
-      ( '[' in string and  ']' in string )):
-    return True
-  else:
-    return False
+    if ('*' in string or
+        '?' in string or
+            ('[' in string and ']' in string)):
+        return True
+    else:
+        return False
 # ----------------------------------------------------------------
 #
 # get subset of a dict
 # (https://www.safaribooksonline.com/library/view/python-cookbook-2nd/0596007973/ch04s14.html)
 #
+
+
 def sub_dict(somedict, somekeys, default=None):
-  return dict([ (k, somedict.get(k, default)) for k in somekeys ])
+    return dict([(k, somedict.get(k, default)) for k in somekeys])
 # ----------------------------------------------------------------
 #
 # convert between degrees (float) into degree/minutes/seconds
 #
+
+
 def deg2dms(deg):
-  m,s = divmod(deg*3600,60)
-  d,m = divmod(m,60)
-  return (d,m,s)
-def dms2deg(d,m,s):
-  deg = float(d) + float(m)/60. + float(s)/3600.
-  return deg
+    m, s = divmod(deg*3600, 60)
+    d, m = divmod(m, 60)
+    return (d, m, s)
+
+
+def dms2deg(d, m, s):
+    deg = float(d) + float(m)/60. + float(s)/3600.
+    return deg
 # ----------------------------------------------------------------
 #
 # break cvs(TOA5) line into fields
 #
+
+
 def getfields(line):
-  #
-  #  split line read from file into fields
-  #
-  line=str(line).replace('\n', '')
-  fields=line.split(',')
-  for i in range(0, len(fields)):
-      fields[i]=fields[i].replace('"', '')
-  return fields
+    #
+    #  split line read from file into fields
+    #
+    line = str(line).replace('\n', '')
+    fields = line.split(',')
+    for i in range(0, len(fields)):
+        fields[i] = fields[i].replace('"', '')
+    return fields
 # ----------------------------------------------------------------
 #
 # convert string to time interval
 #
-def string_to_interval(string):
-  suffix=''
-  try:
-    interval=float(string)
-  except:
-    if string is None or len(string) <= 1:
-      raise ValueError('missing number in time interval string: %s'%string)
-    else:
-      suffix=string[-1]
-      number=string[:-1]
-    try:
-      interval=float(number)
-    except:
-        raise ValueError('incomprehensible time interval string: %s'%number)
-  if suffix=='':
-    #seconds (implicit)
-    factor=1
-  elif suffix=='s':
-    #seconds (explicit)
-    factor=1
-  elif suffix=='m':
-    #minutes
-    factor=60
-  elif suffix=='h':
-    #hours
-    factor=3600
-  elif suffix=='d':
-    #days
-    factor=86400
-  elif suffix=='w':
-    #weeks
-    factor=7*86400
-  else:
-    logging.insane ('s',suffix)
-    raise ValueError('unkown time unit "%s" in time interval string: %s'%(suffix,string))
-  return factor*interval
 
-#-----------------------------------------------------------------------
+
+def string_to_interval(string):
+    suffix = ''
+    try:
+        interval = float(string)
+    except:
+        if string is None or len(string) <= 1:
+            raise ValueError(
+                'missing number in time interval string: %s' % string)
+        else:
+            suffix = string[-1]
+            number = string[:-1]
+        try:
+            interval = float(number)
+        except:
+            raise ValueError(
+                'incomprehensible time interval string: %s' % number)
+    if suffix == '':
+        #seconds (implicit)
+        factor = 1
+    elif suffix == 's':
+        #seconds (explicit)
+        factor = 1
+    elif suffix == 'm':
+        # minutes
+        factor = 60
+    elif suffix == 'h':
+        # hours
+        factor = 3600
+    elif suffix == 'd':
+        # days
+        factor = 86400
+    elif suffix == 'w':
+        # weeks
+        factor = 7*86400
+    else:
+        logging.insane('s', suffix)
+        raise ValueError(
+            'unkown time unit "%s" in time interval string: %s' % (suffix, string))
+    return factor*interval
+
+# -----------------------------------------------------------------------
 #
 # calculate amount (length) of a vector
 # input:
@@ -399,31 +435,35 @@ def string_to_interval(string):
 # returns:
 #   amount (np.float)
 #
-def amount(x):
-  # concert argument to array
-  try:
-    x=np.array(x)
-  except:
-    logging.error('argument does not coerce to array')
-    raise TypeError
-  # check if argument is vector
-  if len(x.shape) != 1:
-    logging.error('argument does not coerce to vector')
-    raise TypeError
-  # calculate amount
-  return np.sqrt((x*x).sum())
 
-#-----------------------------------------------------------------------
+
+def amount(x):
+    # concert argument to array
+    try:
+        x = np.array(x)
+    except:
+        logging.error('argument does not coerce to array')
+        raise TypeError
+    # check if argument is vector
+    if len(x.shape) != 1:
+        logging.error('argument does not coerce to vector')
+        raise TypeError
+    # calculate amount
+    return np.sqrt((x*x).sum())
+
+# -----------------------------------------------------------------------
 #
 # Find nearest value in numpy array
 # https://stackoverflow.com/a/2566508
 #
-def find_nearest(array,value):
+
+
+def find_nearest(array, value):
     idx = (np.abs(array-value)).argmin()
     return array[idx]
 
 
-#-----------------------------------------------------------------------
+# -----------------------------------------------------------------------
 #
 # Calculate the specific humidity of wet air
 # Inputs
@@ -432,16 +472,16 @@ def find_nearest(array,value):
 #      P    : Pressure (Pa)
 # Returns
 #      Specific humidity (kg/kg)
-def spechum(RhoV,T,P):
-  if not (np.isnan(RhoV) or np.isnan(T) or np.isnan(P) ):
-    RhoWet = rhowet(RhoV,T,P)  # [kg/m^3]
-    q = RhoV/RhoWet            # [kg/kg]
-  else:
-    q=np.nan
-  return q
+def spechum(RhoV, T, P):
+    if not (np.isnan(RhoV) or np.isnan(T) or np.isnan(P)):
+        RhoWet = rhowet(RhoV, T, P)  # [kg/m^3]
+        q = RhoV/RhoWet            # [kg/kg]
+    else:
+        q = np.nan
+    return q
 
 
-#-----------------------------------------------------------------------
+# -----------------------------------------------------------------------
 #
 # Calculate the specific CO2 concentration of wet air
 # INPUTS
@@ -451,105 +491,113 @@ def spechum(RhoV,T,P):
 #      P    : Pressure (Pa)
 # Returns
 #      Specific CO2 (kg/kg)
-def specco2(RhoCO2,RhoV,T,P):
-  if not ( np.isnan(RhoV) or np.isnan(RhoCO2) or np.isnan(T) or np.isnan(P) ):
-    RhoWet = rhowet(RhoV,T,P)       # [kg/m^3]
-    qc = RhoCO2/RhoWet              # [kg/kg]
-  else:
-    qc=np.nan
-  return qc
+def specco2(RhoCO2, RhoV, T, P):
+    if not (np.isnan(RhoV) or np.isnan(RhoCO2) or np.isnan(T) or np.isnan(P)):
+        RhoWet = rhowet(RhoV, T, P)       # [kg/m^3]
+        qc = RhoCO2/RhoWet              # [kg/kg]
+    else:
+        qc = np.nan
+    return qc
 
-#-----------------------------------------------------------------------
+# -----------------------------------------------------------------------
 #
-def rhodry(RhoV,T,P):
-#
-# Calculate the density of dry air component in wet air
-# Via Dalton's law : Pressure is sum of partial pressures :
-# P = RhoV*Rv*T + RhoD*Rd*T
-# Inputs
-#      Rhov : Density of air (kg/m^3)
-#      T    : Temperature (K)
-#      P    : Pressure (Pa)
-# Returns
-#      Density of dry part of air (kg/m^3)
-  if not ( np.isnan(RhoV) or np.isnan(T) or np.isnan(P) ):
-    if P < 10000.:
-      logging.error('P = {:f} seems to be not given in Pa'.format(P))
-      raise ValueError
-    if T < 150.:
-      logging.error('T = {:f} seems to be not given in K'.format(T))
-      raise ValueError
-    r = P/(r_l*T) - RhoV*r_v/r_l	  # [kg m^{-3}]
-  else:
-    r=np.nan
-  return r
 
-#-----------------------------------------------------------------------
-#
-def rhowet(RhoV,T,P):
-#
-# Calculate the density of wet air
-# Inputs
-#      Rhov : Density of air (kg/m^3)
-#      T    : Temperature (K)
-#      P    : Pressure (Pa)
-# Returns
-#      Density of wet air (kg/m^3)
-  if not ( np.isnan(RhoV) or np.isnan(T) or np.isnan(P) ):
-    r = rhodry(RhoV,T,P) + RhoV # [kg m^{-3}]
-  else:
-    r = np.nan
-  return r
 
-#-----------------------------------------------------------------------
+def rhodry(RhoV, T, P):
+    #
+    # Calculate the density of dry air component in wet air
+    # Via Dalton's law : Pressure is sum of partial pressures :
+    # P = RhoV*Rv*T + RhoD*Rd*T
+    # Inputs
+    #      Rhov : Density of air (kg/m^3)
+    #      T    : Temperature (K)
+    #      P    : Pressure (Pa)
+    # Returns
+    #      Density of dry part of air (kg/m^3)
+    if not (np.isnan(RhoV) or np.isnan(T) or np.isnan(P)):
+        if P < 10000.:
+            logging.error('P = {:f} seems to be not given in Pa'.format(P))
+            raise ValueError
+        if T < 150.:
+            logging.error('T = {:f} seems to be not given in K'.format(T))
+            raise ValueError
+        r = P/(r_l*T) - RhoV*r_v/r_l	  # [kg m^{-3}]
+    else:
+        r = np.nan
+    return r
+
+# -----------------------------------------------------------------------
 #
+
+
+def rhowet(RhoV, T, P):
+    #
+    # Calculate the density of wet air
+    # Inputs
+    #      Rhov : Density of air (kg/m^3)
+    #      T    : Temperature (K)
+    #      P    : Pressure (Pa)
+    # Returns
+    #      Density of wet air (kg/m^3)
+    if not (np.isnan(RhoV) or np.isnan(T) or np.isnan(P)):
+        r = rhodry(RhoV, T, P) + RhoV  # [kg m^{-3}]
+    else:
+        r = np.nan
+    return r
+
+# -----------------------------------------------------------------------
+#
+
+
 def lvt(T):
-#
-# Calculate the latent heat of vaporization
-# Inputs
-#       T  : temperature (K)
-# Returns
-#       latent heat of vaporaization  (J/kg)
-  #
-  # Arnold Moene (EC-Pack) Source?
-  # lv = (2501 - 2.375*(T-273.15))*1.0E3
-  #
-  # Henderson‐Sellers (1984) DOI: 10.1002/qj.49711046626
-  #
-  lv = 1.91846E6*(T/(T-33.91))**2
-  #
-  return lv
+    #
+    # Calculate the latent heat of vaporization
+    # Inputs
+    #       T  : temperature (K)
+    # Returns
+    #       latent heat of vaporaization  (J/kg)
+    #
+    # Arnold Moene (EC-Pack) Source?
+    # lv = (2501 - 2.375*(T-273.15))*1.0E3
+    #
+    # Henderson‐Sellers (1984) DOI: 10.1002/qj.49711046626
+    #
+    lv = 1.91846E6*(T/(T-33.91))**2
+    #
+    return lv
 
 
-#-----------------------------------------------------------------------
+# -----------------------------------------------------------------------
 #
 def cpt(T):
-#
-# Calculate the specific heat of dry air
-# Inputs
-#     T  : temperature (K)
-# Returns
-#     specific heat of dry air (J/(kg*K))
-# Source
-#     equation (A20) in Garrat, J.R., 1992. 'The Atmospheric Boundary
-#     layer', Cambridge University Press
-  cp = 1005 + ((T-250)**2.0)/3364
+    #
+    # Calculate the specific heat of dry air
+    # Inputs
+    #     T  : temperature (K)
+    # Returns
+    #     specific heat of dry air (J/(kg*K))
+    # Source
+    #     equation (A20) in Garrat, J.R., 1992. 'The Atmospheric Boundary
+    #     layer', Cambridge University Press
+    cp = 1005 + ((T-250)**2.0)/3364
 
-  return cp
+    return cp
 
-#-----------------------------------------------------------------------
+# -----------------------------------------------------------------------
 #
+
+
 def fint(x):
-#
-# convert flag value to int respecting nan
-# Inputs
-#     x  : flag value as float
-# Returns
-#     flag value a int
-# Remarks:
-#     np.nan is converted to -1
-  if np.isfinite(x):
-    i=int(x)
-  else:
-    i=-1
-  return i
+    #
+    # convert flag value to int respecting nan
+    # Inputs
+    #     x  : flag value as float
+    # Returns
+    #     flag value a int
+    # Remarks:
+    #     np.nan is converted to -1
+    if np.isfinite(x):
+        i = int(x)
+    else:
+        i = -1
+    return i
