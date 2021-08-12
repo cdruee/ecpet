@@ -1444,7 +1444,7 @@ def init_intervals(conf):
     date_begin = pd.to_datetime(db, utc=True)
     date_end = pd.to_datetime(de, utc=True)
 
-    print(date_begin.tz, date_end.tz)
+#    print(date_begin.tz, date_end.tz)
 
     date_intv = '{:d}s'.format(
         int(ec.string_to_interval(conf.get('AvgInterval', kind='str'))))
@@ -1978,15 +1978,15 @@ def flags1_to_file(conf, intervals):
             for t in ec.tst:
                 for v in ec.metvar:
                     key = '_'.join([ec.val[v], t])
-                    print(key)
-                    print(i[key])
-                    print(' {:11.4g}'.format(ec.fint(i[key])))
+#                    print(key)
+#                    print(i[key])
+#                    print(' {:11.4g}'.format(ec.fint(i[key])))
             for q in ec.qmn:
                 for v in ec.metvar:
                     key = '_'.join([ec.val[v], q])
-                    print(key)
-                    print(i[key])
-                    print(' {:11.4g}'.format(i[key]))
+#                    print(key)
+#                    print(i[key])
+#                    print(' {:11.4g}'.format(i[key]))
             raise ValueError
         flag1file.write(line.encode())
 

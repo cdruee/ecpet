@@ -19,7 +19,7 @@ except:
 
 from .__version__ import __title__
 from . import ecfile
-from .ecutils import quote, sub_dict, str_to_bool, uncomment, unquote
+from .ecutils import quote, str_to_bool, uncomment, unquote
 
 
 home = os.path.expanduser("~")
@@ -28,6 +28,10 @@ cwd = os.getcwd()
 
 
 class Config():
+    '''
+    Object class to hold a configuration with methods to store and retrieve
+    config values in an orderly way.
+    '''
     def __init__(self, values=None, reduced=False):
         self._dict = {}
         if not reduced:
@@ -41,15 +45,15 @@ class Config():
             raise TypeError
         else:
             for k, v in values.items():
-                #                self.put(k,v)
+                #                self._put(k,v)
                 self._dict[k] = v
         self.changed = False
 
     def put(self, k, v):
-        self._dict = put(self._dict, k, v)
+        self._dict = _put(self._dict, k, v)
 
     def get(self, name, group='', kind=None, unlist=True, na=''):
-        return get(self._dict, name, group, kind, unlist, na)
+        return _get(self._dict, name, group, kind, unlist, na)
 
     def check(self):
         try:
@@ -63,7 +67,7 @@ class Config():
 
     def is_default(self, name, group=''):
         k = tokenize(name, group)
-        if self.get(k) == get(defaults, k):
+        if self.get(k) == _get(defaults, k):
             return True
         else:
             return False
@@ -84,54 +88,61 @@ class Config():
 #
 
 
-def read_file(f):
-    logging.debug('parsing config file %s' % f)
-    with open(f, 'r') as fid:
+def read_file(filename):
+    '''
+    read config files with keys of the form group.key = value
+
+    :param filename: name of file to parse, including path
+
+    :returns: dictionary containg configurtion (quoted values as in Conf._dict)
+    '''
+    logging.debug('parsing config file %s' % filename)
+    if not os.path.exists(filename):
+        logging.error('file not found: %s'%filename)
+        raise FileNotFoundError
+    with open(filename, 'r') as fid:
         content = fid.readlines()
     cd = {}
     for line in content:
+        # remove comments
         l = uncomment(line.strip())
+        # detect non-empty lines by '='
         if '=' in l:
             k, v = l.split('=', 2)
+            # put token -> value in dict
+            # with any quotes, as in _dict
             cd[k.strip()] = v.strip()
-    #
-    # why was this commented?
-    #
-    for i in cd:
-        cd[i] = unquote(cd[i])
     return cd
 
 # ----------------------------------------------------------------
-#
-# write config file that contains no sections
-#
 
+def write_file(filename, cd):
+    '''
+    write config file that contains no sections
 
-def write_file(f, conf):
-    logging.debug('writing config file %s' % f)
-    # put quotes around non-numeric values
-    cd = conf.copy()
-    for i in cd:
-        if cd[i] is None:
-            cd[i] = ""
-#    try:
-#      float(cd[i])
-#    except:
-#      cd[i]='"'+cd[i]+'"'
-       # write all values
-    with open(f, 'w') as fid:
+    :param filename: name of file to parse, including path
+    :param cd: configuration dictionary (quoted values as in Conf._dict)
+
+    :returns `True`:
+    '''
+    logging.debug('writing config file %s' % filename)
+    # write all values
+    # with quotes, as in _dict
+    with open(filename, 'w') as fid:
         for k, v in cd.items():
-            fid.write('%s = %s\n' % (k, v))
+            if v is None:
+                x = ''
+            else:
+                x = v
+            fid.write('%s = %s\n' % (k, x))
     return True
 
 # ----------------------------------------------------------------
-#
-# find GUI images
-#
-#
-
 
 def find_imagepath():
+    '''
+    find GUI images
+    '''
     if __havepkg__:
         pp = [pkg_resources.resource_filename(__title__, 'images')]
     else:
@@ -155,11 +166,11 @@ def find_imagepath():
 
 
 # ----------------------------------------------------------------
-#
-# find default settings file
-#
-#
+
 def default():
+    '''
+    find default settings file
+    '''
     if __havepkg__:
         dp = [pkg_resources.resource_filename(__title__, 'default.conf')]
     else:
@@ -183,10 +194,11 @@ def default():
 
 
 # ----------------------------------------------------------------
-#
-#  check some basic configuration errors
-#
+
 def check_basic(conf):
+    '''
+    check some basic configuration errors
+    '''
     #
     # read column numbers into dict
     col_f = {}
@@ -227,17 +239,16 @@ def check_basic(conf):
         raise ValueError
 
 # ----------------------------------------------------------------
-#
-# return a complete parameter list
-# i.e. contains all params from default with all changes from arglist applied
-# note: params in arglist that do not occur in defaults are DISCARDED
-#
-
 
 def complete(arglist):
+    '''
+    return a complete parameter list
+    i.e. contains all params from default with all changes from arglist applied
+    note: params in arglist that do not occur in defaults are DISCARDED
+    '''
     # convert arglist do Config Object:
     if isinstance(arglist,dict):
-        conf = Config(arglist)
+        conf = Config(arglist, reduced=True)
     elif isinstance(arglist,Config):
         conf = arglist
     # create default Config Object:
@@ -246,7 +257,7 @@ def complete(arglist):
     for k in res.keys():
         if k in conf.keys():
             if not conf.is_default(k):
-                res.put(conf.get(k))
+                res.put(k, conf.get(k))
                 logging.debug('copying option value: %s: %s' % (k, conf.get(k)))
             else:
                 logging.debug('filling with default: %s' % (k))
@@ -279,18 +290,20 @@ def reduce(conf):
     note: params in arglist that do not occur in defaults are DISCARDED
 
     :returns: reduced argument list
-    :rtype dict():
+    :rtype Config():
     '''
     #
     # find parameters with non-default values
     #
-    changed = {}
-    for k in sorted(conf.keys()):
+    values={}
+    for k,v in conf.items():
         if conf.is_default(k):
-            v = conf.get(k)
-            logging.info('not reducing option %s: %s [%s]' % (
+            logging.info('reducing   option %s [%s]' % (k, defaults[k]))
+        else:
+            logging.info('extracting option %s: %s [%s]' % (
                 k, v, defaults[k]))
-            changed[k] = v
+            values[k] = v
+    changed = Config(values, reduced=True)
     return changed
 
 # ----------------------------------------------------------------
@@ -351,40 +364,43 @@ def glob(conf):
 
     return conf
 
+
 # ----------------------------------------------------------------
-#
-# write (minimized) config file
-#
-# if filename is None the file is name named after parameter ConfName
-#                     and is written to the current directory
-# if full=True all parameters are written
-# if full=False(default) only parameters that are changed
-#                        from their default values are written
-#
 
+def write(conf, filename=None, full=False):
+    '''
+    write (minimized) config file
 
-def write(defaults, conf, ConfName=None, full=False):
-    #
-    # file name priority:
-    # 1) function argument
-    # 2) setting in conf
-    # 3) setting in defaults
-    #
-    if ConfName is None:
-        if 'ConfName' in conf.keys():
-            ConfName = conf['ConfName']
+    if filename is None the file is name named after parameter ConfName
+        and is written to the current directory
+    if full=True all parameters are written
+    if full=False(default) only parameters that are changed
+        from their default values are written
+
+    file name priority:
+      1) function argument
+      2) setting in conf
+      3) setting in defaults
+    '''
+    if filename is None:
+        try:
+            x = conf.get('ConfName')
+        except:
+            filename = defaults['ConfName']
         else:
-            ConfName = defaults['ConfName']
+            filename = x
     #
     # write full or minimized config ?
     #
     if full == True:
-        c = conf
+        # complete returns Config object -> to_dict
+        c = complete(conf).to_dict()
     elif full == False:
+        # reduce reurns dict -> keep it
         c = reduce(conf)
     else:
         raise TypeError('parameter "full" must be True or False')
-    write_file(ConfName, c)
+    write_file(filename, c)
 
     return True
     # ----------------------------------------------------------------
@@ -438,7 +454,7 @@ def tokenize(name, group=''):
 #
 
 
-def get(conf, name, group='', kind=None, unlist=True, na=''):
+def _get(conf, name, group='', kind=None, unlist=True, na=''):
     '''
     get a configuration value by group + name
     '''
@@ -477,6 +493,7 @@ def get(conf, name, group='', kind=None, unlist=True, na=''):
         raise ValueError
 #    field=[string]
     n = len(field)
+    logging.insane('token %s returned %i fields: %s '%(token,n,str(field)))
     if n > 0:
         if kind == 'float':
             try:
@@ -513,7 +530,7 @@ def get(conf, name, group='', kind=None, unlist=True, na=''):
     return val
 
 
-def put(conf, name, value, group='', kind=None, unlist=True):
+def _put(conf, name, value, group='', kind=None, unlist=True):
     '''
     '''
     if not isinstance(conf, dict):

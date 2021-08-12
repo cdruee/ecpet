@@ -6,6 +6,7 @@ Created on Fri Feb 23 19:10:08 2018
 """
 
 import io
+import sys
 import csv
 import logging
 import sqlite3
@@ -410,7 +411,7 @@ def ingest_toa5(params):
                 logging.insane('SQL=%s' % sql)
                 conn.executemany(sql, to_db)
                 rows = cur.fetchall()
-                logging.debug('rows=%s' % rows)
+                logging.insane('rows=%s' % rows)
                 #
                 conn.commit()
 #        fields=ec.getfields(fid.readline())
@@ -490,7 +491,7 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
                     else:
                         values.append('null')
                 except TypeError:
-                    print(type(row[col]), row[col])
+#                    print(type(row[col]), row[col])
                     if row[col] is not None:
                         logging.warning('unknown value to ingest into database: {!s:s}={!s:s} ({!s:s})'.format(
                             str(col), str(row[col]), type(row[col])))
@@ -508,7 +509,7 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
     logging.insane('SQL=%s' % sql)
     conn.executemany(sql, to_db)
     rows = cur.fetchall()
-    logging.debug('rows=%s' % rows)
+    logging.insane('rows=%s' % rows)
 ##
 #  for v in to_db:
 #      colnames='"'+'","'.join(dbcolumns)+'"'
@@ -681,8 +682,8 @@ def db_get_header(cur, opt, dbtable, time_condition):
 def db_get_values(cur, dbtable, columns, time_condition, check=True):
     #  get_header=db_get_header(cur,'l',dbtable,time_condition)
     dbcolumns = db_get_columns(cur, dbtable, check=check)
-    print(columns)
-    print(dbcolumns)
+#    print(columns)
+#    print(dbcolumns)
     if columns is None:
         columns = dbcolumns
 #  if len(get_header) == 0:
@@ -711,7 +712,11 @@ def db_get_values(cur, dbtable, columns, time_condition, check=True):
 
 def conf_to_db(conf):
     #
-    conn = sqlite3.connect(dbfile)
+    try:
+        conn = sqlite3.connect(dbfile)
+    except:
+        logging.critical('unable to open project file %s'%dbfile)
+        sys.exit(1)
     cur = conn.cursor()
     #
     # test if table already exists, create it if not
@@ -731,7 +736,7 @@ def conf_to_db(conf):
         logging.insane('SQL=%s' % sql)
         cur.execute(sql)
         rows = cur.fetchall()
-        logging.debug('rows=%s' % rows)
+        logging.insane('rows=%s' % rows)
     conn.commit()
     logging.debug('stored config in database')
     #

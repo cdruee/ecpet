@@ -235,7 +235,7 @@ def unescape(string, chars=' ,'):
     inp = string
     res = ''
     while len(inp) > 0:
-        print(inp)
+#        print(inp)
         for c in chars:
             if inp.startswith('\\'+c):
                 res += c

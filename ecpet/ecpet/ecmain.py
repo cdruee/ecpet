@@ -73,6 +73,7 @@ except:
 try:
     # from wx.lib.pubsub import pub
     from pubsub import pub
+    from pubsub import __version__ as ver_pub
     from threading import Thread
     have_com = True
 except:
@@ -2434,11 +2435,9 @@ if (have_wx):
         def OpenEditor(self, col, row):
             """allow only editing of column #2 (Values)"""
             logging.insane('CLICK column {:d}, row {:d}'.format(col, row))
-            print('CLICK column {:d}, row {:d}'.format(col, row))
             if col != 3:
                 logging.insane(
                     'column {:d}, row {:d} not editable'.format(col, row))
-                print('column {:d}, row {:d} not editable'.format(col, row))
                 return
 
             # orginal code follows here
@@ -2529,9 +2528,9 @@ if (have_wx):
             self.m_create = self.m_conf.Append(
                 wx.ID_ANY, "&Create", "Create new configuration.")
             self.Bind(wx.EVT_MENU, self.OnCreate, self.m_create)
-            self.m_store = self.m_conf.Append(
-                wx.ID_ANY, "&Store", "Store configuration in project.")
-            self.Bind(wx.EVT_MENU, self.OnStore, self.m_store)
+#            self.m_store = self.m_conf.Append(
+#                wx.ID_ANY, "&Store", "Store configuration in project.")
+#            self.Bind(wx.EVT_MENU, self.OnStore, self.m_store)
             self.m_export = self.m_conf.Append(
                 wx.ID_ANY, "&Export", "Export configuration to file.")
             self.Bind(wx.EVT_MENU, self.OnExport, self.m_export)
@@ -2622,7 +2621,7 @@ if (have_wx):
                 self.m_close.Enabled = False
                 self.m_import.Enabled = False
                 self.m_create.Enabled = False
-                self.m_store.Enabled = False
+#                self.m_store.Enabled = False
                 self.m_modify.Enabled = False
                 self.m_export.Enabled = False
                 #
@@ -2648,7 +2647,7 @@ if (have_wx):
                 self.m_import.Enabled = True
                 self.m_create.Enabled = True
                 self.m_modify.Enabled = True
-                self.m_store.Enabled = True
+#                self.m_store.Enabled = True
                 self.m_export.Enabled = True
                 #
                 # show name in status bar
@@ -2781,11 +2780,11 @@ if (have_wx):
             ver['scipy'] = ver_scipy
             ver['wxPython'] = wx.__version__
             if have_com:
-                ver['Pubsub'] = 'is installed'
+                ver['pubsub'] = ver_pub
             else:
-                ver['Pubsub'] = 'not available'
+                ver['pubsub'] = 'not available'
             if have_mpl:
-                ver['matplotlib'] = wx.__version__
+                ver['matplotlib'] = ver_mpl
             else:
                 ver['matplotlib'] = 'not vailable'
 
@@ -2891,8 +2890,7 @@ if (have_wx):
                     except IOError:
                         wx.LogError("Cannot open file '%s'." % pathname)
                     else:
-                        self.project.conf = ecconfig.complete(
-                            defaults, arglist)
+                        self.project.conf = ecconfig.complete(arglist)
                         self.project.changed = True
                 self.Update()
             self.statusbar.PopStatusText()
@@ -2904,11 +2902,7 @@ if (have_wx):
                 self.project.conf = ecconfig.Config()
                 # mofify it by wizard:
                 self.modifyConfig()
-            self.statusbar.PopStatusText()
-
-        def OnStore(self, event):
-            self.statusbar.PushStatusText('OnModify')
-            if self.ImSure():
+                # store it
                 self.project.store()
             self.statusbar.PopStatusText()
 
@@ -2917,6 +2911,8 @@ if (have_wx):
             if self.ImSure():
                 # mofify it by wizard:
                 self.modifyConfig()
+                # store it
+                self.project.store()
             self.statusbar.PopStatusText()
 
         def OnExport(self, event):
@@ -2924,7 +2920,7 @@ if (have_wx):
             if True:
                 # ask the user what new file to open
                 with wx.FileDialog(self, "Save config file", wildcard="config files (*.conf)|*.conf",
-                                   style=wx.SAVE | wx.OVERWRITE_PROMPT) as fileDialog:
+                                   style=wx.FD_SAVE|wx.FD_OVERWRITE_PROMPT) as fileDialog:
 
                     if fileDialog.ShowModal() == wx.ID_CANCEL:
                         return     # the user changed their mind
@@ -2933,9 +2929,9 @@ if (have_wx):
                     pathname = fileDialog.GetPath()
                     if not pathname.endswith('.conf'):
                         pathname = pathname + '.conf'
-                    arglist = ecconfig.reduce(defaults, self.project.conf)
+                    reduced = ecconfig.reduce(self.project.conf)
                     try:
-                        ecconfig.write_file(pathname, arglist)
+                        ecconfig.write_file(pathname, reduced)
                     except IOError:
                         wx.LogError("Cannot write file '%s'." % pathname)
                 self.Update()
@@ -3026,8 +3022,8 @@ def commandline_interface():
         what_r = i.add_mutually_exclusive_group()
 
     for i in [parser_u, parser_m, what_r]:
-        i.add_argument('-c', '--ConfName',
-                       dest='ConfName', nargs=1,
+        i.add_argument('-c', '--config',
+                       dest='config', nargs=1,
                             help='name of the configuration file ' +
                        '[%s]' % defaults.get('ConfName'),
                             metavar='FILE')
@@ -3096,9 +3092,7 @@ def commandline_interface():
                 arglist[a] = arglist[a][0]
 
     # collect the conf values among the arguments
-    print(arglist)
-    values = {k: v for k, v in arglist.items()}  # if k in all_values }
-    print(values)
+    values = {k: v for k, v in arglist.items() if k in ecconfig.defaults.keys()}
 
     logging_levels = [logging.CRITICAL, logging.ERROR, logging.WARNING,
                       logging.NORMAL, logging.INFO, logging.DEBUG, logging.INSANE]
@@ -3116,9 +3110,12 @@ def commandline_interface():
     if arglist['run_command'] != None:
         options['command'] = arglist['run_command']
     # set project file
-    if arglist['project'] != None:
+    if  'project' in arglist and arglist['project'] != None:
         options['project'] = arglist['project']
     # set config file
+    if 'config' in arglist and arglist['config'] != None:
+        options['config'] = arglist['config']
+    # set starting stage
     if 'stage' in arglist and arglist['stage'] != None:
         options['stage'] = arglist['stage']
 
@@ -3159,7 +3156,8 @@ def commandline_interface():
 
 
 def processing_console(values, options):
-
+    logging.debug('values: %s'%values)
+    logging.debug('options: %s'%options)
     if options['command'] == 'make':
         conf = ecconfig.Config(values)
         fname = conf.get('ConfName', kind='str')
@@ -3167,28 +3165,39 @@ def processing_console(values, options):
     elif options['command'] == 'update':
         if options['project'] is not None:
             ecdb.dbfile = options['project']
-        oldconf = ecconfig.complete(
-            defaults, ecconfig.read_file(options['ConfName']))
+        oldconf = ecconfig.complete(ecconfig.read_file(options['ConfName']))
         conf = ecconfig.apply(oldconf, values)
         fname = conf.get('ConfName', kind='str')
         ecconfig.write(defaults, conf, ConfName=fname, full=True)
         startat = None
     elif options['command'] == 'run':
-        if 'ConfName' in values and options['project'] is not None:
-            logging.critical(
-                'error: project and ConfName given at the same time')
-            sys.exit(2)
-        elif 'ConfName' in options and options['project'] is None:
-            conf = ecconfig.complete(
-                defaults, ecconfig.read_file(options['ConfName']))
-            ecdb.dbfile = os.path.join(ecconfig.get(
-                conf, 'DatDir'), 'database.sqlite')
-        elif 'ConfName' not in options and options['project'] is not None:
+        if options['config'] is not None and options['project'] is not None:
+            if not os.path.exists(options['ConfName']):
+                logging.fatal('config file %s not found!'%options['ConfName'])
+                sys.exit(2)
+            if os.path.exists(options['project']):
+                logging.error('project file %s already exists. '+
+                              'please rename or remove %s'%options['project'])
+                sys.exit(1)
+            conf = ecconfig.complete(ecconfig.read_file(options['config']))
             ecdb.dbfile = options['project']
-            print(options['project'])
+        elif options['config'] is not None and options['project'] is None:
+            if not os.path.exists(options['config']):
+                logging.fatal('config file %s not found!'%options['config'])
+                sys.exit(2)
+            conf = ecconfig.complete(ecconfig.read_file(options['config']))
+            base = os.path.splitext(os.path.basename(options['config']))[0]
+            ecdb.dbfile = base+'.ecp'
+        elif options['config'] is None and options['project'] is not None:
+            if not os.path.exists(options['project']):
+                logging.fatal('project file %s not found!'%options['project'])
+                sys.exit(2)
+            ecdb.dbfile = options['project']
             conf = ecdb.conf_from_db()
         else:
-            options['ConfName'] = ecconfig.get(defaults, 'ConfName')
+            logging.critical('either a config file (-c) or a project (-p) '+
+                          'must be specified!')
+            sys.exit(2)
         #
         if options['stage'] is not None:
             startat = ec.stages.index(options['stage'])

@@ -968,13 +968,13 @@ def flags2_to_file(conf, intervals):
     fmt += ' {:11.4G}'*(1*len(ec.q2n))
     fmt += '\n'
     for i in intervals.to_dict(orient='rows'):
-        #    for t in ec.pts:
-        #      for v in ec.metvar:
-        #        print t,v,'_'.join([ec.val[v],t]),i['_'.join([ec.val[v],t])]
-        #    for q in ec.q2n:
-        #      for v in ec.metvar:
-        #        print q,v,'_'.join([ec.val[v],q]),i['_'.join([ec.val[v],q])]
-        #    print '==='
+#            for t in ec.pts:
+#              for v in ec.metvar:
+#                print t,v,'_'.join([ec.val[v],t]),i['_'.join([ec.val[v],t])]
+#            for q in ec.q2n:
+#              for v in ec.metvar:
+#                print q,v,'_'.join([ec.val[v],q]),i['_'.join([ec.val[v],q])]
+#            print '==='
         try:
             line = fmt.format(
                 *[i['begin'].dayofyear+(i['begin'].year % 100)*1000, i['begin'].hour, i['begin'].minute,
@@ -986,13 +986,13 @@ def flags2_to_file(conf, intervals):
             for t in ec.pts:
                 for v in ec.metvar:
                     key = '_'.join([ec.val[v], t])
-                    print(key, i[key])
-                    print(' {:01d}'.format(ec.fint(i[key])))
+                    logging.debug(key, i[key])
+                    logging.debug(' {:01d}'.format(ec.fint(i[key])))
             for q in ec.q2n:
-                #        for v in ec.metvar:
-                key = q
-                print(key, i[key])
-                print(' {:11.4G}'.format(i[key]))
+#               for v in ec.metvar:
+                    key = q
+                    logging.debug(key, i[key])
+                    logging.debug(' {:11.4G}'.format(i[key]))
             raise ValueError
         flag2file.write(line.encode())
 
