@@ -1523,6 +1523,7 @@ def process_slow(conf, intervals, progress=100):
 #    date_end = dateutil.parser.parse(conf.get('DateEnd', kind='str')+':00 UTC')
     date_begin = pd.to_datetime(conf.get('DateBegin', kind='str'), utc=True)
     date_end = pd.to_datetime(conf.get('DateEnd', kind='str'), utc=True)
+    logging.debug('%s --%s'%(str(date_begin),str(date_end)))
     di = ecdb.retrieve_df('raw', 'slow', columns, date_begin, date_end)
     di.index = di['TIMESTAMP']
     ec.progress_increment(0.5*progress)
@@ -1545,15 +1546,14 @@ def process_slow(conf, intervals, progress=100):
         if len(colnam[v]) != 0:
             logging.debug('we got a refrence column "%s"' % ec.refstem[v])
             if v == 'pp':
-                intervals['s_pp'] = do[colnam[v]].values * \
-                    100.         # hPa -> Pa
+                intervals['s_pp'] = do[colnam[v]].values * 100.     # hPa -> Pa
             elif v == 'tc':
-                intervals['s_tc'] = do[colnam[v]].values              # °C
+                intervals['s_tc'] = do[colnam[v]].values            # °C
             elif v == 'rh':
                 est = 100.*6.112*np.exp(17.62*intervals['s_tc'] /
                                         (243.12 + intervals['s_tc']))  # Pa
 
-                e = est*do[colnam[v]]/100                          # % -> Pa
+                e = est*do[colnam[v]]/100                           # % -> Pa
                 intervals['s_rhov'] = e/(ec.r_v *
                                          (ec.Kelvin+intervals['s_tc']))  # Pa -> kg m^{-3}
                 intervals['s_qf'] = 0.622*e / \
