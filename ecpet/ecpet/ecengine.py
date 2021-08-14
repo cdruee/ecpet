@@ -61,8 +61,12 @@ def check_raw_columns(conf):
 #    print(slowcols+fastcols)
         numcols = sum([len(conf.get(x)) != 0 for x in slowcols+fastcols])
         #
-        if numnams > 0 and numcols == 0:
-            logging.debug('toa5 columns given by column names')
+        if numnams > 0:
+            if numcols == 0:
+                logging.debug('toa5 columns given by column names')
+            else:
+                logging.warning('toa5 columns given by both names and'+
+                                ' numbers: numbers will be ignored!')
         elif numnams == 0 and numcols > 0:
             logging.debug('toa5 columns given by column numbers')
             #
@@ -257,7 +261,7 @@ def process(conf, startat):
             ec.pub.sendMessage('stage', msg='start')
         fname = conf.get('ConfName', kind='str')
         conf = collectdata(conf, fname)
-        ecdb.conf_to_db(conf)
+#        ecdb.conf_to_db(conf)
         logging.info('finished collectdata')
     if startat <= 1:
         logging.info('calling preprocessor')

@@ -1437,10 +1437,12 @@ def docovmax(conf, dat, dt):
 #  return dataframe
 #
 def init_intervals(conf):
-    db = conf.get('DateBegin', kind="str")+':00 UTC'
-    de = conf.get('DateEnd', kind="str")+':00 UTC'
+#    db = conf.get('DateBegin', kind="str")+':00 UTC'
+#    de = conf.get('DateEnd', kind="str")+':00 UTC'
 #  date_begin=dateutil.parser.parse(db)
 #  date_end=dateutil.parser.parse(de)
+    db = conf.get('DateBegin', kind="str")
+    de = conf.get('DateEnd', kind="str")
     date_begin = pd.to_datetime(db, utc=True)
     date_end = pd.to_datetime(de, utc=True)
 
@@ -1516,9 +1518,11 @@ def process_slow(conf, intervals, progress=100):
     # get slow data
     #
     columns = list(filter(lambda x: len(x) != 0, colnam.values()))
-    date_begin = dateutil.parser.parse(
-        conf.get('DateBegin', kind='str')+':00 UTC')
-    date_end = dateutil.parser.parse(conf.get('DateEnd', kind='str')+':00 UTC')
+#    date_begin = dateutil.parser.parse(
+#        conf.get('DateBegin', kind='str')+':00 UTC')
+#    date_end = dateutil.parser.parse(conf.get('DateEnd', kind='str')+':00 UTC')
+    date_begin = pd.to_datetime(conf.get('DateBegin', kind='str'), utc=True)
+    date_end = pd.to_datetime(conf.get('DateEnd', kind='str'), utc=True)
     di = ecdb.retrieve_df('raw', 'slow', columns, date_begin, date_end)
     di.index = di['TIMESTAMP']
     ec.progress_increment(0.5*progress)

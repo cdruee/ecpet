@@ -81,6 +81,9 @@ class Config():
     def to_dict(self):
         return self._dict
 
+class ConfigError(Exception):
+    pass
+
 # ----------------------------------------------------------------
 #
 # read config file that contains no sections
@@ -195,48 +198,103 @@ def default():
 
 # ----------------------------------------------------------------
 
-def check_basic(conf):
+def check_basic(conf, correct=True):
     '''
     check some basic configuration errors
+
+    :param correct: perform corrections if possible [`True`]
+    :type correct: bool
+    :return: corrected configuration
+    :rtype: `Conf` object
     '''
     #
     # read column numbers into dict
     col_f = {}
     Obj_f = re.compile('fastfmt\.(.*)_col')
-    for k, v in conf.iteritems():   # iter on both keys and values
+    for k, v in conf.items():   # iter on both keys and values
         m = Obj_f.match(k)
         if m:
             col_f[m.group(1)] = int(float(v))
     col_s = {}
     Obj_s = re.compile('slowfmt\.(.*)_col')
-    for k, v in conf.iteritems():   # iter on both keys and values
+    for k, v in conf.items():   # iter on both keys and values
         m = Obj_s.match(k)
         if m:
             col_s[m.group(1)] = int(float(v))
-    #
-    #
 
+    # raise if a required variable is missing:
+    # ... 3D Wind
     if min(col_f['U'], col_f['V'], col_f['W']) <= 0:
-        logging.error('less than three columns specified for wind')
-        raise ValueError
-    if col_f['CO2'] <= 0:
-        logging.warning('no column specified for CO2')
-    if col_f['Humidity'] <= 0:
-        logging.warning('no column specified for H2O')
+        err = 'less than three columns specified for wind'
+        logging.error(err)
+        raise ConfigError(err)
+    # ... any fast Temperature
     if max(col_f['Tsonic'], col_f['Tcouple']) <= 0:
-        logging.error('no columns specified for temperature')
         logging.debug(
             'Tsonic={:d}; Tcouple={:d}'.format(+col_f['Tsonic'], col_f['Tcouple']))
-        raise ValueError
+        err = 'no columns specified for temperature'
+        logging.error(err)
+        raise ConfigError(err)
+    # ... any pressure
+    if max(col_s['Pref'], col_f['Press']) <= 0:
+        logging.debug(
+            'Pref={:d}; Press={:d}'.format(+col_s['Pref'], col_f['Press']))
+        err = 'no pressure column specified at all'
+        logging.error(err)
+        raise ConfigError(err)
+
+    # consistency between Sensor Type ("absent") and (internal) netdcf variable
+    # ... for Humidity
+    if col_f['Humidity'] <= 0:
+        logging.warning('no column specified for H2O')
+        if correct and conf.get('Humidity_var') != '':
+            conf.put('Humidity_var','')
+            logging.info('adjusted "Humidity_var" setting to ""')
+    else:
+        if correct and conf.get('Humidity_var') == '':
+            conf.put('Humidity_var',defaults['Humidity_var'])
+            logging.info('adjusted "Humidity_var" setting to "%s"'%defaults['Humidity_var'])
+
+    # ... for CO2
+    if col_f['CO2'] <= 0:
+        logging.warning('no column specified for CO2')
+        if correct and conf.get('CO2_var') != '':
+            conf.put('CO2_var','')
+            logging.info('adjusted "CO2_var" setting to ""')
+    else:
+        if correct and conf.get('CO2_var') == '':
+            conf.put('CO2_var',defaults['CO2_var'])
+            logging.info('adjusted "CO2_var" setting to "%s"'%defaults['CO2_var'])
+
+    # ... for TSonic
+    if col_f['Tsonic'] <= 0:
+        logging.info('no column specified for Tsonic')
+        if correct and conf.get('Tsonic_var') != '':
+            conf.put('Tsonic_var','')
+            logging.info('adjusted "Tsonic_var" setting to ""')
+    else:
+        if correct and conf.get('Tsonic_var') == '':
+            conf.put('Tsonic_var',defaults['Tsonic_var'])
+            logging.info('adjusted "Tsonic_var" setting to "%s"'%defaults['Tsonic_var'])
+
+    # ... for Tcouple
+    if col_f['Tcouple'] <= 0:
+        logging.info('no column specified for Tcouple')
+        if correct and conf.get('Tcouple_var') != '':
+            conf.put('Tcouple_var','')
+            logging.info('adjusted "Tcouple_var" setting to ""')
+    else:
+        if correct and conf.get('Tcouple_var') == '':
+            conf.put('Tcouple_var',defaults['Tcouple_var'])
+            logging.info('adjusted "Tcouple_var" setting to "%s"'%defaults['Tcouple_var'])
+
+    # warn if diagnostics are missing
     if col_f['diag'] <= 0:
         logging.warning('no column specified for Anemometer diganostics')
     if col_f['agc'] <= 0:
         logging.warning('no column specified for IRGA diganostics')
-    if max(col_s['Pref'], col_f['Press']) <= 0:
-        logging.error('no pressure column specified at all')
-        logging.debug(
-            'Pref={:d}; Press={:d}'.format(+col_s['Pref'], col_f['Press']))
-        raise ValueError
+
+    return conf
 
 # ----------------------------------------------------------------
 
@@ -488,9 +546,9 @@ def _get(conf, name, group='', kind=None, unlist=True, na=''):
         field = [unquote(x) if isinstance(
             x, (str, bytes)) else x for x in string]
     else:
-        logging.error('config value {} is not lis or string but {}'.format(
+        logging.error('config value {} type is not list or str but {}'.format(
             token, type(string)))
-        raise ValueError
+        raise TypeError
 #    field=[string]
     n = len(field)
     logging.insane('token %s returned %i fields: %s '%(token,n,str(field)))

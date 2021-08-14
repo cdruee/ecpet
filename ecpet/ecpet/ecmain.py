@@ -21,12 +21,13 @@ from . import ecutils as ec
 #
 #
 import argparse
-import dateutil.parser
+#import dateutil.parser
 import sys
 import re
 import os
 #
 #
+from pandas import to_datetime as pd_to_datetime
 #
 from numpy import version as ver_np
 from pandas import __version__ as ver_pd
@@ -899,7 +900,7 @@ if (have_wx):
                         # number set and in range of existing colums
                         setting = str(self.slowcols[col_num])
                     else:
-                        # number set and in range of existing colums
+                        # number not set or not in range of existing colums
                         setting = ''
                     logging.debug(
                         f'{i}: convert col {col_num} -> nam {setting}')
@@ -926,23 +927,28 @@ if (have_wx):
                     text = self.box_nam[i].GetValue()
                     if text == self.fastcols[0]:
                         setting = ''
+                        set_num = 0
                     else:
                         setting = text
+                        set_num = self.fastcols.index(text)
                 elif self.var_type[i] == 'slow':
                     text = self.box_nam[i].GetValue()
                     if text == self.slowcols[0]:
                         setting = ''
+                        set_num = 0
                     else:
                         setting = text
+                        set_num = self.slowcols.index(text)
                 else:
                     raise TypeError
                 # store column names
                 self.wizard.guilist.put(self.var_para[i], setting)
-                # set column numbers to undefined
-                # column number in config is 1-based -> '' = undefined
-                self.wizard.guilist.put(self.col_para[i], '')
                 logging.debug(
                     ' '.join(['stored', self.var_para[i], str(setting)]))
+                # column number in config is 1-based : '' -> 0 = undefined
+                self.wizard.guilist.put(self.col_para[i], set_num)
+                logging.debug(
+                    ' '.join(['stored', self.col_para[i], str(set_num)]))
 
         def check_double(self, event=0):
             double = False
@@ -1216,9 +1222,10 @@ if (have_wx):
                 self.wizard.guilist.put('DateBegin', '')
 
             de = wx.DateTime()
+#            try:
             if de.ParseDateTime(self.wizard.guilist.get('DateEnd')) != -1:
                 pass
-            elif db.ParseDate(self.wizard.guilist.get('DateEnd')) != -1:
+            elif de.ParseDate(self.wizard.guilist.get('DateEnd')) != -1:
                 pass
             else:
                 de = nix
@@ -1288,8 +1295,10 @@ if (have_wx):
             files = [os.path.join(self.wizard.guilist.get('RawDir'), x)
                      for x in self.wizard.guilist.get('RawFastData')]
             fs = ecfile.toa5_get_times(files[0], count=True)
-            time_first = dateutil.parser.parse(fs[0][0:16]+':00 UTC')
-            time_last = dateutil.parser.parse(fs[1][0:16]+':00 UTC')
+#            time_first = dateutil.parser.parse(fs[0][0:16]+':00 UTC')
+#            time_last = dateutil.parser.parse(fs[1][0:16]+':00 UTC')
+            time_first = pd_to_datetime(fs[0][0:16], utc=True)
+            time_last = pd_to_datetime(fs[1][0:16], utc=True)
             f_raw = (fs[2]-1)/(time_last-time_first).total_seconds()
             logging.debug('raw frequeny estimate %f' % f_raw)
             f = round(f_raw)
@@ -2178,14 +2187,12 @@ if (have_wx):
       Select which action you want to take now.\n
       If you wish to refine configuration setting before running
       the actual processing, you should\n
-      1) just save the created settings\n
-      2) edit the settings file manually (plese refer to the manual)\n
-      3) run this program again using the "run" subcommand\n
+      1) just save the created settings and return to the main window\n
+      2) store settings and start processing\n
       Clicking "Finish" will immediately start the processing.
       ''')
             self.rbx_defs = wx.RadioBox(self, wx.ID_ANY, label='Select action',
-                                        choices=['exit saving configuration (only non-default settings)',
-                                                 'exit saving full configuration (all available settings)',
+                                        choices=['just store configuration',
                                                  'start processing now'],
                                         style=wx.RA_VERTICAL)
 
@@ -2219,7 +2226,7 @@ if (have_wx):
 
         def Update(self, event=0):
             n = self.rbx_defs.GetSelection()
-            actions = ['save', 'savefull', 'execute']
+            actions = ['save', 'execute']
             if n in range(len(actions)):
                 self.wizard.action = actions[n]
             else:
@@ -2531,9 +2538,12 @@ if (have_wx):
 #            self.m_store = self.m_conf.Append(
 #                wx.ID_ANY, "&Store", "Store configuration in project.")
 #            self.Bind(wx.EVT_MENU, self.OnStore, self.m_store)
-            self.m_export = self.m_conf.Append(
-                wx.ID_ANY, "&Export", "Export configuration to file.")
-            self.Bind(wx.EVT_MENU, self.OnExport, self.m_export)
+            self.m_export_mini = self.m_conf.Append(
+                wx.ID_ANY, "&Export minimal", "Export minimal configuration to file.")
+            self.Bind(wx.EVT_MENU, self.OnExportMini, self.m_export_mini)
+            self.m_export_full = self.m_conf.Append(
+                wx.ID_ANY, "&Export full", "Export full configuration to file.")
+            self.Bind(wx.EVT_MENU, self.OnExportFull, self.m_export_full)
             self.menuBar.Append(self.m_conf, "&Config")
             self.m_about = wx.Menu()
             self.m_status = self.m_about.Append(
@@ -2623,7 +2633,8 @@ if (have_wx):
                 self.m_create.Enabled = False
 #                self.m_store.Enabled = False
                 self.m_modify.Enabled = False
-                self.m_export.Enabled = False
+                self.m_export_mini.Enabled = False
+                self.m_export_full.Enabled = False
                 #
                 # empty status bar
                 self.statusbar.SetStatusText('no project', 1)
@@ -2648,7 +2659,8 @@ if (have_wx):
                 self.m_create.Enabled = True
                 self.m_modify.Enabled = True
 #                self.m_store.Enabled = True
-                self.m_export.Enabled = True
+                self.m_export_mini.Enabled = True
+                self.m_export_full.Enabled = True
                 #
                 # show name in status bar
                 self.statusbar.SetStatusText(
@@ -2674,13 +2686,23 @@ if (have_wx):
                 self.btn_start.Enabled = True
             wx.Yield()
 
-        def modifyConfig(self):
+        def modifyConfig(self, reset=False):
             # make reduced config containig only the keys in gui_set
-            guilist = ecconfig.Config({k: self.project.conf.get(k) for k in gui_set},
+            if reset:
+                # do not reset project config until wizard finishes,
+                # the user will his config if he aborts the wizard.
+                oldconf = ecconfig.Config()
+            else:
+                oldconf = self.project.conf
+            guilist = ecconfig.Config({k: oldconf._dict[k] for k in gui_set},
                                       reduced=True)
             # call setup_wizard that modifies guilist
             guilist, action = setup_wizard(guilist)
-            # put values back in project config:
+            #
+            # now we can reset the project config
+            if reset:
+                self.project.conf = ecconfig.Config()
+            # put new values into project config
             for k in guilist.keys():
                 if k not in self.project.conf.keys():
                     logging.error(f'unknown key {k} returned by Wizard')
@@ -2691,6 +2713,12 @@ if (have_wx):
                     self.project.changed = True
                     self.project.conf.put(k, v)
                     logging.debug('new value: {} = {}'.format(k, v))
+            try:
+                self.project.conf = ecconfig.check_basic(self.project.conf,
+                                                         correct=True )
+            except ecconfig.ConfigError as e:
+               wx.MessageBox(str(e),'Configuration Error',
+                             wx.ICON_ERROR | wx.OK, self)
             self.Update()
 
         def ImSure(self):
@@ -2763,7 +2791,7 @@ if (have_wx):
                 key = t
             old_data = self.project.conf.get(key)
             self.project.conf.put(key, new_data)
-            logging.debug('config value "{:s}" changed from "{:s}" to "{:s}"'.format(
+            logging.debug('config value "%s" changed from "%s" to "%s"'%(
                 key, old_data, new_data))
             self.Update()
 
@@ -2898,10 +2926,10 @@ if (have_wx):
         def OnCreate(self, event):
             self.statusbar.PushStatusText('OnCreate')
             if self.ImSure():
-                # make full new config conrainig the defaults
-                self.project.conf = ecconfig.Config()
+#                # make full new config conrainig the defaults
+#                self.project.conf = ecconfig.Config()
                 # mofify it by wizard:
-                self.modifyConfig()
+                self.modifyConfig(reset=True)
                 # store it
                 self.project.store()
             self.statusbar.PopStatusText()
@@ -2910,31 +2938,41 @@ if (have_wx):
             self.statusbar.PushStatusText('OnModify')
             if self.ImSure():
                 # mofify it by wizard:
-                self.modifyConfig()
+                self.modifyConfig(reset=False)
                 # store it
                 self.project.store()
             self.statusbar.PopStatusText()
 
-        def OnExport(self, event):
-            self.statusbar.PushStatusText('OnExport')
-            if True:
-                # ask the user what new file to open
-                with wx.FileDialog(self, "Save config file", wildcard="config files (*.conf)|*.conf",
-                                   style=wx.FD_SAVE|wx.FD_OVERWRITE_PROMPT) as fileDialog:
+        def Export(self, event, full):
+            # ask the user what new file to open
+            with wx.FileDialog(self, "Save config file", wildcard="config files (*.conf)|*.conf",
+                               style=wx.FD_SAVE|wx.FD_OVERWRITE_PROMPT) as fileDialog:
 
-                    if fileDialog.ShowModal() == wx.ID_CANCEL:
-                        return     # the user changed their mind
+                if fileDialog.ShowModal() == wx.ID_CANCEL:
+                    return     # the user changed their mind
 
-                    # Proceed loading the file chosen by the user
-                    pathname = fileDialog.GetPath()
-                    if not pathname.endswith('.conf'):
-                        pathname = pathname + '.conf'
+                # Proceed loading the file chosen by the user
+                pathname = fileDialog.GetPath()
+                if not pathname.endswith('.conf'):
+                    pathname = pathname + '.conf'
+                if full:
+                    reduced = self.project.conf
+                else:
                     reduced = ecconfig.reduce(self.project.conf)
-                    try:
-                        ecconfig.write_file(pathname, reduced)
-                    except IOError:
-                        wx.LogError("Cannot write file '%s'." % pathname)
-                self.Update()
+                try:
+                    ecconfig.write_file(pathname, reduced)
+                except IOError:
+                    wx.LogError("Cannot write file '%s'." % pathname)
+            self.Update()
+
+        def OnExportMini(self, event):
+            self.statusbar.PushStatusText('OnExportMini')
+            self.Export(event, full=False)
+            self.statusbar.PopStatusText()
+
+        def OnExportFull(self, event):
+            self.statusbar.PushStatusText('OnExportFull')
+            self.Export(event, full=True)
             self.statusbar.PopStatusText()
 
         def OnRun(self, stage):
