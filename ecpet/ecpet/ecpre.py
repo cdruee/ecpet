@@ -8,13 +8,13 @@ import logging
 import numpy as np
 import pandas as pd
 from scipy import stats
-import dateutil
+#import dateutil
 import io
 import os
 import netCDF4 as nc
 from multiprocessing import Pool
 
-from . import ecconfig
+#from . import ecconfig
 from . import ecdb
 from . import ecfile
 from . import ecpack
@@ -1854,21 +1854,24 @@ def dat_to_netcdf(conf, dat):
     ncfile.createDimension('clock', len(dat.index))
     ncvar = {}
     for k, v in varnamf.items():
-        logging.insane('adding {:s} as variable "{:s}"'.format(k, v))
-        # define variables: from name, type, dims
-        # datatype 'f4' or 'f' (NC_FLOAT)
-        ncvar[k] = ncfile.createVariable(v, 'f', dimensions=('clock'))
-        # assign attribute values
-        ncvar[k].setncattr('units', ec.intunit[k])
+        # add only if variable is defined:
+        if v != '':
+            logging.insane('adding {:s} as variable "{:s}"'.format(k, v))
+            # define variables: from name, type, dims
+            # datatype 'f4' or 'f' (NC_FLOAT)
+            ncvar[k] = ncfile.createVariable(v, 'f', dimensions=('clock'))
+            # assign attribute values
+            ncvar[k].setncattr('units', ec.intunit[k])
     # additional time variable, datatype 'f8' or 'd' (NC_DOUBLE)
     ncvar['time'] = ncfile.createVariable('clock', 'd', ('clock'))
     #
     # put data into variables
     #
     for k, v in varnamf.items():
-        logging.insane('adding {:s} data'.format(k))
-#    ncvar[k]=dat[k]
-        ncfile.variables[v][:] = dat[k].values
+        # add only if variable is defined:
+        if v != '':
+            logging.insane('adding {:s} data'.format(k))
+            ncfile.variables[v][:] = dat[k].values
     ncfile.variables['clock'][:] = dat['clock'].values
     #
     # close file
