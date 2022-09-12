@@ -11,10 +11,10 @@ import site
 import logging
 
 try:
-    import pkg_resources
-    __havepkg__ = True
+    import importlib.resources as resources
+    __haveimp__ = True
 except:
-    __havepkg__ = False
+    __haveimp__ = False
 
 
 from .__version__ import __title__
@@ -146,8 +146,10 @@ def find_imagepath():
     '''
     find GUI images
     '''
-    if __havepkg__:
-        pp = [pkg_resources.resource_filename(__title__, 'images')]
+    if __haveimp__:
+        ref = resources.files(__title__) / 'images'
+        with resources.as_file(ref) as p:
+            pp = [p]
     else:
         pp = [os.path.join(sys.prefix, 'share', package_name, 'images')]+[
             os.path.join(x, package_name, 'images') for x in site.getsitepackages()]+[
@@ -174,8 +176,10 @@ def default():
     '''
     find default settings file
     '''
-    if __havepkg__:
-        dp = [pkg_resources.resource_filename(__title__, 'default.conf')]
+    if __haveimp__:
+        ref = resources.files(__title__) / 'default.conf'
+        with resources.as_file(ref) as p:
+            dp = [p]
     else:
         exedir = os.path.abspath(os.path.dirname(sys.argv[0]))
         dp = [os.path.join(home, '.'+package_name),
@@ -210,13 +214,13 @@ def check_basic(conf, correct=True):
     #
     # read column numbers into dict
     col_f = {}
-    Obj_f = re.compile('fastfmt\.(.*)_col')
+    Obj_f = re.compile(r'fastfmt\.(.*)_col')
     for k, v in conf.items():   # iter on both keys and values
         m = Obj_f.match(k)
         if m:
             col_f[m.group(1)] = int(float(v))
     col_s = {}
-    Obj_s = re.compile('slowfmt\.(.*)_col')
+    Obj_s = re.compile(r'slowfmt\.(.*)_col')
     for k, v in conf.items():   # iter on both keys and values
         m = Obj_s.match(k)
         if m:

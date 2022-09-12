@@ -104,7 +104,7 @@ def toa5_get_header(filename):
         columns = getfields(fid.readline())
         columnnames = []
         for col in columns:
-            columnnames.append(re.sub('[\(\)]', '_', col))
+            columnnames.append(re.sub(r'[\(\)]', '_', col))
         header['column_count'] = len(columnnames)
         header['column_names'] = columnnames
         # read header line 3

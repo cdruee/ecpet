@@ -16,6 +16,7 @@ import datetime as dt
 from multiprocessing import Pool
 from collections import Counter
 
+from . import ecconfig
 from . import ecfile
 from . import ecutils as ec
 
@@ -465,7 +466,7 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
     #
     nl = 0
     to_db = []
-    for row in df.to_dict(orient='rows'):
+    for row in df.to_dict(orient='records'):
         nl += 1
 #    row['TIMESTAMP']=timestamp_fill(row['TIMESTAMP'])
         values = []
@@ -476,9 +477,10 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
                 values.append('null')
             elif row[col] is None:
                 values.append('null')
-            elif isinstance(row[col], (str, bytes)):
+            elif pd.api.types.is_string_dtype(row[col]):
                 values.append(row[col])
-            elif isinstance(row[col], (dt.datetime, dt.date, dt.time, pd.datetime, pd.Timestamp, np.datetime64)):
+            elif (pd.api.types.is_datetime64_any_dtype(row[col]) or
+                  type(row[col]) is pd.Timestamp):
                 try:
                     values.append(timestamp_fill(pd.Timestamp(
                         row[col]).strftime("%Y-%m-%d %H:%M:%S.%f")))
@@ -568,7 +570,7 @@ def ingest(infiles, force=False, nproc=0, station_name=None, table_name=None, pr
         logging.info('starting sequential processing of files')
         for i, p in enumerate(pro_para):
             ingest_toa5(p)
-            logging.info('[{:03d}%]'.format(
+            logging.info('[{:3d}%]'.format(
                 int(float(i+1)*100./float(len(pro_para)))))
     else:
         logging.info('starting {:d} parallel processes'.format(nproc))
@@ -758,11 +760,13 @@ def conf_from_db():
     rows = cur.fetchall()
     logging.insane('rows=%s' % rows)
     #
-    conf = {str(k): str(v) for k, v in rows}
+    values = {str(k): str(v) for k, v in rows}
     logging.debug('got config from database')
     #
     # clean up
     conn.close()
+    #
+    conf = ecconfig.Config(values)
     #
     return conf
 
@@ -859,20 +863,22 @@ def retrieve_df(station_name, table_name, columns=None, tbegin=None, tend=None):
     logging.insane('obtained  columns:'+str(outcols))
     #
     # convert to dataframe
-    df = pd.DataFrame(response)
-    df.columns = outcols
+    df = pd.DataFrame(response, columns=outcols)
     df = df.applymap(lambda x: ec.unquote(
         x) if isinstance(x, (str, bytes)) else x)
 
     logging.insane(df.columns)
+    if 'TIMESTAMP' in df.columns:
+        df['TIMESTAMP'] = pd.to_datetime(df['TIMESTAMP'], utc=True)
 #  if not 'time' in df.columns and 'TIMESTAMP' in df.columns:
 #    df['time']=pd.to_datetime(df['TIMESTAMP'])
-    for c in df:
-        if not pd.api.types.is_numeric_dtype(df.dtypes[c]):
-            try:
-                df[c] = pd.to_datetime(df[c], utc=True)
-            except:
-                df[c] = pd.to_numeric(df[c], errors='coerce')
+##
+#     for c in df:
+#        if not pd.api.types.is_numeric_dtype(df.dtypes[c]):
+#            try:
+#                df[c] = pd.to_datetime(df[c], utc=True)
+#            except:
+#                df[c] = pd.to_numeric(df[c], errors='coerce')
     #
     # clean up
     conn.close()

@@ -5,6 +5,7 @@ Created on Tue Mar 13 19:58:34 2018
 @author: druee
 """
 import logging
+import warnings
 import numpy as np
 import pandas as pd
 from scipy import stats
@@ -60,67 +61,70 @@ def vmspike(conf, dat, dt):
     fill = getconf(conf, 'spfill')
 
     for v in ec.metvar:
-        logging.debug('spk: despiking {:s}'.format(v))
+        logging.debug('[vmspike] despiking {:s}'.format(v))
         fkey = '_'.join([ec.val[v], 'spk'])
         qkey = '_'.join([ec.val[v], 'qmspk'])
         nospike = len(res.index)
         total_removed = 0
-        # max. 10 Iterations
-        for it in range(1, 11):
-            if not (nospike > 0):
-                # stop iteration, if no spikes lest
-                break
-            logging.insane('starting iteration #{:d}'.format(it))
-            # increase thresh. with iteration
-            nospike = 0
-            trfac = (limit+inc*float(it))
-            # cycle through values, initialize fast variance
-            mean = pd.Series(res[v].rolling(wid, center=True).mean()
-                             ).interpolate(limit=int(wid/2), limit_direction='both')
-            stdv = pd.Series(res[v].rolling(wid, center=True).std()
-                             ).interpolate(limit=int(wid/2), limit_direction='both')
-            # flag values
-            thresh = trfac*stdv
-            spike = (np.abs(res[v]-mean) > thresh)*1  # True -> 1, False -> 0
-            # count number of consecutive ouliers
-            concnt = 0
-            for i in range(len(spike)):
-                if spike[i] > 0:
-                    concnt = concnt+1
-                    spike[(i-concnt+1):i+1] = concnt
-                else:
-                    concnt = 0
+        if n < l1:
+            logging.info('[vmspike] time series too short')
+        else:
+            # max. 10 Iterations
+            for it in range(1, 11):
+                if not (nospike > 0):
+                    # stop iteration, if no spikes lest
+                    break
+                logging.insane('starting iteration #{:d}'.format(it))
+                # increase thresh. with iteration
+                nospike = 0
+                trfac = (limit+inc*float(it))
+                # cycle through values, initialize fast variance
+                mean = pd.Series(res[v].rolling(wid, center=True).mean()
+                                 ).interpolate(limit=int(wid/2), limit_direction='both')
+                stdv = pd.Series(res[v].rolling(wid, center=True).std()
+                                 ).interpolate(limit=int(wid/2), limit_direction='both')
+                # flag values
+                thresh = trfac*stdv
+                spike = (np.abs(res[v]-mean) > thresh)*1  # True -> 1, False -> 0
+                # count number of consecutive ouliers
+                concnt = 0
+                for i in range(len(spike)):
+                    if spike[i] > 0:
+                        concnt = concnt+1
+                        spike[(i-concnt+1):i+1] = concnt
+                    else:
+                        concnt = 0
 
-            # remove short sequences of outliers as spikes
-            mask = (spike > 0) & (spike < cons)
+                # remove short sequences of outliers as spikes
+                mask = (spike > 0) & (spike < cons)
 
-            # store original nan values
-            orgnan = res[v].isnull()
-            # remove spike values
-            res.loc[mask, v] = np.nan
-            # fill, if desired:
-            if fill != 0:
-                # replace spikes values by nan ant interpolate gaps
-                res[v] = res[v].interpolate(method='linear')
-                # restore original nan values
-                res.loc[orgnan, v] = np.nan
-            # add up spikes  removed
-            removed = sum(mask == True)
-            total_removed += removed
-            # spikes not removed in this pass
-            nospike = sum(spike > 0) - removed
-            frac = float(removed)/float(n)
-            logging.insane(
-                'iteration #{:d} spikes removed: {:d}'.format(it, removed))
+                # store original nan values
+                orgnan = res[v].isnull()
+                # remove spike values
+                res.loc[mask, v] = np.nan
+                # fill, if desired:
+                if fill != 0:
+                    # replace spikes values by nan ant interpolate gaps
+                    res[v] = res[v].interpolate(method='linear')
+                    # restore original nan values
+                    res.loc[orgnan, v] = np.nan
+                # add up spikes  removed
+                removed = sum(mask == True)
+                total_removed += removed
+                # spikes not removed in this pass
+                nospike = sum(spike > 0) - removed
+                frac = float(removed)/float(n)
+                logging.insane(
+                    'iteration #{:d} spikes removed: {:d}'.format(it, removed))
+            qms[qkey] = float(total_removed)/float(n)
 
-        qms[qkey] = float(total_removed)/float(n)
         if (total_removed > int(float(n)*crit)):
             flags[fkey] = 1
             logging.debug('[vmspike] numerous {:s} spikes : {:f}%'.format(
                 v, round(frac*100.)))
         if (nospike > 0):
             flags[fkey] = 2
-            logging.info('not all {:s} spikes removed'.format(v))
+            logging.info('[vmspike] not all {:s} spikes removed'.format(v))
 
     return flags, qms, res
 
@@ -142,58 +146,56 @@ def ampres(conf, dat):
     flags = {}
     qms = {}
 
-    if (n < wid):
-        logging.warning('[ampres] not enough data')
-        flags = {'_'.join([ec.val[v], 'res']): 2 for v in ec.var}
-        qms = {'_'.join([ec.val[v], 'qmebi']): 0 for v in ec.var}
-    else:
-        for v in ec.metvar:
-            logging.debug('res: binning {:s}'.format(v))
-            fkey = '_'.join([ec.val[v], 'res'])
-            qkey = '_'.join([ec.val[v], 'qmebi'])
-            if v == 'pres':
-                # test fails most barometers without consequences
-                # -> never test pres
-                fracempty = 0
+    for v in ec.metvar:
+        logging.debug('[ampres] binning {:s}'.format(v))
+        fkey = '_'.join([ec.val[v], 'res'])
+        qkey = '_'.join([ec.val[v], 'qmebi'])
+        if v == 'pres':
+            # test fails most barometers without consequences
+            # -> never test pres
+            fracempty = 0
+        elif n < wid:
+            logging.warning('[ampres] not enough data')
+            fracempty = 0
+        else:
+            empty = []
+            # half-overlapping windows
+            for i in np.arange(0, n-wid-1, int(wid/2), int):
+                if sum(dat.loc[i:(i+wid-1), v].notnull()) > 2:
+                    # calculate bin range from mean and stdv and range of data
+                    stdv = dat.loc[i:(i+wid-1), v].std()
+                    mean = dat.loc[i:(i+wid-1), v].mean()
+                    rmin = dat.loc[i:(i+wid-1), v].min()
+                    rmax = dat.loc[i:(i+wid-1), v].max()
+                    if (rmax-rmin > 7.*stdv):
+                        rmin = mean - 3.5*stdv
+                        rmax = mean + 3.5*stdv
+                    bins = np.linspace(rmin, rmax, nbin+1)
+                    # classify data
+                    cnt = pd.cut(
+                        dat.loc[i:(i+wid-1), v], bins).value_counts()
+                    # count empty bins
+                    empty.append(sum(cnt == 0))
+
+                # print i,rmin,rmax,empty[-1]
+
+            # do not fail series is emtpy
+            if len(empty) == 0:
+                maxem = 0
+            # remebmber maximum value
             else:
-                empty = []
-                # half-overlapping windows
-                for i in np.arange(0, n-wid-1, int(wid/2), int):
-                    if sum(dat.loc[i:(i+wid-1), v].notnull()) > 2:
-                        # calculate bin range from mean and stdv and range of data
-                        stdv = dat.loc[i:(i+wid-1), v].std()
-                        mean = dat.loc[i:(i+wid-1), v].mean()
-                        rmin = dat.loc[i:(i+wid-1), v].min()
-                        rmax = dat.loc[i:(i+wid-1), v].max()
-                        if (rmax-rmin > 7.*stdv):
-                            rmin = mean - 3.5*stdv
-                            rmax = mean + 3.5*stdv
-                        bins = np.linspace(rmin, rmax, nbin+1)
-                        # classify data
-                        cnt = pd.cut(
-                            dat.loc[i:(i+wid-1), v], bins).value_counts()
-                        # count empty bins
-                        empty.append(sum(cnt == 0))
+                maxem = max(empty)
+            # flag window as too low resolution if too many bins empty
+            fracempty = float(maxem)/float(nbin)
 
-                    # print i,rmin,rmax,empty[-1]
-
-                # do not fail series is emtpy
-                if len(empty) == 0:
-                    maxem = 0
-                # remebmber maximum value
-                else:
-                    maxem = max(empty)
-                # flag window as too low resolution if too many bins empty
-                fracempty = float(maxem)/float(nbin)
-
-            qms[qkey] = fracempty
-            if (fracempty > maxempty):
-                logging.debug('[ampres] too many empty bins: {:f}%'.format(
-                    round(100.*fracempty)))
-                flags[fkey] = 2
-            else:
-                logging.insane(
-                    '[ampres] fracempty {:f}%'.format((100.*fracempty)))
+        qms[qkey] = fracempty
+        if (fracempty > maxempty):
+            logging.debug('[ampres] too many empty bins: {:f}%'.format(
+                round(100.*fracempty)))
+            flags[fkey] = 2
+        else:
+            logging.insane(
+                '[ampres] fracempty {:f}%'.format((100.*fracempty)))
 
     return flags, qms
 
@@ -219,8 +221,8 @@ def dropout(conf, dat):
 
     if (n < wid):
         logging.warning('[dropout] not enough data')
-        flags = {'_'.join([ec.val[v], 'drp']): 2 for v in ec.var}
-        qms = {'_'.join([ec.val[v], 'qmcon']): 0 for v in ec.var}
+        flags = {'_'.join([ec.val[v], 'drp']): 2 for v in ec.metvar}
+        qms = {'_'.join([ec.val[v], 'qmcon']): 0 for v in ec.metvar}
     else:
         for v in ec.metvar:
             logging.debug('drp: binning {:s}'.format(v))
@@ -357,13 +359,16 @@ def himom(conf, dat):
 
         # data=signal.detrend(dat[v],type='linear')
         #  does not cope with nan values.
-        #  workaroud: use linear regresion ans sbstract ist
+        #  workaroud: use linear regresion and substract it
         #  https://stackoverflow.com/a/44782130
-        ok = np.array(~ np.isnan(dat[v]))
+        # ok = np.array(~ np.isnan(dat[v]))
+        #  isnan can' handle mixed or nonetype
+        in_data = pd.to_numeric(dat[v],'coerce')
+        ok = np.array(~ np.isnan(in_data))
         if any(ok):
-            nr = pd.Series(range(len(dat.index)))
-            m, b, r_val, p_val, std_err = stats.linregress(nr[ok], dat[v][ok])
-            data = dat[v][ok] - (m*nr[ok] + b)
+            nr = pd.Series(range(len(in_data)))
+            m, b, r_val, p_val, std_err = stats.linregress(nr[ok], in_data[ok])
+            data = in_data[ok] - (m*nr[ok] + b)
 
             # use scipy funtions because pandas only gives unbiased
             # skew/kurtosis whereas Vickers & Mahrt do not use
@@ -377,15 +382,15 @@ def himom(conf, dat):
 
             res = stats.skew(data, bias=True)
             if isinstance(res, np.ma.masked_array):
-                skew = np.float(res.data)
+                skew = float(res.data)
             else:
-                skew = np.float(res)
+                skew = float(res)
 
             res = stats.kurtosis(data, fisher=False, bias=True)
             if isinstance(res, np.ma.masked_array):
-                kurt = np.float(res.data)
+                kurt = float(res.data)
             else:
-                kurt = np.float(res)
+                kurt = float(res)
 
         else:
             # if all dat ar nan, make moments nan, too
@@ -434,28 +439,35 @@ def disco(conf, dat, dt):
         hkey = '_'.join([ec.val[v], 'qmtrs'])
         vkey = '_'.join([ec.val[v], 'qmvrn'])
 
+        # statistics and range
+        stdv = ec.allnanok(np.nanstd, dat[v].values)
+        dmin = ec.allnanok(np.nanmin, dat[v].values)
+        dmax = ec.allnanok(np.nanmax, dat[v].values)
+        # determine scale
+        scale = min([stdv, (dmax-dmin)/4.])
+
         if (sum(dat[v].notnull()) <= 5):
             logging.warning('[disco] too many nan data in {:s}'.format(v))
             qms[hkey] = 0
             qms[vkey] = 0
             flags[fkey] = 0
-        else:
-            # statistics and range
-            stdv = np.nanstd(dat[v].values)
-            dmin = np.nanmin(dat[v].values)
-            dmax = np.nanmax(dat[v].values)
-            # determine scale
-            scale = min([stdv, (dmax-dmin)/4.])
+        elif scale == 0:
+            # max=min or stdev==0 -> unsual, but no spikes
+            logging.warning('[disco] zero scale in {:s}'.format(v))
+            qms[hkey] = 0
+            qms[vkey] = 0
+            flags[fkey] = 0
 
+        else:
             # intialize quick haar transform
             wav = pd.Series([-1.]*wid+[1.]*wid)
             # do transform
-            ht = np.convolve(dat[v], wav, mode='same') / (scale*np.float(wid))
+            ht = np.convolve(dat[v], wav, mode='same') / (scale*float(wid))
             # convolve does zero padding at the ends; we dont want that
             ht[:wid] = np.nan
             ht[-wid:] = np.nan
             # remember maximum tranform value
-            hmax = np.nanmax(np.abs(ht))
+            hmax = ec.allnanok(np.nanmax,np.abs(ht))
             #
             # variances in the left ind right half window
             # By default,the result is set to the right edge of the window.
@@ -463,7 +475,7 @@ def disco(conf, dat, dt):
             varr = varl.shift(-wid)
             # ratio variance, rememeber max value
             varrat = np.abs(varl-varr)/(stdv**2)
-            varmax = np.nanmax(varrat.values)
+            varmax = ec.allnanok(np.nanmax,varrat.values)
 
             qms[hkey] = hmax
             qms[vkey] = varmax
@@ -503,13 +515,13 @@ def nonstat(conf, dat, dt):
     maxrn = getconf(conf, 'maxrn')   # max acceptable wind speed change (in 1)
 
     # calculate mean wind vector  (opposite to wind direction!) and direction
-    uxmean = np.nanmean(dat['ux'].values)
-    uymean = np.nanmean(dat['uy'].values)
+    uxmean = ec.allnanok(np.nanmean, dat['ux'].values)
+    uymean = ec.allnanok(np.nanmean, dat['uy'].values)
     hdmean = np.arctan2(uxmean, uymean)/ec.deg2rad
 
     # average instantaneous wind
     vh = np.sqrt(dat['ux']**2 + dat['uy']**2)
-    uq = np.nanmean(vh.values)
+    uq = ec.allnanok(np.nanmean, vh.values)
 
     red = np.sqrt(uxmean**2+uymean**2) / uq
     #  !       if (red.lt.minred) print *,'Speed reduction:',red
@@ -521,21 +533,30 @@ def nonstat(conf, dat, dt):
     vo = dat['ux']*np.cos(rho) + dat['uy']*np.sin(rho)
 
     # calculate alongwind relative nonstationarity
-    # linear regression
-    slope, offset = np.polyfit(np.arange(n), uo, deg=1)
-    du = np.float(n)*slope
-    # scale with wind speed average
-    rnu = du/uq
+    if n > 1:
+        # linear regression
+        slope, offset = np.polyfit(np.arange(n), uo, deg=1)
+        du = float(n)*slope
+        # scale with wind speed average
+        rnu = du/uq
+    else:
+        rnu = du = np.nan
 
     #  calculate crosswind relative nonstationarity
-    # linear regression
-    slope, offset = np.polyfit(np.arange(n), vo, deg=1)
-    dv = np.float(n)*slope
-    # scale with wind speed average
-    rnv = dv/uq
+    if n > 1:
+        # linear regression
+        slope, offset = np.polyfit(np.arange(n), vo, deg=1)
+        dv = float(n)*slope
+        # scale with wind speed average
+        rnv = dv/uq
+    else:
+        rnv = dv = np.nan
 
     # vector wind relative nonstationarity
-    rns = np.sqrt(du**2 + dv**2)/uq
+    if uq != 0:
+        rns = np.sqrt(du**2 + dv**2)/uq
+    else:
+        rns = np.nan
 
     if (red < minred or rnu > maxrn or
             rnv > maxrn or rns > maxrn):
@@ -712,7 +733,7 @@ def ratespike(conf, dat):
         rate = np.abs(res[v].diff().shift(0))
 
         # store quality measure: max change rate
-        qms[qmkey] = np.nanmax(rate.values)
+        qms[qmkey] = ec.allnanok(np.nanmax,rate.values)
         # mask : True where mrate is exceeded
         spike = (rate > mrate[v])
         # count values
@@ -737,7 +758,11 @@ def ratespike(conf, dat):
         remain = sum((rate > mrate[v]))
 
         # store quality measure: fraction of spikes
-        frac = float(nspike)/float(n)
+        if n > 1:
+            frac = float(nspike)/float(n)
+        else:
+            frac = 0.
+
         qms[qfkey] = frac
         if (frac > mxfrac):
             flags[fkey] = 1
@@ -803,10 +828,10 @@ def madspike(conf, dat):
         der = derive(res[v], mader)
         # calculate mad (along columns)
         # med=der.median(skipna=True)
-        med = np.nanmedian(der.values)
+        med = ec.allnanok(np.nanmedian, der.values)
         # pandas method .mad() is NOT MAD, but mean absolute deviation!
         # mad != der.mad(skipna=True)
-        mad = np.nanmedian(np.abs(res[v].values-med))
+        mad = ec.allnanok(np.nanmedian, np.abs(res[v].values-med))
         # find spikes
         spike = (np.abs(der-med)/mad > madth)
         nspike = sum(spike)
@@ -831,7 +856,10 @@ def madspike(conf, dat):
         remain = sum(spike)
 
         # flag record
-        frac = float(nspike)/float(n)
+        if n > 1:
+            frac = float(nspike)/float(n)
+        else:
+            frac = 0.
         # store quality measure: fraction of spikes
         qms[qkey] = frac
         if (frac > madcr):
@@ -870,7 +898,8 @@ def fwstat(conf, dat):
         logging.insane('mad: despiking {:s}'.format(v))
         fkey = '_'.join([ec.val[v], 'fws'])
         qkey = '_'.join([ec.val[v], 'qmfwd'])
-        if v in ['uz', 'pres'] or all(np.isnan(dat[v])):
+        in_dat = pd.to_numeric(dat[v])
+        if v in ['uz', 'pres'] or all(np.isnan(in_dat)):
             flags[fkey] = 0
             qms[qkey] = 0
         else:
@@ -881,7 +910,7 @@ def fwstat(conf, dat):
             covi = [df.loc[x, 'uz'][v] for x in df.index.levels[0]]
             # each covi entry is a 2x2 matrix of covariances!
             # select covaraince uz`v`  as ['uz',v]
-            com = np.nanmean(covi)
+            com = ec.allnanok(np.nanmean, covi)
             # calculate full-record covariance (after F&w 1996, NOT F&etal.2004)
             coo = dat['uz'].cov(dat[v])
             # calculate difference
@@ -946,11 +975,13 @@ def cotrend(conf, dat):
             slope, offset = np.polyfit(np.arange(n), dat['uz'], deg=1)
             residualsw = dat[v] - [slope*x+offset for x in np.arange(n)]
         except:
+            residualsw = None
             logging.info('[cotrend]  not enough data: '+v)
 
-        if not v in ['co2', 'h2o', 'ts', 'tcoup']:
+        if not v in ['co2', 'h2o', 'ts', 'tcoup'] or residualsw is None:
             flags[fkey] = 0
             qms[qkey] = 0
+            residualsv = None
         else:
             # linear regressions => residuals = detrended data
             try:
@@ -958,7 +989,13 @@ def cotrend(conf, dat):
                 slope, offset = np.polyfit(np.arange(n), dat['uz'], deg=1)
                 residualsv = dat['uz'] - [slope*x+offset for x in np.arange(n)]
             except:
+                residualsv = None
                 logging.info('[cotrend]  not enough data: '+v)
+
+        if residualsv is None:
+            flags[fkey] = 0
+            qms[qkey] = 0
+        else:
             # calculate covariance detrended
             cov1 = pd.Series(residualsw).cov(pd.Series(residualsv))
 
@@ -1007,7 +1044,10 @@ def beta(conf, dat):
         key3 = '_'.join([ec.val[v], 'qmbpi'])  # param3
         key4 = '_'.join([ec.val[v], 'qmbpx'])  # param4
 
-        ok = np.array(~ np.isnan(dat[v]))
+        # ok = np.array(~ np.isnan(dat[v]))
+        #  isnan can' handle mixed or nonetype
+        in_data = pd.to_numeric(dat[v],'coerce')
+        ok = np.array(~ np.isnan(in_data))
         if (sum(ok) <= 5):
             logging.warning('[beta] too many nan data in {:s}'.format(v))
             dev = 0.
@@ -1020,11 +1060,11 @@ def beta(conf, dat):
             if det == True:
                 #  linear regression of non-nan values to eliminate trend
                 slope, offset = np.polyfit(
-                    np.arange(n)[ok], dat.loc[ok, v], deg=1)
-                data = dat.loc[ok, v] - (np.arange(n)[ok]*slope + offset)
+                    np.arange(n)[ok], in_data[ok], deg=1)
+                data = in_data[ok] - (np.arange(n)[ok]*slope + offset)
             else:
                 # use data without detrending
-                data = dat[ok, v].copy()
+                data = in_data[ok].copy()
 
             # skewness, kurtosis
             skew = stats.skew(data, bias=True)
@@ -1055,8 +1095,11 @@ def beta(conf, dat):
                 # calculate parameters of beta distribution, if possible
                 try:
                     r = 6.*(kurt-skew**2-1.)/(6.+3.*skew**2-2.*kurt)
-                    rootterm = (r+2.)**2 * skew**2 + 16.*(r+1.)
-                    rootterm = (r+2.)*np.sqrt((skew**2)/rootterm)
+                    denom = (r+2.)**2 * skew**2 + 16.*(r+1.)
+                    if denom > 0:
+                        rootterm = (r+2.)*np.sqrt((skew**2)/denom)
+                    else:
+                        rootterm = np.nan
                     helpparam = [np.nan]*2
                     helpparam[0] = r/2.*(1.+rootterm)
                     helpparam[1] = r/2.*(1.-rootterm)
@@ -1077,7 +1120,7 @@ def beta(conf, dat):
 
                     rang = np.sqrt((param1+param2+1.)/(param1*param2))
                     rang = rang*(np.sum(data**2) /
-                                 np.float(len(data)))*(param1+param2)
+                                 float(len(data)))*(param1+param2)
                     param3 = np.mean(data)-rang*param1/(param1+param2)
                     param4 = param3+rang
 
@@ -1140,15 +1183,15 @@ def varstat(conf, dat, dt):
             flags[fkey] = 0
             qms[qkey] = 0
         else:
-            stdv = np.nanstd(dat[v].values)
+            stdv = ec.allnanok(np.nanstd, dat[v].values)
             #
             # variances in the left ind right half window
             # By default,the result is set to the right edge of the window.
             varl = dat[v].rolling(wid, center=False).var()
             varr = varl.shift(-wid)
             # ratio variance, rememeber max value
-            varrat = np.abs(varl-varr)/(stdv**2)
-            varmax = np.nanmax(varrat.values)
+            varrat = ec.allnanok(np.abs, varl-varr)/(stdv**2)
+            varmax = ec.allnanok(np.nanmax, varrat.values)
 
             qms[qkey] = varmax
 
@@ -1187,65 +1230,67 @@ def fturb(conf, dat, dt):
     nsub = n/l
     if (l <= 0):
         logging.warning('[fturb]  subwindow too short')
-        return
-    if (nsub <= 2):
+        skip_test = True
+    elif (nsub <= 2):
         logging.warning('[fturb]  not enough data')
-        return
+        skip_test = True
+    else:
+        skip_test = False
 
     # for each variable expicitly:
     for v in ec.metvar:
-        fkey = '_'.join([ec.val[v], 'ftu'])
-        qkey = '_'.join([ec.val[v], 'qmftu'])
-        if v in ['uz', 'pres']:
-            flags[fkey] = 0
-            qms[qkey] = 0
-        else:
-            logging.insane('ftu: evaluating {:s}'.format(v))
-
-            #
-            # caculate subrecord variances and their sum
-            #
-            # create two-column data frame and group it into subrecords
-            A = pd.DataFrame({'w': dat['uz'], 'a': dat[v]})
-            B = A.groupby(np.arange(n) // l)
-            # calculate covariance for each group (https://stackoverflow.com/a/39734585)
-            covi = B.apply(lambda x: x['w'].cov(x['a']))
-            covsum = np.nansum(covi.values)
-            if (covsum == 0):
-                logging.warning(
-                    '[fturb] not enough covariances: {:s}'.format(v))
-                continue
-            #
-            # sum subrecord covariances, statring with the largest amounts
-            # and remember when 90% of full-record value are reached
-            #
-            # sort values in descending absolute value order
-            covsort = np.sort(np.array(covi))[::-1]
-            # cumulative sum and find last value where
-            # cumulative sum is below threshold
-            try:
-                need = 1+np.max(np.where(np.cumsum(covsort) < (flrat*covsum)))
-            except ValueError:
-                need = nsub
-            #
-            # calculate ratio
-            ft = float(need)/float(nsub)
-            fturb = min([1.0, ft/flrat])
-            qms[qkey] = fturb
-            #
-            # flag if too large differnces
-            if (fturb < ftmin2):
-                flags[fkey] = 2
-                logging.info(
-                    '[fturb] {:s} turbulence too intermittent : {:.1f}%'.format(v, 100.*fturb))
-            elif (fturb < ftmin1):
-                flags[fkey] = 1
-                logging.debug(
-                    '[fturb] {:s} elevated intermittent turb. : {:.1f}%'.format(v, 100.*fturb))
+            fkey = '_'.join([ec.val[v], 'ftu'])
+            qkey = '_'.join([ec.val[v], 'qmftu'])
+            if v in ['uz', 'pres'] or skip_test:
+                flags[fkey] = 0
+                qms[qkey] = 0
             else:
-                flags[fkey] = 1
-                logging.insane(
-                    '[fturb] {:s} nominal intermittent turb. : {:.1f}%'.format(v, 100.*fturb))
+                logging.insane('ftu: evaluating {:s}'.format(v))
+
+                #
+                # caculate subrecord variances and their sum
+                #
+                # create two-column data frame and group it into subrecords
+                A = pd.DataFrame({'w': dat['uz'], 'a': dat[v]})
+                B = A.groupby(np.arange(n) // l)
+                # calculate covariance for each group (https://stackoverflow.com/a/39734585)
+                covi = B.apply(lambda x: x['w'].cov(x['a']))
+                covsum = ec.allnanok(np.nansum, covi.values)
+                if (covsum == 0):
+                    logging.warning(
+                        '[fturb] not enough covariances: {:s}'.format(v))
+                    continue
+                #
+                # sum subrecord covariances, statring with the largest amounts
+                # and remember when 90% of full-record value are reached
+                #
+                # sort values in descending absolute value order
+                covsort = np.sort(np.array(covi))[::-1]
+                # cumulative sum and find last value where
+                # cumulative sum is below threshold
+                try:
+                    need = 1+np.max(np.where(np.cumsum(covsort) < (flrat*covsum)))
+                except ValueError:
+                    need = nsub
+                #
+                # calculate ratio
+                ft = float(need)/float(nsub)
+                fturb = min([1.0, ft/flrat])
+                qms[qkey] = fturb
+                #
+                # flag if too large differnces
+                if (fturb < ftmin2):
+                    flags[fkey] = 2
+                    logging.info(
+                        '[fturb] {:s} turbulence too intermittent : {:.1f}%'.format(v, 100.*fturb))
+                elif (fturb < ftmin1):
+                    flags[fkey] = 1
+                    logging.debug(
+                        '[fturb] {:s} elevated intermittent turb. : {:.1f}%'.format(v, 100.*fturb))
+                else:
+                    flags[fkey] = 1
+                    logging.insane(
+                        '[fturb] {:s} nominal intermittent turb. : {:.1f}%'.format(v, 100.*fturb))
 
     return flags, qms
 
@@ -1271,7 +1316,11 @@ def survive(conf, dat, ch):
         fkey = '_'.join([ec.val[v], 'srv'])
         qkey = '_'.join([ec.val[v], 'qmsrv'])
 
-        surv = float(n-ch[v].sum())/float(n)
+        if n > 0:
+            surv = float(n-ch[v].sum())/float(n)
+        else:
+            surv = np.nan
+
         qms[qkey] = surv
         if (surv < msurv2):
             flags[fkey] = 2
@@ -1369,8 +1418,8 @@ def docovmax(conf, dat, dt):
 
             # compute expected lag due to wind
             #     mean wind
-            umean = np.nanmean(res['ux'])
-            vmean = np.nanmean(res['uy'])
+            umean = ec.allnanok(np.nanmean, res['ux'])
+            vmean = ec.allnanok(np.nanmean, res['uy'])
             #     mean wind in geographic corrdinates
             phi = uyaw+180.
             ugeo = np.sin(phi*ec.deg2rad)*umean-np.cos(phi*ec.deg2rad)*vmean
@@ -1397,7 +1446,7 @@ def docovmax(conf, dat, dt):
                 dygeo = 0.
             #     scalar product is wind speed compunent along separation
             wsep = -ugeo*dxgeo-vgeo*dygeo
-            if wsep != 0.:
+            if wsep != 0. and not pd.isnull(wsep) and not pd.isnull(sep):
                 tsep = sep/wsep
             else:
                 tsep = 0.
@@ -1450,11 +1499,18 @@ def init_intervals(conf):
 
     date_intv = '{:d}s'.format(
         int(ec.string_to_interval(conf.get('AvgInterval', kind='str'))))
+    date_diff = pd.to_timedelta(date_intv)
     #
-    begins = pd.date_range(start=date_begin, end=date_end, freq=date_intv,
-                           tz='UTC', closed='left')
-    ends = pd.date_range(start=date_begin, end=date_end, freq=date_intv,
-                         tz='UTC', closed='right')
+    try:
+        # for pandas >=1.4
+        ends = pd.date_range(start=date_begin, end=date_end, freq=date_intv,
+                             tz='UTC', inclusive='right')
+    except TypeError:
+        # for pandas < 1.4
+        ends = pd.date_range(start=date_begin, end=date_end, freq=date_intv,
+                             tz='UTC', closed='right')
+    begins = [x - date_diff for x in ends]
+
     r = pd.DataFrame(data={'begin': begins, 'end': ends}, index=ends)
     return r
 
@@ -1533,7 +1589,7 @@ def process_slow(conf, intervals, progress=100):
     rule = '{:.0f}S'.format(ec.string_to_interval(
         conf.get('AvgInterval', kind='str')))
     logging.debug('resampling rule: {:s}'.format(rule))
-    do = di.resample(rule=rule, how='mean', closed='right', label='right')
+    do = di.resample(rule=rule, closed='right', label='right').mean().reindex(intervals.index)
     ec.progress_increment(0.25*progress)
     #
     # copy values to interval dataframe
@@ -1589,8 +1645,8 @@ def qc_raw_init(conf, interval, dat):
     elif not dat['ts'].isnull().all():
         t_tc = dat['ts'].interpolate('linear')                  # C
         logging.insane('using temperature: fast Sonic')
-    elif not pd.isnull(interval['tc']):
-        t_tc = pd.Series(interval['tc'], dat.index)            # Pa
+    elif not pd.isnull(interval['s_tc']):
+        t_tc = pd.Series(interval['s_tc'], dat.index)            # Pa
         logging.insane('using temperature: slow')
     else:
         t_tc = pd.Series(np.nan, dat.index)
@@ -1652,8 +1708,12 @@ def qc_raw_run(conf, interval, dat):
     # numbers mark extended tests and corrections
     #
     # time between data points
-    dt = (dat['TIMESTAMP'].iloc[-1]-dat['TIMESTAMP'].iloc[0]
-          ).total_seconds()/float(len(dat.index))
+    try:
+        dt = (dat['TIMESTAMP'].iloc[-1]-dat['TIMESTAMP'].iloc[0]
+              ).total_seconds()/float(len(dat.index))
+    except (IndexError, ValueError):
+        dt = 1. / conf.get('FREQ', 'Par', kind='float')
+        logging.warning('could not calculate frequency, using Par.FREQ instead.')
     #
 
     # d. Absolute limits
@@ -1811,6 +1871,8 @@ def qc_raw_run(conf, interval, dat):
 
 def dat_to_netcdf(conf, dat):
     logging.insane('start writing to netcdf file')
+    if len(dat.index) == 0
+        return '' # i.e. no filename
     # read netcdf variable names from config
     varnamf = {x: conf.get(y, kind='str') for x, y in ec.intnamkey.items()}
     #
@@ -1982,18 +2044,19 @@ def flags1_to_file(conf, intervals):
                  for q in ec.qmn for v in ec.metvar]
             ).replace('nan', 'NaN')
         except ValueError:
-            for t in ec.tst:
-                for v in ec.metvar:
-                    key = '_'.join([ec.val[v], t])
-#                    print(key)
-#                    print(i[key])
-#                    print(' {:11.4g}'.format(ec.fint(i[key])))
-            for q in ec.qmn:
-                for v in ec.metvar:
-                    key = '_'.join([ec.val[v], q])
-#                    print(key)
-#                    print(i[key])
-#                    print(' {:11.4g}'.format(i[key]))
+            if logging.getLevelName() < logging.DEBUG:
+                for t in ec.tst:
+                      for v in ec.metvar:
+                          key = '_'.join([ec.val[v], t])
+                          print(key)
+                          print(i[key])
+                          print(' {:11.4g}'.format(ec.fint(i[key])))
+                for q in ec.qmn:
+                      for v in ec.metvar:
+                          key = '_'.join([ec.val[v], q])
+                          print(key)
+                          print(i[key])
+                          print(' {:11.4g}'.format(i[key]))
             raise ValueError
         flag1file.write(line.encode())
 
@@ -2090,24 +2153,26 @@ def process_fast_interval(args):
 #
 def process_fast(conf, intervals, progress=100.):
     logging.debug('start processing "fast" data')
-    #
-    # add colums for test flags
-    #
-    for v in ec.metvar:
-        for t in ec.tst:
-            nam = '_'.join([ec.val[v], t])
-            intervals[nam] = 0
-    #
-    # add colums for quality measures
-    #
-    for v in ec.metvar:
-        for q in ec.qmn:
-            nam = '_'.join([ec.val[v], q])
-            intervals[nam] = np.nan
-    #
-    # add colums for quality measures
-    #
-    intervals['ncfile'] = ''
+    with warnings.catch_warnings():
+        warnings.filterwarnings('ignore', message='DataFrame is highly fragmented')
+        #
+        # add colums for test flags
+        #
+        for v in ec.metvar:
+            for t in ec.tst:
+                nam = '_'.join([ec.val[v], t])
+                intervals[nam] = 0.
+        #
+        # add colums for quality measures
+        #
+        for v in ec.metvar:
+            for q in ec.qmn:
+                nam = '_'.join([ec.val[v], q])
+                intervals[nam] = np.nan
+        #
+        # add colums for quality measures
+        #
+        intervals['ncfile'] = ''
     #
     # define number of threads
     #
@@ -2124,14 +2189,15 @@ def process_fast(conf, intervals, progress=100.):
     #
     # pack arguments and run thread(s)
     #
-    args = [(conf, x, int_progress) for x in intervals.to_dict(orient='rows')]
+    args = [(conf, x, int_progress) for x in intervals.to_dict(orient='records')]
     if nproc == 1:
         #
         # execute serial
         results = []
         for a in args:
             result = process_fast_interval(a)
-            results.append(result)
+            if result is not None:
+                results.append(result)
     else:
         #
         # make progressbar spin

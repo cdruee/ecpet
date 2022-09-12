@@ -2301,7 +2301,7 @@ if (have_wx):
 
         def load(self, name):
             ecdb.dbfile = name
-            self.conf = ecconfig.Config(ecdb.conf_from_db())
+            self.conf = ecdb.conf_from_db()
             logging.insane('loaded config: %s' % str(self.conf._dict))
             self.changed = False
             tables = ecdb.list_tables()
@@ -2793,6 +2793,7 @@ if (have_wx):
             self.project.conf.put(key, new_data)
             logging.debug('config value "%s" changed from "%s" to "%s"'%(
                 key, old_data, new_data))
+            self.project.store()
             self.Update()
 
         def OnExit(self, event):
@@ -2919,7 +2920,7 @@ if (have_wx):
                         wx.LogError("Cannot open file '%s'." % pathname)
                     else:
                         self.project.conf = ecconfig.complete(arglist)
-                        self.project.changed = True
+                        self.project.store()
                 self.Update()
             self.statusbar.PopStatusText()
 

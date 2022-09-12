@@ -8,6 +8,10 @@ Created on Thu Feb 22 21:31:22 2018
 
 import numpy as np
 import logging
+import warnings
+
+import pandas as pd
+
 #import re
 #
 #  optional : inter-tread communication
@@ -601,3 +605,37 @@ def fint(x):
     else:
         i = -1
     return i
+
+# -----------------------------------------------------------------------
+#
+
+def allnanok(fun,arg):
+    '''
+    Suppresses the warning "RuntimeWarning: All-NaN axis encountered"
+    if all values are NaN in the argument to a numpy nan* function.
+    The result np.nan is accepted silently
+
+    Parameters
+    ----------
+    fun : FUNCTION
+        a function call to np.nan(min|max|median|mean|...)
+    arg : ARRAY-LIKE
+        argument to `fun`
+
+    Returns
+    -------
+    res : FLOAT
+        result of the funtion call
+    '''
+    with warnings.catch_warnings():
+        warnings.filterwarnings(action='ignore', message='All-NaN slice encountered')
+        warnings.filterwarnings(action='ignore', message='Degrees of freedom .. 0 for slice')
+        try:
+            res = fun(pd.to_numeric(arg))
+        except ValueError:  # raises if arg is empty array
+            res = np.nan
+        except Exception as e:
+            print(type(arg))
+            print(arg)
+            raise e
+    return res
