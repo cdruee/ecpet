@@ -3241,7 +3241,7 @@ def processing_console(values, options):
         if options['stage'] is not None:
             startat = ec.stages.index(options['stage'])
         else:
-            startat = None
+            startat = 0
 
         ecdb.conf_to_db(conf)
         ecengine.process(conf, startat)

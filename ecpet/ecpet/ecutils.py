@@ -586,9 +586,8 @@ def cpt(T):
     cp = 1005 + ((T-250)**2.0)/3364
 
     return cp
-
-# -----------------------------------------------------------------------
 #
+# -----------------------------------------------------------------------
 
 
 def fint(x):
@@ -605,9 +604,9 @@ def fint(x):
     else:
         i = -1
     return i
-
-# -----------------------------------------------------------------------
 #
+# -----------------------------------------------------------------------
+
 
 def allnanok(fun,arg):
     '''
@@ -625,13 +624,20 @@ def allnanok(fun,arg):
     Returns
     -------
     res : FLOAT
-        result of the funtion call
+        result of the function call
     '''
     with warnings.catch_warnings():
-        warnings.filterwarnings(action='ignore', message='All-NaN slice encountered')
-        warnings.filterwarnings(action='ignore', message='Degrees of freedom .. 0 for slice')
+        for x in ['All-NaN slice encountered',
+                  'All-NaN axis encountered',
+                  'Degrees of freedom .. 0 for slice',
+                  'Mean of empty slice',
+                  ]:
+            warnings.filterwarnings(action='ignore', message=x)
         try:
-            res = fun(pd.to_numeric(arg))
+            # if type(arg) is pd.DataFrame:
+                res = fun(arg)
+            # else:
+            #     res = fun(pd.to_numeric(arg, ))
         except ValueError:  # raises if arg is empty array
             res = np.nan
         except Exception as e:
@@ -639,3 +645,39 @@ def allnanok(fun,arg):
             print(arg)
             raise e
     return res
+#
+# -----------------------------------------------------------------------
+
+
+def safe_len(arg):
+    """
+    safely get number of lines in Dataframe or array,
+    returning zero if `arg` does not have an attribute `len`
+
+    :param arg: object to inspect
+
+    :return: integer
+        number of lines in DataFrame,
+        if `arg` has attribute `len`, else 0
+    """
+    try:
+        n = len(arg)
+    except TypeError:
+        logging.error('argument is has no len attribute')
+        n = 0
+    return n
+#
+# -----------------------------------------------------------------------
+
+
+def intersect_lists(list1: list, list2: list):
+    """
+    intersect elements of two lists,
+    maintaining the order of elements as in the first list
+    :param list1: list-like
+    :param list2: list like
+    :return: list of elements contained both in `list1` and `list2`
+    """
+    re = sorted(set(list1).intersection(set(list2)),
+                key=lambda x: list1.index(x))
+    return re

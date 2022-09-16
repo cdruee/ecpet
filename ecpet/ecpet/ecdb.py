@@ -457,6 +457,9 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
     #
     # create db table if it doesnt exist
     dbtypes = tab_skeleton_types
+    dbtypes['begin'] = 'text'
+    dbtypes['end'] = 'text'
+
     response = table_prepare(cur, dbtable, dbcolumns, dbtypes)
     if len(response) > 1:
         logging.critical("ERROR: multiple matching tables. Fix the database.")
@@ -477,10 +480,11 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
                 values.append('null')
             elif row[col] is None:
                 values.append('null')
-            elif pd.api.types.is_string_dtype(row[col]):
+            elif type(row[col]) in [str, bytes]:
                 values.append(row[col])
-            elif (pd.api.types.is_datetime64_any_dtype(row[col]) or
-                  type(row[col]) is pd.Timestamp):
+            elif (type(row[col]) is pd.Timestamp or
+                type(row[col]) is pd.DatetimeIndex or
+                type(row[col]) is np.datetime64):
                 try:
                     values.append(timestamp_fill(pd.Timestamp(
                         row[col]).strftime("%Y-%m-%d %H:%M:%S.%f")))
@@ -868,17 +872,17 @@ def retrieve_df(station_name, table_name, columns=None, tbegin=None, tend=None):
         x) if isinstance(x, (str, bytes)) else x)
 
     logging.insane(df.columns)
-    if 'TIMESTAMP' in df.columns:
-        df['TIMESTAMP'] = pd.to_datetime(df['TIMESTAMP'], utc=True)
-#  if not 'time' in df.columns and 'TIMESTAMP' in df.columns:
-#    df['time']=pd.to_datetime(df['TIMESTAMP'])
-##
-#     for c in df:
-#        if not pd.api.types.is_numeric_dtype(df.dtypes[c]):
+    for c in df:
+#         if (c in ['TIMESTAMP', 'begin', 'end'] or
+#            not pd.api.types.is_numeric_dtype(df.dtypes[c])):
 #            try:
 #                df[c] = pd.to_datetime(df[c], utc=True)
 #            except:
 #                df[c] = pd.to_numeric(df[c], errors='coerce')
+        if c in ['TIMESTAMP', 'begin', 'end']:
+            df[c] = pd.to_datetime(df[c], utc=True)
+        else:
+            df[c] = pd.to_numeric(df[c], errors='coerce')
     #
     # clean up
     conn.close()

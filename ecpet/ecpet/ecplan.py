@@ -318,8 +318,8 @@ def planarfit_times(conf, intervals):
     #  date_begin=dateutil.parser.parse(conf.get('DateBegin',kind='str')+':00 UTC')
     #  date_end=dateutil.parser.parse(conf.get('DateEnd',kind='str')+':00 UTC')
     date_begin = pd.to_datetime(
-        conf.get('DateBegin', kind='str')+':00', utc=True)
-    date_end = pd.to_datetime(conf.get('DateEnd', kind='str')+':00', utc=True)
+        conf.get('DateBegin', kind='str'), utc=True)
+    date_end = pd.to_datetime(conf.get('DateEnd', kind='str'), utc=True)
     #
     # is interval given as a number (assume unit days)
     intervalstr = conf.get('PlfitInterval', kind='str')
@@ -423,7 +423,7 @@ def planarfit_to_file(conf, intervals):
     fmt = '{:8d} '*6+' '+'{:20.10f} '*13
     bla = ['apf_{:0d}{:0d}'.format(i+1, j+1)
            for j in range(3) for i in range(3)]
-    for i in intervals.to_dict(orient='rows'):
+    for i in intervals.to_dict(orient='records'):
         line = fmt.format(
             i['begin'].dayofyear+i['begin'].year *
             1000, i['begin'].hour, i['begin'].minute,

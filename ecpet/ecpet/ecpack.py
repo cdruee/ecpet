@@ -6,6 +6,7 @@ Created on Thu Apr 12 16:57:17 2018
 """
 
 import logging
+import datetime
 import pandas as pd
 import numpy as np
 import os
@@ -49,220 +50,232 @@ def averag(df):
         CIndep : Number of independent samples in time series from
                  which covariances are calculated
     '''
-    # C
-    # C Initialise the arrays
-    # C
-    #      DO i=1,NMax
-    #        RawMean(i) = 0.D0
-    #        Mean(i) = 0.D0
-    #        TolMean(i) = 0.D0
-    #        Mok(i) = 0
-    #        DO j=1,NMax
-    #          Cov(i,j) = 0.D0
-    #          TolCov(i,j) = 0.D0
-    #          Cok(i,j) = 0
-    #        ENDDO
-    #      ENDDO
 
-    # select numeric columns
-    x = df.select_dtypes(include=[np.number])
+    if ec.safe_len(df) == 0:
+        means = tolmean = mindep = pd.Series({x: np.nan for x in ec.ecvar})
+        covs = tolcov = cindep = pd.DataFrame(np.nan, index=ec.ecvar, columns=ec.ecvar)
+    else:
+        # C
+        # C Initialise the arrays
+        # C
+        #      DO i=1,NMax
+        #        RawMean(i) = 0.D0
+        #        Mean(i) = 0.D0
+        #        TolMean(i) = 0.D0
+        #        Mok(i) = 0
+        #        DO j=1,NMax
+        #          Cov(i,j) = 0.D0
+        #          TolCov(i,j) = 0.D0
+        #          Cok(i,j) = 0
+        #        ENDDO
+        #      ENDDO
 
-    # C
-    # C Find a rough estimate for the mean
-    # C
-    #      DO i=1,M
-    #        DO j=1,N
-    #          IF (.NOT.Flag(j,i)) THEN
-    #            Mok(j) = Mok(j) + 1
-    #            RawMean(j) = RawMean(j) + x(j,i)
-    #          ENDIF
-    #        ENDDO
-    #      ENDDO
-    #
-    #      DO j=1,N
-    #        IF (Mok(j).GT.0) RawMean(j) = RawMean(j)/DBLE(Mok(j))
-    #      ENDDO
-    # C
-    # C Find final estimates for mean
-    # C
-    #      DO i=1,M
-    #        DO j=1,N
-    #          IF (.NOT.Flag(j,i)) THEN
-    #            Mean(j) = Mean(j) + (x(j,i) - RawMean(j))
-    #          ENDIF
-    #        ENDDO
-    #      ENDDO
-    #
-    #      DO j=1,N
-    #        IF (Mok(j).GT.0) THEN
-    #          Mean(j) = Mean(j)/DBLE(Mok(j))
-    #          Mean(j) = Mean(j) + RawMean(j)
-    #        ELSE
-    #          Mean(j) = DUMMY
-    #        ENDIF
-    #      ENDDO
-    means = x.mean(skipna=True)
-    # C
-    # C Find (co-)variances and from them the tolerances of the mean
-    # C
-    #      DO j=1,N
-    #        NChange(j,j) = 0
-    #        NMin(j,j) = 0
-    #        NPlus(j,j) = 0
-    #        PrevPrime(j) = 0
-    #      ENDDO
-    #
-    #      DO i=1,M
-    #        DO j=1,N
-    #          IF (.NOT.Flag(j,i)) THEN
-    #            xPrime(j) = x(j,i) - Mean(j)
-    #            IF (xPrime(j).LT.0.D0) NMin(j,j) = NMin(j,j)+1
-    #            IF (xPrime(j).GT.0.D0) NPlus(j,j) = NPlus(j,j)+1
-    #            IF (i.GT.1) THEN
-    #              IF (PrevPrime(j)*xPrime(j).LE.0.D0)
-    #     &                NChange(j,j) = NChange(j,j) + 1
-    #            ENDIF
-    #            PrevPrime(j) = xPrime(j)
-    #          ENDIF
-    #        ENDDO
-    #
-    #
-    #        DO j=1,N
-    #          DO k=j,N
-    #            IF (.NOT.(Flag(j,i).OR.Flag(k,i))) THEN
-    #              Cok(j,k) = Cok(j,k) + 1
-    #              Cov(j,k) = Cov(j,k) + xPrime(j)*xPrime(k)
-    #            ENDIF
-    #          ENDDO
-    #        ENDDO
-    #      ENDDO
-    #
-    #      DO j=1,N
-    #        DO k=j,N
-    #          IF (Cok(j,k).GT.0) THEN
-    #             Cov(j,k) = Cov(j,k)/DBLE(Cok(j,k))
-    #          ELSE
-    #             Cov(j,k) = DUMMY
-    #          ENDIF
-    #        ENDDO
-    #      ENDDO
-    #
-    #      DO j=1,N
-    #        DO k=1,N
-    #          IF (k.LT.j) Cov(j,k) = Cov(k,j)
-    #        ENDDO
-    #      ENDDO
-    #
-    #      DO j=1,N
-    #        PSwap = 2.D0*DBLE(NMin(j,j))*DBLE(NPlus(j,j))/
-    #     &    DBLE(NMin(j,j) + NPlus(j,j))**2.D0
-    #        MIndep(j) = INT(DBLE(NChange(j,j))/PSwap) - 1
-    #        MIndep(j) = MAX(MIndep(j),1)
-    #        IF (Cok(j,j).GT.0.AND.MIndep(j).NE.0.AND.
-    #     &      Cov(j,j).NE.DUMMY.AND.Cov(j,j).GE.0.D0) THEN
-    #           TolMean(j) = 2.D0*(Cov(j,j)/DBLE(MIndep(j)))**0.5D0
-    #        ELSE
-    #           TolMean(j) = DUMMY
-    #        ENDIF
-    #      ENDDO
-
-    # substract mean from each column (except text cols)
-    prime = x.copy()
-    for c in prime:
-        try:
-            #prime.loc[:,c] = prime.loc[:,c]  - prime[c].mean()
-            # faster:
-            prime.loc[:, c] = prime.loc[:, c] - means[c]
-        except TypeError:
-            pass
-    # count sign changes
-    nminus = {c: sum(np.sign(prime[c]) < 0) for c in prime.columns}
-    nplus = {c: sum(np.sign(prime[c]) > 0) for c in prime.columns}
-    nchange = {c: sum(prime[c]*prime[c].shift(-1) <= 0) for c in prime.columns}
-    ntot = len(prime.index)
-    # ist ok:   https://github.com/pandas-dev/pandas/issues/16837
-    covs = prime.cov()
-    # .cov() is normalized by N-1 -> orginal ECPACK: by N
-    covs = covs * (ntot-1) / ntot
-    pswap = {}
-    mindep = {}
-    tolmean = {}
-    for c in x.columns:
-        try:
-            pswap[c] = 2.*nminus[c]*nplus[c] / (nminus[c]+nplus[c])**2
-        except:
-            pswap[c] = np.nan
-        try:
-            mindep[c] = np.max([np.int(nchange[c]/pswap[c]) - 1, 1])
-        except:
-            mindep[c] = np.nan
-        try:
-            tolmean[c] = 2.*np.sqrt(covs.loc[c, c]/mindep[c])
-        except:
-            tolmean[c] = np.nan
-    # C
-    # C Find tolerances for (co-)variances
-    # C
-    #      DO i=1,M
-    #        DO j=1,N
-    #          IF (.NOT.Flag(j,i)) THEN
-    #            xPrime(j) = x(j,i) - Mean(j)
-    #          ENDIF
-    #        ENDDO
-    #        DO j=1,N
-    #          DO k=j,N
-    #            IF (.NOT.(Flag(j,i).OR.Flag(k,i))) THEN
-    #              dTolCov(j,k)=xPrime(j)*xPrime(k)-Cov(j,k)
-    #              TolCov(j,k)=TolCov(j,k)+dTolCov(j,k)**2
-    #            ENDIF
-    #          ENDDO
-    #        ENDDO
-    #      ENDDO
-    #
-    #      DO j=1,N
-    #        DO k=j,N
-    # C
-    # C Here we estimate the number of independent contributions to the
-    # C covariance by counting the least number of independent contributions
-    # C to either of the factors.
-    # C
-    #             CIndep(j,k) = MIN(MIndep(j),MIndep(k))
-    # C
-    # C Calculate the standard deviation of the instantaneous contributions
-    # C to the covariances.
-    # C
-    #          IF (Cok(j,k).GT.0.AND.TolCov(j,k).GE.0
-    #     &        .AND.CIndep(j,k).GE.0) THEN
-    #             TolCov(j,k)=TolCov(j,k)/DBLE(Cok(j,k))
-    #             TolCov(j,k) = TolCov(j,k)/DBLE(CIndep(j,k))
-    # C
-    # C Tolerance is defined as 2*sigma, where sigma is standard deviation
-    # C
-    #             TolCov(j,k) = 2.D0*TolCov(j,k)**0.5D0
-    #          ELSE
-    #             CIndep(j,k) = 0
-    #             TolCov(j,k) = DUMMY
-    #          ENDIF
-    #        ENDDO
-    #      ENDDO
-    tolcov = pd.DataFrame(np.nan, columns=x.columns, index=x.columns)
-    cindep = pd.DataFrame(np.nan, columns=x.columns, index=x.columns)
-    for i in x.columns:
-        for j in x.columns:
-            # C Calculate the standard deviation of the instantaneous contributions
-            # C to the covariances.
-            tolcov.loc[i, j] = np.nanmean(
-                (prime[i]*prime[j]-covs.loc[i, j])**2)
-            # C Here we estimate the number of independent contributions to the
-            # C covariance by counting the least number of independent contributions
-            # C to either of the factors.
-            cindep.loc[i, j] = np.nanmin([mindep[i], mindep[j]])
-            # C Tolerance is defined as 2*sigma, where sigma is standard deviation
-            if cindep.loc[i, j] != 0.:
-                tolcov.loc[i, j] = 2. * \
-                    np.sqrt(tolcov.loc[i, j]/cindep.loc[i, j])
+        # select numeric columns
+        # numcols = df.select_dtypes(include=[np.number])
+        numcols = pd.DataFrame(index=df.index)
+        for x in ec.ecvar:
+            if x in df.columns:
+                numcols[x] = df[x]
             else:
-                tolcov.loc[i, j] = np.nan
+                numcols[x] = np.na
+
+        # C
+        # C Find a rough estimate for the mean
+        # C
+        #      DO i=1,M
+        #        DO j=1,N
+        #          IF (.NOT.Flag(j,i)) THEN
+        #            Mok(j) = Mok(j) + 1
+        #            RawMean(j) = RawMean(j) + x(j,i)
+        #          ENDIF
+        #        ENDDO
+        #      ENDDO
+        #
+        #      DO j=1,N
+        #        IF (Mok(j).GT.0) RawMean(j) = RawMean(j)/DBLE(Mok(j))
+        #      ENDDO
+        # C
+        # C Find final estimates for mean
+        # C
+        #      DO i=1,M
+        #        DO j=1,N
+        #          IF (.NOT.Flag(j,i)) THEN
+        #            Mean(j) = Mean(j) + (x(j,i) - RawMean(j))
+        #          ENDIF
+        #        ENDDO
+        #      ENDDO
+        #
+        #      DO j=1,N
+        #        IF (Mok(j).GT.0) THEN
+        #          Mean(j) = Mean(j)/DBLE(Mok(j))
+        #          Mean(j) = Mean(j) + RawMean(j)
+        #        ELSE
+        #          Mean(j) = DUMMY
+        #        ENDIF
+        #      ENDDO
+        means = numcols.mean(skipna=True)
+
+        # C
+        # C Find (co-)variances and from them the tolerances of the mean
+        # C
+        #      DO j=1,N
+        #        NChange(j,j) = 0
+        #        NMin(j,j) = 0
+        #        NPlus(j,j) = 0
+        #        PrevPrime(j) = 0
+        #      ENDDO
+        #
+        #      DO i=1,M
+        #        DO j=1,N
+        #          IF (.NOT.Flag(j,i)) THEN
+        #            xPrime(j) = x(j,i) - Mean(j)
+        #            IF (xPrime(j).LT.0.D0) NMin(j,j) = NMin(j,j)+1
+        #            IF (xPrime(j).GT.0.D0) NPlus(j,j) = NPlus(j,j)+1
+        #            IF (i.GT.1) THEN
+        #              IF (PrevPrime(j)*xPrime(j).LE.0.D0)
+        #     &                NChange(j,j) = NChange(j,j) + 1
+        #            ENDIF
+        #            PrevPrime(j) = xPrime(j)
+        #          ENDIF
+        #        ENDDO
+        #
+        #
+        #        DO j=1,N
+        #          DO k=j,N
+        #            IF (.NOT.(Flag(j,i).OR.Flag(k,i))) THEN
+        #              Cok(j,k) = Cok(j,k) + 1
+        #              Cov(j,k) = Cov(j,k) + xPrime(j)*xPrime(k)
+        #            ENDIF
+        #          ENDDO
+        #        ENDDO
+        #      ENDDO
+        #
+        #      DO j=1,N
+        #        DO k=j,N
+        #          IF (Cok(j,k).GT.0) THEN
+        #             Cov(j,k) = Cov(j,k)/DBLE(Cok(j,k))
+        #          ELSE
+        #             Cov(j,k) = DUMMY
+        #          ENDIF
+        #        ENDDO
+        #      ENDDO
+        #
+        #      DO j=1,N
+        #        DO k=1,N
+        #          IF (k.LT.j) Cov(j,k) = Cov(k,j)
+        #        ENDDO
+        #      ENDDO
+        #
+        #      DO j=1,N
+        #        PSwap = 2.D0*DBLE(NMin(j,j))*DBLE(NPlus(j,j))/
+        #     &    DBLE(NMin(j,j) + NPlus(j,j))**2.D0
+        #        MIndep(j) = INT(DBLE(NChange(j,j))/PSwap) - 1
+        #        MIndep(j) = MAX(MIndep(j),1)
+        #        IF (Cok(j,j).GT.0.AND.MIndep(j).NE.0.AND.
+        #     &      Cov(j,j).NE.DUMMY.AND.Cov(j,j).GE.0.D0) THEN
+        #           TolMean(j) = 2.D0*(Cov(j,j)/DBLE(MIndep(j)))**0.5D0
+        #        ELSE
+        #           TolMean(j) = DUMMY
+        #        ENDIF
+        #      ENDDO
+
+        # substract mean from each column (except text cols)
+        prime = numcols.copy()
+        for c in prime:
+            try:
+                #prime.loc[:,c] = prime.loc[:,c]  - prime[c].mean()
+                # faster:
+                prime.loc[:, c] = prime.loc[:, c] - means[c]
+            except TypeError:
+                pass
+        # count sign changes
+        nminus = {c: sum(np.sign(prime[c]) < 0) for c in prime.columns}
+        nplus = {c: sum(np.sign(prime[c]) > 0) for c in prime.columns}
+        nchange = {c: sum(prime[c]*prime[c].shift(-1) <= 0) for c in prime.columns}
+        ntot = len(prime.index)
+        # ist ok:   https://github.com/pandas-dev/pandas/issues/16837
+        covs = prime.cov()
+        # .cov() is normalized by N-1 -> orginal ECPACK: by N
+        covs = covs * (ntot-1) / ntot
+        pswap = {}
+        mindep = {}
+        tolmean = {}
+        for c in numcols.columns:
+            try:
+                pswap[c] = 2.*nminus[c]*nplus[c] / (nminus[c]+nplus[c])**2
+            except:
+                pswap[c] = np.nan
+            try:
+                mindep[c] = np.max([np.int(nchange[c]/pswap[c]) - 1, 1])
+            except:
+                mindep[c] = np.nan
+            try:
+                tolmean[c] = 2.*np.sqrt(covs.loc[c, c]/mindep[c])
+            except:
+                tolmean[c] = np.nan
+        # C
+        # C Find tolerances for (co-)variances
+        # C
+        #      DO i=1,M
+        #        DO j=1,N
+        #          IF (.NOT.Flag(j,i)) THEN
+        #            xPrime(j) = x(j,i) - Mean(j)
+        #          ENDIF
+        #        ENDDO
+        #        DO j=1,N
+        #          DO k=j,N
+        #            IF (.NOT.(Flag(j,i).OR.Flag(k,i))) THEN
+        #              dTolCov(j,k)=xPrime(j)*xPrime(k)-Cov(j,k)
+        #              TolCov(j,k)=TolCov(j,k)+dTolCov(j,k)**2
+        #            ENDIF
+        #          ENDDO
+        #        ENDDO
+        #      ENDDO
+        #
+        #      DO j=1,N
+        #        DO k=j,N
+        # C
+        # C Here we estimate the number of independent contributions to the
+        # C covariance by counting the least number of independent contributions
+        # C to either of the factors.
+        # C
+        #             CIndep(j,k) = MIN(MIndep(j),MIndep(k))
+        # C
+        # C Calculate the standard deviation of the instantaneous contributions
+        # C to the covariances.
+        # C
+        #          IF (Cok(j,k).GT.0.AND.TolCov(j,k).GE.0
+        #     &        .AND.CIndep(j,k).GE.0) THEN
+        #             TolCov(j,k)=TolCov(j,k)/DBLE(Cok(j,k))
+        #             TolCov(j,k) = TolCov(j,k)/DBLE(CIndep(j,k))
+        # C
+        # C Tolerance is defined as 2*sigma, where sigma is standard deviation
+        # C
+        #             TolCov(j,k) = 2.D0*TolCov(j,k)**0.5D0
+        #          ELSE
+        #             CIndep(j,k) = 0
+        #             TolCov(j,k) = DUMMY
+        #          ENDIF
+        #        ENDDO
+        #      ENDDO
+        tolcov = pd.DataFrame(np.nan, columns=numcols.columns, index=numcols.columns)
+        cindep = pd.DataFrame(np.nan, columns=numcols.columns, index=numcols.columns)
+        for i in numcols.columns:
+            for j in numcols.columns:
+                # C Calculate the standard deviation of the instantaneous contributions
+                # C to the covariances.
+                tolcov.loc[i, j] = ec.allnanok(np.nanmean,
+                    (prime[i]*prime[j]-covs.loc[i, j])**2)
+                # C Here we estimate the number of independent contributions to the
+                # C covariance by counting the least number of independent contributions
+                # C to either of the factors.
+                cindep.loc[i, j] = ec.allnanok(np.nanmin, [mindep[i], mindep[j]])
+                # C Tolerance is defined as 2*sigma, where sigma is standard deviation
+                if cindep.loc[i, j] != 0.:
+                    tolcov.loc[i, j] = 2. * \
+                        np.sqrt(tolcov.loc[i, j]/cindep.loc[i, j])
+                else:
+                    tolcov.loc[i, j] = np.nan
 
     return means, tolmean, covs, tolcov, mindep, cindep
 
@@ -293,9 +306,17 @@ def calibrat(conf, dat, pres, cormean={x: 0. for x in ec.var}, badtc=False, tref
     # that marks invalid data, here we set values is raw to np.nan,
     # instead
     raw = dat.copy()
-    # defaults to input values (i.e. no calubration needed)
-    sample = raw.copy()
 
+    # exit if no data
+    if ec.safe_len(raw) == 0:
+        try:
+            raw['qco2'] = raw['co2']
+        except KeyError:
+            pass
+        return raw
+
+    # output defaults to input values (i.e. no calibration needed)
+    sample = raw.copy()
     # --------------------------------------------------------------
     #  calibrate the sonic anemometer
 
@@ -562,7 +583,10 @@ def calibrat(conf, dat, pres, cormean={x: 0. for x in ec.var}, badtc=False, tref
         # C Suppose that sample is already temperature (now in Kelvin, Sept. 18, 2002!)
         # C
         #             Sample(TCouple) = RawSampl(QUTCouple) + Kelvin
-        sample['tcoup'] = raw['tcoup'] + ec.Kelvin
+        try:
+            sample['tcoup'] = raw['tcoup'] + ec.Kelvin
+        except:
+            pass
 
     sample['tcoup'] = sample['tcoup'] + cormean['tcoup']
 
@@ -731,6 +755,9 @@ def convert(conf, dat):
     At reading time all channels are corrected by mapping:
                    x --> (x/Gain) + Offset
     '''
+    if ec.safe_len(dat) == 0:
+        return dat
+
     Delay = {x: 0. for x in ec.metvar}
     Gain = {x: 1. for x in ec.metvar}
     Offset = {x: 0. for x in ec.metvar}
@@ -878,85 +905,90 @@ def errfisi(val):
     INPUTS
         Val    : Array with calibrated samples.
     OUTPUTS
-        sigma  : covariance erroro matrix
+        sigma  : covariance error matrix
     '''
-    #
-    # select only numeric values
-    spl = val.select_dtypes(include=[np.number])
-    #
-    # C     linear interpolate data gaps
-    spl = spl.interpolate(method='linear', axis=0, limit_direction='both')
-    logging.debug('... filled gaps')
-    #
-    # C     Calculate Fourier Transforms of all quantities
-    #      to remove trend
-    flen = (len(spl.index))//2 + 1
-    f = pd.DataFrame(np.nan, columns=spl.columns, index=range(flen))
-    for c in spl.columns:
-        f[c] = np.fft.rfft(spl[c])
-    #
-    # C     High-pass Filter (set first three frequence zero)
-    f.loc[0:3, :] = 0.
-    #
-    #     inverse FFT to reconstruct detrended time series
-    rlen = len(spl.index)-len(spl.index) % 2
-    rf = pd.DataFrame(np.nan, columns=spl.columns,
-                      index=spl.index[range(rlen)])
-    for c in spl.columns:
-        rf[c] = np.fft.irfft(f[c])
-    logging.debug('... removed means')
+    if ec.safe_len(val) < 8:
+        sigma = pd.DataFrame(np.nan, index=ec.ecvar, columns=ec.ecvar)
+        logging.debug('skipped, too few data')
+    else:
+        #
+        # select only numeric values
+        #spl = val.select_dtypes(include=[np.number])
+        spl = val[ec.intersect_lists(ec.ecvar, val.columns)]
+        #
+        # C     linear interpolate data gaps
+        spl = spl.interpolate(method='linear', axis=0, limit_direction='both')
+        logging.debug('... filled gaps')
+        #
+        # C     Calculate Fourier Transforms of all quantities
+        #      to remove trend
+        flen = (len(spl.index))//2 + 1
+        f = pd.DataFrame(np.nan, columns=spl.columns, index=range(flen))
+        for c in spl.columns:
+            f[c] = np.fft.rfft(spl[c])
+        #
+        # C     High-pass Filter (set first three frequence zero)
+        f.loc[0:3, :] = 0.
+        #
+        #     inverse FFT to reconstruct detrended time series
+        rlen = len(spl.index)-len(spl.index) % 2
+        rf = pd.DataFrame(np.nan, columns=spl.columns,
+                          index=spl.index[range(rlen)])
+        for c in spl.columns:
+            rf[c] = np.fft.irfft(f[c])
+        logging.debug('... removed means')
 
-    # covariance error:
-    # create empty array
-    sigma = pd.DataFrame(np.nan, columns=spl.columns, index=spl.columns)
-    # short hands for length
-    n = len(rf.index)
-    # nicht noetig mit np.correlate(...'same'):
-    #m = n//2
-    # we need just the autocovariances except for these:
-    only = ['ux', 'uy', 'uz', 'ts', 'tcoup', 'h2o', 'co2']
-    # keep the impatient user informed (count sigmas to calculate):
-    nsig = len(only)*len(only)+len(spl.columns)-len(only)
-    isig = 0
-    ccf = dict()
-    for x in spl.columns:
-        # ccf[x]=(np.correlate(rf[x],rf[x],'full')/np.float(n))[n-m-1:n+m-1]
-        # ist das gleiche wie
-        ccf[x] = (np.correlate(rf[x], rf[x], 'same')/np.float(n))
-    for x in spl.columns:
-        for y in spl.columns:
-            if (x in only and y in only) or x == y:
-                if np.isfinite(sigma.loc[y, x]):
-                    sigma.loc[x, y] = sigma.loc[y, x]
-                else:
-                    # inspired by statsmodel's ccovf
-                    # (http://www.statsmodels.org/devel/_modules/statsmodels/tsa/stattools.html#ccovf)      sum=0.
-                    # this was the fastest for long time series:
-                    # ccxx=(np.correlate(rf[x],rf[x],'full')/(n))[n-m-1:n+m-1]
-                    # ccyy=(np.correlate(rf[y],rf[y],'full')/(n))[n-m-1:n+m-1]
-                    #
-                    ccxx = ccf[x]
-                    ccyy = ccf[y]
-                    if x == y:
-                        ccxy = ccf[x]
+        # covariance error:
+        # create empty array
+        sigma = pd.DataFrame(np.nan, columns=ec.ecvar, index=ec.ecvar)
+        # short hands for length
+        n = len(rf.index)
+        # nicht noetig mit np.correlate(...'same'):
+        #m = n//2
+        # we need just the autocovariances except for these:
+        only = ['ux', 'uy', 'uz', 'ts', 'tcoup', 'h2o', 'co2']
+        # keep the impatient user informed (count sigmas to calculate):
+        nsig = len(only)*len(only)+len(spl.columns)-len(only)
+        isig = 0
+        ccf = dict()
+        for x in spl.columns:
+            # ccf[x]=(np.correlate(rf[x],rf[x],'full')/np.float(n))[n-m-1:n+m-1]
+            # ist das gleiche wie
+            ccf[x] = (np.correlate(rf[x], rf[x], 'same')/np.float(n))
+        for x in spl.columns:
+            for y in spl.columns:
+                if (x in only and y in only) or x == y:
+                    if np.isfinite(sigma.loc[y, x]):
+                        sigma.loc[x, y] = sigma.loc[y, x]
                     else:
-                        # ccxy=(np.correlate(rf[x],rf[y],'full')/np.float(n))[n-m-1:n+m-1]
+                        # inspired by statsmodel's ccovf
+                        # (http://www.statsmodels.org/devel/_modules/statsmodels/tsa/stattools.html#ccovf)      sum=0.
+                        # this was the fastest for long time series:
+                        # ccxx=(np.correlate(rf[x],rf[x],'full')/(n))[n-m-1:n+m-1]
+                        # ccyy=(np.correlate(rf[y],rf[y],'full')/(n))[n-m-1:n+m-1]
+                        #
+                        ccxx = ccf[x]
+                        ccyy = ccf[y]
+                        if x == y:
+                            ccxy = ccf[x]
+                        else:
+                            # ccxy=(np.correlate(rf[x],rf[y],'full')/np.float(n))[n-m-1:n+m-1]
+                            # ist das gleiche wie:
+                            ccxy = (np.correlate(rf[x], rf[y], 'same')/np.float(n))
+                        # ccyx=(np.correlate(rf[y],rf[x],'full')/np.float(n))[n-m-1:n+m-1]
                         # ist das gleiche wie:
-                        ccxy = (np.correlate(rf[x], rf[y], 'same')/np.float(n))
-                    # ccyx=(np.correlate(rf[y],rf[x],'full')/np.float(n))[n-m-1:n+m-1]
-                    # ist das gleiche wie:
-                    # ccyx=(np.correlate(rf[y],rf[x],'same')/np.float(n))
-                    # faster:
-                    ccyx = ccxy[::-1]
-                    #
-                    sigma.loc[x, y] = np.sqrt(
-                        (sum(ccxx*ccyy)+sum(ccxy*ccyx)) / np.float(n))
+                        # ccyx=(np.correlate(rf[y],rf[x],'same')/np.float(n))
+                        # faster:
+                        ccyx = ccxy[::-1]
+                        #
+                        sigma.loc[x, y] = np.sqrt(
+                            (sum(ccxx*ccyy)+sum(ccxy*ccyx)) / np.float(n))
 
-                # keep the impatient user informed:
-                isig += 1
-                logging.debug('... sigma {:d}/{:d}'.format(isig, nsig))
+                    # keep the impatient user informed:
+                    isig += 1
+                    logging.debug('... sigma {:d}/{:d}'.format(isig, nsig))
 
-    logging.debug('... done')
+        logging.debug('... done')
 
     return sigma
 
@@ -1156,7 +1188,7 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
         for I2 in [2, 4]:
             ii.append((I1, I2))
 
-    for I3 in range(np.nanmin([len(ii), NumInt])):
+    for I3 in range(ec.allnanok(np.nanmin, [len(ii), NumInt])):
         I1, I2 = ii[I3]
         if I3 in [1, NumInt]:
             I4 = I2-1
@@ -2815,7 +2847,7 @@ def tilt_rot_mean(Meani, Covi, Map):
     #      ENDDO
     xyz = ['ux', 'uy', 'uz']
     oth = [x for x in ec.ecvar if x not in xyz]
-    Speed = Meani[xyz]
+    Speed = pd.Series({x:Meani[x] for x in xyz})
     Stress = pd.DataFrame([[Covi.loc[i, j] for j in xyz] for i in xyz],
                           index=xyz, columns=xyz)
     DumVec = pd.DataFrame([[Covi.loc[i, j] for j in oth] for i in xyz],
@@ -2841,7 +2873,8 @@ def tilt_rot_mean(Meani, Covi, Map):
         #        ENDDO
         #      ENDDO
     Meano = Meani.copy()
-    Meano[xyz] = Speed
+    for i, x in enumerate(xyz):
+        Meano[x] = Speed[i]
     Covo = Covi.copy()
     for i in xyz:
         for j in xyz:
@@ -2930,10 +2963,17 @@ def flux_to_file(conf, intervals):
         intervals: dp.DataFrame
             mean valeus per averaging interval
     '''
+    nanint = -99999
+    def nanround(val):
+        try:
+            re = round(val)
+        except ValueError:
+            re = nanint
+        return re
     #
     # header
     #
-    datestr = pd.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    datestr = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     line0 = '# EC-PET version {:s} generated {:s}\n'.format(version, datestr)
     line1 = ''.join((
         '  DOY Hr Mn  ',
@@ -3067,17 +3107,17 @@ def flux_to_file(conf, intervals):
     fluxfile.write(line1.encode())
     fluxfile.write(line2.encode())
 
-    for i in intervals.to_dict(orient='rows'):
+    for i in intervals.to_dict(orient='records'):
         line = fmt.format(
             *[i['begin'].dayofyear+(i['begin'].year % 100)*1000, i['begin'].hour, i['begin'].minute,
               i['end'].dayofyear+(i['end'].year % 100)*1000, i['end'].hour, i['end'].minute] + [
-                round(i['samples']), round(i['ok_ux']), round(
-                    i['ok_uy']), round(i['ok_uz']),
-                round(i['ok_ts']), round(i['ok_tcoup']), round(
-                    i['ok_h2o']), round(i['ok_q']),
-                round(i['samples']),  # &       M,(Mok(i),i=1,7), Mok(TTime),
+                nanround(i['samples']), nanround(i['ok_ux']), nanround(
+                    i['ok_uy']), nanround(i['ok_uz']),
+                nanround(i['ok_ts']), nanround(i['ok_tcoup']), nanround(
+                    i['ok_h2o']), nanround(i['ok_q']),
+                nanround(i['samples']),  # &       M,(Mok(i),i=1,7), Mok(TTime),
                 # &       NINT(Phys(QPDirFrom)), NINT(dPhys(QPDirFrom)),
-                round(i['dirfrom']), round(i['ddirfrom']),
+                nanround(i['dirfrom']), nanround(i['ddirfrom']),
                 # &       Phys(QPVectWind), dPhys(QPVectWind),
                 i['vectwind'], i['dvectwind'],
                 # &       Mean(TSonic),dMean(TSonic),
@@ -3150,7 +3190,7 @@ def flux_to_file(conf, intervals):
                 i['cov_uy_ux'], i['cov_uy_uy'],
                 i['cov_uy_uz'], i['cov_uz_ux'],
                 i['cov_uz_uy'], i['cov_uz_uz']
-            ]).replace('nan', 'NaN')
+            ]).replace('nan', 'NaN').replace('{:6d}'.format(nanint), 'NaN')
         fluxfile.write(line.encode())
 
 
@@ -3349,7 +3389,7 @@ def cmain(conf, interval, Means, TolMean, Covs, TolCov):
 
         if IIter == 1:
             BCov = Covs.copy()
-        IterRelChange = np.nanmax(np.abs(Covs-TCov)/TCov)
+        IterRelChange = ec.allnanok(np.nanmax, np.abs(Covs-TCov)/TCov)
         IIter = IIter+1
 
     # C
@@ -3589,6 +3629,8 @@ def process_flux_interval(args):
         #        ENDDO
         #      ENDIF
         logging.debug('calculate means')
+        if len(sample) == 0:
+            pass
         means, tolmean, covs, tolcov, mindep, cindep = averag(sample)
         cormean_humidity = interval['s_rhov'] - means['h2o']  # kg m^{-3}
         if np.isfinite(cormean_humidity):
@@ -3607,7 +3649,7 @@ def process_flux_interval(args):
     #      CALL EC_M_Averag(Sample,NMax,N,MMax,M,Flag,
     #     &                       Mean,TolMean,Cov,TolCov,MIndep,
     #     &                 CIndep,Mok,Cok)
-    # C mark variables as not present, if they conatain only invalid values
+    # C mark variables as not present, if they contain only invalid values
     #      DO j=1,N
     #        IF (MOK(j).EQ.0) THEN
     #          HAVE_CAL(j)=.FALSE.
@@ -3675,7 +3717,7 @@ def process_flux_interval(args):
         if qcmean == True and not np.isfinite(means['h2o']):
             means['h2o'] = interval['s_rhov']
             means['q'] = ec.spechum(
-                interval['s_rhov'], means[whichtemp], means['s_pp'])
+                interval['s_rhov'], means[whichtemp], interval['s_pp'])
     #
     # C
     # C Get the mean W before we do tilt correction
@@ -3743,7 +3785,7 @@ def process_flux_interval(args):
         if qcmean == True and not np.isfinite(means['h2o']):
             means['h2o'] = interval['s_rhov']
             means['q'] = ec.spechum(
-                interval['s_rhov'], means[whichtemp], means['s_pp'])
+                interval['s_rhov'], means[whichtemp], interval['s_pp'])
 
     #
     # C If 'classic' run-based tilt corrections are not done,
@@ -3931,7 +3973,7 @@ def process_flux_interval(args):
         if qcmean == True and not np.isfinite(means['h2o']):
             means['h2o'] = interval['s_rhov']
             means['q'] = ec.spechum(
-                interval['s_rhov'], means[whichtemp], means['s_pp'])
+                interval['s_rhov'], means[whichtemp], interval['s_pp'])
 
     # C
     # C Perform all necessary corrections on the mean values and (co-)variances.
@@ -4146,7 +4188,7 @@ def process_flux(conf, intervals):
     # pack arguments and run thread(s)
     #
 
-    args = [(conf, x, int_progress) for x in intervals.to_dict(orient='rows')]
+    args = [(conf, x, int_progress) for x in intervals.to_dict(orient='records')]
     if nproc == 1:
         #
         # execute serial

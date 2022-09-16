@@ -48,10 +48,11 @@ def vmspike(conf, dat, dt):
 
     flags = {'_'.join([ec.val[x], 'spk']): 0 for x in ec.metvar}
     qms = {'_'.join([ec.val[x], 'qmspk']): np.nan for x in ec.metvar}
+    n = ec.safe_len(dat)
+
     # copy dat to res, so dat remains unchanged
     res = dat.copy()
 
-    n = len(res.index)
     l1 = getconf(conf, 'L1')
     wid = int(l1/dt)
     limit = getconf(conf, 'spth')
@@ -137,7 +138,6 @@ def vmspike(conf, dat, dt):
 #
 def ampres(conf, dat):
 
-    n = len(dat.index)
     wid = getconf(conf, 'widampres')
     maxempty = getconf(conf, 'mxem')
     nbin = 100
@@ -145,6 +145,7 @@ def ampres(conf, dat):
     logging.insane('ampres')
     flags = {}
     qms = {}
+    n = ec.safe_len(dat)
 
     for v in ec.metvar:
         logging.debug('[ampres] binning {:s}'.format(v))
@@ -209,7 +210,6 @@ def ampres(conf, dat):
 
 def dropout(conf, dat):
 
-    n = len(dat.index)
     wid = getconf(conf, 'widdropout')
     con1 = getconf(conf, 'maxcon1')
     con2 = getconf(conf, 'maxcon2')
@@ -218,6 +218,7 @@ def dropout(conf, dat):
     logging.insane('dropout')
     flags = {}
     qms = {}
+    n = ec.safe_len(dat)
 
     if (n < wid):
         logging.warning('[dropout] not enough data')
@@ -298,38 +299,40 @@ def limit(conf, dat):
     logging.insane('limit')
 
     flags = {}
+    n = ec.safe_len(dat)
 
-    pn = ['limu', 'limw', 'limtl', 'limth', 'limql', 'limqh', 'limcl', 'limch']
-    pv = {x: getconf(conf, x) for x in pn}
+    if n > 0:
+        pn = ['limu', 'limw', 'limtl', 'limth', 'limql', 'limqh', 'limcl', 'limch']
+        pv = {x: getconf(conf, x) for x in pn}
 
-    uh = np.sqrt(np.square(dat['ux']) + np.square(dat['uy']))
-    if np.amax(uh) > pv['limu']:
-        flags['ux'] = 2
-        flags['uy'] = 2
-        logging.debug('[limit] |v| > {:f} m/s'.format(pv['limu']))
+        uh = np.sqrt(np.square(dat['ux']) + np.square(dat['uy']))
+        if np.amax(uh) > pv['limu']:
+            flags['ux'] = 2
+            flags['uy'] = 2
+            logging.debug('[limit] |v| > {:f} m/s'.format(pv['limu']))
 
-    if np.amax(np.absolute(dat['uz'])) > pv['limw']:
-        flags['uz'] = 2
-        logging.debug('[limit] |w| > {:f} m/s'.format(pv['limw']))
+        if np.amax(np.absolute(dat['uz'])) > pv['limw']:
+            flags['uz'] = 2
+            logging.debug('[limit] |w| > {:f} m/s'.format(pv['limw']))
 
-    for tv in ['ts', 'tcoup']:
-        if (np.amin(np.absolute(dat[tv])) < pv['limtl'] or
-                np.amax(np.absolute(dat[tv])) > pv['limth']):
-            flags[tv] = 2
-            logging.debug('[limit] {:s} outside [{:f},{:f}] C'.format(
-                ec.stem[tv], pv['limtl'], pv['limth']))
+        for tv in ['ts', 'tcoup']:
+            if (np.amin(np.absolute(dat[tv])) < pv['limtl'] or
+                    np.amax(np.absolute(dat[tv])) > pv['limth']):
+                flags[tv] = 2
+                logging.debug('[limit] {:s} outside [{:f},{:f}] C'.format(
+                    ec.stem[tv], pv['limtl'], pv['limth']))
 
-    if (np.amin(np.absolute(dat['q'])) < pv['limql'] or
-            np.amax(np.absolute(dat['q'])) > pv['limqh']):
-        flags['h2o'] = 2
-        logging.debug(
-            '[limit] q outside [{:f},{:f}] g/kg'.format(pv['limql'], pv['limqh']))
+        if (np.amin(np.absolute(dat['q'])) < pv['limql'] or
+                np.amax(np.absolute(dat['q'])) > pv['limqh']):
+            flags['h2o'] = 2
+            logging.debug(
+                '[limit] q outside [{:f},{:f}] g/kg'.format(pv['limql'], pv['limqh']))
 
-    if (np.amin(np.absolute(dat['ppm'])) < pv['limcl'] or
-            np.amax(np.absolute(dat['ppm'])) > pv['limch']):
-        flags['co2'] = 2
-        logging.debug(
-            '[limit] q outside [{:f},{:f}] umol/mol'.format(pv['limcl'], pv['limch']))
+        if (np.amin(np.absolute(dat['ppm'])) < pv['limcl'] or
+                np.amax(np.absolute(dat['ppm'])) > pv['limch']):
+            flags['co2'] = 2
+            logging.debug(
+                '[limit] q outside [{:f},{:f}] umol/mol'.format(pv['limcl'], pv['limch']))
 
     return flags
 
@@ -350,6 +353,8 @@ def himom(conf, dat):
 
     flags = {}
     qms = {}
+    n = ec.safe_len(dat)
+
     for v in ec.metvar:
         fkey = '_'.join([ec.val[v], 'mom'])
         skey = '_'.join([ec.val[v], 'qmskw'])
@@ -361,14 +366,15 @@ def himom(conf, dat):
         #  does not cope with nan values.
         #  workaroud: use linear regresion and substract it
         #  https://stackoverflow.com/a/44782130
-        # ok = np.array(~ np.isnan(dat[v]))
-        #  isnan can' handle mixed or nonetype
-        in_data = pd.to_numeric(dat[v],'coerce')
-        ok = np.array(~ np.isnan(in_data))
+        if n > 0:
+            ok = np.array(~ np.isnan(dat[v]))
+        else:
+            ok = [False]
+
         if any(ok):
-            nr = pd.Series(range(len(in_data)))
-            m, b, r_val, p_val, std_err = stats.linregress(nr[ok], in_data[ok])
-            data = in_data[ok] - (m*nr[ok] + b)
+            nr = pd.Series(range(len(dat[v])))
+            m, b, r_val, p_val, std_err = stats.linregress(nr[ok], dat[v][ok])
+            data = dat[v][ok] - (m*nr[ok] + b)
 
             # use scipy funtions because pandas only gives unbiased
             # skew/kurtosis whereas Vickers & Mahrt do not use
@@ -434,26 +440,31 @@ def disco(conf, dat, dt):
 
     flags = {}
     qms = {}
+    n = ec.safe_len(dat)
+
     for v in ec.metvar:
         fkey = '_'.join([ec.val[v], 'mom'])
         hkey = '_'.join([ec.val[v], 'qmtrs'])
         vkey = '_'.join([ec.val[v], 'qmvrn'])
 
-        # statistics and range
-        stdv = ec.allnanok(np.nanstd, dat[v].values)
-        dmin = ec.allnanok(np.nanmin, dat[v].values)
-        dmax = ec.allnanok(np.nanmax, dat[v].values)
-        # determine scale
-        scale = min([stdv, (dmax-dmin)/4.])
+        if n > 0:
+            # statistics and range
+            stdv = ec.allnanok(np.nanstd, dat[v].values)
+            dmin = ec.allnanok(np.nanmin, dat[v].values)
+            dmax = ec.allnanok(np.nanmax, dat[v].values)
+            # determine scale
+            scale = min([stdv, (dmax-dmin)/4.])
+        else:
+            scale = 0
 
-        if (sum(dat[v].notnull()) <= 5):
-            logging.warning('[disco] too many nan data in {:s}'.format(v))
+        if scale == 0:
+            # max=min or stdev==0 -> unsual, but no spikes
+            logging.warning('[disco] zero scale in {:s}'.format(v))
             qms[hkey] = 0
             qms[vkey] = 0
             flags[fkey] = 0
-        elif scale == 0:
-            # max=min or stdev==0 -> unsual, but no spikes
-            logging.warning('[disco] zero scale in {:s}'.format(v))
+        elif (sum(dat[v].notnull()) <= 5):
+            logging.warning('[disco] too many nan data in {:s}'.format(v))
             qms[hkey] = 0
             qms[vkey] = 0
             flags[fkey] = 0
@@ -509,28 +520,31 @@ def disco(conf, dat, dt):
 def nonstat(conf, dat, dt):
     logging.insane('nonstat')
 
-    n = len(dat.index)
+    n = ec.safe_len(dat)
     # min acceptable wind speed reduction (in 1)
     minred = getconf(conf, 'minred')
     maxrn = getconf(conf, 'maxrn')   # max acceptable wind speed change (in 1)
 
-    # calculate mean wind vector  (opposite to wind direction!) and direction
-    uxmean = ec.allnanok(np.nanmean, dat['ux'].values)
-    uymean = ec.allnanok(np.nanmean, dat['uy'].values)
-    hdmean = np.arctan2(uxmean, uymean)/ec.deg2rad
+    if n > 0:
+        # calculate mean wind vector  (opposite to wind direction!) and direction
+        uxmean = ec.allnanok(np.nanmean, dat['ux'].values)
+        uymean = ec.allnanok(np.nanmean, dat['uy'].values)
+        hdmean = np.arctan2(uxmean, uymean)/ec.deg2rad
 
-    # average instantaneous wind
-    vh = np.sqrt(dat['ux']**2 + dat['uy']**2)
-    uq = ec.allnanok(np.nanmean, vh.values)
+        # average instantaneous wind
+        vh = np.sqrt(dat['ux']**2 + dat['uy']**2)
+        uq = ec.allnanok(np.nanmean, vh.values)
 
-    red = np.sqrt(uxmean**2+uymean**2) / uq
-    #  !       if (red.lt.minred) print *,'Speed reduction:',red
+        red = np.sqrt(uxmean**2+uymean**2) / uq
+        #  !       if (red.lt.minred) print *,'Speed reduction:',red
 
-    #  calculate alongwind (uo) and crosswind (vo) to mean wind direction
+        #  calculate alongwind (uo) and crosswind (vo) to mean wind direction
 # ??? 180?
-    rho = (180.-hdmean)*ec.deg2rad
-    uo = dat['ux']*np.sin(rho) - dat['uy']*np.cos(rho)
-    vo = dat['ux']*np.cos(rho) + dat['uy']*np.sin(rho)
+        rho = (180.-hdmean)*ec.deg2rad
+        uo = dat['ux']*np.sin(rho) - dat['uy']*np.cos(rho)
+        vo = dat['ux']*np.cos(rho) + dat['uy']*np.sin(rho)
+    else:
+        red = np.nan
 
     # calculate alongwind relative nonstationarity
     if n > 1:
@@ -553,7 +567,7 @@ def nonstat(conf, dat, dt):
         rnv = dv = np.nan
 
     # vector wind relative nonstationarity
-    if uq != 0:
+    if n > 0 and uq != 0:
         rns = np.sqrt(du**2 + dv**2)/uq
     else:
         rns = np.nan
@@ -619,7 +633,8 @@ def crosscorr(datax, datay, lag=0):
 def lagcor(conf, dat, dt):
     logging.insane('lagcor')
 
-#  n=len(dat.index)
+
+    n = ec.safe_len(dat)
     l2 = getconf(conf, 'L2')
     l = int(l2/dt)    # full window width
     limit = 0.10
@@ -629,7 +644,7 @@ def lagcor(conf, dat, dt):
     for v in ec.metvar:
         fkey = '_'.join([ec.val[v], 'lag'])
         qkey = '_'.join([ec.val[v], 'qmlag'])
-        if v in ['uz', 'pres']:
+        if n == 0 or v in ['uz', 'pres']:
             qms[qkey] = 0.
             flags[fkey] = 0
         else:
@@ -697,10 +712,11 @@ def ratespike(conf, dat):
 
     flags = {}
     qms = {}
+    n = ec.safe_len(dat)
+
     # copy dat to res, so dat remains untouched
     res = dat.copy()
 
-    n = len(res.index)
     fill = getconf(conf, 'spfill')
     mrate = {}
     mrate['ux'] = getconf(conf, 'chr_u')
@@ -809,10 +825,11 @@ def madspike(conf, dat):
 
     flags = {}
     qms = {}
+    n = ec.safe_len(dat)
+
     # copy dat to res, so dat remains untouched
     res = dat.copy()
 
-    n = len(res.index)
     fill = getconf(conf, 'spfill')
     mader = getconf(conf, 'mader')
     madth = getconf(conf, 'madth')
@@ -887,8 +904,8 @@ def fwstat(conf, dat):
 
     flags = {}
     qms = {}
+    n = ec.safe_len(dat)
 
-    n = len(dat.index)
     nsub = getconf(conf, 'fwsub')
     mdif1 = getconf(conf, 'fwlim1')
     mdif2 = getconf(conf, 'fwlim2')
@@ -898,8 +915,13 @@ def fwstat(conf, dat):
         logging.insane('mad: despiking {:s}'.format(v))
         fkey = '_'.join([ec.val[v], 'fws'])
         qkey = '_'.join([ec.val[v], 'qmfwd'])
-        in_dat = pd.to_numeric(dat[v])
-        if v in ['uz', 'pres'] or all(np.isnan(in_dat)):
+
+        if n > 0:
+            ok = np.array(~ np.isnan(dat[v]))
+        else:
+            ok = [False]
+
+        if v in ['uz', 'pres'] or sum(ok) == 0:
             flags[fkey] = 0
             qms[qkey] = 0
         else:
@@ -960,8 +982,8 @@ def cotrend(conf, dat):
 
     flags = {}
     qms = {}
+    n = ec.safe_len(dat)
 
-#  n=len(dat.index)
     mxdiff = getconf(conf, 'cotlimit')
 
     # for each variable expicitly:
@@ -971,7 +993,6 @@ def cotrend(conf, dat):
         qkey = '_'.join([ec.val[v], 'qmtrd'])
         # linear regressions
         try:
-            n = len(dat[v])
             slope, offset = np.polyfit(np.arange(n), dat['uz'], deg=1)
             residualsw = dat[v] - [slope*x+offset for x in np.arange(n)]
         except:
@@ -985,7 +1006,6 @@ def cotrend(conf, dat):
         else:
             # linear regressions => residuals = detrended data
             try:
-                n = len(dat['uz'])
                 slope, offset = np.polyfit(np.arange(n), dat['uz'], deg=1)
                 residualsv = dat['uz'] - [slope*x+offset for x in np.arange(n)]
             except:
@@ -1029,8 +1049,8 @@ def beta(conf, dat):
 
     flags = {}
     qms = {}
+    n = ec.safe_len(dat)
 
-    n = len(dat.index)
     tol = getconf(conf, 'bettol')
     det = getconf(conf, 'betdet')
 
@@ -1044,10 +1064,10 @@ def beta(conf, dat):
         key3 = '_'.join([ec.val[v], 'qmbpi'])  # param3
         key4 = '_'.join([ec.val[v], 'qmbpx'])  # param4
 
-        # ok = np.array(~ np.isnan(dat[v]))
-        #  isnan can' handle mixed or nonetype
-        in_data = pd.to_numeric(dat[v],'coerce')
-        ok = np.array(~ np.isnan(in_data))
+        if n > 0:
+            ok = np.array(~ np.isnan(dat[v]))
+        else:
+            ok = [False]
         if (sum(ok) <= 5):
             logging.warning('[beta] too many nan data in {:s}'.format(v))
             dev = 0.
@@ -1060,11 +1080,11 @@ def beta(conf, dat):
             if det == True:
                 #  linear regression of non-nan values to eliminate trend
                 slope, offset = np.polyfit(
-                    np.arange(n)[ok], in_data[ok], deg=1)
-                data = in_data[ok] - (np.arange(n)[ok]*slope + offset)
+                    np.arange(n)[ok], dat[v][ok], deg=1)
+                data = dat[v][ok] - (np.arange(n)[ok]*slope + offset)
             else:
                 # use data without detrending
-                data = in_data[ok].copy()
+                data = dat[v][ok].copy()
 
             # skewness, kurtosis
             skew = stats.skew(data, bias=True)
@@ -1165,8 +1185,8 @@ def varstat(conf, dat, dt):
 
     flags = {}
     qms = {}
+    n = ec.safe_len(dat)
 
-#  n=len(dat.index)
     l1 = getconf(conf, 'L1')
 #  wid=int((l1/dt)/2) # half window width
     wid = int(l1/dt)  # window width
@@ -1178,7 +1198,7 @@ def varstat(conf, dat, dt):
         fkey = '_'.join([ec.val[v], 'vst'])
         qkey = '_'.join([ec.val[v], 'qmvst'])  # dev
 
-        if (sum(dat[v].notnull()) <= 5):
+        if n == 0 or (sum(dat[v].notnull()) <= 5):
             logging.warning('[varstat] too many nan data in {:s}'.format(v))
             flags[fkey] = 0
             qms[qkey] = 0
@@ -1218,8 +1238,8 @@ def fturb(conf, dat, dt):
 
     flags = {}
     qms = {}
+    n = ec.safe_len(dat)
 
-    n = len(dat.index)
     lf = getconf(conf, 'Lf')         # subwindow width in s
     l = int(lf/dt)                  # subwindow width in records
     ftmin1 = getconf(conf, 'ftmin1')  # min turbulent fraction (soft flag)
@@ -1305,8 +1325,8 @@ def survive(conf, dat, ch):
 
     flags = {}
     qms = {}
+    n = ec.safe_len(dat)
 
-    n = len(dat.index)
     msurv1 = getconf(conf, 'msurv1')  # minimum survivinig data (soft flag)
     msurv2 = getconf(conf, 'msurv2')  # minimum survivinig data (hard flag)
 
@@ -1351,6 +1371,8 @@ def docovmax(conf, dat, dt):
     logging.insane('docovmax')
 
     qms = {}
+    n = ec.safe_len(dat)
+
     # copy dat to res, so dat remains untouched
     res = dat.copy()
 
@@ -1376,7 +1398,7 @@ def docovmax(conf, dat, dt):
     for v in ec.metvar:
         logging.insane('srv: evaluating {:s}'.format(v))
         qkey = '_'.join([ec.val[v], 'qmcmx'])
-        if v in ['ux', 'uy', 'uz', 'ts', 'pres']:
+        if n==0 or v in ['ux', 'uy', 'uz', 'ts', 'pres']:
             qms[qkey] = 0.
         else:
             # remember zero-lag correlation
@@ -1534,7 +1556,7 @@ def intervals_to_file(conf, intervals):
     interfile.write(u' doy1 h1 m1 doy2 h2 m2 q p_pa ncfile imedfile\n')
     #
     #
-    for i in intervals.to_dict(orient='rows'):
+    for i in intervals.to_dict(orient='records'):
         fmt = '{:5d} {:02d} {:02d} {:5d} {:02d} {:02d} '
         fmt += '{:10.8f} {:8.1f} {:s} {:s}\n'
         line = fmt.format(
@@ -1871,7 +1893,7 @@ def qc_raw_run(conf, interval, dat):
 
 def dat_to_netcdf(conf, dat):
     logging.insane('start writing to netcdf file')
-    if len(dat.index) == 0
+    if len(dat.index) == 0:
         return '' # i.e. no filename
     # read netcdf variable names from config
     varnamf = {x: conf.get(y, kind='str') for x, y in ec.intnamkey.items()}
@@ -2034,7 +2056,7 @@ def flags1_to_file(conf, intervals):
     fmt += ' {:01d}'*(len(ec.metvar)*len(ec.tst))
     fmt += ' {:11.4g}'*(len(ec.metvar)*len(ec.qmn))
     fmt += '\n'
-    for i in intervals.to_dict(orient='rows'):
+    for i in intervals.to_dict(orient='records'):
         try:
             line = fmt.format(
                 *[i['begin'].dayofyear+(i['begin'].year % 100)*1000, i['begin'].hour, i['begin'].minute,

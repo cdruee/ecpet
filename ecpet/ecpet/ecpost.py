@@ -5,6 +5,7 @@ Created on Sat May 26 18:47:48 2018
 @author: clemens
 """
 
+import datetime
 import logging
 import io
 import os
@@ -967,7 +968,7 @@ def flags2_to_file(conf, intervals):
     fmt += ' {:01d}'*(len(ec.metvar)*len(ec.pts))
     fmt += ' {:11.4G}'*(1*len(ec.q2n))
     fmt += '\n'
-    for i in intervals.to_dict(orient='rows'):
+    for i in intervals.to_dict(orient='records'):
 #            for t in ec.pts:
 #              for v in ec.metvar:
 #                print t,v,'_'.join([ec.val[v],t]),i['_'.join([ec.val[v],t])]
@@ -1063,7 +1064,7 @@ def output_to_file(conf, intervals):
     qcfluxname = os.path.join(qcfluxpath, qcfluxbase)
     #
     qcfluxfile = io.open(qcfluxname, 'w+b')
-    datestr = pd.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    datestr = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
     line = '# EC-PET version {:s} generated {:s}\n'.format(version, datestr)
     qcfluxfile.write(line.encode())
 
@@ -1102,7 +1103,7 @@ def output_to_file(conf, intervals):
     fmt += ' {:15.5G}'*(len(keys))
     fmt += '\n'
     # flx=['tau','h_0','e_0','fc2']
-    for i in intervals.to_dict(orient='rows'):
+    for i in intervals.to_dict(orient='records'):
         # convert just for output
         i['s_pp_out'] = i['s_pp']/100.
         i['qmfkf_out'] = i['qmfkf']*100.
