@@ -13,7 +13,6 @@ import os
 import io
 from multiprocessing import Pool
 
-from . import ecconfig
 from . import ecdb
 from . import ecutils as ec
 from .__version__ import __release__ as version
@@ -53,7 +52,8 @@ def averag(df):
 
     if ec.safe_len(df) == 0:
         means = tolmean = mindep = pd.Series({x: np.nan for x in ec.ecvar})
-        covs = tolcov = cindep = pd.DataFrame(np.nan, index=ec.ecvar, columns=ec.ecvar)
+        covs = tolcov = cindep = pd.DataFrame(
+            np.nan, index=ec.ecvar, columns=ec.ecvar)
     else:
         # C
         # C Initialise the arrays
@@ -183,7 +183,7 @@ def averag(df):
         prime = numcols.copy()
         for c in prime:
             try:
-                #prime.loc[:,c] = prime.loc[:,c]  - prime[c].mean()
+                # prime.loc[:,c] = prime.loc[:,c]  - prime[c].mean()
                 # faster:
                 prime.loc[:, c] = prime.loc[:, c] - means[c]
             except TypeError:
@@ -191,7 +191,8 @@ def averag(df):
         # count sign changes
         nminus = {c: sum(np.sign(prime[c]) < 0) for c in prime.columns}
         nplus = {c: sum(np.sign(prime[c]) > 0) for c in prime.columns}
-        nchange = {c: sum(prime[c]*prime[c].shift(-1) <= 0) for c in prime.columns}
+        nchange = {c: sum(prime[c]*prime[c].shift(-1) <= 0)
+                   for c in prime.columns}
         ntot = len(prime.index)
         # ist ok:   https://github.com/pandas-dev/pandas/issues/16837
         covs = prime.cov()
@@ -258,18 +259,21 @@ def averag(df):
         #          ENDIF
         #        ENDDO
         #      ENDDO
-        tolcov = pd.DataFrame(np.nan, columns=numcols.columns, index=numcols.columns)
-        cindep = pd.DataFrame(np.nan, columns=numcols.columns, index=numcols.columns)
+        tolcov = pd.DataFrame(
+            np.nan, columns=numcols.columns, index=numcols.columns)
+        cindep = pd.DataFrame(
+            np.nan, columns=numcols.columns, index=numcols.columns)
         for i in numcols.columns:
             for j in numcols.columns:
                 # C Calculate the standard deviation of the instantaneous contributions
                 # C to the covariances.
                 tolcov.loc[i, j] = ec.allnanok(np.nanmean,
-                    (prime[i]*prime[j]-covs.loc[i, j])**2)
+                                               (prime[i]*prime[j]-covs.loc[i, j])**2)
                 # C Here we estimate the number of independent contributions to the
                 # C covariance by counting the least number of independent contributions
                 # C to either of the factors.
-                cindep.loc[i, j] = ec.allnanok(np.nanmin, [mindep[i], mindep[j]])
+                cindep.loc[i, j] = ec.allnanok(
+                    np.nanmin, [mindep[i], mindep[j]])
                 # C Tolerance is defined as 2*sigma, where sigma is standard deviation
                 if cindep.loc[i, j] != 0.:
                     tolcov.loc[i, j] = 2. * \
@@ -283,7 +287,7 @@ def averag(df):
 #
 
 
-def calibrat(conf, dat, pres, cormean={x: 0. for x in ec.var}, badtc=False, tref=np.nan):
+def calibrat(conf, dat, pres, cormean=None, badtc=False, tref=np.nan):
     '''
     #C Input : raw : Raw, uncalibrated sample from file
     #C         pres        : Atmospheric pressure [Pa]
@@ -305,6 +309,8 @@ def calibrat(conf, dat, pres, cormean={x: 0. for x in ec.var}, badtc=False, tref
     # in EC-Pack a second field (error) contains a mask
     # that marks invalid data, here we set values is raw to np.nan,
     # instead
+    if cormean is None:
+        cormean = {x: 0. for x in ec.var}
     raw = dat.copy()
 
     # exit if no data
@@ -338,7 +344,7 @@ def calibrat(conf, dat, pres, cormean={x: 0. for x in ec.var}, badtc=False, tref
         res = scal(conf, raw)
         for c in res.columns:
             sample[c] = res[c].copy()
-        del(res)
+        del res
 
     #         IF (Have_Uncal(QUDiagnost)) THEN
     #            DIAG_WORD = INT(RawSampl(QUDiagnost)/4096)
@@ -411,7 +417,7 @@ def calibrat(conf, dat, pres, cormean={x: 0. for x in ec.var}, badtc=False, tref
         Hook = (-conf.get('QQYaw', group='SonCal', kid='float')+180.)*ec.deg2rad
         sample['ux'] = np.cos(Hook)*raw['ux'] + np.sin(Hook)*SonDir*raw['uy']
         sample['uy'] = -np.sin(Hook)*raw['ux'] + np.cos(Hook)*SonDir*raw['uy']
-        del (Hook)
+        del Hook
         #
         #               Hook = CalSonic(QQExt9) * PI/180.D0
         #               UDum  =  Sample(U) ! U [m/s]
@@ -434,7 +440,7 @@ def calibrat(conf, dat, pres, cormean={x: 0. for x in ec.var}, badtc=False, tref
         Hook = (-conf.get('QQYaw', group='SonCal', kind='float')+180.)*ec.deg2rad
         sample['ux'] = np.cos(Hook)*raw['ux'] + np.sin(Hook)*(-raw['uy'])
         sample['uy'] = -np.sin(Hook)*raw['ux'] + np.cos(Hook)*(-raw['uy'])
-        del (Hook)
+        del Hook
         # C
         # C Kaijos have different coordinate system: extra 90 degree rotation
         # C
@@ -543,8 +549,8 @@ def calibrat(conf, dat, pres, cormean={x: 0. for x in ec.var}, badtc=False, tref
         #               CALL DFZERO(DUMFUNC, DNLIMIT, UPLIMIT, ESTIM, RELERROR,
         #     &                    ABSERROR, IFLG)
         #               IF (IFLG .GT. 3) THEN
-        #	                ERROR(TCouple) = .TRUE.
-        #	            ENDIF
+        # 	                ERROR(TCouple) = .TRUE.
+        # 	            ENDIF
 
         #               Sample(Tcouple) = Kelvin +
         #     &             EC_M_BaseF(DNLIMIT + RawSampl(QUTcouple),
@@ -583,10 +589,7 @@ def calibrat(conf, dat, pres, cormean={x: 0. for x in ec.var}, badtc=False, tref
         # C Suppose that sample is already temperature (now in Kelvin, Sept. 18, 2002!)
         # C
         #             Sample(TCouple) = RawSampl(QUTCouple) + Kelvin
-        try:
-            sample['tcoup'] = raw['tcoup'] + ec.Kelvin
-        except:
-            pass
+        sample['tcoup'] = raw['tcoup'] + ec.Kelvin
 
     sample['tcoup'] = sample['tcoup'] + cormean['tcoup']
 
@@ -616,11 +619,11 @@ def calibrat(conf, dat, pres, cormean={x: 0. for x in ec.var}, badtc=False, tref
         logging.insane('h2o function type 1 (NormPoly)')
         Order = conf.get('QQOrder', group='HygCal')
         QQC = [conf.get('QQC{:1d}'.format(x), group='HygCal')
-               for x in range(6)]
+               for x in range(Order)]
         #            Sample(Humidity) = cormean(Humidity) +
         #     &         EC_M_BaseF(Dum,NINT(CalHyg(QQFunc)),
         #     &           NINT(CalHyg(QQOrder)),c)
-        sample['h2o'] = cormean['h2o'] + np.polyval(QQC, raw.loc[i, 'h2o'])
+        sample['h2o'] = cormean['h2o'] + np.polyval(QQC, raw['h2o'])
     elif function_type == 2:
         logging.critical('h2o function type 2 (LogPoly) not implemented')
         raise ValueError
@@ -655,7 +658,7 @@ def calibrat(conf, dat, pres, cormean={x: 0. for x in ec.var}, badtc=False, tref
     #                  Error(SpecHum) = (.TRUE.)
     #                ENDIF
     #              ENDIF
-    if not badtc == True and not np.all(np.isnan(sample['tcoup'])):
+    if not badtc and not np.all(np.isnan(sample['tcoup'])):
         sample['q'] = sample.apply(
             lambda x, p=pres: ec.spechum(x['h2o'], x['tcoup'], p), axis=1)
     else:
@@ -672,7 +675,7 @@ def calibrat(conf, dat, pres, cormean={x: 0. for x in ec.var}, badtc=False, tref
     #         DO i=0,INT(CalCO2(QQOrder))
     #              c(i) = CalCO2(QQC0+i)
     #         ENDDO
-    #	 Sample(CO2) = CorMean(CO2) +
+    #      Sample(CO2) = CorMean(CO2) +
     #     &         EC_M_BaseF(RawSampl(QUCO2),NINT(CalCO2(QQFunc)),
     #     &           NINT(CalCO2(QQOrder)),c)
     #         Error(CO2) = ((Sample(CO2).GT.MaxRhoCO2)
@@ -682,11 +685,11 @@ def calibrat(conf, dat, pres, cormean={x: 0. for x in ec.var}, badtc=False, tref
         logging.insane('co2 function type 1 (NormPoly)')
         Order = conf.get('QQOrder', group='Co2Cal')
         QQC = [conf.get('QQC{:1d}'.format(x), group='Co2Cal')
-               for x in range(6)]
+               for x in range(Order)]
         #            Sample(Humidity) = CorMean(Humidity) +
         #     &         EC_M_BaseF(Dum,NINT(CalHyg(QQFunc)),
         #     &           NINT(CalHyg(QQOrder)),c)
-        sample['co2'] = cormean['co2'] + np.polyval(QQC, raw.loc[i, 'co2'])
+        sample['co2'] = cormean['co2'] + np.polyval(QQC, raw['co2'])
     elif function_type == 2:
         logging.critical('co2 function type 2 (LogPoly) not implemented')
         raise ValueError
@@ -733,7 +736,7 @@ def calibrat(conf, dat, pres, cormean={x: 0. for x in ec.var}, badtc=False, tref
     #                ENDIF
     #              ENDIF
     #         ENDIF
-    if not badtc == True and not np.all(np.isnan(sample['tcoup'])):
+    if not badtc and not np.all(np.isnan(sample['tcoup'])):
         #    sample['qco2']=ec.specco2(sample['co2'],sample['h2o'],sample['tcoup'],pres)
         sample['qco2'] = sample.apply(lambda x: ec.specco2(
             x['co2'], x['h2o'], x['tcoup'], pres), axis=1)
@@ -857,7 +860,7 @@ def detrend(x):
         if x[c].dtype == np.number:
             ok = np.array(np.isfinite(x[c]))
             nr = np.array(range(len(x.index)))
-            #m, b, r_val, p_val, std_err = stats.linregress(nr[ok],x[[c]][ok])
+            # m, b, r_val, p_val, std_err = stats.linregress(nr[ok],x[[c]][ok])
             y = x[c][ok]
             A = np.array([nr[ok], np.ones(len(y))])
             try:
@@ -913,7 +916,7 @@ def errfisi(val):
     else:
         #
         # select only numeric values
-        #spl = val.select_dtypes(include=[np.number])
+        # spl = val.select_dtypes(include=[np.number])
         spl = val[ec.intersect_lists(ec.ecvar, val.columns)]
         #
         # C     linear interpolate data gaps
@@ -944,7 +947,7 @@ def errfisi(val):
         # short hands for length
         n = len(rf.index)
         # nicht noetig mit np.correlate(...'same'):
-        #m = n//2
+        # m = n//2
         # we need just the autocovariances except for these:
         only = ['ux', 'uy', 'uz', 'ts', 'tcoup', 'h2o', 'co2']
         # keep the impatient user informed (count sigmas to calculate):
@@ -974,7 +977,8 @@ def errfisi(val):
                         else:
                             # ccxy=(np.correlate(rf[x],rf[y],'full')/np.float(n))[n-m-1:n+m-1]
                             # ist das gleiche wie:
-                            ccxy = (np.correlate(rf[x], rf[y], 'same')/np.float(n))
+                            ccxy = (np.correlate(
+                                rf[x], rf[y], 'same')/np.float(n))
                         # ccyx=(np.correlate(rf[y],rf[x],'full')/np.float(n))[n-m-1:n+m-1]
                         # ist das gleiche wie:
                         # ccyx=(np.correlate(rf[y],rf[x],'same')/np.float(n))
@@ -1030,6 +1034,7 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
     Measurements of CO2 Fluxes by open- and closed-path CO2 analysers'
     (unpublished)
     '''
+    WXT = None
     #
     # C
     # C-- Declarations of constants ----------------------------------------
@@ -1142,7 +1147,7 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
     #        BUW=2.34D0/AUW**1.1D0
     #      ELSE
 
-    if (ZL >= 0.):
+    if ZL >= 0.:
         # C
         # C-- Stable spectral and co-spectral function factors, eq. 20b, 21b
         # C
@@ -1200,7 +1205,7 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
         # C
         #          IF (N.GT.(0.5D0*NS)) GOTO 999
 
-        if (N > (0.5*QEFreq)):
+        if N > (0.5 * QEFreq):
             #
             # break statement cuses the else clause of the for-I3 loop
             # to be NOT executed
@@ -1218,7 +1223,7 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
 
         GAIND = 1.0
         X = 2.0*ec.pi*N*TauD
-        if (X < 6. and X > 0.):
+        if 6. > X > 0.:
             GAIND = X*X / (1.+X*X)
 
         # C
@@ -1229,7 +1234,6 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
         #          GAINV=(2.0D0*PI*N*TAUV)**2.0D0
         #          GAINV=1.0D0+GAINV*GAINV
 
-        GAINV = 1.0
         GAINV = (2.0*ec.pi*N*TAUV)**2
         GAINV = 1.0 + GAINV*GAINV
 
@@ -1278,7 +1282,7 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
                       (ThermY-SonicY)**2 +
                       (ThermZ-SonicZ)**2)
         X = N/Means['ux']*SEP
-        if (X > 0.):
+        if X > 0.:
             TRANWT1 = np.exp(-9.9 * X**1.5)
 
         # C
@@ -1302,7 +1306,7 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
         # [m] path length sonic T
         SonicPathT = conf.get('QQExt4', group='SonCal', kind='float')
         X = 2.0 * ec.pi*N/Means['ux']*SonicPathT
-        if (X > 0.):
+        if X > 0.:
             TRANT2 = (3. + np.exp(-X) - 4.*(1.-np.exp(-X))/X)/X
 
         # C
@@ -1333,7 +1337,7 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
         TRANUV = 1.0
         SonicPathW = conf.get('QQPath', group='SonCal', kind='float')
         X = 2.0 * ec.pi * N/Means['ux'] * SonicPathW
-        if (X > 0.02):
+        if X > 0.02:
             TRANUV = (3. + np.exp(-X) - 4.0*(1.0-np.exp(-X))/X)/X
 
         # C
@@ -1347,7 +1351,7 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
         # [m] distance w-u
         SonicDistUW = conf.get('QQExt3', group='SonCal', kind='float')
         X = N/Means['ux']*SonicDistUW
-        if (X > 0.01):
+        if X > 0.01:
             TRANWUV = np.exp(-9.9 * X**1.5)
 
         # C
@@ -1369,7 +1373,7 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
 
         TRANW = 1.0
         X = 2.0 * ec.pi * N/Means['ux'] * SonicPathW
-        if (X > 0.04):
+        if X > 0.04:
             TRANW = (1. + (np.exp(-X) - 3.*(1.-np.exp(-X))/X)/2.0) * 4.0/X
 
         # C
@@ -1392,7 +1396,7 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
         TRANQ1 = 1.0
         HygPath = conf.get('QQPath', group='HygCal', kind='float')
         X = 2.0 * ec.pi * N/Means['ux'] * HygPath
-        if (X > 0.02):
+        if X > 0.02:
             TRANQ1 = (3.0 + np.exp(-X) - 4.0*(1.0-np.exp(-X))/X)/X
 
         # C
@@ -1414,7 +1418,7 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
                       (HygY-SonicY)**2 +
                       (HygZ-SonicZ)**2)
         X = N/Means['ux']*SEP
-        if (X > 0.01):
+        if X > 0.01:
             TRANWQ1 = np.exp(-9.9 * X**1.5)
 
         # C
@@ -1438,7 +1442,7 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
         Co2Path = conf.get('QQPath', group='Co2Cal', kind='float')
         TRANCO21 = 1.0
         X = 2. * ec.pi * N/Means['ux'] * Co2Path
-        if (X > 0.02):
+        if X > 0.02:
             TRANCO21 = (3.0 + np.exp(-X) - 4.0*(1.0-np.exp(-X))/X)/X
 
         # C
@@ -1460,7 +1464,7 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
                       (Co2Y-SonicY)**2 +
                       (Co2Z-SonicZ)**2)
         X = N/Means['ux'] * SEP
-        if (X > 0.01):
+        if X > 0.01:
             TRANWCO21 = np.exp(-9.9 * X**1.5)
 
         # C
@@ -1578,13 +1582,13 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
             WW = WW + F/(1.0 + 5.3*F**1.667)
             WW = WW/CW
             TT = 14.94 * F/(1.0 + 24.0*F)**1.667                   # eq. 24
-            if (F >= 0.15):
+            if F >= 0.15:
                 TT = 6.827 * F/(1.0 + 12.5 * F)**1.667
             WT = 12.92 * F/(1.0 + 26.7*F)**1.375                   # eq. 25
-            if (F >= 0.54):
+            if F >= 0.54:
                 WT = 4.378 * F/(1.0 + 3.8*F)**2.4
             UW = 20.78 * F/(1.0 + 31.0*F)**1.575                   # eq. 26
-            if (F >= 0.24):
+            if F >= 0.24:
                 UW = 12.66 * F/(1.0 + 9.6*F)**2.4
 
         else:
@@ -1863,7 +1867,7 @@ def flux(means, tolmean, covs, tolcov, badtc, p, webvel, diryaw):
     qphys = {k: np.nan for k in ec.qpvar}
     dqphys = {k: np.nan for k in ec.qpvar}
 
-    if (np.isfinite(means['h2o']) and np.isfinite(means['ts'])):
+    if np.isfinite(means['h2o']) and np.isfinite(means['ts']):
         qphys['rhoson'] = ec.rhowet(means['h2o'], means['ts'], p)
         dqphys['rhoson'] = np.nan
     else:
@@ -1923,7 +1927,7 @@ def flux(means, tolmean, covs, tolcov, badtc, p, webvel, diryaw):
     #        dQPhys(QPHTc) = DUMMY
     #      ENDIF
 
-    if (not badtc):
+    if not badtc:
         cp = ec.cpt(means['tcoup'])
     else:
         cp = ec.cpt(means['ts'])
@@ -1976,12 +1980,12 @@ def flux(means, tolmean, covs, tolcov, badtc, p, webvel, diryaw):
     #        dQPhys(QPLvEWebb) = DUMMY
     #      ENDIF
 
-    if (not badtc):
+    if not badtc:
         l_v = ec.lvt(means['tcoup'])
     else:
         l_v = ec.lvt(means['ts'])
 
-    if (np.isfinite(covs.loc['uz', 'h2o'])):
+    if np.isfinite(covs.loc['uz', 'h2o']):
         qphys['ecov'] = l_v*covs.loc['uz', 'h2o']
         dqphys['ecov'] = l_v*tolcov.loc['uz', 'h2o']
     else:
@@ -2022,7 +2026,7 @@ def flux(means, tolmean, covs, tolcov, badtc, p, webvel, diryaw):
     # C
     #      IF (.NOT. ((COV(W,U) .EQ. DUMMY) .AND.
     #     &           (COV(W,V) .EQ. DUMMY))) THEN
-    #	  QPhys(QPUStar) = SQRT(SQRT(Cov(W,U)**2+Cov(W,V)**2))
+    #        QPhys(QPUStar) = SQRT(SQRT(Cov(W,U)**2+Cov(W,V)**2))
     #        IF (.NOT.BadTc) THEN
     #          RhoSon = QPhys(QPRhoSon)
     #          RhoTc = QPhys(QPRhoTc)
@@ -2054,13 +2058,13 @@ def flux(means, tolmean, covs, tolcov, badtc, p, webvel, diryaw):
             np.isfinite(covs.loc['uz', 'uy'])):
         qphys['ustar'] = np.sqrt(
             np.sqrt(covs.loc['uz', 'ux']**2 + covs.loc['uz', 'uy']**2))
-        if (not badtc):
+        if not badtc:
             qphys['tausum'] = (qphys['rhoson']+qphys['rhocoup']
                                )/2. * qphys['ustar']**2
         else:
             qphys['tausum'] = qphys['rhoson'] * qphys['ustar']**2
 
-        if (qphys['ustar'] != 0.):
+        if qphys['ustar'] != 0.:
             dqphys['ustar'] = ((0.25 * (2. * tolcov.loc['uz', 'ux'] * np.abs(covs.loc['uz', 'ux'])
                                         + 2. * tolcov.loc['uz', 'uy'] * np.abs(covs.loc['uz', 'uy']))
                                 / qphys['ustar']**4)
@@ -2109,7 +2113,7 @@ def flux(means, tolmean, covs, tolcov, badtc, p, webvel, diryaw):
     #          QPhys(QPSumFCO2) = DUMMY
     #          dQPhys(QPSumFCO2) = DUMMY
 
-    if (np.isfinite(covs.loc['uz', 'co2'])):
+    if np.isfinite(covs.loc['uz', 'co2']):
         qphys['fco2'] = covs.loc['uz', 'co2']
         dqphys['fco2'] = tolcov.loc['uz', 'co2']
     else:
@@ -2191,7 +2195,7 @@ def flux(means, tolmean, covs, tolcov, badtc, p, webvel, diryaw):
     if (np.isfinite(means['ux']) and
         np.isfinite(means['uy']) and
             np.isfinite(diryaw)):
-        if (diryaw >= 180.):
+        if diryaw >= 180.:
             qphys['dirfrom'] = diryaw - 180.
         else:
             qphys['dirfrom'] = diryaw + 180.
@@ -2437,10 +2441,10 @@ def scal(conf, raw):
 #         WDum = WCorr
 #      ENDIF
 
-        if (np.abs(AziNew) <= 0.698):
+        if np.abs(AziNew) <= 0.698:
             while (((np.abs(AziNew-AziOld) > 1./60.) or
                     (np.abs(ElevNew-ElevOld) > 1./60.)) and
-                   (NITER .LT. ITMAX)):
+                   NITER .LT. ITMAX):
                 UCorr = UDum/(UC1*(1. - 0.5 *
                                    ((AziNew + (ElevNew/0.5236)*UC2) *
                                     (1 - UC3*np.abs(ElevNew/0.5236))
@@ -2457,7 +2461,7 @@ def scal(conf, raw):
 
                 NITER = NITER + 1
 
-        if ((NITER == ITMAX) or (np.abs(AziNew) > 0.698)):
+        if (NITER == ITMAX) or (np.abs(AziNew) > 0.698):
             UCorr = np.nan
             VCorr = np.nan
             WCorr = np.nan
@@ -2595,7 +2599,7 @@ def schotanus3(temp, rhov, press):
         sphum = ec.spechum(rhov, temp, press)
         sphumnew = 1.
         newtemp = temp
-        while (np.abs((sphum - sphumnew)/sphum) > 0.0001):
+        while np.abs((sphum - sphumnew) / sphum) > 0.0001:
             newtemp = temp/(1.+0.51*sphum)
             sphumnew = sphum
             sphum = ec.spechum(rhov, newtemp, press)
@@ -2806,7 +2810,7 @@ def tilt_mean_vert(MeanU, MeanW):
     #      Direction = 180.D0*ASIN(SinTheta)/PI
     UTot = np.sqrt(MeanU**2+MeanW**2)
     SinTheta = MeanW/UTot
-    Direction = np.arcin(SinTheta)/ec.dec2rad
+    Direction = np.arcin(SinTheta)/ec.deg2rad
 
     return Direction
 
@@ -2847,7 +2851,7 @@ def tilt_rot_mean(Meani, Covi, Map):
     #      ENDDO
     xyz = ['ux', 'uy', 'uz']
     oth = [x for x in ec.ecvar if x not in xyz]
-    Speed = pd.Series({x:Meani[x] for x in xyz})
+    Speed = pd.Series({x: Meani[x] for x in xyz})
     Stress = pd.DataFrame([[Covi.loc[i, j] for j in xyz] for i in xyz],
                           index=xyz, columns=xyz)
     DumVec = pd.DataFrame([[Covi.loc[i, j] for j in oth] for i in xyz],
@@ -2964,6 +2968,7 @@ def flux_to_file(conf, intervals):
             mean valeus per averaging interval
     '''
     nanint = -99999
+
     def nanround(val):
         try:
             re = round(val)
@@ -3115,7 +3120,8 @@ def flux_to_file(conf, intervals):
                     i['ok_uy']), nanround(i['ok_uz']),
                 nanround(i['ok_ts']), nanround(i['ok_tcoup']), nanround(
                     i['ok_h2o']), nanround(i['ok_q']),
-                nanround(i['samples']),  # &       M,(Mok(i),i=1,7), Mok(TTime),
+                # &       M,(Mok(i),i=1,7), Mok(TTime),
+                nanround(i['samples']),
                 # &       NINT(Phys(QPDirFrom)), NINT(dPhys(QPDirFrom)),
                 nanround(i['dirfrom']), nanround(i['ddirfrom']),
                 # &       Phys(QPVectWind), dPhys(QPVectWind),
@@ -3280,16 +3286,17 @@ def cmain(conf, interval, Means, TolMean, Covs, TolCov):
     #        Cov=ICov ! apply corrections to initial covariance matrix/Temperature
     #        Mean(TSonic)=ITso
     IterMinChange = 1.E-4
-    if (DoIterate):
+    if DoIterate:
         NIter = MaxIter
     else:
         NIter = 1
     IIter = 1
     IterRelChange = 1.
-    #! save initial covariance matrix and Temperature
+    # ! save initial covariance matrix and Temperature
     ICov = Covs.copy()
     ITso = Means['ts']
-    while (IIter <= NIter and IterRelChange > IterMinChange):
+    BCov = None
+    while IIter <= NIter and IterRelChange > IterMinChange:
         #
         logging.debug('iteration #{:d}'.format(IIter))
         # store covariance/Temperature matrix after last iteration
@@ -3310,7 +3317,7 @@ def cmain(conf, interval, Means, TolMean, Covs, TolCov):
         #           CALL EC_C_Schot2(SonFactr,TSonFact,Mean(TSonic),NMax,N,Cov)
         #           CALL EC_G_Reset(Have_Cal, Mean, TolMean, Cov, TolCov,
         #     &                    DumIndep, DumCindep)
-        if (qcsonic):
+        if qcsonic:
             if np.isfinite(Means['q']):
                 logging.debug('applying schotanus part 1')
                 factor, TSonFact = schotanus1(Means['q'], TTso, Covs)
@@ -3333,8 +3340,8 @@ def cmain(conf, interval, Means, TolMean, Covs, TolCov):
         #          ELSE
         #              WRITE(*,*) 'ERROR: can not perform O2 correction without ',
         #     &                   'a temperature'
-        if (qco2):
-            if (WhichTemp is not None):
+        if qco2:
+            if WhichTemp is not None:
                 HygType = ec.code_ap(
                     conf.get('QQType', group='HygCal', kind='int'))
                 Covs = oxygen(Means[WhichTemp], Covs,
@@ -3369,7 +3376,7 @@ def cmain(conf, interval, Means, TolMean, Covs, TolCov):
         #          ENDIF
         #        ENDIF
 
-        if (qcfreq):
+        if qcfreq:
             if WhichTemp is not None:
                 logging.debug('applying frequency correction')
                 Covs, TolCov = freqcorr(conf, Means, Covs, TolCov, WhichTemp)
@@ -3398,13 +3405,13 @@ def cmain(conf, interval, Means, TolMean, Covs, TolCov):
     #      IF (DoIterate) THEN
     #        Write (*,*) '[iterate]',iiter,' iterations'
     #      ENDIF
-    #!       IF (DoIterate.AND.IITER.gt.NITER) THEN
-    #!         Write (*,*) '[iterate] **** iteration didnt converge !'
-    #!           Cov=BCov
-    #!       ENDIF
-    if (DoIterate):
+    # !      IF (DoIterate.AND.IITER.gt.NITER) THEN
+    # !        Write (*,*) '[iterate] **** iteration didnt converge !'
+    # !          Cov=BCov
+    # !      ENDIF
+    if DoIterate:
         logging.debug('done {:d} iterations'.format(IIter))
-    if (DoIterate and IIter > NIter):
+    if DoIterate and IIter > NIter:
         logging.warning('[iterate] **** iteration didnt converge !')
         Covs = BCov
     # C
@@ -3430,7 +3437,7 @@ def cmain(conf, interval, Means, TolMean, Covs, TolCov):
     #         ENDIF
     #      ENDIF
 
-    if (qcwebb):
+    if qcwebb:
         if WhichTemp is not None:
             logging.debug('applying Webb correction')
             WebVel = webb(Means, Covs, interval['s_pp'], WhichTemp)
@@ -3463,6 +3470,10 @@ def cmain(conf, interval, Means, TolMean, Covs, TolCov):
 # ----------------------------------------------------------------
 #
 def process_flux_interval(args):
+    Apf = None
+    PreYaw = PrePitch = None
+    DirPitch = DirRoll = None
+    PreRoll = None
     #
     # unpack arguments
     conf, interval, progress = args
@@ -3510,7 +3521,7 @@ def process_flux_interval(args):
     # try to get rotation matrix
     #
     #      IF (DoCorr(QCPF)) THEN
-    if qcpf == True:
+    if qcpf:
         logging.debug('get planar fit parameters')
         # C Undo Yaw angle of planar fit untilt matrix
         #           CosGamma = COS(GAMMA*pi/180)
@@ -3524,9 +3535,9 @@ def process_flux_interval(args):
         #           Yaw(3,1) = 0.D0
         #           Yaw(3,2) = 0.D0
         #           Yaw(3,3) = 1.D0
-        #	   CALL EC_M_InvM(Yaw,InvYaw)
-        #	   CALL EC_M_MMul(InvYaw, Apf, Apf)
-        Apf = pd.DataFrame.from_dict(
+        #         CALL EC_M_InvM(Yaw,InvYaw)
+        #         CALL EC_M_MMul(InvYaw, Apf, Apf)
+        Apf = pd.DataFrame(
             [[interval['apf_{:0d}{:0d}'.format(i+1, j+1)]
               for j in range(3)] for i in range(3)])
         CosGamma = np.cos(interval['gamma']*ec.deg2rad)
@@ -3578,7 +3589,7 @@ def process_flux_interval(args):
     #        ENDDO
     #      ENDIF
     badtc = (sum(pd.isnull(sample['tcoup'])) > len(sample.index)/2)
-    if (badtc):
+    if badtc:
         # calibrate again, with badtc=True
         sample = calibrat(
             conf, rawsampl, interval['s_pp'], badtc=True, tref=interval['s_tc'])
@@ -3589,7 +3600,7 @@ def process_flux_interval(args):
     # C quantities of drift-sensitive apparatus using slow signals.
     # C
     #      IF (DoCorr(QCMean)) THEN
-    if qcmean == True:
+    if qcmean:
         logging.debug('replacing means by slow references')
         # C
         # C Find the shift/drift in humidity of the krypton hygrometer
@@ -3629,8 +3640,6 @@ def process_flux_interval(args):
         #        ENDDO
         #      ENDIF
         logging.debug('calculate means')
-        if len(sample) == 0:
-            pass
         means, tolmean, covs, tolcov, mindep, cindep = averag(sample)
         cormean_humidity = interval['s_rhov'] - means['h2o']  # kg m^{-3}
         if np.isfinite(cormean_humidity):
@@ -3679,20 +3688,20 @@ def process_flux_interval(args):
     # C do block detrending
     # C
     # C
-    #! QCPBlock = 1 hardcoded
+    # ! QCPBlock = 1 hardcoded
     #      IF (DoCorr(QCDetrend) .OR. DoCorr(QCBlock)) THEN
-    #! always true
+    # ! always true
     #        IF (DoCorr(QCDetrend)) THEN
     #           CALL EC_M_Detren(Sample,NMax,N,MMAx,M,Mean,Cov,RC)
     #        ENDIF
     #        IF (DoCorr(QCBlock)) THEN
-    #! always true
+    # ! always true
     #           NBlock = INT(CorrPar(QCPBlock))
-    #! always 1
+    # ! always 1
     #           CALL EC_M_BlockDet(Sample,NMax,N,MMAx,M,Mean,NBlock, Flag)
-    #! always sample - mean + mean -> does nothing
+    # ! always sample - mean + mean -> does nothing
     #        ENDIF
-    if qcdetrend == True:
+    if qcdetrend:
         logging.debug('detrend data')
         sample = detrend(sample)
         # C
@@ -3714,7 +3723,7 @@ def process_flux_interval(args):
         #      ENDIF
         logging.debug('re-calculate means')
         means, tolmean, covs, tolcov, mindep, cindep = averag(sample)
-        if qcmean == True and not np.isfinite(means['h2o']):
+        if qcmean and not np.isfinite(means['h2o']):
             means['h2o'] = interval['s_rhov']
             means['q'] = ec.spechum(
                 interval['s_rhov'], means[whichtemp], interval['s_pp'])
@@ -3734,7 +3743,7 @@ def process_flux_interval(args):
     # C Do Planar fit tilt correction (only) here
     # C
     qcpf = conf.get('DoPF', group='Par', kind='bool')
-    if qcpf == True:
+    if qcpf:
         logging.debug('apply planar fit')
         #      IF (DoCorr(QCPF)) THEN
         # C
@@ -3782,7 +3791,7 @@ def process_flux_interval(args):
         #      ENDIF
         logging.debug('re-calculate means')
         means, tolmean, covs, tolcov, mindep, cindep = averag(sample)
-        if qcmean == True and not np.isfinite(means['h2o']):
+        if qcmean and not np.isfinite(means['h2o']):
             means['h2o'] = interval['s_rhov']
             means['q'] = ec.spechum(
                 interval['s_rhov'], means[whichtemp], interval['s_pp'])
@@ -3814,7 +3823,7 @@ def process_flux_interval(args):
     #      ENDIF
     AnyTilt = (qctilt or qcyaw or qcpitch or qcroll)
     diryaw = 0
-    if (AnyTilt):
+    if AnyTilt:
         logging.debug('apply rotation')
 
         # begin ==== EC_C_Main ====
@@ -3879,6 +3888,7 @@ def process_flux_interval(args):
                                      covs['uy', 'uz'],
                                      covs['uz', 'uz'])
             Roll = tilt_matrix_roll(DirRoll)
+            # noinspection PyUnusedLocal
             means, covs = tilt_rot_mean(means, covs, Roll)
 
         # end ==== EC_C_Main ====
@@ -3894,7 +3904,7 @@ def process_flux_interval(args):
         # C are repeated all over again.
         # C
         # C Estimate mean values, covariances and tolerances of both
-        # C for the plnar fit untilted series
+        # C for the planar fit untilted series
         # C
         # C
         # C
@@ -3970,7 +3980,7 @@ def process_flux_interval(args):
         #        ENDIF
         logging.debug('re-calculate means')
         means, tolmean, covs, tolcov, mindep, cindep = averag(sample)
-        if qcmean == True and not np.isfinite(means['h2o']):
+        if qcmean and not np.isfinite(means['h2o']):
             means['h2o'] = interval['s_rhov']
             means['q'] = ec.spechum(
                 interval['s_rhov'], means[whichtemp], interval['s_pp'])
@@ -4011,7 +4021,7 @@ def process_flux_interval(args):
     #          MEAN(SpecHum) = EC_Ph_Q(Mean(Humidity), Mean(WhichTemp), P)
     #      ENDIF
 
-    if qcmean == True and not np.isfinite(means['h2o']):
+    if qcmean and not np.isfinite(means['h2o']):
         means['h2o'] = interval['s_rhov']
         means['q'] = ec.spechum(
             interval['s_rhov'], means[whichtemp], means['s_pp'])
@@ -4023,7 +4033,7 @@ def process_flux_interval(args):
     #        TolCov=2.D00*TolCov
     #      ENDIF
 
-    if (qcerrfisi):
+    if qcerrfisi:
         logging.debug('re-calculate errors after Finkelstein&Sims')
         tolcov = 2. * errfisi(sample)
 
@@ -4040,7 +4050,7 @@ def process_flux_interval(args):
     #         DirYaw = DirYaw + 180D0
     #      ENDIF
 
-    if (qcyaw):
+    if qcyaw:
         diryaw = diryaw + 180.
     else:
         diryaw = 180.
@@ -4064,7 +4074,7 @@ def process_flux_interval(args):
     #          MEAN(SpecHum) = EC_Ph_Q(Mean(Humidity), Mean(WhichTemp), P)
     #      ENDIF
 
-    if qcmean == True and not np.isfinite(means['h2o']):
+    if qcmean and not np.isfinite(means['h2o']):
         means['h2o'] = interval['s_rhov']
         means['q'] = ec.spechum(
             interval['s_rhov'], means[whichtemp], means['s_pp'])
@@ -4089,10 +4099,10 @@ def process_flux_interval(args):
     # C
     #        IF (DoStruct) THEN
     #          DO I=1,NNMax
-    #	     DO J=1,NNMax
-    #	        IF ((HAVE_CAL(I) .AND. HAVE_CAL(J)) .AND.
+    #           DO J=1,NNMax
+    #            IF ((HAVE_CAL(I) .AND. HAVE_CAL(J)) .AND.
     #     &              OutStr(I,J)) THEN
-    #	           R = ExpVar(QEStructSep)
+    #                   R = ExpVar(QEStructSep)
     #                   CALL EC_Ph_Struct(Sample,NNMax,MMMax,M,Flag,
     #     &                  I,J, R,dR,ExpVar(QEFreq),CIndep,
     #     &                  Struct(I,J), dStruct(I,J))
@@ -4106,7 +4116,7 @@ def process_flux_interval(args):
     #          ENDDO
     #        ELSE
     #          DO I=1,NNMax
-    #	     DO J=1,NNMax
+    #            DO J=1,NNMax
     #                R = DUMMY
     #                dR = DUMMY
     #                Struct(I,J) = DUMMY
@@ -4115,20 +4125,20 @@ def process_flux_interval(args):
     #          ENDDO
     #        ENDIF
 
-    if (qcstruct):
-     # ??? schreiben!
-        #struct,dstruct = calcstruct(sample)
+    if qcstruct:
+        # ??? schreiben!
+        # struct,dstruct = calcstruct(sample)
 
         # C
         # C Determine standard deviations
         # C
         #        DO I=1,NNMax
-        #	   IF (.NOT. HAVE_CAL(I).OR.Cov(I,I).EQ.0.D0) THEN
-        #	     Std(I) = DUMMY
-        #	     dStd(I) = DUMMY
-        #	   ELSE
-        #	     Std(I) = SQRT(Cov(I,I))
-        #	     dStd(I) = 0.5D0*TolCov(I,I)/
+        #     IF (.NOT. HAVE_CAL(I).OR.Cov(I,I).EQ.0.D0) THEN
+        #       Std(I) = DUMMY
+        #       dStd(I) = DUMMY
+        #     ELSE
+        #       Std(I) = SQRT(Cov(I,I))
+        #       dStd(I) = 0.5D0*TolCov(I,I)/
         #     &              SQRT(Cov(I,I))
         #           ENDIF
         #        ENDDO
@@ -4138,7 +4148,9 @@ def process_flux_interval(args):
         for c in means.index:
             std[c] = np.sqrt(covs.loc[c, c])
             dstd[c] = 0.5 * tolcov.loc[c, c] / np.sqrt(covs.loc[c, c])
-
+    else:
+        std = {c: np.nan for c in means.index}
+        dstd = {c: np.nan for c in means.index}
     # re-organize values into columns in "intervals" dataframe
 
     res = interval.copy()
@@ -4176,10 +4188,15 @@ def process_flux(conf, intervals):
     #
     nproc = conf.get('nproc', kind='int')
     logging.info('starting {:d} parallel processes'.format(nproc))
-    if nproc == 0:
-        pool = Pool()
-    elif nproc > 1:
+    if nproc > 1:
+        # execute parallel
         pool = Pool(nproc)
+    elif nproc == 1:
+        # execute serial
+        pool = None
+    else:
+        # execute parallel
+        pool = Pool()
     #
     # progress per interval:
     progress = 100.
@@ -4188,16 +4205,15 @@ def process_flux(conf, intervals):
     # pack arguments and run thread(s)
     #
 
-    args = [(conf, x, int_progress) for x in intervals.to_dict(orient='records')]
+    args = [(conf, x, int_progress)
+            for x in intervals.to_dict(orient='records')]
     if nproc == 1:
-        #
         # execute serial
         results = []
         for a in args:
             result = process_flux_interval(a)
             results.append(result)
     else:
-        #
         # execute parallel
         results = pool.map(process_flux_interval, args)
     #

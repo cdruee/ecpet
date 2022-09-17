@@ -27,11 +27,12 @@ package_name = __title__
 cwd = os.getcwd()
 
 
-class Config():
+class Config(object):
     '''
     Object class to hold a configuration with methods to store and retrieve
     config values in an orderly way.
     '''
+
     def __init__(self, values=None, reduced=False):
         self._dict = {}
         if not reduced:
@@ -81,6 +82,7 @@ class Config():
     def to_dict(self):
         return self._dict
 
+
 class ConfigError(Exception):
     pass
 
@@ -101,23 +103,24 @@ def read_file(filename):
     '''
     logging.debug('parsing config file %s' % filename)
     if not os.path.exists(filename):
-        logging.error('file not found: %s'%filename)
+        logging.error('file not found: %s' % filename)
         raise FileNotFoundError
     with open(filename, 'r') as fid:
         content = fid.readlines()
     cd = {}
     for line in content:
         # remove comments
-        l = uncomment(line.strip())
+        lc = uncomment(line.strip())
         # detect non-empty lines by '='
-        if '=' in l:
-            k, v = l.split('=', 2)
+        if '=' in lc:
+            k, v = lc.split('=', 2)
             # put token -> value in dict
             # with any quotes, as in _dict
             cd[k.strip()] = v.strip()
     return cd
 
 # ----------------------------------------------------------------
+
 
 def write_file(filename, cd):
     '''
@@ -141,6 +144,7 @@ def write_file(filename, cd):
     return True
 
 # ----------------------------------------------------------------
+
 
 def find_imagepath():
     '''
@@ -206,6 +210,8 @@ def check_basic(conf, correct=True):
     '''
     check some basic configuration errors
 
+    :param conf: configuration to check
+    :type correct: `Conf` object
     :param correct: perform corrections if possible [`True`]
     :type correct: bool
     :return: corrected configuration
@@ -214,15 +220,15 @@ def check_basic(conf, correct=True):
     #
     # read column numbers into dict
     col_f = {}
-    Obj_f = re.compile(r'fastfmt\.(.*)_col')
+    obj_f = re.compile(r'fastfmt\.(.*)_col')
     for k, v in conf.items():   # iter on both keys and values
-        m = Obj_f.match(k)
+        m = obj_f.match(k)
         if m:
             col_f[m.group(1)] = int(float(v))
     col_s = {}
-    Obj_s = re.compile(r'slowfmt\.(.*)_col')
+    obj_s = re.compile(r'slowfmt\.(.*)_col')
     for k, v in conf.items():   # iter on both keys and values
-        m = Obj_s.match(k)
+        m = obj_s.match(k)
         if m:
             col_s[m.group(1)] = int(float(v))
 
@@ -247,50 +253,54 @@ def check_basic(conf, correct=True):
         logging.error(err)
         raise ConfigError(err)
 
-    # consistency between Sensor Type ("absent") and (internal) netdcf variable
+    # consistency between Sensor Type ("absent") and (internal) netCDF variable
     # ... for Humidity
     if col_f['Humidity'] <= 0:
         logging.warning('no column specified for H2O')
         if correct and conf.get('Humidity_var') != '':
-            conf.put('Humidity_var','')
+            conf.put('Humidity_var', '')
             logging.info('adjusted "Humidity_var" setting to ""')
     else:
         if correct and conf.get('Humidity_var') == '':
-            conf.put('Humidity_var',defaults['Humidity_var'])
-            logging.info('adjusted "Humidity_var" setting to "%s"'%defaults['Humidity_var'])
+            conf.put('Humidity_var', defaults['Humidity_var'])
+            logging.info('adjusted "Humidity_var" setting to "%s"' %
+                         defaults['Humidity_var'])
 
     # ... for CO2
     if col_f['CO2'] <= 0:
         logging.warning('no column specified for CO2')
         if correct and conf.get('CO2_var') != '':
-            conf.put('CO2_var','')
+            conf.put('CO2_var', '')
             logging.info('adjusted "CO2_var" setting to ""')
     else:
         if correct and conf.get('CO2_var') == '':
-            conf.put('CO2_var',defaults['CO2_var'])
-            logging.info('adjusted "CO2_var" setting to "%s"'%defaults['CO2_var'])
+            conf.put('CO2_var', defaults['CO2_var'])
+            logging.info('adjusted "CO2_var" setting to "%s"' %
+                         defaults['CO2_var'])
 
     # ... for TSonic
     if col_f['Tsonic'] <= 0:
         logging.info('no column specified for Tsonic')
         if correct and conf.get('Tsonic_var') != '':
-            conf.put('Tsonic_var','')
+            conf.put('Tsonic_var', '')
             logging.info('adjusted "Tsonic_var" setting to ""')
     else:
         if correct and conf.get('Tsonic_var') == '':
-            conf.put('Tsonic_var',defaults['Tsonic_var'])
-            logging.info('adjusted "Tsonic_var" setting to "%s"'%defaults['Tsonic_var'])
+            conf.put('Tsonic_var', defaults['Tsonic_var'])
+            logging.info('adjusted "Tsonic_var" setting to "%s"' %
+                         defaults['Tsonic_var'])
 
     # ... for Tcouple
     if col_f['Tcouple'] <= 0:
         logging.info('no column specified for Tcouple')
         if correct and conf.get('Tcouple_var') != '':
-            conf.put('Tcouple_var','')
+            conf.put('Tcouple_var', '')
             logging.info('adjusted "Tcouple_var" setting to ""')
     else:
         if correct and conf.get('Tcouple_var') == '':
-            conf.put('Tcouple_var',defaults['Tcouple_var'])
-            logging.info('adjusted "Tcouple_var" setting to "%s"'%defaults['Tcouple_var'])
+            conf.put('Tcouple_var', defaults['Tcouple_var'])
+            logging.info('adjusted "Tcouple_var" setting to "%s"' %
+                         defaults['Tcouple_var'])
 
     # warn if diagnostics are missing
     if col_f['diag'] <= 0:
@@ -302,6 +312,7 @@ def check_basic(conf, correct=True):
 
 # ----------------------------------------------------------------
 
+
 def complete(arglist):
     '''
     return a complete parameter list
@@ -309,10 +320,12 @@ def complete(arglist):
     note: params in arglist that do not occur in defaults are DISCARDED
     '''
     # convert arglist do Config Object:
-    if isinstance(arglist,dict):
+    if isinstance(arglist, dict):
         conf = Config(arglist, reduced=True)
-    elif isinstance(arglist,Config):
+    elif isinstance(arglist, Config):
         conf = arglist
+    else:
+        raise ValueError('arglist must be either dict or Config')
     # create default Config Object:
     res = Config()
     # copy elements over
@@ -320,15 +333,16 @@ def complete(arglist):
         if k in conf.keys():
             if not conf.is_default(k):
                 res.put(k, conf.get(k))
-                logging.debug('copying option value: %s: %s' % (k, conf.get(k)))
+                logging.debug('copying option value: %s: %s' %
+                              (k, conf.get(k)))
             else:
-                logging.debug('filling with default: %s' % (k))
+                logging.debug('filling with default: %s' % k)
     return res
 
 # ----------------------------------------------------------------
 #
 # replace all values in old config by values in arglist
-# note: params in arglist that do not occur in old config are APPENDEND
+# note: params in arglist that do not occur in old config are APPENDED
 #
 
 
@@ -341,6 +355,7 @@ def apply(old, arglist):
     return conf
 
 # ----------------------------------------------------------------
+
 
 def reduce(conf):
     '''
@@ -357,8 +372,8 @@ def reduce(conf):
     #
     # find parameters with non-default values
     #
-    values={}
-    for k,v in conf.items():
+    values = {}
+    for k, v in conf.items():
         if conf.is_default(k):
             logging.info('reducing   option %s [%s]' % (k, defaults[k]))
         else:
@@ -403,7 +418,7 @@ def glob(conf):
         quit()
     else:
         logging.info('found %i fast-data files' % len(list_fast))
-    conf.put('RawFastData', (list_fast))
+    conf.put('RawFastData', list_fast)
     logging.debug('RawFastData = {}'.format(list_fast))
 
     #
@@ -454,11 +469,11 @@ def write(conf, filename=None, full=False):
     #
     # write full or minimized config ?
     #
-    if full == True:
+    if full is True:
         # complete returns Config object -> to_dict
         c = complete(conf).to_dict()
-    elif full == False:
-        # reduce reurns dict -> keep it
+    elif full is False:
+        # reduce returns dict -> keep it
         c = reduce(conf)
     else:
         raise TypeError('parameter "full" must be True or False')
@@ -555,7 +570,7 @@ def _get(conf, name, group='', kind=None, unlist=True, na=''):
         raise TypeError
 #    field=[string]
     n = len(field)
-    logging.insane('token %s returned %i fields: %s '%(token,n,str(field)))
+    logging.insane('token %s returned %i fields: %s ' % (token, n, str(field)))
     if n > 0:
         if kind == 'float':
             try:
@@ -577,6 +592,8 @@ def _get(conf, name, group='', kind=None, unlist=True, na=''):
                 raise ValueError
         elif kind == 'str' or kind is None:
             val = field
+        else:
+            raise ValueError('unknown kind: "%s"' % kind)
 #      val=[unquote(x) for x in field]
 
         #

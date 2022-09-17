@@ -51,14 +51,14 @@ def derived_variables(intervals):
             logging.critical('internal error: unknown whichtemp')
             raise ValueError
 
-    #! derived variables
+    # !derived variables
     #      IF (notnan(tl(nd)).AND.notnan(pp(nd))) THEN
     #        theta(nd)=tl(nd)*(pnull/pp(nd))**(r_l/cp)
     #      ELSE
     #        theta(nd) = nan
     #      END IF
     intervals['theta'] = tl*(ec.pnull/intervals['s_pp'])**(ec.r_l/ec.cp)
-    #!              write (*,*)"Theta(nd) = ",Theta(nd)
+    # !             write (*,*)"Theta(nd) = ",Theta(nd)
     #      IF (notnan(tau(nd)).AND. notnan(u_st(nd)).AND.u_st(nd) /= 0.) THEN
     #        rho(nd)=tau(nd)/(u_st(nd)**2)
     #      ELSE
@@ -70,7 +70,7 @@ def derived_variables(intervals):
 # und hie bekannt sind.
 # aber wir kennen rho ja schon (so if ... whichtemp)
 
-    #!              write (*,*)"rho(nd) = ",rho(nd)
+    # !             write (*,*)"rho(nd) = ",rho(nd)
     #      IF (notnan(theta(nd)).AND.notnan(q(nd))) THEN
     #        theta_v(nd)=theta(nd)*(1.+0.61*q(nd))
     #      ELSE
@@ -78,7 +78,7 @@ def derived_variables(intervals):
     #      END IF
     intervals['theta_v'] = intervals['theta']*(1.+0.61*intervals['mean_q'])
     logging.insane('theta_v = {:f}'.format(intervals['theta_v'].mean()))
-    #!              write (*,*)"Theta_v(nd) = ",Theta_v(nd)
+    # !             write (*,*)"Theta_v(nd) = ",Theta_v(nd)
     #      IF (notnan(theta(nd))) THEN
     #        a_theta=0.61*cp*theta(nd)/l_v
     #      ELSE
@@ -86,25 +86,25 @@ def derived_variables(intervals):
     #      END IF
     intervals['a_theta'] = 0.61*ec.cp*intervals['theta']/ec.l_v
     logging.insane('a_theta = {:f}'.format(intervals['a_theta'].mean()))
-    #!              write (*,*)"a_theta = ",a_theta
+    # !             write (*,*)"a_theta = ",a_theta
     #      IF (notnan(u_st(nd)).AND. notnan(theta_v(nd)).AND.  &
     #            notnan(h0(nd)).AND. notnan(a_theta).AND.  &
     #            notnan(e0(nd)).AND. notnan(rho(nd))) THEN
-    #!              write (*,*)"L_st feucht",Theta_v(nd),notnan(Theta_v(nd))
+    # !             write (*,*)"L_st feucht",Theta_v(nd),notnan(Theta_v(nd))
     #        l_st(nd)=-(u_st(nd)**3*theta_v(nd))/  &
     #            (kappa*g*(h0(nd)+a_theta*e0(nd))/(rho(nd)*cp))
     #      ELSE IF (notnan(u_st(nd)).AND.&
     #        notnan(theta(nd)).AND. notnan(h0(nd)).AND.  &
     #            notnan(rho(nd))) THEN
-    #! calculate Obukhov lenght for dry air if humidity measurement missing
+    # !calculate Obukhov lenght for dry air if humidity measurement missing
     #        l_st(nd)=-(u_st(nd)**3*theta(nd))/  &
     #            ((kappa*g*(h0(nd)+0.07*0.))/(rho(nd)*cp))
-    #!              write (*,*)"L_st trocken"
+    # !             write (*,*)"L_st trocken"
     #      ELSE
     #        l_st(nd) = nan
-    #!              write (*,*)"L_st nix
+    # !             write (*,*)"L_st nix
     #      END IF
-    #!              write (*,*)"L_st(nd) = ",L_st(nd)
+    # !             write (*,*)"L_st(nd) = ",L_st(nd)
 
     for i in intervals.index:
         if (np.isfinite(intervals.loc[i, 'ustar']) and
@@ -137,7 +137,7 @@ def derived_variables(intervals):
             intervals.loc[i, 'lstar'] = np.nan
     logging.insane('lstar = {:f}'.format(intervals['lstar'].mean()))
 
-    #! convert kg_m^-2_m^-1 to mumol_m^-2_s^-1
+    # !convert kg_m^-2_m^-1 to mumol_m^-2_s^-1
     #      IF (notnan(c0(nd))) THEN
     #        cn(nd)=1000000./0.044*c0(nd)
     #      ELSE
@@ -153,15 +153,15 @@ def derived_variables(intervals):
     logging.insane('cn = {:f}'.format(intervals['cn'].mean()))
     logging.insane('dcn = {:f}'.format(intervals['dcn'].mean()))
 
-    #! convert kg_m^-3 to mumol/mol
+    # !convert kg_m^-3 to mumol/mol
     #      IF (notnan(cco2(nd)).AND. notnan(tl(nd)).AND.  &
     #            notnan(pp(nd))) THEN
-    #!             M(co2)=44g/mol
-    #!             n(co2)=rho(co2)/M(co2)
-    #!             M(air)=28.96
-    #!             R(air)=287.102
-    #!             n(air)=rho(air)/M(air) = p/(RT*M) = p/T * 1/RM(air)
-    #!             n(co2)/n(air)=[rho(co2)*T*R(air)*M(air)]/[M(co2)*p]
+    # !            M(co2)=44g/mol
+    # !            n(co2)=rho(co2)/M(co2)
+    # !            M(air)=28.96
+    # !            R(air)=287.102
+    # !            n(air)=rho(air)/M(air) = p/(RT*M) = p/T * 1/RM(air)
+    # !            n(co2)/n(air)=[rho(co2)*T*R(air)*M(air)]/[M(co2)*p]
     #        molco2(nd)=(cco2(nd)*287.102*28.96*tl(nd))/(pp(nd)*44.01)
     #        molco2(nd)=molco2(nd)*1000000. ! mol/mol -> umol/mol
     #      ELSE
@@ -194,7 +194,7 @@ def derived_variables(intervals):
 
 # ----------------------------------------------------------------
 #
-#! Quality checks
+# !Quality checks
 #
 
 
@@ -203,7 +203,7 @@ def qc_mean_run(conf, intervals):
     disable = conf.get('QCdisable', kind='str')
 
     # flag2=0
-    #! i. mean vertical wind
+    # !i. mean vertical wind
     #  IF (.NOT.disable(mnw)) THEN
     #    qm2(qmmnw,k)=ABS(wmean(k))
     #    IF (notnan(wmean(k))) THEN
@@ -225,7 +225,7 @@ def qc_mean_run(conf, intervals):
     #  END IF
 
     # i. mean vertical wind
-    if not 'mnw' in disable:
+    if 'mnw' not in disable:
         flag = pd.Series(0, index=intervals.index)
         # get limits from confguration
         wlimit1 = conf.get('wlimit1', group='qcconf', kind='float')
@@ -242,7 +242,7 @@ def qc_mean_run(conf, intervals):
         intervals[fkey] = flag
     ec.progress_percent(30)
 
-    #! ii. integr. turb. characteristics after Foken & Wichura
+    # !ii. integr. turb. characteristics after Foken & Wichura
     #  IF (.NOT.disable(itc)) THEN
     #    f=2.*omega*SIN(lat*deg2rad)
     #    IF (notnan(h0(k)).AND. notnan(rho(k)).AND.rho(k) /= 0..AND.  &
@@ -257,12 +257,12 @@ def qc_mean_run(conf, intervals):
     #    ELSE
     #      q_st = nan
     #    END IF
-    #!           write (*,*)'qcitc',(z_m-d_0)/L_st(k),u_st(k),T_st,q_st
+    # !          write (*,*)'qcitc',(z_m-d_0)/L_st(k),u_st(k),T_st,q_st
     #    DO ival=1,6
     #      itcm = nan
     #      itcc = nan
     #      IF (ival == ux) THEN
-    #!             test u
+    # !            test u
     #        IF (notnan(sigma(ux,k)).AND.  &
     #              notnan(u_st(k)).AND.u_st(k) /= 0..AND.  &
     #              notnan(l_st(k)).AND.l_st(k) /= 0.) THEN
@@ -273,7 +273,7 @@ def qc_mean_run(conf, intervals):
     #          itcc=nan
     #        END IF
     #      ELSE IF (ival == uz) THEN
-    #!             test w
+    # !            test w
     #        IF (notnan(sigma(uz,k)).AND.  &
     #              notnan(u_st(k)).AND.u_st(k) /= 0..AND.  &
     #              notnan(l_st(k)).AND.l_st(k) /= 0.) THEN
@@ -284,7 +284,7 @@ def qc_mean_run(conf, intervals):
     #          itcc=nan
     #        END IF
     #      ELSE IF (ival == h2o) THEN
-    #!             test q
+    # !            test q
     #        IF (notnan(sigma(h2o,k)).AND. notnan(q_st).AND.q_st /= 0..AND.  &
     #              notnan(l_st(k)).AND.l_st(k) /= 0.) THEN
     #          itcm=ABS(sigma(h2o,k)/q_st)
@@ -294,11 +294,11 @@ def qc_mean_run(conf, intervals):
     #          itcc=nan
     #        END IF
     #      ELSE IF (ival == ts) THEN
-    #!             test t
+    # !            test t
     #        IF (notnan(sigma(ts,k)).AND. notnan(t_st).AND.t_st /= 0..AND.  &
     #              notnan(l_st(k)).AND.l_st(k) /= 0.) THEN
     #          IF (ABS(h0(k)) < itchmin) THEN
-    #!                dont appply test if  if |H0| > 10 W/m^2
+    # !               dont appply test if  if |H0| > 10 W/m^2
     #            itcm=1.
     #            itcc=1.
     #          ELSE
@@ -310,7 +310,7 @@ def qc_mean_run(conf, intervals):
     #          itcc=nan
     #        END IF
     #      ELSE
-    #!             no test for v and co2
+    # !            no test for v and co2
     #        itcm=1.
     #        itcc=1.
     #      END IF
@@ -322,12 +322,12 @@ def qc_mean_run(conf, intervals):
     #        END IF
     #      ELSE
     #        ditc = nan
-    #!              write(*,*)'!!   explained nan:',val(ival),itcm,itcc
+    # !             write(*,*)'!!   explained nan:',val(ival),itcm,itcc
     #      END IF
-    #!            if (ival.eq.ux.or.ival.eq.uz) then
-    #!              write(*,*)'z_m',z_m,' d_0',d_0,' L_st(k)',L_st(k)
-    #!              write(*,*)'z/L',(z_m-d_0)/L_st(k),' u*',u_st(k),' f',f
-    #!            endif
+    # !           if (ival.eq.ux.or.ival.eq.uz) then
+    # !             write(*,*)'z_m',z_m,' d_0',d_0,' L_st(k)',L_st(k)
+    # !             write(*,*)'z/L',(z_m-d_0)/L_st(k),' u*',u_st(k),' f',f
+    # !           endif
     #      IF (ival == 1) THEN
     #        qm2(qmitu,k)=ditc
     #      ELSE IF (ival == 3) THEN
@@ -337,7 +337,7 @@ def qc_mean_run(conf, intervals):
     #      ELSE IF (ival == 6) THEN
     #        qm2(qmitt,k)=ditc
     #      END IF
-    #!             write (*,*)val(ival),sigma(ival,k),ditc
+    # !            write (*,*)val(ival),sigma(ival,k),ditc
     #      IF (ditc > itclim1) THEN
     #        flag2(ival,itc,k)=1
     #      END IF
@@ -355,7 +355,7 @@ def qc_mean_run(conf, intervals):
     for ival in ec.metvar:
         fkey = '{:s}_{:s}'.format(ival, 'itc')
         intervals[fkey] = np.nan
-    if not 'itc' in disable:
+    if 'itc' not in disable:
         # Position
         latlon = conf.get('InstLatLon', kind='float')
         # height of (wind) measurement
@@ -401,7 +401,7 @@ def qc_mean_run(conf, intervals):
                 # test t
                 itcm = np.abs(intervals['std_ts']/intervals['tstar'])
                 itcc = np.vectorize(itc_t)((zm-dh)/intervals['lstar'])
-                # dont appply test if  if |H0| > 10 W/m^2
+                # don't apply test if  if |H0| > 10 W/m^2
                 itcm[np.abs(intervals['h_0']) < itchmin] = 1.
                 itcc[np.abs(intervals['h_0']) < itchmin] = 1.
             else:
@@ -419,20 +419,20 @@ def qc_mean_run(conf, intervals):
                 intervals['qmitq'] = ditc
             elif ival == 'ts':
                 intervals['qmitt'] = ditc
-            ec.progress_percent(35+10*ec.metvar.index(ival)/len(ec.metvar))
 
-        # set flags
-        for ival in ec.metvar:
+            # set flags
             fkey = '{:s}_{:s}'.format(ec.val[ival], 'itc')
             intervals.loc[:, fkey] = 0
             intervals.loc[~np.isfinite(ditc), fkey] = 1
             intervals.loc[ditc > itclim1, fkey] = 1
             intervals.loc[ditc > itclim2, fkey] = 2
 
+            ec.progress_percent(35+10*ec.metvar.index(ival)/len(ec.metvar))
+
     ec.progress_percent(50)
 
     # iii. excluded sector wind direction
-    if not 'exs' in disable:
+    if 'exs' not in disable:
         flag = pd.Series(0, index=intervals.index)
         breaks = conf.get('ExcludeSector', kind='float')
         if len(breaks) > 0:
@@ -458,35 +458,35 @@ def qc_mean_run(conf, intervals):
     ec.progress_percent(60)
 
     # iv. footprint model after Kormann & Meixner
-    #!  IF (.NOT.disable(fkm)) THEN
-    #!    IF (notnan(dd(k)).AND. notnan(ff(k)).AND.ff(k) > 0..AND.  &
-    #!          notnan(sigma(uz,k)).AND.sigma(uz,k) > 0..AND.  &
-    #!          notnan(u_st(k)).AND.u_st(k) > 0..AND. notnan(l_st(k))) THEN
-    #!      CALL int_phi(nsrc,xp,yp,np,dd(k)  &
-    #!          ,z_m-d_0,sigma(uz,k),ff(k),u_st(k),l_st(k) ,in(:,k),xmax(k))
-    #!      qm2(qmfkf,k)=in(1,k)
-    #!      qm2(qmfkx,k)=xmax(k)
-    #!      IF (in(1,k) < minfoot) THEN
-    #!        WRITE (*,*)'footprint (K&M) off source #1 area' ,in(1,k)
-    #!        flag2(:,fkm,k)=2
-    #!!             else
-    #!!               write (*,*)'footprint (K&M) fraction:      '
-    #!!      &               ,in
-    #!      END IF
-    #!    ELSE
-    #!      qm2(qmfkf,k)=0.
-    #!      qm2(qmfkx,k)=0.
-    #!      WRITE (*,*)'footprint (K&M) indefinite'
-    #!      flag2(:,fkm,k)=2
-    #!    END IF
-    #!  END IF
-    if not 'fkm' in disable:
+    # ! IF (.NOT.disable(fkm)) THEN
+    # !   IF (notnan(dd(k)).AND. notnan(ff(k)).AND.ff(k) > 0..AND.  &
+    # !         notnan(sigma(uz,k)).AND.sigma(uz,k) > 0..AND.  &
+    # !         notnan(u_st(k)).AND.u_st(k) > 0..AND. notnan(l_st(k))) THEN
+    # !     CALL int_phi(nsrc,xp,yp,np,dd(k)  &
+    # !         ,z_m-d_0,sigma(uz,k),ff(k),u_st(k),l_st(k) ,in(:,k),xmax(k))
+    # !     qm2(qmfkf,k)=in(1,k)
+    # !     qm2(qmfkx,k)=xmax(k)
+    # !     IF (in(1,k) < minfoot) THEN
+    # !       WRITE (*,*)'footprint (K&M) off source #1 area' ,in(1,k)
+    # !       flag2(:,fkm,k)=2
+    # !!             else
+    # !!               write (*,*)'footprint (K&M) fraction:      '
+    # !!      &               ,in
+    # !     END IF
+    # !   ELSE
+    # !     qm2(qmfkf,k)=0.
+    # !     qm2(qmfkx,k)=0.
+    # !     WRITE (*,*)'footprint (K&M) indefinite'
+    # !     flag2(:,fkm,k)=2
+    # !   END IF
+    # ! END IF
+    if 'fkm' not in disable:
         flag = pd.Series(0, index=intervals.index)
 
         # ???
         intervals['qmfkf'] = 0.
         intervals['qmfkx'] = 0.
-        logging.waring('footprint model not yet implemented !!')
+        logging.warning('footprint model not yet implemented !!')
 
     else:
         intervals['qmfkf'] = np.nan
@@ -499,7 +499,7 @@ def qc_mean_run(conf, intervals):
 
     ec.progress_percent(80)
 
-    #! iv. exessive error
+    # !iv. exessive error
     #  IF (.NOT.disable(exe)) THEN
     #    h0_errthr=SQRT(herrmin**2+(herrfac*h0(k))**2)
     #    e0_errthr=SQRT(eerrmin**2+(eerrfac*e0(k))**2)
@@ -531,7 +531,7 @@ def qc_mean_run(conf, intervals):
     #      flag2(ux:uy,exe,k)=2
     #    END IF
     #  END IF
-    if not 'exe' in disable:
+    if 'exe' not in disable:
         flag = pd.DataFrame(0, index=intervals.index, columns=ec.metvar)
         herrmin = conf.get('Herrmin', group='qcconf', kind='float')
         herrfac = conf.get('Herrfac', group='qcconf', kind='float')
@@ -565,7 +565,7 @@ def qc_mean_run(conf, intervals):
 
 # ----------------------------------------------------------------
 #
-#! Apply quality flags
+# !Apply quality flags
 #
 
 
@@ -577,7 +577,7 @@ def apply_flags(conf, intervals):
     #  CALL log_info(tmpstr)
     #  DO iflx=1,nflx
     #    CALL log_verbose('... for flux:'//flx(iflx))
-    #! test flag dependences
+    # !test flag dependences
     #    tfn=0
     #    DO iv=1,nval
     #      DO it=1,ntst
@@ -716,7 +716,7 @@ def apply_flags(conf, intervals):
         # --- end of fapply
     # end of loop over fluxes
 
-    #! flux flag interdependences
+    # !flux flag interdependences
     # --- begin flinter
     #  flagtmp=flag(:,k)
     # INTEGER, INTENT (IN) :: nf,inpf(nf)
@@ -806,20 +806,20 @@ def apply_flags(conf, intervals):
             # read ccc in 3-char blocks until end of string
             for c in range(4, len(ir), 3):
                 iccc.append(ir[c:c+3])
-        if not ifff in ec.flx:
+        if ifff not in ec.flx:
             logging.critical(
                 'unknown target flux in FluxInter rules: {:s}'.format(ifff))
             raise ValueError
         else:
             logging.insane('FluxInter target: {:s}'.format(ifff))
-        if not iact in ['i', 'd']:
+        if iact not in ['i', 'd']:
             logging.critical(
                 'unknown target action in FluxInter rules: {:s}'.format(iact))
             raise ValueError
         else:
             logging.insane('FluxInter action: {:s}'.format(iact))
         for c in iccc:
-            if not c in ec.flx:
+            if c not in ec.flx:
                 logging.critical(
                     'unknown condition action in FluxInter rules: {:s}'.format(c))
                 raise ValueError
@@ -834,7 +834,7 @@ def apply_flags(conf, intervals):
                     yes = False
                     logging.insane('                   ... no')
 
-                if (yes):
+                if yes:
                     if iact == 'd':
                         flag.loc[k, ifff] = 2
                         logging.debug(
@@ -851,7 +851,7 @@ def apply_flags(conf, intervals):
     # end of for ir in interrules
     # --- end of flinter
 
-    #! delete bad flux values
+    # !delete bad flux values
     #  IF (flag(flt,k) >= kill) THEN
     #    u_st(k) = nan
     #    u_st_err(k) = nan
@@ -884,25 +884,25 @@ def apply_flags(conf, intervals):
     kill = conf.get('kill', group='qcconf', kind='int')
     deleted = pd.Series(0, index=ec.flx)
 
-    elim = flag['tau'] >= kill
+    elim = flag['tau'].ge(kill)
     if any(elim):
         intervals.loc[elim, 'ustar'] = np.nan
         intervals.loc[elim, 'dustar'] = np.nan
         deleted['tau'] = sum(deleted)
 
-    elim = flag['h_0'] >= kill
+    elim = flag['h_0'].ge(kill)
     if any(elim):
         intervals.loc[elim, 'h_0'] = np.nan
         intervals.loc[elim, 'dh_0'] = np.nan
         deleted['h_0'] = sum(deleted)
 
-    elim = flag['e_0'] >= kill
+    elim = flag['e_0'].ge(kill)
     if any(elim):
         intervals.loc[elim, 'e_0'] = np.nan
         intervals.loc[elim, 'de_0'] = np.nan
         deleted['e_0'] = sum(deleted)
 
-    elim = flag['fc2'] >= kill
+    elim = flag['fc2'].ge(kill)
     if any(elim):
         intervals.loc[elim, 'fc2'] = np.nan
         intervals.loc[elim, 'dfc2'] = np.nan
@@ -916,7 +916,7 @@ def apply_flags(conf, intervals):
 # ----------------------------------------------------------------
 #
 #
-#! wite flags to flags file
+# !wite flags to flags file
 #
 def flags2_to_file(conf, intervals):
 
@@ -969,13 +969,13 @@ def flags2_to_file(conf, intervals):
     fmt += ' {:11.4G}'*(1*len(ec.q2n))
     fmt += '\n'
     for i in intervals.to_dict(orient='records'):
-#            for t in ec.pts:
-#              for v in ec.metvar:
-#                print t,v,'_'.join([ec.val[v],t]),i['_'.join([ec.val[v],t])]
-#            for q in ec.q2n:
-#              for v in ec.metvar:
-#                print q,v,'_'.join([ec.val[v],q]),i['_'.join([ec.val[v],q])]
-#            print '==='
+        #            for t in ec.pts:
+        #              for v in ec.metvar:
+        #                print t,v,'_'.join([ec.val[v],t]),i['_'.join([ec.val[v],t])]
+        #            for q in ec.q2n:
+        #              for v in ec.metvar:
+        #                print q,v,'_'.join([ec.val[v],q]),i['_'.join([ec.val[v],q])]
+        #            print '==='
         try:
             line = fmt.format(
                 *[i['begin'].dayofyear+(i['begin'].year % 100)*1000, i['begin'].hour, i['begin'].minute,
@@ -990,10 +990,10 @@ def flags2_to_file(conf, intervals):
                     logging.debug(key, i[key])
                     logging.debug(' {:01d}'.format(ec.fint(i[key])))
             for q in ec.q2n:
-#               for v in ec.metvar:
-                    key = q
-                    logging.debug(key, i[key])
-                    logging.debug(' {:11.4G}'.format(i[key]))
+                #               for v in ec.metvar:
+                key = q
+                logging.debug(key, i[key])
+                logging.debug(' {:11.4G}'.format(i[key]))
             raise ValueError
         flag2file.write(line.encode())
 
@@ -1003,7 +1003,7 @@ def flags2_to_file(conf, intervals):
 
 # ----------------------------------------------------------------
 #
-#! write output data
+# !write output data
 #
 
 
@@ -1049,7 +1049,7 @@ def output_to_file(conf, intervals):
     #      (flxtime(2,i,k),i=1,3), outval(1:noutval)
     # END DO
     # CLOSE(outfid)
-    #!     statistics
+    # !    statistics
     # DO iflx=1,nflx
     #  WRITE (tmpstr,*)'flux '//flx(iflx)//  &
     #      ' eliminated:',100.*REAL(del(iflx))/REAL(nd),'%'
@@ -1129,7 +1129,7 @@ def output_to_file(conf, intervals):
 def itc_u(zeta, ust, f):
 
     # REAL FUNCTION itc_u(zeta,ust,f)
-    #! Combined Thomas (2001) & Foken (1997), as in TK3
+    # !Combined Thomas (2001) & Foken (1997), as in TK3
     # REAL, INTENT(IN) :: zeta,ust,f
     # REAL :: res
     # REAL :: zplus=1.0
@@ -1145,9 +1145,9 @@ def itc_u(zeta, ust, f):
 
     # Combined Thomas (2001) & Foken (1997), as in TK3
     zplus = 1.0
-    if (zeta < -0.2):
+    if zeta < -0.2:
         res = 4.15*(-zeta)**(1./8.)
-    elif (zeta < 0.4):
+    elif zeta < 0.4:
         res = 0.44*np.log(zplus*f/ust)+6.3
     else:
         res = 2.7
@@ -1155,40 +1155,40 @@ def itc_u(zeta, ust, f):
 
     # NOTE: code from publications
     #
-    #!       real function itc_u(zeta,ust,f)
-    #! c Thomas & Foken (2002)
-    #!       real , intent(in) zeta,ust,f
-    #!       real res
-    #!       real zplus=1.0
-    #!       if (zeta.lt.-3.0) then
-    #!         res=nan
-    #!       elseif (zeta.lt.-0.2) then
-    #!         res=4.15*(-zeta)**(1./8.)
-    #!       elseif (zeta.lt.0.4) then
-    #!         res=0.44*log(zplus*f/ust)+6.3
-    #!       else
-    #!         res=nan
-    #!       endif
-    #!       itc_u=res
-    #!       end function
+    # !      real function itc_u(zeta,ust,f)
+    # !c Thomas & Foken (2002)
+    # !      real , intent(in) zeta,ust,f
+    # !      real res
+    # !      real zplus=1.0
+    # !      if (zeta.lt.-3.0) then
+    # !        res=nan
+    # !      elseif (zeta.lt.-0.2) then
+    # !        res=4.15*(-zeta)**(1./8.)
+    # !      elseif (zeta.lt.0.4) then
+    # !        res=0.44*log(zplus*f/ust)+6.3
+    # !      else
+    # !        res=nan
+    # !      endif
+    # !      itc_u=res
+    # !      end function
     #
-    #!       real function itc_u(zeta)
-    #! c Foken & Wichura (1996), refered to as Foken (1991) but
-    #! c NOT in Foken (1991)
-    #!       real , intent(in) zeta
-    #!       real res
-    #!       if (zeta.lt.-1.) then
-    #!         res=2.83*(-zeta)**(1./6.)
-    #!       elseif (zeta.lt.-0.0625) then
-    #!         res=2.83*(-zeta)**(1./8.)
-    #!       elseif  (zeta.lt.0.) then
-    #!         res=1.99
-    #!       else
-    #!         res=nan
-    #!       endif
-    #!       itc_u=res
-    #!       end function
-    #!
+    # !      real function itc_u(zeta)
+    # !c Foken & Wichura (1996), refered to as Foken (1991) but
+    # !c NOT in Foken (1991)
+    # !      real , intent(in) zeta
+    # !      real res
+    # !      if (zeta.lt.-1.) then
+    # !        res=2.83*(-zeta)**(1./6.)
+    # !      elseif (zeta.lt.-0.0625) then
+    # !        res=2.83*(-zeta)**(1./8.)
+    # !      elseif  (zeta.lt.0.) then
+    # !        res=1.99
+    # !      else
+    # !        res=nan
+    # !      endif
+    # !      itc_u=res
+    # !      end function
+    # !
 
 
 # ----------------------------------------------------------------------
@@ -1196,7 +1196,7 @@ def itc_u(zeta, ust, f):
 #
 def itc_w(zeta, ust, f):
     # REAL FUNCTION itc_w(zeta,ust,f)
-    #! Combined Thomas (2001) & Foken (1997), as in TK3
+    # !Combined Thomas (2001) & Foken (1997), as in TK3
     # REAL, INTENT(IN) :: zeta,ust,f
     # REAL :: res
     # REAL :: zplus=1.0
@@ -1212,59 +1212,59 @@ def itc_w(zeta, ust, f):
 
     # Combined Thomas (2001) & Foken (1997), as in TK3
     zplus = 1.0
-    if (zeta < -0.2):
+    if zeta < -0.2:
         res = 2.0*(-zeta)**(1./8.)
-    elif (zeta < 0.4):
+    elif zeta < 0.4:
         res = 0.21*np.log(zplus*f/ust)+3.1
     else:
         res = 1.3
     return res
 
-    #! NOTE: publication code
-    #!
-    #!       real function itc_w(zeta,ust,f)
-    #! c Thomas & Foken (2002)
-    #!       real , intent(in) zeta,ust,f
-    #!       real res
-    #!       real zplus=1.0
-    #!       if (zeta.lt.-3.0) then
-    #!         res=nan
-    #!       elseif (zeta.lt.-0.2) then
-    #!         res=1.30*(1.-2.*zeta)**(1./3.)
-    #!       elseif (zeta.lt.0.4) then
-    #!         res=0.21*log(zplus*f/ust)+3.1
-    #!       else
-    #!         res=nan
-    #!       endif
-    #!       itc_w=res
-    #!       end function
+    # !NOTE: publication code
+    # !
+    # !      real function itc_w(zeta,ust,f)
+    # !c Thomas & Foken (2002)
+    # !      real , intent(in) zeta,ust,f
+    # !      real res
+    # !      real zplus=1.0
+    # !      if (zeta.lt.-3.0) then
+    # !        res=nan
+    # !      elseif (zeta.lt.-0.2) then
+    # !        res=1.30*(1.-2.*zeta)**(1./3.)
+    # !      elseif (zeta.lt.0.4) then
+    # !        res=0.21*log(zplus*f/ust)+3.1
+    # !      else
+    # !        res=nan
+    # !      endif
+    # !      itc_w=res
+    # !      end function
     #
-    #!       real function itc_w(zeta)
-    #! c Foken (1991)
-    #! c Foken & Wichura (1996), Table 4
-    #!       real , intent(in) zeta
-    #!       real res
-    #!       if (zeta.lt.-1.) then
-    #!         res=2.00*(-zeta)**(1./6.)
-    #!       elseif (zeta.lt.-0.0625) then
-    #!         res=2.00*(-zeta)**(1./8.)
-    #!       elseif (zeta.lt.0.) then
-    #!         res=1.41
-    #!       else
-    #!         res=nan
-    #!       endif
-    #!       itc_w=res
-    #!       end function
+    # !      real function itc_w(zeta)
+    # !c Foken (1991)
+    # !c Foken & Wichura (1996), Table 4
+    # !      real , intent(in) zeta
+    # !      real res
+    # !      if (zeta.lt.-1.) then
+    # !        res=2.00*(-zeta)**(1./6.)
+    # !      elseif (zeta.lt.-0.0625) then
+    # !        res=2.00*(-zeta)**(1./8.)
+    # !      elseif (zeta.lt.0.) then
+    # !        res=1.41
+    # !      else
+    # !        res=nan
+    # !      endif
+    # !      itc_w=res
+    # !      end function
 
 # ----------------------------------------------------------------------
-# Integral Turbulence Characteristics:   Universal Funtions (w)
+# Integral Turbulence Characteristics:   Universal Functions (w)
 #
 
 
 def itc_t(zeta):
     # REAL FUNCTION itc_t(zeta)
-    #! Thomas & Foken (2002)
-    #! also as in TK3
+    # !Thomas & Foken (2002)
+    # !also as in TK3
     # REAL, INTENT(IN) :: zeta
     # REAL :: res
     # IF (zeta < -1.) THEN
@@ -1279,31 +1279,31 @@ def itc_t(zeta):
     # itc_t=res
     # END FUNCTION
 
-    #! Thomas & Foken (2002) also as in TK3
-    if (zeta < -1.):
+    # !Thomas & Foken (2002) also as in TK3
+    if zeta < -1.:
         res = 1.00*np.abs(zeta)**(-1./3.)
-    elif (zeta < -0.0625):
+    elif zeta < -0.0625:
         res = 1.00*np.abs(zeta)**(-1./4.)
-    elif (zeta < 0.02):
+    elif zeta < 0.02:
         res = 0.50*np.abs(zeta)**(-1./2.)
     else:
         res = 1.40*np.abs(zeta)**(-1./4.)
     return res
 
-    #!       real function itc_t(zeta)
-    #! c Foken (1991)
-    #! c Foken & Wichura (1996) Table 4
-    #!       real , intent(in) zeta
-    #!       real res
-    #!       if (zeta.lt.-1.) then
-    #!         res=1.00*(-zeta)**(-1./3.)
-    #!       elseif (zeta.lt.-0.0625) then
-    #!         res=1.00*(-zeta)**(-1./4.)
-    #!       elseif (zeta.lt.0.) then
-    #!         res=0.50*(-zeta)**(-1./2.)
-    #!       endif
-    #!       itc_t=res
-    #!       end function
+    # !      real function itc_t(zeta)
+    # !c Foken (1991)
+    # !c Foken & Wichura (1996) Table 4
+    # !      real , intent(in) zeta
+    # !      real res
+    # !      if (zeta.lt.-1.) then
+    # !        res=1.00*(-zeta)**(-1./3.)
+    # !      elseif (zeta.lt.-0.0625) then
+    # !        res=1.00*(-zeta)**(-1./4.)
+    # !      elseif (zeta.lt.0.) then
+    # !        res=0.50*(-zeta)**(-1./2.)
+    # !      endif
+    # !      itc_t=res
+    # !      end function
 
 
 # ----------------------------------------------------------------------

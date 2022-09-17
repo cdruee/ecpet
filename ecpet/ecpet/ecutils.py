@@ -6,13 +6,11 @@ Created on Thu Feb 22 21:31:22 2018
 """
 
 
-import numpy as np
 import logging
 import warnings
 
-import pandas as pd
+import numpy as np
 
-#import re
 #
 #  optional : inter-tread communication
 #
@@ -20,7 +18,8 @@ try:
     #  from wx.lib.pubsub import pub
     from pubsub import pub
     have_com = True
-except:
+except ImportError:
+    pub = None
     have_com = False
 #
 # globals
@@ -125,7 +124,7 @@ pnull = 100000.     # potential temperature reference pressure (Pa)
 r_l = 287.         # gas constant of dry air
 r_v = 461.         # gas constant of water vapor
 r_gas = 8314.      # Universal gas constant (J/kmol.K)
-omega = 7.2921E-5  # earth rotation frequence (1/s)
+omega = 7.2921E-5  # earth rotation frequency (1/s)
 FracO2 = 0.21      # fraction of O2 molecules in air (1)
 M_O2 = 32.         # molecular weight of oxygen (g/mol)
 M_air = 28.966     # molecular weight of dry air (g/mol)
@@ -138,7 +137,7 @@ deg2rad = pi/180.
 #
 # other constants
 GammaR = 403.      # gamma*R Constant in correction of sonic temperature
-# for cross-wind (part of the Schotanus correction)
+# for cross-wind (part of the Schooten correction)
 # m^2 s^-2 K^-1
 Epsilon = 1.E-30   # Infinitesimal small number
 
@@ -164,7 +163,7 @@ def code_ap(i):
           'ApGillSolent',
           'ApGenericSonic']
     i = int(i)
-    if not i in range(len(ap)):
+    if i not in range(len(ap)):
         i = 0
     logging.insane('code Ap {:d}: "{:s}"'.format(i, ap[i]))
     return ap[i]
@@ -173,11 +172,11 @@ def code_ap(i):
 # ----------------------------------------------------------------
 #
 #
-# utitlity functions
+# utility functions
 #
 # ----------------------------------------------------------------
 #
-# anounce stage in gui progress dialog
+# announce stage in gui progress dialog
 #
 
 
@@ -239,7 +238,7 @@ def unescape(string, chars=' ,'):
     inp = string
     res = ''
     while len(inp) > 0:
-#        print(inp)
+        #        print(inp)
         for c in chars:
             if inp.startswith('\\'+c):
                 res += c
@@ -263,11 +262,11 @@ def str_to_bool(string):
     return res
 
 
-def bool_to_str(val):
-    if not isinstance(val, bool):
-        logging.error('val %s is not bool' % val)
+def bool_to_str(x):
+    if not isinstance(x, bool):
+        logging.error('val %s is not bool' % x)
         raise TypeError
-    if val:
+    if x:
         string = 'T'
     else:
         string = 'F'
@@ -278,8 +277,12 @@ def quote(string, always=False, required=False):
     '''
     contionally quote string
 
+    :param string: string to quote
     :param always: always quote, regeardless of content [False]
     :param required: only quote if quoting protects characters that nedd escaoing [False]
+
+    :returns: quoted string
+    :rtype: str
 
     By default, numbers are not quoted, non-numeric strings are quoted
     '''
@@ -364,7 +367,7 @@ def sub_dict(somedict, somekeys, default=None):
 def deg2dms(deg):
     m, s = divmod(deg*3600, 60)
     d, m = divmod(m, 60)
-    return (d, m, s)
+    return d, m, s
 
 
 def dms2deg(d, m, s):
@@ -395,7 +398,7 @@ def string_to_interval(string):
     suffix = ''
     try:
         interval = float(string)
-    except:
+    except ValueError:
         if string is None or len(string) <= 1:
             raise ValueError(
                 'missing number in time interval string: %s' % string)
@@ -404,14 +407,14 @@ def string_to_interval(string):
             number = string[:-1]
         try:
             interval = float(number)
-        except:
+        except ValueError:
             raise ValueError(
                 'incomprehensible time interval string: %s' % number)
     if suffix == '':
-        #seconds (implicit)
+        # seconds (implicit)
         factor = 1
     elif suffix == 's':
-        #seconds (explicit)
+        # seconds (explicit)
         factor = 1
     elif suffix == 'm':
         # minutes
@@ -445,10 +448,10 @@ def amount(x):
     # concert argument to array
     try:
         x = np.array(x)
-    except:
+    except (TypeError, ValueError):
         logging.error('argument does not coerce to array')
         raise TypeError
-    # check if argument is vector
+    # check if argument is a vector
     if len(x.shape) != 1:
         logging.error('argument does not coerce to vector')
         raise TypeError
@@ -559,7 +562,7 @@ def lvt(T):
     # Inputs
     #       T  : temperature (K)
     # Returns
-    #       latent heat of vaporaization  (J/kg)
+    #       latent heat of vaporization  (J/kg)
     #
     # Arnold Moene (EC-Pack) Source?
     # lv = (2501 - 2.375*(T-273.15))*1.0E3
@@ -583,9 +586,9 @@ def cpt(T):
     # Source
     #     equation (A20) in Garrat, J.R., 1992. 'The Atmospheric Boundary
     #     layer', Cambridge University Press
-    cp = 1005 + ((T-250)**2.0)/3364
+    c_p = 1005 + ((T - 250) ** 2.0) / 3364
 
-    return cp
+    return c_p
 #
 # -----------------------------------------------------------------------
 
@@ -596,7 +599,7 @@ def fint(x):
     # Inputs
     #     x  : flag value as float
     # Returns
-    #     flag value a int
+    #     flag value as int
     # Remarks:
     #     np.nan is converted to -1
     if np.isfinite(x):
@@ -608,7 +611,7 @@ def fint(x):
 # -----------------------------------------------------------------------
 
 
-def allnanok(fun,arg):
+def allnanok(fun, arg):
     '''
     Suppresses the warning "RuntimeWarning: All-NaN axis encountered"
     if all values are NaN in the argument to a numpy nan* function.
@@ -635,7 +638,7 @@ def allnanok(fun,arg):
             warnings.filterwarnings(action='ignore', message=x)
         try:
             # if type(arg) is pd.DataFrame:
-                res = fun(arg)
+            res = fun(arg)
             # else:
             #     res = fun(pd.to_numeric(arg, ))
         except ValueError:  # raises if arg is empty array

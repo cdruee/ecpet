@@ -1,6 +1,10 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
 
+import argparse
+import logging
+import os
+
 from . import ecutils as ec
 from . import ecpost
 from . import ecpack
@@ -9,37 +13,6 @@ from . import ecpre
 from . import ecdb
 from . import ecconfig
 from . import ecfile
-import argparse
-import os
-#
-# extended logging
-#
-import logging
-#
-#
-# upgrade logging
-#
-if not hasattr(logging, 'INSANE'):
-    logging.INSANE = 5
-    logging.addLevelName(logging.INSANE, 'INSANE')
-
-    def INSANE(self, message, *args, **kws):
-        self.log(logging.INSANE, message, *args, **kws)
-    logging.Logger.insane = INSANE
-    logging.insane = logging.root.insane
-    #
-if not hasattr(logging, 'NORMAL'):
-    logging.NORMAL = 25
-    logging.addLevelName(logging.NORMAL, 'NORMAL')
-
-    def NORMAL(self, message, *args, **kws):
-        self.log(logging.NORMAL, message, *args, **kws)
-    logging.Logger.normal = NORMAL
-    logging.normal = logging.root.normal
-logging.basicConfig(format="%(levelname)s:%(funcName)s:%(message)s")
-#
-# import common modules
-#
 
 
 # ----------------------------------------------------------------
@@ -65,7 +38,7 @@ def check_raw_columns(conf):
             if numcols == 0:
                 logging.debug('toa5 columns given by column names')
             else:
-                logging.warning('toa5 columns given by both names and'+
+                logging.warning('toa5 columns given by both names and' +
                                 ' numbers: numbers will be ignored!')
         elif numnams == 0 and numcols > 0:
             logging.debug('toa5 columns given by column numbers')
@@ -114,7 +87,7 @@ def check_raw_columns(conf):
                         try:
                             colnams = set(hh['dbcolumn'][colnum[i]-1]
                                           for hh in h)
-                        except:
+                        except ValueError:
                             logging.error('column "{:s}" ({:d}) is missing in one or more files'.format(
                                 colpar[i], i+1,))
                             raise ValueError
@@ -131,7 +104,7 @@ def check_raw_columns(conf):
                         #
                         colnam[i] = list(colnams)[0]
                 #
-                #  store column names in cofig
+                #  store column names in config
                 #
                 for i in range(len(colnum)):
                     if colnam[i] is not None:
@@ -180,7 +153,7 @@ def read_raw_data(conf):
 #   stage-driver routines
 # ----------------------------------------------------------------
 
-def collectdata(conf, fname):
+def collectdata(conf):
     '''
     read all data files given in config into database file
     this makes finding, sorting and deduplicating of the
@@ -250,6 +223,7 @@ def process(conf, startat):
     main driver routine for data processing
     '''
 
+    intervals = None
     # get the number of processes to run
     nproc = conf.get('nproc', kind='int')
     logging.info('using {:d} parallel processes'.format(nproc))
@@ -259,8 +233,7 @@ def process(conf, startat):
         logging.info('calling collectdata')
         if ec.have_com:
             ec.pub.sendMessage('stage', msg='start')
-        fname = conf.get('ConfName', kind='str')
-        conf = collectdata(conf, fname)
+        conf = collectdata(conf)
 #        ecdb.conf_to_db(conf)
         logging.info('finished collectdata')
     if startat <= 1:
@@ -353,10 +326,10 @@ def cli():
     logging_levels = [logging.CRITICAL, logging.ERROR, logging.WARNING,
                       logging.NORMAL, logging.INFO, logging.DEBUG, logging.INSANE]
     logging_numeric = logging_levels.index(logging.NORMAL)
-    if args.verbose != None:
+    if args.verbose is not None:
         logging_numeric = min(len(logging_levels)-1,
                               logging_numeric+args.verbose)
-    elif args.quiet != None:
+    elif args.quiet is not None:
         logging_numeric = max(0, logging_numeric-args.quiet)
     logging.root.setLevel(logging_levels[logging_numeric])
     logging.normal('logging level: {:s}'.format(
@@ -373,8 +346,7 @@ def cli():
     startat = ec.stages.index(args.stage)
     #
     conf_current = ecconfig.read_file(args.conf)
-    conf_default = ecconfig.read_file(ecconfig.default())
-    conf = ecconfig.complete(conf_default, conf_current)
+    conf = ecconfig.complete(conf_current)
     #
     ecdb.dbfile = os.path.join(conf.get('DatDir'), 'database.sqlite')
     logging.normal('using database file: {:s}'.format(ecdb.dbfile))

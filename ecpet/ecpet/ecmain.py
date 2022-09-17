@@ -4,7 +4,7 @@
 # ##############################################################
 #  program ec-pet
 #
-#  a wrapper to run eddy-covariance processing by ec-pach/ec-frame
+#  a wrapper to run eddy-covariance processing by ec-pack/ec-frame
 #
 #  (C) 2017 Clemens Druee, Umweltmeteorologie, Universitaet Trier
 #
@@ -21,7 +21,7 @@ from . import ecutils as ec
 #
 #
 import argparse
-#import dateutil.parser
+import logging
 import sys
 import re
 import os
@@ -33,28 +33,31 @@ from numpy import version as ver_np
 from pandas import __version__ as ver_pd
 from scipy import __version__ as ver_scipy
 from matplotlib import __version__ as ver_mpl
-#
+##
 # improved logging
 #
-import logging
 logging.basicConfig(format='{levelname}:{module}:{message}', style='{')
-if not hasattr(logging, 'INSANE'):
-    logging.INSANE = 5
-    logging.addLevelName(logging.INSANE, 'INSANE')
+logging.INSANE = 5
+logging.addLevelName(logging.INSANE, 'INSANE')
 
-    def INSANE(self, message, *args, **kws):
-        self.log(logging.INSANE, message, *args, **kws)
-    logging.Logger.insane = INSANE
-    logging.insane = logging.root.insane
-    #
-if not hasattr(logging, 'NORMAL'):
-    logging.NORMAL = 25
-    logging.addLevelName(logging.NORMAL, 'NORMAL')
 
-    def NORMAL(self, message, *args, **kws):
-        self.log(logging.NORMAL, message, *args, **kws)
-    logging.Logger.normal = NORMAL
-    logging.normal = logging.root.normal
+def INSANE(self, message, *args, **kws):
+    self.log(logging.INSANE, message, *args, **kws)
+
+
+logging.Logger.insane = INSANE
+logging.insane = logging.root.insane
+#
+logging.NORMAL = 25
+logging.addLevelName(logging.NORMAL, 'NORMAL')
+
+
+def NORMAL(self, message, *args, **kws):
+    self.log(logging.NORMAL, message, *args, **kws)
+
+
+logging.Logger.normal = NORMAL
+logging.normal = logging.root.normal
 #
 #  optional : GUI framework
 #
@@ -66,7 +69,7 @@ try:
     import wx.lib.mixins.listctrl as listmix
     have_wx = True
     global imagepath
-except:
+except ImportError:
     have_wx = False
 #
 #  optional : inter-tread communication
@@ -77,7 +80,7 @@ try:
     from pubsub import __version__ as ver_pub
     from threading import Thread
     have_com = True
-except:
+except ImportError:
     have_com = False
 #
 #  optional : maps
@@ -90,7 +93,7 @@ try:
     from mpl_toolkits.basemap import Basemap as Basemap
     import numpy as np
     have_mpl = True
-except:
+except ImportError:
     have_mpl = False
 #
 # import common modules
@@ -229,13 +232,14 @@ gui_set = [
     'Co2Cal.QQZ',
     'Co2Cal.QQPath',
 ]
+gui_image = None
 defaults = ecconfig.Config()
 
 # ----------------------------------------------------------------
 #
 # graphical interface  using wxpython
 #
-if (have_wx):
+if have_wx:
     #
     # ----------------------------------------------------------------
     def ErrorBox(parent, message, caption='Error!'):
@@ -250,7 +254,7 @@ if (have_wx):
                                wx.OK | wx.ICON_WARNING)
         result = dlg.ShowModal()
         dlg.Destroy()
-        return (result == wx.ID_OK)
+        return result == wx.ID_OK
 
     def Font_Title():
         font = wx.SystemSettings.GetFont(wx.SYS_SYSTEM_FONT)
@@ -570,9 +574,9 @@ if (have_wx):
             logging.debug('Page_Files:check_toggle')
             # empty list if one of the files_*_chk was unchecked
             origin = event.GetEventObject()
-            if origin == self.files_fast_chk and event.IsChecked() == False:
+            if origin == self.files_fast_chk and event.IsChecked() is False:
                 self.rawfast_find(self.filter_fast)
-            if origin == self.files_slow_chk and event.IsChecked() == False:
+            if origin == self.files_slow_chk and event.IsChecked() is False:
                 self.rawslow_find(self.filter_slow)
             # show new state
             self.Update()
@@ -606,7 +610,7 @@ if (have_wx):
                 self.filter_fast = ''
                 self.rawfast_find(self.wizard.guilist.get('RawFastData'))
 
-            # disable seperate list if file list/pattern are identdical
+            # disable separate list if file list/pattern are identical
             if self.wizard.guilist.get('RawSlowData') == self.wizard.guilist.get('RawFastData'):
                 self.rawslow_chk.SetValue(False)
                 self.patslow_txt.ChangeValue('')
@@ -637,7 +641,7 @@ if (have_wx):
                           str(self.rawslow_chk.IsChecked()))
 
             if self.rawslow_chk.IsChecked():
-                # slow files seperatly controlled
+                # slow files separately controlled
                 self.patslow_txt.Enabled = True
                 self.patslow_btn.Enabled = True
                 self.files_slow_chk.Enabled = True
@@ -675,7 +679,7 @@ if (have_wx):
                 self.rawfast_list.Enabled = False
             #
             if self.rawslow_chk.IsChecked():
-                # slow files seperatly controlled
+                # slow files separately controlled
                 if self.files_slow_chk.IsChecked():
                     # individual files selected
                     self.rawslow_list.Enabled = True
@@ -709,7 +713,7 @@ if (have_wx):
             logging.debug('Page_Files:Leave')
 
             # do nothing if we're going backward
-            if event.GetDirection() == False:
+            if not event.GetDirection():
                 return
 
             # check if selection contains files
@@ -730,7 +734,7 @@ if (have_wx):
             if nf == 0 or ns == 0:
                 dlg = wx.MessageDialog(self, 'No file(s) selected',
                                        style=wx.OK)
-                # why does ShowModal raise an exeption here
+                # why does ShowModal raise an exception here,
                 # although it works fine ???
                 try:
                     dlg.ShowModal()
@@ -888,19 +892,19 @@ if (have_wx):
                 setting = self.wizard.guilist.get(self.var_para[i])
                 # ... if name not set, try converting column number
                 if len(setting) == 0:
-                    # column number in config is 1-based, 0 = undfined
+                    # column number in config is 1-based, 0 = undefined
                     col_num = self.wizard.guilist.get(
                         self.col_para[i], kind='int', na=0)
                     if (self.var_type[i] == 'fast' and
                             col_num in range(len(self.fastcols))):
-                        # number set and in range of existing colums
+                        # number set and in range of existing columns
                         setting = str(self.fastcols[col_num])
                     elif (self.var_type[i] == 'slow' and
                           col_num in range(len(self.slowcols))):
-                        # number set and in range of existing colums
+                        # number set and in range of existing columns
                         setting = str(self.slowcols[col_num])
                     else:
-                        # number not set or not in range of existing colums
+                        # number not set or not in range of existing columns
                         setting = ''
                     logging.debug(
                         f'{i}: convert col {col_num} -> nam {setting}')
@@ -999,8 +1003,8 @@ if (have_wx):
             self.check_double(event)
 
         def Leave(self, event):
-            if event.GetDirection() == True:
-                # only brag around if were going foreward
+            if event.GetDirection():
+                # only brag around if were going forward
                 if self.check_double():
                     dlg = wx.MessageDialog(self, 'Warning: duplicate selections',
                                            style=wx.OK | wx.CANCEL)
@@ -1028,6 +1032,7 @@ if (have_wx):
         wx.DateTime.ParseFormat(wxt, string, fmt)
         return wxt
     # ----------------------------------------------------------------------
+
     class Page_Time(wx.adv.WizardPageSimple):
 
         # ----------------------------------------------------------------------
@@ -1329,6 +1334,7 @@ if (have_wx):
         def __init__(self, parent):
             # call generic constructor
             wx.adv.WizardPageSimple.__init__(self, parent)
+            self.map = None
             self.wizard = parent
 
             # define the elements
@@ -1597,11 +1603,32 @@ if (have_wx):
         def __init__(self, parent):
             # call generic constructor
             wx.adv.WizardPageSimple.__init__(self, parent)
+            self.code_thermo = self.cho_thermo.GetStringSelection()
+            self.code_sonic = self.cho_sonic.GetStringSelection()
+            self.pos_hygro = [0, 0, 0]
+            self.pos_thermo = [0, 0, 0]
+            self.pos_sonic = [0, 0, 0]
+            self.yaw_sonic = None
+            self.code_hygro = None
+            self.code_thermo = None
+            self.code_sonic = None
             self.wizard = parent
 
             # definitions
             lbl = ['X:', 'Y:', 'Z:']
-            ApImage = {'Not present': 'not-present.png', 'CSATSonic': 'CSATSonic.png', 'TCouple': 'TCouple.png', 'CampKrypton': 'CampKrypton.png', 'Pt100': 'Open-Wire.png', 'Psychro': 'missing.png', 'Son3Dcal': 'MetekUSA1.png', 'MierijLyma': 'missing.png', 'LiCor7500': 'LiCor7500.png', 'KaijoTR90': 'KaijoTR90.png', 'KaijoTR61': 'KaijoTR61.png', 'GillSolent': 'GillSolent.png', 'GenericSonic': 'MetekUSA1.png'
+            ApImage = {'Not present': 'not-present.png',
+                       'CSATSonic': 'CSATSonic.png',
+                       'TCouple': 'TCouple.png',
+                       'CampKrypton': 'CampKrypton.png',
+                       'Pt100': 'Open-Wire.png',
+                       'Psychro': 'missing.png',
+                       'Son3Dcal': 'MetekUSA1.png',
+                       'MierijLyma': 'missing.png',
+                       'LiCor7500': 'LiCor7500.png',
+                       'KaijoTR90': 'KaijoTR90.png',
+                       'KaijoTR61': 'KaijoTR61.png',
+                       'GillSolent': 'GillSolent.png',
+                       'GenericSonic': 'MetekUSA1.png'
                        }
             self.aparatus_bmp = {x: wx.Bitmap(os.path.join(
                 imagepath, ApImage[x]), wx.BITMAP_TYPE_PNG) for x in ApCodes}
@@ -1811,7 +1838,6 @@ if (have_wx):
             logging.debug('SonCal.QQYaw = %f -> code_hygro = %f' %
                           (v, self.yaw_sonic))
             axname = ['QQX', 'QQY', 'QQZ']
-            self.pos_sonic = [0, 0, 0]
             for i in range(3):
                 key = 'SonCal.'+axname[i]
                 try:
@@ -1820,7 +1846,6 @@ if (have_wx):
                     v = 0.
                 self.pos_sonic[i] = str(v)
                 logging.debug('%s -> pos_sonic[%i] = %f' % (key, i, v))
-            self.pos_thermo = [0, 0, 0]
             for i in range(3):
                 key = 'CoupCal.'+axname[i]
                 try:
@@ -1829,7 +1854,6 @@ if (have_wx):
                     v = 0.
                 self.pos_thermo[i] = str(v)
                 logging.debug('%s -> pos_thermo[%i] = %f' % (key, i, v))
-            self.pos_hygro = [0, 0, 0]
             for i in range(3):
                 key = 'HygCal.'+axname[i]
                 try:
@@ -1853,9 +1877,9 @@ if (have_wx):
                 logging.debug('stored '+k+'Cal.QQType %s' %
                               self.wizard.guilist.get(k+'Cal.QQType'))
 
-            # only used if fixed angles are selected)
+            # only used if fixed angles are selected
             self.wizard.guilist.put('SonCal.QQPitch', str(0.0))
-            # only used if fixed angles are selected)
+            # only used if fixed angles are selected
             self.wizard.guilist.put('SonCal.QQRoll', str(0.0))
             self.wizard.guilist.put('SonCal.QQYaw', str(self.yaw_sonic))
             for k in ['Pitch', 'Roll', 'Yaw']:
@@ -1924,8 +1948,6 @@ if (have_wx):
             self.Update()
 
         def OnSelection(self, event):
-            self.code_sonic = self.cho_sonic.GetStringSelection()
-            self.code_thermo = self.cho_thermo.GetStringSelection()
             self.code_hygro = self.cho_hygro.GetStringSelection()
             self.Update()
 
@@ -2242,10 +2264,12 @@ if (have_wx):
 
         def __init__(self, parent, id=wx.ID_ANY, title=wx.EmptyString,
                      bitmap=wx.NullBitmap, pos=wx.DefaultPosition,
-                     style=wx.DEFAULT_DIALOG_STYLE, pars={}):
+                     style=wx.DEFAULT_DIALOG_STYLE, pars=None):
             # original constructor
             wx.adv.Wizard.__init__(self, parent, id, title, bitmap, pos, style)
             # custom additions
+            if pars is None:
+                pars = {}
             self.guilist = pars
             self.storage = dict()
             for k, v in self.guilist.items():
@@ -2288,7 +2312,7 @@ if (have_wx):
         action = wizard.action
         logging.debug('setup_wizard: action = %s' % action)
         wizard.Destroy()
-        return (guilist, action)
+        return guilist, action
 
     class Project(object):
         def __init__(self, name=None):
@@ -2437,6 +2461,8 @@ if (have_wx):
 
             wx.ListCtrl.__init__(self, parent, ID, pos, size, style)
             listmix.TextEditMixin.__init__(self)
+            self.curCol = None
+            self.curRow = None
             self.Bind(wx.EVT_SCROLLWIN, self.OnScroll)
 
         def OpenEditor(self, col, row):
@@ -2447,7 +2473,7 @@ if (have_wx):
                     'column {:d}, row {:d} not editable'.format(col, row))
                 return
 
-            # orginal code follows here
+            # original code follows here
 
             # give the derived class a chance to Allow/Veto this edit.
             evt = wx.ListEvent(
@@ -2467,7 +2493,7 @@ if (have_wx):
                 self.make_editor(self.GetColumn(col).Align)
 
             editor = self.editor
-            # orgiginal code  causes GTK warning and no editor is shown
+            # original code  causes GTK warning and no editor is shown
             # this is the hack:
             rect = wx.Rect()
             self.GetSubItemRect(row, col, rect)
@@ -2485,7 +2511,7 @@ if (have_wx):
 
         def OnScroll(self, event):
             ''' lock scrolling during editing. '''
-            if hasattr(self, 'editor') and self.editor.Shown == True:
+            if hasattr(self, 'editor') and self.editor.Shown is True:
                 pass
             else:
                 event.Skip()
@@ -2503,13 +2529,15 @@ if (have_wx):
         def __init__(self, parent, id=-1, title=wx.EmptyString,
                      pos=wx.DefaultPosition, size=(640, 480),
                      style=wx.DEFAULT_FRAME_STYLE, name=wx.FrameNameStr,
-                     opts={}):
+                     opts=None):
             wx.Frame.__init__(self, None, id, title, pos, size, style, name)
             # - - - - - - - - - - -
             # define window elements
             #
             # Menu bar
             #
+            if opts is None:
+                opts = {}
             self.menuBar = wx.MenuBar()
             self.m_file = wx.Menu()
             self.m_new = self.m_file.Append(
@@ -2687,7 +2715,7 @@ if (have_wx):
             wx.Yield()
 
         def modifyConfig(self, reset=False):
-            # make reduced config containig only the keys in gui_set
+            # make reduced config containing only the keys in gui_set
             if reset:
                 # do not reset project config until wizard finishes,
                 # the user will his config if he aborts the wizard.
@@ -2715,10 +2743,10 @@ if (have_wx):
                     logging.debug('new value: {} = {}'.format(k, v))
             try:
                 self.project.conf = ecconfig.check_basic(self.project.conf,
-                                                         correct=True )
+                                                         correct=True)
             except ecconfig.ConfigError as e:
-               wx.MessageBox(str(e),'Configuration Error',
-                             wx.ICON_ERROR | wx.OK, self)
+                wx.MessageBox(str(e), 'Configuration Error',
+                              wx.ICON_ERROR | wx.OK, self)
             self.Update()
 
         def ImSure(self):
@@ -2772,7 +2800,7 @@ if (have_wx):
                 self.sortby[-1] = -self.sortby[-1]
             else:
                 self.sortby.append(col)
-            # limit length of arry
+            # limit length of array
             if len(self.sortby) > 4:
                 self.sortby = self.sortby[-4:]
             self.Update()
@@ -2786,12 +2814,12 @@ if (have_wx):
             g = self.conlist.GetItem(row_id, 0).GetText()
             t = self.conlist.GetItem(row_id, 1).GetText()
             if g != '':
-                key = '.'.join(g, t)
+                key = '.'.join((g, t))
             else:
                 key = t
             old_data = self.project.conf.get(key)
             self.project.conf.put(key, new_data)
-            logging.debug('config value "%s" changed from "%s" to "%s"'%(
+            logging.debug('config value "%s" changed from "%s" to "%s"' % (
                 key, old_data, new_data))
             self.project.store()
             self.Update()
@@ -2802,7 +2830,7 @@ if (have_wx):
 
         def OnStatus(self, event):
             self.statusbar.PushStatusText('Status')
-            ver={}
+            ver = {}
             ver['python'] = sys.version.split()[0]
             ver['numpy'] = ver_np.version
             ver['pandas'] = ver_pd
@@ -2817,14 +2845,14 @@ if (have_wx):
             else:
                 ver['matplotlib'] = 'not vailable'
 
-            message = ('EC-PeT -- '+
-                'elaboratio concursuum perturbationum Treverensis *)\n' +
-                'Release: '+version.__release__+'\n' +
-                '(C) 2017-2021 Clemens Drüe, Universität Trier\n'+
-                '\n'+
-                'Versions:\n'
-                )
-            for k,v in ver.items():
+            message = ('EC-PeT -- ' +
+                       'elaboratio concursuum perturbationum Treverensis *)\n' +
+                       'Release: '+version.__release__+'\n' +
+                       '(C) 2017-2021 Clemens Drüe, Universität Trier\n' +
+                       '\n' +
+                       'Versions:\n'
+                       )
+            for k, v in ver.items():
                 message += f'{k}: {v}\n'
             msg = wx.MessageDialog(self,
                                    message,
@@ -2848,7 +2876,7 @@ if (have_wx):
                     # file chosen by the user
                     pathname = fileDialog.GetPath()
 
-                    # every second elemnt from wilcdard string is an extension
+                    # every second element from wildcard string is an extension
                     ext = wildcard.replace('*', '').split('|')[1::2]
                     # get the extension chosen by user
                     iext = fileDialog.GetFilterIndex()
@@ -2927,9 +2955,9 @@ if (have_wx):
         def OnCreate(self, event):
             self.statusbar.PushStatusText('OnCreate')
             if self.ImSure():
-#                # make full new config conrainig the defaults
-#                self.project.conf = ecconfig.Config()
-                # mofify it by wizard:
+                #                # make full new config constraint the defaults
+                #                self.project.conf = ecconfig.Config()
+                # modify it by wizard:
                 self.modifyConfig(reset=True)
                 # store it
                 self.project.store()
@@ -2938,7 +2966,7 @@ if (have_wx):
         def OnModify(self, event):
             self.statusbar.PushStatusText('OnModify')
             if self.ImSure():
-                # mofify it by wizard:
+                # modify it by wizard:
                 self.modifyConfig(reset=False)
                 # store it
                 self.project.store()
@@ -2947,7 +2975,7 @@ if (have_wx):
         def Export(self, event, full):
             # ask the user what new file to open
             with wx.FileDialog(self, "Save config file", wildcard="config files (*.conf)|*.conf",
-                               style=wx.FD_SAVE|wx.FD_OVERWRITE_PROMPT) as fileDialog:
+                               style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as fileDialog:
 
                 if fileDialog.ShowModal() == wx.ID_CANCEL:
                     return     # the user changed their mind
@@ -3115,16 +3143,16 @@ def commandline_interface():
                        '[%s]' % defaults.get('PlfitInterval'),
                             metavar='DAYS')
 
-    verb = parser.add_mutually_exclusive_group()
-    verb.add_argument('-v', dest='verbose', action='count',
+    varg = parser.add_mutually_exclusive_group()
+    varg.add_argument('-v', dest='verbose', action='count',
                       help='increase output verbosity')
-    verb.add_argument('-q', dest='quiet', action='count',
+    varg.add_argument('-q', dest='quiet', action='count',
                       help='decrease output verbosity')
 
     # parse
     arglist = vars(parser.parse_args())
 
-    # convert lengt1-1 lists into strings
+    # convert length1-1 lists into strings
     for a in arglist:
         if isinstance(arglist[a], list):
             if len(arglist[a]) == 1:
@@ -3136,30 +3164,30 @@ def commandline_interface():
     logging_levels = [logging.CRITICAL, logging.ERROR, logging.WARNING,
                       logging.NORMAL, logging.INFO, logging.DEBUG, logging.INSANE]
     logging_numeric = logging_levels.index(logging.NORMAL)
-    if arglist['verbose'] != None:
+    if arglist['verbose'] is not None:
         logging_numeric = min(len(logging_levels)-1,
                               logging_numeric+arglist['verbose'])
-    elif arglist['quiet'] != None:
+    elif arglist['quiet'] is not None:
         logging_numeric = max(0, logging_numeric-arglist['quiet'])
     logging.root.setLevel(logging_levels[logging_numeric])
     logging.normal('logging level: {:s}'.format(
         logging.getLevelName(logging.root.getEffectiveLevel())))
 
     # set command
-    if arglist['run_command'] != None:
+    if arglist['run_command'] is not None:
         options['command'] = arglist['run_command']
     # set project file
-    if  'project' in arglist and arglist['project'] != None:
+    if 'project' in arglist and arglist['project'] is not None:
         options['project'] = arglist['project']
     # set config file
-    if 'config' in arglist and arglist['config'] != None:
+    if 'config' in arglist and arglist['config'] is not None:
         options['config'] = arglist['config']
     # set starting stage
-    if 'stage' in arglist and arglist['stage'] != None:
+    if 'stage' in arglist and arglist['stage'] is not None:
         options['stage'] = arglist['stage']
 
     # convert averaging string into seconds
-    if 'avgstring' in values and values['avgstring'] != None:
+    if 'avgstring' in values and values['avgstring'] is not None:
         logging.debug('got averaging string "%s"' % values['avgstring'])
         values['AvgInterval'] = ec.string_to_interval(values['avgstring'])
         logging.debug('converted to AvgInterval=%is' % values['AvgInterval'])
@@ -3168,7 +3196,7 @@ def commandline_interface():
         values['AvgInterval'] = None
 
     # convert planarfit interval string into seconds
-    if 'plfitstring' in values and values['plfitstring'] != None:
+    if 'plfitstring' in values and values['plfitstring'] is not None:
         logging.debug('got planar-fit interval string "%s"' %
                       values['plfitstring'])
         values['PlfitInterval'] = ec.string_to_interval(values['plfitstring'])
@@ -3182,11 +3210,11 @@ def commandline_interface():
     for k, v in list(values.items()):
         if v is None:
             del values[k]
-            logging.insane('values: %s deleted' % (k))
+            logging.insane('values: %s deleted' % k)
         else:
             logging.debug('values: %s = %s' % (k, v))
 
-    return (values, options)
+    return values, options
 
 # ----------------------------------------------------------------
 #
@@ -3195,47 +3223,47 @@ def commandline_interface():
 
 
 def processing_console(values, options):
-    logging.debug('values: %s'%values)
-    logging.debug('options: %s'%options)
+    logging.debug('values: %s' % values)
+    logging.debug('options: %s' % options)
     if options['command'] == 'make':
         conf = ecconfig.Config(values)
-        fname = conf.get('ConfName', kind='str')
-        ecconfig.write(defaults, conf, ConfName=fname, full=True)
+        ecconfig.write(defaults, conf, full=True)
     elif options['command'] == 'update':
         if options['project'] is not None:
             ecdb.dbfile = options['project']
         oldconf = ecconfig.complete(ecconfig.read_file(options['ConfName']))
         conf = ecconfig.apply(oldconf, values)
-        fname = conf.get('ConfName', kind='str')
-        ecconfig.write(defaults, conf, ConfName=fname, full=True)
+        ecconfig.write(defaults, conf, full=True)
         startat = None
     elif options['command'] == 'run':
         if options['config'] is not None and options['project'] is not None:
             if not os.path.exists(options['ConfName']):
-                logging.fatal('config file %s not found!'%options['ConfName'])
+                logging.fatal('config file %s not found!' %
+                              options['ConfName'])
                 sys.exit(2)
             if os.path.exists(options['project']):
-                logging.error('project file %s already exists. '+
-                              'please rename or remove %s'%options['project'])
+                logging.error('project file %s already exists. ' +
+                              'please rename or remove %s' % options['project'])
                 sys.exit(1)
             conf = ecconfig.complete(ecconfig.read_file(options['config']))
             ecdb.dbfile = options['project']
         elif options['config'] is not None and options['project'] is None:
             if not os.path.exists(options['config']):
-                logging.fatal('config file %s not found!'%options['config'])
+                logging.fatal('config file %s not found!' % options['config'])
                 sys.exit(2)
             conf = ecconfig.complete(ecconfig.read_file(options['config']))
             base = os.path.splitext(os.path.basename(options['config']))[0]
             ecdb.dbfile = base+'.ecp'
         elif options['config'] is None and options['project'] is not None:
             if not os.path.exists(options['project']):
-                logging.fatal('project file %s not found!'%options['project'])
+                logging.fatal('project file %s not found!' %
+                              options['project'])
                 sys.exit(2)
             ecdb.dbfile = options['project']
             conf = ecdb.conf_from_db()
         else:
-            logging.critical('either a config file (-c) or a project (-p) '+
-                          'must be specified!')
+            logging.critical('either a config file (-c) or a project (-p) ' +
+                             'must be specified!')
             sys.exit(2)
         #
         if options['stage'] is not None:
@@ -3263,7 +3291,7 @@ def user_interface():
     else:
         values = {}
         options = {}
-        if not (have_wx):
+        if not have_wx:
             # quit if no graphic environment is available
             logging.critical('only command-line interface availabe.')
             logging.critical('Run '+__file__+' -h for help')

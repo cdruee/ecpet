@@ -4,14 +4,15 @@ Created on Sat May 26 18:43:35 2018
 
 @author: clemens
 """
-import logging
-import numpy as np
-import pandas as pd
 import io
+import logging
 import os
 
-from . import ecconfig
+import numpy as np
+import pandas as pd
+
 from . import ecutils as ec
+
 
 # -----------------------------------------------------------------------
 #
@@ -310,7 +311,7 @@ def planarfit_interval(dowbias, singlerun, interval, progress=100):
 #
 
 
-def planarfit_times(conf, intervals):
+def planarfit_times(conf):
     #
     # get planar fit intervalboundaries
     #
@@ -450,7 +451,7 @@ def planarfit(conf, intervals):
     logging.insane('starting planarfit')
     #
     # get planarfit intervals
-    pint = planarfit_times(conf, intervals)
+    pint = planarfit_times(conf)
     ec.progress_percent(10.)
 
     #
@@ -462,8 +463,8 @@ def planarfit(conf, intervals):
     # evaluate times
     for ii, i in intervals.iterrows():
         for pi, p in pint.iterrows():
-#            print(i['begin'].tz, p['end'].tz)
-            if (i['begin'] < p['end'] and i['end'] >= p['begin']):
+            #            print(i['begin'].tz, p['end'].tz)
+            if i['begin'] < p['end'] and i['end'] >= p['begin']:
                 intervals.loc[ii, 'plfitint'] = pi
 
     logging.insane('planar fit intervals:')

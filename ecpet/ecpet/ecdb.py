@@ -48,7 +48,7 @@ tab_file_types = {'default': 'text', 'file_id': 'integer primary key'}
 #
 tab_skeleton_meta = ['head_id', 'file_id']
 tab_skeleton_index = ['TIMESTAMP', 'RECORD']
-tab_skeleton_cols = tab_skeleton_index+tab_skeleton_meta
+tab_skeleton_cols = tab_skeleton_index + tab_skeleton_meta
 tab_skeleton_types = {'default': 'real',
                       'TIMESTAMP': 'text primary key',
                       'RECORD': 'integer',
@@ -67,18 +67,18 @@ def timestamp_fill(stamp):
     # fill incomplete timestamp to match format  %Y-%m-%d %H:%M:%S.%f
     #
     empty = "0000-01-01 00:00:00.000"
-    l = len(stamp)
-    logging.insane('completing stamp "%s" (len %i)' % (stamp, l))
-    if l > 23:
+    ls = len(stamp)
+    logging.insane('completing stamp "%s" (len %i)' % (stamp, ls))
+    if ls > 23:
         stamp = stamp[0:23]
-        logging.insane('TIMESTAMP trimmed to %s' % (stamp))
-    elif l >= 4:
-        if l < 10:
-            logging.warning('no date in given in TIMESTAMP %s' % (stamp))
-        stamp = stamp+empty[len(stamp):]
-        logging.insane('TIMESTAMP filled to %s' % (stamp))
+        logging.insane('TIMESTAMP trimmed to %s' % stamp)
+    elif ls >= 4:
+        if ls < 10:
+            logging.warning('no date in given in TIMESTAMP %s' % stamp)
+        stamp = stamp + empty[len(stamp):]
+        logging.insane('TIMESTAMP filled to %s' % stamp)
     else:
-        logging.critical('incomprehensible TIMESTAMP %s' % (stamp))
+        logging.critical('incomprehensible TIMESTAMP %s' % stamp)
         exit()
     return stamp
 
@@ -98,39 +98,45 @@ def exe_sql(cur, sql):
     else:
         logging.insane('response=%s (...)' % (response[0:15]))
     return response
+
+
 #
 #
 
 
-def get_free_index(cur, tab_name, id_name, reserv=[]):
+def get_free_index(cur, tab_name, id_name, reserv=None):
     #
     # get a free index number in table tab_name
     #
+    if reserv is None:
+        reserv = []
     sql = 'SELECT %s FROM %s;' % (id_name, tab_name)
     logging.insane('SQL=%s' % sql)
     cur.execute(sql)
     response = cur.fetchall()
     logging.insane('response=%s' % response)
     #
-    # ids eassigned in database
+    # ids reassigned in database
     assig = [i[0] for i in response]
     #
     # sorted lis of all unavailable ids
-    unavail = sorted(assig+reserv)
+    unavail = sorted(assig + reserv)
     if len(unavail) == 0:
         head_id = 1
     else:
         #
         # default: max value+1
-        head_id = unavail[-1]+1
+        head_id = unavail[-1] + 1
         #
         # search for lower un-assigned value
         if len(unavail) != unavail[-1]:
             for i in range(len(response)):
-                if i+1 != unavail[i]:
-                    head_id = i+1
+                if i + 1 != unavail[i]:
+                    head_id = i + 1
                     break
     return head_id
+
+
 #
 #
 
@@ -147,7 +153,7 @@ def column_prepare(cur, tab_name, col_name, col_type):
     existingcols = []
     for row in response:
         existingcols.append(row[1])
-    if not col_name in existingcols:
+    if col_name not in existingcols:
         logging.info('Add column: %s to table: "%s"' % (col_name, tab_name))
         sql = 'ALTER TABLE "%s" ADD COLUMN "%s" %s ;' % (
             tab_name, col_name, col_type)
@@ -156,6 +162,8 @@ def column_prepare(cur, tab_name, col_name, col_type):
         response = cur.fetchall()
         logging.insane('response=%s' % response)
     return response
+
+
 #
 #
 
@@ -179,9 +187,9 @@ def table_prepare(cur, tab_name, tab_cols, tab_types):
         cols = []
         for col in tab_cols:
             if col in tab_types:
-                cols.append('"'+col+'" '+tab_types[col])
+                cols.append('"' + col + '" ' + tab_types[col])
             else:
-                cols.append('"'+col+'" '+tab_types['default'])
+                cols.append('"' + col + '" ' + tab_types['default'])
         sql += ', '.join(cols) + ');'
         logging.debug('SQL=%s' % sql)
         cur.execute(sql)
@@ -189,7 +197,7 @@ def table_prepare(cur, tab_name, tab_cols, tab_types):
         logging.insane('response=%s' % response)
     else:
         #
-        # make shure columns are there
+        # make sure columns are there
         for col in tab_cols:
             if col in tab_types:
                 typ = tab_types[col]
@@ -233,9 +241,9 @@ def ingest_toa5(params):
             return
         #
         # command line overrides file info
-        if not station_name is None:
+        if station_name is not None:
             header['station_name'] = station_name
-        if not table_name is None:
+        if table_name is not None:
             header['table_name'] = table_name
         #
         # assemble name of db table and columns
@@ -268,7 +276,7 @@ def ingest_toa5(params):
         if len(response) > 1:
             file_new = False
             # error
-            logging.error('duplicate file signatures in database: '+inhash)
+            logging.error('duplicate file signatures in database: ' + inhash)
             logging.info('file already known as :')
             for r in response:
                 file_id = str(r[0])
@@ -284,8 +292,8 @@ def ingest_toa5(params):
                 file_id, file_name))
         else:
             file_new = True
-#      # get current max index number and add 1
-#      file_id=db_free_index(cur,tab_file_name,'file_id')
+            #      # get current max index number and add 1
+            #      file_id=db_free_index(cur,tab_file_name,'file_id')
             file_id = free_id
             # get values into list
             values = []
@@ -293,9 +301,9 @@ def ingest_toa5(params):
                 if col == 'file_id':
                     values.append(str(file_id))
                 elif col == 'file_name':
-                    values.append('"'+infile+'"')
+                    values.append('"' + infile + '"')
                 elif col == 'file_hash':
-                    values.append('"'+inhash+'"')
+                    values.append('"' + inhash + '"')
                 else:
                     values.append('')
             # store data
@@ -305,11 +313,11 @@ def ingest_toa5(params):
             cur.execute(sql)
             response = cur.fetchall()
             logging.insane('response=%s' % response)
-        logging.debug('file_new='+str(file_new)+', force='+str(force))
+        logging.debug('file_new=' + str(file_new) + ', force=' + str(force))
         #
         # abort if file was already processed
         #
-        if not (file_new == True or force == True):
+        if not (file_new or force):
             logging.info('skipped previously processed file: %s' % infile)
         else:
             #
@@ -319,7 +327,7 @@ def ingest_toa5(params):
             where = []
             for col in tab_head_cols:
                 if col in header:
-                    where.append('"'+col+'" = "'+str(header[col])+'"')
+                    where.append('"' + col + '" = "' + str(header[col]) + '"')
                 elif col == 'header_id':
                     pass
             sql = 'SELECT header_id FROM "%s" WHERE %s ;' % (
@@ -328,23 +336,24 @@ def ingest_toa5(params):
             cur.execute(sql)
             response = cur.fetchall()
             logging.insane('response=%s' % response)
+            head_id = ''
+            file_id = ''
             if len(response) > 1:
                 # error
-                logging.critical('duplicate headers found in database')
-                exit(2)
+                raise ValueError('duplicate headers found in database')
             elif len(response) == 1:
                 # header is already in database, get id
                 head_id = str(response[0][0])
-                logging.info('header already known as  ID='+head_id)
+                logging.info('header already known as  ID=' + head_id)
             else:
                 # not found --> gt new id and store header
                 head_id = get_free_index(cur, tab_head_name, 'header_id')
-                logging.info('header new, stored under ID='+str(head_id))
+                logging.info('header new, stored under ID=' + str(head_id))
                 # get values into list
                 values = []
                 for col in tab_head_cols:
                     if col in header:
-                        values.append('"'+str(header[col])+'"')
+                        values.append('"' + str(header[col]) + '"')
                     elif col == 'header_id':
                         values.append(str(head_id))
                     else:
@@ -360,10 +369,10 @@ def ingest_toa5(params):
             # insert the data
             #
             #
-            # create db table if it doesnt exist
-            # create columns in db table if then dont exist
+            # create db table if it doesn't exist
+            # create columns in db table if then don't exist
             for col in tab_skeleton_cols:
-                if not col in dbcolumns:
+                if col not in dbcolumns:
                     dbcolumns.append(col)
             dbtypes = tab_skeleton_types
             response = table_prepare(cur, dbtable, dbcolumns, dbtypes)
@@ -405,8 +414,8 @@ def ingest_toa5(params):
                         else:
                             values.append(row[col])
                     to_db.append(tuple(values))
-                colnames = '"'+'","'.join(dbcolumns)+'"'
-                placeholder = ', '.join(['?']*len(dbcolumns))
+                colnames = '"' + '","'.join(dbcolumns) + '"'
+                placeholder = ', '.join(['?'] * len(dbcolumns))
                 sql = 'INSERT OR REPLACE INTO "%s" (%s) VALUES (%s);' % (
                     dbtable, colnames, placeholder)
                 logging.insane('SQL=%s' % sql)
@@ -415,8 +424,7 @@ def ingest_toa5(params):
                 logging.insane('rows=%s' % rows)
                 #
                 conn.commit()
-#        fields=ec.getfields(fid.readline())
-                logging.info('Procesed data lines: %i' % len(to_db))
+                logging.info('Processed data lines: %i' % len(to_db))
 
         conn.close()
         ec.progress_increment(progress)
@@ -427,9 +435,9 @@ def ingest_toa5(params):
 def ingest_df(df, station_name=None, table_name=None, time_column=None):
     conn = sqlite3.connect(dbfile, timeout=900)
     cur = conn.cursor()
-    # create columns in db table if then dont exist
+    # create columns in db table if then don't exist
     for col in tab_skeleton_cols:
-        if not col in df.columns:
+        if col not in df.columns:
             if col == 'TIMESTAMP':
                 if time_column is not None and time_column in df.columns:
                     df['TIMESTAMP'] = [timestamp_fill(x.strftime('%Y-%m-%d %H:%M:%S.%f'))
@@ -439,7 +447,7 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
                         'dataframe to ingest must either have TIMESTAMP or time_column mut be a valid column')
                     raise ValueError
             elif col == 'RECORD':
-                df['RECORD'] = [x+1 for x in range(len(df.index))]
+                df['RECORD'] = [x + 1 for x in range(len(df.index))]
             elif col in ['head_id', 'file_id']:
                 df[col] = ""
             else:
@@ -455,7 +463,7 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
     #
     # insert the data
     #
-    # create db table if it doesnt exist
+    # create db table if it doesn't exist
     dbtypes = tab_skeleton_types
     dbtypes['begin'] = 'text'
     dbtypes['end'] = 'text'
@@ -471,7 +479,7 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
     to_db = []
     for row in df.to_dict(orient='records'):
         nl += 1
-#    row['TIMESTAMP']=timestamp_fill(row['TIMESTAMP'])
+        #    row['TIMESTAMP']=timestamp_fill(row['TIMESTAMP'])
         values = []
         for col in dbcolumns:
             if col == 'head_id':
@@ -483,8 +491,8 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
             elif type(row[col]) in [str, bytes]:
                 values.append(row[col])
             elif (type(row[col]) is pd.Timestamp or
-                type(row[col]) is pd.DatetimeIndex or
-                type(row[col]) is np.datetime64):
+                  type(row[col]) is pd.DatetimeIndex or
+                  type(row[col]) is np.datetime64):
                 try:
                     values.append(timestamp_fill(pd.Timestamp(
                         row[col]).strftime("%Y-%m-%d %H:%M:%S.%f")))
@@ -497,7 +505,7 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
                     else:
                         values.append('null')
                 except TypeError:
-#                    print(type(row[col]), row[col])
+                    #                    print(type(row[col]), row[col])
                     if row[col] is not None:
                         logging.warning('unknown value to ingest into database: {!s:s}={!s:s} ({!s:s})'.format(
                             str(col), str(row[col]), type(row[col])))
@@ -507,28 +515,18 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
                     values.append('null')
 
         to_db.append(tuple(values))
-##
-    colnames = '"'+'","'.join(dbcolumns)+'"'
-    placeholder = ', '.join(['?']*len(dbcolumns))
+    ##
+    colnames = '"' + '","'.join(dbcolumns) + '"'
+    placeholder = ', '.join(['?'] * len(dbcolumns))
     sql = 'INSERT OR REPLACE INTO "%s" (%s) VALUES (%s);' % (
         dbtable, colnames, placeholder)
     logging.insane('SQL=%s' % sql)
     conn.executemany(sql, to_db)
     rows = cur.fetchall()
     logging.insane('rows=%s' % rows)
-##
-#  for v in to_db:
-#      colnames='"'+'","'.join(dbcolumns)+'"'
-#      colvals=','.join(v)
-#      sql='INSERT OR REPLACE INTO "%s" (%s) VALUES (%s);' % (dbtable, colnames, colvals)
-#      logging.insane('SQL=%s'%sql)
-#      conn.execute(sql)
-#      rows=cur.fetchall()
-#      logging.insane('rows=%s'%rows)
-##
-    #
+
     conn.commit()
-    logging.info('Procesed data lines: %i' % len(to_db))
+    logging.info('Processed data lines: %i' % len(to_db))
 
     conn.close()
 
@@ -537,20 +535,20 @@ def ingest(infiles, force=False, nproc=0, station_name=None, table_name=None, pr
     # number of processes
     logging.normal('start ingesting data ino database {:s}'.format(dbfile))
     # verbose info
-    if station_name != None:
+    if station_name is not None:
         logging.debug(
             'overriding station name in files with {:s}'.format(station_name))
-    if table_name != None:
+    if table_name is not None:
         logging.debug(
             'overriding table name in files with {:s}'.format(table_name))
     # open database
     # check that tab_head and tab_file are present
     #
-    logging.info('peparing database {:s}'.format(dbfile))
+    logging.info('preparing database {:s}'.format(dbfile))
     conn = sqlite3.connect(dbfile)
     cur = conn.cursor()
     db_prepare(cur)
-    logging.debug('done peparing database')
+    logging.debug('done preparing database')
     #
     # build parameter list
     logging.info('building file-parameter list')
@@ -559,7 +557,7 @@ def ingest(infiles, force=False, nproc=0, station_name=None, table_name=None, pr
     for infile in sorted(infiles):
         free_id = get_free_index(cur, tab_file_name, 'file_id', reserved_ids)
         reserved_ids.append(free_id)
-        file_progress = float(progress)/float(len(infiles))
+        file_progress = float(progress) / float(len(infiles))
         pro_para.append(
             (infile, station_name, table_name, free_id, file_progress))
     #
@@ -575,7 +573,7 @@ def ingest(infiles, force=False, nproc=0, station_name=None, table_name=None, pr
         for i, p in enumerate(pro_para):
             ingest_toa5(p)
             logging.info('[{:3d}%]'.format(
-                int(float(i+1)*100./float(len(pro_para)))))
+                int(float(i + 1) * 100. / float(len(pro_para)))))
     else:
         logging.info('starting {:d} parallel processes'.format(nproc))
         if nproc == 0:
@@ -593,17 +591,17 @@ def dbcolumn_name(n, u, s):
 
 
 def dbcolumn_split(dbcolumn, check=True):
-    dbcolumn = dbcolumn+'::'
+    dbcolumn = dbcolumn + '::'
     (name, unit, sampling) = dbcolumn.split(':')[0:3]
     # skip the metadata columns
     if check and not (name in tab_skeleton_cols):
-        if (unit == '' and sampling == ''):
+        if unit == '' and sampling == '':
             # in case of column name (not three colon-separated fields)
             logging.debug(
                 'column name "%s" does not contain required fields' % dbcolumn)
             # add empty "fields"
         # split db table name into column name,units and sampling
-    return (name, unit, sampling)
+    return name, unit, sampling
 
 
 def db_get_columns(cur, dbtable, check=True):
@@ -612,12 +610,12 @@ def db_get_columns(cur, dbtable, check=True):
     #
     dbcolumns = []
     # get info
-    response = exe_sql(cur, 'PRAGMA table_info("%s");' % (dbtable))
+    response = exe_sql(cur, 'PRAGMA table_info("%s");' % dbtable)
     # loop the response entries
     for field in response:
         if check and len(field) < 6:
             # abort in case of invalid fields
-            logging.error('column "%" does not contain required fields' %
+            logging.error('column "%s" does not contain required fields' %
                           response.index(field))
         else:
             # column name is in field #1
@@ -637,23 +635,23 @@ def db_get_header(cur, opt, dbtable, time_condition):
     # opt: which header to choose
     #      f -> first
     #      l -> last
-    #      u -> snythesise header from unique entries an placecolders
+    #      u -> synthesize header from unique entries a placeholders
     #      m -> majority header
     #
     fields = tab_head_cols
-    if 'header_id'in fields:
+    if 'header_id' in fields:
         fields.remove('header_id')
-    l = len(fields)
+    lf = len(fields)
     #
     # get header ids
     #
-    response = exe_sql(cur, ('SELECT "head_id" FROM "%s" '+time_condition
+    response = exe_sql(cur, ('SELECT "head_id" FROM "%s" ' + time_condition
                              + ';') % dbtable)
     header_ids = [tup[0] for tup in response]
     # print "headers      : "+str(set(header_ids))
     # print "first header :"+str(header_ids[0])
     # print "last  header :"+str(header_ids[-1])
-    cols = ', '.join(['"'+col+'"' for col in fields])
+    cols = ', '.join(['"' + col + '"' for col in fields])
     ids = ', '.join([str(i) for i in list(set(header_ids))])
     response = exe_sql(cur, 'SELECT %s FROM headers WHERE header_id IN ( %s );'
                        % (cols, ids))
@@ -663,23 +661,23 @@ def db_get_header(cur, opt, dbtable, time_condition):
     get_header = {}
     if len(response) > 0:
         if opt in ['f', 'l', 'm']:
-            if opt == 'f':
-                idx = 0
-            elif opt == 'l':
-                idx = len(response)-1
+            if opt == 'l':
+                idx = len(response) - 1
             elif opt == 'm':
                 idx = Counter(response).most_common()
-            for i in range(l):
+            else:  # opt == 'f' is default
+                idx = 0
+            for i in range(lf):
                 get_header[fields[i]] = response[idx][i]
         elif opt == 'u':
-            for i in range(l):
+            for i in range(lf):
                 vals = [tup[i] for tup in response]
                 if vals == 1:
                     get_header[fields[i]] = vals[0]
                 else:
                     get_header[fields[i]] = u''
         else:
-            logging.critical('option %s not among allowed options' % (opt))
+            logging.critical('option %s not among allowed options' % opt)
     else:
         logging.error('no headers found')
     return get_header
@@ -688,30 +686,22 @@ def db_get_header(cur, opt, dbtable, time_condition):
 def db_get_values(cur, dbtable, columns, time_condition, check=True):
     #  get_header=db_get_header(cur,'l',dbtable,time_condition)
     dbcolumns = db_get_columns(cur, dbtable, check=check)
-#    print(columns)
-#    print(dbcolumns)
     if columns is None:
         columns = dbcolumns
-#  if len(get_header) == 0:
-#    logging.error('no data in table "%s" for selected time'%(dbtable))
-#    raise ValueError
-#  el
     if not all([col in dbcolumns for col in columns]):
         for col in columns:
             if col not in dbcolumns:
                 logging.error('no column "%s" data in table "%s"' %
                               (col, dbtable))
         raise ValueError
-#  else:
-#    logging.insane('selected header l : %s',str(get_header))
     #
     # read the data from db
     #
     # make sure skeleton columns are contained but not duplicated
     getcols = columns + list(set(tab_skeleton_index) - set(columns))
     #
-    colstr = ', '.join(['"'+col+'"' for col in getcols])
-    response = exe_sql(cur, ('SELECT %s FROM "%s" '+time_condition
+    colstr = ', '.join(['"' + col + '"' for col in getcols])
+    response = exe_sql(cur, ('SELECT %s FROM "%s" ' + time_condition
                              + ';') % (str(colstr), dbtable))
     return getcols, response
 
@@ -721,7 +711,7 @@ def conf_to_db(conf):
     try:
         conn = sqlite3.connect(dbfile)
     except:
-        logging.critical('unable to open project file %s'%dbfile)
+        logging.critical('unable to open project file %s' % dbfile)
         sys.exit(1)
     cur = conn.cursor()
     #
@@ -731,12 +721,12 @@ def conf_to_db(conf):
     #
     # put the data
     #
-    colnames = '"'+'","'.join(tab_conf_cols)+'"'
+    colnames = '"' + '","'.join(tab_conf_cols) + '"'
     for k, v in conf.items():
         #
         # escape quotes by doubling them
         vv = ''.join(x if x != '"' else '""' for x in v)
-        values = '"'+'","'.join((k, vv))+'"'
+        values = '"' + '","'.join((k, vv)) + '"'
         sql = 'INSERT OR REPLACE INTO "%s" (%s) VALUES (%s);' % (
             tab_conf_name, colnames, values)
         logging.insane('SQL=%s' % sql)
@@ -757,7 +747,7 @@ def conf_from_db():
     conn = sqlite3.connect(dbfile)
     cur = conn.cursor()
     #
-    colnames = '"'+'","'.join(tab_conf_cols)+'"'
+    colnames = '"' + '","'.join(tab_conf_cols) + '"'
     sql = 'SELECT %s FROM "%s" ;' % (colnames, tab_conf_name)
     logging.insane('SQL=%s' % sql)
     cur.execute(sql)
@@ -828,7 +818,6 @@ def mark_finished():
 
 
 def retrieve_df(station_name, table_name, columns=None, tbegin=None, tend=None):
-
     logging.debug('retrieving dataframe {:s} {:s}'.format(
         station_name, table_name))
     conn = sqlite3.connect(dbfile)
@@ -843,28 +832,28 @@ def retrieve_df(station_name, table_name, columns=None, tbegin=None, tend=None):
         elif isinstance(tbegin, (str, bytes)):
             tbegin = dt.datetime.strptime(tbegin, tfmt)
         begin_str = timestamp_fill(dt.datetime.strftime(tbegin, tfmt))
-        condition.append('"TIMESTAMP" > "%s" ' % (begin_str))
+        condition.append('"TIMESTAMP" > "%s" ' % begin_str)
     if tend is not None:
         if isinstance(tend, pd.Timestamp):
             tend = tend.to_pydatetime()
         elif isinstance(tend, (str, bytes)):
             tend = dt.datetime.strptime(tend, tfmt)
         end_str = timestamp_fill(dt.datetime.strftime(tend, tfmt))
-        condition.append('"TIMESTAMP" <= "%s" ' % (end_str))
+        condition.append('"TIMESTAMP" <= "%s" ' % end_str)
     if len(condition) > 0:
-        time_condition = 'WHERE '+'AND'.join(condition)
+        time_condition = 'WHERE ' + 'AND'.join(condition)
     #
     # wozu das???
-    ##  cur.execute("SELECT name FROM sqlite_master WHERE type='table';")
+    # ???  cur.execute("SELECT name FROM sqlite_master WHERE type='table';")
     #
     # table name
     dbtable = dbtable_name(station_name, table_name)
     #
     # read database
-    logging.insane('requested columns:'+str(columns))
+    logging.insane('requested columns:' + str(columns))
     outcols, response = db_get_values(
         cur, dbtable, columns, time_condition, check=False)
-    logging.insane('obtained  columns:'+str(outcols))
+    logging.insane('obtained  columns:' + str(outcols))
     #
     # convert to dataframe
     df = pd.DataFrame(response, columns=outcols)
@@ -873,12 +862,12 @@ def retrieve_df(station_name, table_name, columns=None, tbegin=None, tend=None):
 
     logging.insane(df.columns)
     for c in df:
-#         if (c in ['TIMESTAMP', 'begin', 'end'] or
-#            not pd.api.types.is_numeric_dtype(df.dtypes[c])):
-#            try:
-#                df[c] = pd.to_datetime(df[c], utc=True)
-#            except:
-#                df[c] = pd.to_numeric(df[c], errors='coerce')
+        #         if (c in ['TIMESTAMP', 'begin', 'end'] or
+        #            not pd.api.types.is_numeric_dtype(df.dtypes[c])):
+        #            try:
+        #                df[c] = pd.to_datetime(df[c], utc=True)
+        #            except:
+        #                df[c] = pd.to_numeric(df[c], errors='coerce')
         if c in ['TIMESTAMP', 'begin', 'end']:
             df[c] = pd.to_datetime(df[c], utc=True)
         else:

@@ -45,7 +45,7 @@ def find(path, names):
                               (len(new_list), pattern))
                 for file in new_list:
                     file_list.append(os.path.join(name, file))
-        # if RawDir/filename does not exist, assume its a glob pattern
+        # if RawDir/filename does not exist, assume it's a glob pattern
         else:
             new_list = []
             for file in glob.glob(pattern):
@@ -141,8 +141,8 @@ def toa5_get_times(filename, count=False):
         first_line = fid.readline().decode()
         if count:
             n = 1
-            for l in fid.readlines():
-                last_line = l.decode()
+            for x in fid.readlines():
+                last_line = x.decode()
                 n += 1
         else:
             last_line = None
@@ -218,13 +218,13 @@ def cs_style(v):
     elif type(v) == str:
         s = '"'+v.rstrip('0').rstrip('.')+'"'
     elif type(v) == float:
-        if (abs(v) < 0.001):
+        if abs(v) < 0.001:
             s = '%15.10f' % v
-        elif (abs(v) < 0.01):
+        elif abs(v) < 0.01:
             s = '%15.9f' % v
-        elif (abs(v) < 0.1):
+        elif abs(v) < 0.1:
             s = '%15.8f' % v
-        elif (abs(v) < 1.):
+        elif abs(v) < 1.:
             s = '%15.7f' % v
         else:
             s = '%15.7g' % v
