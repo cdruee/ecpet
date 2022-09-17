@@ -29,7 +29,7 @@ def derived_variables(intervals):
     intervals['fc2'] = intervals['fco2sum']
     intervals['dfc2'] = intervals['dfco2sum']
     # and select temperature and flux by valid temperature
-    tl = pd.Series(index=intervals.index)
+    tl = pd.Series(index=intervals.index, dtype='float64')
     intervals['h_0'] = np.nan
     intervals['dh_0'] = np.nan
     for i in intervals.index:

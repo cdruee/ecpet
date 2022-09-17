@@ -2504,8 +2504,12 @@ def schotanus1(MeanQ, MeanTSon, Covin):
     #      TSonFact = 1.D0/(1.D0+0.51D0*MeanQ)
     factor = {}
     for v in ec.ecvar:
-        factor[v] = (1. - 0.51*MeanQ
-                     - 0.51*MeanTSon*Covin.loc[v, 'q']/Covin.loc[v, 'ts'])
+        if Covin.loc[v, 'ts'] != 0:
+            factor[v] = (1. - 0.51*MeanQ -
+                         0.51 *
+                         MeanTSon*Covin.loc[v, 'q'] / Covin.loc[v, 'ts'])
+        else:
+            factor[v] = np.inf
         if v == 'ts':
             factor[v] = factor[v]**2
     TSonFact = 1./(1. + 0.51 * MeanQ)
@@ -4147,7 +4151,10 @@ def process_flux_interval(args):
         dstd = {}
         for c in means.index:
             std[c] = np.sqrt(covs.loc[c, c])
-            dstd[c] = 0.5 * tolcov.loc[c, c] / np.sqrt(covs.loc[c, c])
+            if covs.loc[c, c] != 0:
+                dstd[c] = 0.5 * tolcov.loc[c, c] / np.sqrt(covs.loc[c, c])
+            else:
+                dstd[c] = np.inf
     else:
         std = {c: np.nan for c in means.index}
         dstd = {c: np.nan for c in means.index}

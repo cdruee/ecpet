@@ -113,7 +113,7 @@ def vmspike(conf, dat, dt):
                     # restore original nan values
                     res.loc[orgnan, v] = np.nan
                 # add up spikes  removed
-                removed = sum(mask is True)
+                removed = sum(mask)
                 total_removed += removed
                 # spikes not removed in this pass
                 nospike = sum(spike > 0) - removed
