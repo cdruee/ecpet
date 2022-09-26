@@ -172,14 +172,26 @@ def ampres(conf, dat):
                     rmin = dat.loc[i:(i + wid - 1), v].min()
                     rmax = dat.loc[i:(i + wid - 1), v].max()
                     if rmax - rmin > 7. * stdv:
+                        # upper limit for bin size
                         rmin = mean - 3.5 * stdv
                         rmax = mean + 3.5 * stdv
                     bins = np.linspace(rmin, rmax, nbin + 1)
-                    # classify data
-                    cnt = pd.cut(
-                        dat.loc[i:(i + wid - 1), v], bins).value_counts()
-                    # count empty bins
-                    empty.append(sum(cnt == 0))
+                    if len(np.unique(bins)) < nbin + 1:
+                        # avoid "ValueError: Bin edges must be unique"
+                        # window width << numerical resolution of values:
+                        # assume only center bin is populated
+                        empty.append(nbin - 1)
+                    else:
+                        # classify data
+                        try:
+                            cnt = pd.cut(
+                                dat.loc[i:(i + wid - 1), v],
+                                bins).value_counts()
+                        except ValueError:
+                            cnt = [1 if x == nbin // 2 else 0
+                                   for x in range(nbin)]
+                        # count empty bins
+                        empty.append(sum(cnt == 0))
 
                 # print i,rmin,rmax,empty[-1]
 
@@ -254,16 +266,23 @@ def dropout(conf, dat):
                             rmin = mean - 3.5 * stdv
                             rmax = mean + 3.5 * stdv
                         bins = np.linspace(rmin, rmax, nbin + 1)
-                        # classify data
-                        y = pd.cut(dat.loc[i:(i + wid - 1), v], bins)
-                        # count continuous values
-                        # https://stackoverflow.com/a/27626699
-                        # noinspection PyUnresolvedReferences
-                        cc = y.groupby((y != y.shift()).cumsum()
-                                       ).cumcount() + 1
-                        # find maximum in each class
-                        # cb=cc.groupby(y).cummax()
-                        cb = cc.groupby(y).max()
+                        if len(np.unique(bins)) < nbin + 1:
+                            # avoid "ValueError: Bin edges must be unique"
+                            # window width << numerical resolution of values:
+                            # assume only center bin is populated
+                            cb = np.array((nbin//2) * [0] +
+                                          [len(dat[v])] +
+                                          (nbin - (nbin//2)) * [0])
+                        else:
+                            # classify data
+                            y = pd.cut(dat.loc[i:(i + wid - 1), v], bins)
+                            # count continuous values
+                            # https://stackoverflow.com/a/27626699
+                            # noinspection PyUnresolvedReferences
+                            cc = y.groupby((y != y.shift()).cumsum()
+                                           ).cumcount() + 1
+                            # find maximum in each class
+                            cb = cc.groupby(y).max()
                         # flag window as too low resolution if too many bins empty
                         per10 = int(0.1 * float(nbin))
                         per90 = int(0.9 * float(nbin))
@@ -2129,7 +2148,7 @@ def process_fast_interval(args):
     conf, interval, progress = args
     #
     # print interval
-    logging.debug('process {:s} -- {:s}'.format(
+    logging.info('process {:s} -- {:s}'.format(
         str(interval['begin']), str(interval['end'])))
     #
     # get columns

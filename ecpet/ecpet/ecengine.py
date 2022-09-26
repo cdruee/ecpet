@@ -246,9 +246,7 @@ def process(conf, startat):
         ecdb.ingest_df(intervals, station_name='pre',
                        table_name='intervals', time_column='begin')
     if startat <= 2:
-        try:
-            intervals
-        except NameError:
+        if intervals is None:
             intervals = ecdb.retrieve_df(
                 station_name='pre', table_name='intervals')
         logging.info('calling planar fit')
@@ -259,9 +257,7 @@ def process(conf, startat):
         ecdb.ingest_df(intervals, station_name='plan',
                        table_name='intervals', time_column='begin')
     if startat <= 3:
-        try:
-            intervals
-        except NameError:
+        if intervals is None:
             intervals = ecdb.retrieve_df(
                 station_name='plan', table_name='intervals')
         logging.info('calling flux calclation')
@@ -272,9 +268,7 @@ def process(conf, startat):
         ecdb.ingest_df(intervals, station_name='flux',
                        table_name='intervals', time_column='begin')
     if startat <= 4:
-        try:
-            intervals
-        except NameError:
+        if intervals is None:
             intervals = ecdb.retrieve_df(
                 station_name='flux', table_name='intervals')
         logging.info('calling postprocessor')
@@ -285,9 +279,7 @@ def process(conf, startat):
         ecdb.ingest_df(intervals, station_name='post',
                        table_name='intervals', time_column='begin')
     if startat <= 5:
-        try:
-            intervals
-        except NameError:
+        if intervals is None:
             intervals = ecdb.retrieve_df(
                 station_name='post', table_name='intervals')
         logging.info('calling output')

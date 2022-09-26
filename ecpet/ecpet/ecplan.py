@@ -140,27 +140,29 @@ def planarfit_interval(dowbias, singlerun, interval, progress=100):
             # C Invert this matrix
             # C
             #          CALL EC_M_InvM2(SS2,SS2inv)
-#      print('ss2',ss2)
-            ss2inv = pd.DataFrame(np.linalg.pinv(
-                ss2.values), ss2.columns, ss2.index)
-#      print('ss2inv',ss2inv)
-            # C
-            # C Make RHS of relation W.48 for this submatrix
-            # C
-            #          x(1) = uumean(2,3)
-            #          x(2) = uumean(1,3)
-            x = [mvw, muw]
-#      print('x',x)
-            # C
-            # C Calculate coefficients b1 and b2 in relation W.48
-            # C
-            #          CALL EC_M_Map2Vec(SS2Inv,x,b(1))
-            b = [0]+ss2inv.dot(x).tolist()
-#      print('b',b)
-            # C
-            # C Assume that the calibration of the sonic is ok and has no bias in w
-            # C
-            #          WBias = 0.D0
+            try:
+                ss2inv = pd.DataFrame(np.linalg.pinv(
+                    ss2.values), ss2.columns, ss2.index)
+            except np.linalg.LinAlgError:
+                logging.error('planar fit did not converge')
+                # set output b = [w, b1, b2] to nan
+                b = [0, np.nan, np.nan]
+            else:
+                # C
+                # C Make RHS of relation W.48 for this submatrix
+                # C
+                #          x(1) = uumean(2,3)
+                #          x(2) = uumean(1,3)
+                x = [mvw, muw]
+                # C
+                # C Calculate coefficients b1 and b2 in relation W.48
+                # C
+                #          CALL EC_M_Map2Vec(SS2Inv,x,b(1))
+                b = [0]+ss2inv.dot(x).tolist()
+                # C
+                # C Assume that the calibration of the sonic is ok and has no bias in w
+                # C
+                #          WBias = 0.D0
             wbias = 0.
     else:
         logging.insane('apply Wilczak et al. (2001) code')

@@ -36,7 +36,6 @@ from matplotlib import __version__ as ver_mpl
 ##
 # improved logging
 #
-logging.basicConfig(format='{levelname}:{module}:{message}', style='{')
 logging.INSANE = 5
 logging.addLevelName(logging.INSANE, 'INSANE')
 
@@ -58,6 +57,12 @@ def NORMAL(self, message, *args, **kws):
 
 logging.Logger.normal = NORMAL
 logging.normal = logging.root.normal
+
+logger = logging.getLogger('root')
+formatter = logging.Formatter(fmt='%(levelname)-7s: %(module)s: %(message)s')
+handler = logger.handlers[0].setFormatter(formatter)
+logger.setLevel(logging.NORMAL)
+
 #
 #  optional : GUI framework
 #
@@ -3169,7 +3174,7 @@ def commandline_interface():
                               logging_numeric+arglist['verbose'])
     elif arglist['quiet'] is not None:
         logging_numeric = max(0, logging_numeric-arglist['quiet'])
-    logging.root.setLevel(logging_levels[logging_numeric])
+    logger.setLevel(logging_levels[logging_numeric])
     logging.normal('logging level: {:s}'.format(
         logging.getLevelName(logging.root.getEffectiveLevel())))
 

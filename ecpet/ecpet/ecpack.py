@@ -865,7 +865,7 @@ def detrend(x):
             A = np.array([nr[ok], np.ones(len(y))])
             try:
                 (m, b) = np.linalg.lstsq(A.T, y)[0]
-            except:
+            except np.linalg.LinAlgError:
                 o[c] = x[c]
             else:
                 o[c] = (x[c] - (m*nr + b)) + x[c].mean(skipna=True)
@@ -2509,7 +2509,7 @@ def schotanus1(MeanQ, MeanTSon, Covin):
                          0.51 *
                          MeanTSon*Covin.loc[v, 'q'] / Covin.loc[v, 'ts'])
         else:
-            factor[v] = np.inf
+            factor[v] = np.nan
         if v == 'ts':
             factor[v] = factor[v]**2
     TSonFact = 1./(1. + 0.51 * MeanQ)
@@ -3483,7 +3483,7 @@ def process_flux_interval(args):
     conf, interval, progress = args
     #
     # print interval
-    logging.debug('process {:s} -- {:s}'.format(
+    logging.info('process {:s} -- {:s}'.format(
         str(interval['begin']), str(interval['end'])))
     #
     # get config values
@@ -3550,14 +3550,19 @@ def process_flux_interval(args):
                             [-SinGamma, CosGamma, 0.],
                             [0.,       0., 1.]])
 
-        InvYaw = pd.DataFrame(np.linalg.pinv(
-            Yaw.values), Yaw.columns, Yaw.index)
+        try:
+            InvYaw = pd.DataFrame(np.linalg.pinv(
+                Yaw.values), Yaw.columns, Yaw.index)
+        except np.linalg.LinAlgError:
+            logging.error('planar fit inversion did not converge')
+            InvYaw = pd.DataFrame(np.full((3, 3), np.nan))
         Apf = InvYaw.dot(Apf)
         M = len(sample.index)
     else:
         #  ELSE
         #    M = 0
         M = 0
+        Apf = pd.DataFrame(np.identity(3))
 
     # --start-- EC_G_Main --start-- the original code calls the main
     #                               subroutine which is inlined after here

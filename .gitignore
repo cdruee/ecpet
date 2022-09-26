@@ -6,11 +6,16 @@
 *.tar.gz
 
 # Python
-
 *.pyc
+*.egg-info
+build/
+dist/
+deb_dist/
+
+# Pycharm
+*/.idea/
 
 # autotools
-
 Makefile
 Makefile.in
 aclocal.m4
@@ -22,14 +27,17 @@ depcomp
 images/.deps
 
 # LaTex
-
+*.tex.backup
 *.dvi
 *.aux
 *.bbl
+*.bib.bak
+*.blg
+*.out
 *.toc
 *.log
 *.pdf
 
 # executables
-src/ec-frame-run
-
+work/
+out/
