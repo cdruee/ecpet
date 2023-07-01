@@ -1608,8 +1608,8 @@ if have_wx:
         def __init__(self, parent):
             # call generic constructor
             wx.adv.WizardPageSimple.__init__(self, parent)
-            self.code_thermo = self.cho_thermo.GetStringSelection()
-            self.code_sonic = self.cho_sonic.GetStringSelection()
+            self.code_thermo = None #self.cho_thermo.GetStringSelection()
+            self.code_sonic = None #self.cho_sonic.GetStringSelection()
             self.pos_hygro = [0, 0, 0]
             self.pos_thermo = [0, 0, 0]
             self.pos_sonic = [0, 0, 0]
@@ -2379,6 +2379,7 @@ if have_wx:
             sizer.Add(self.number, 0, wx.EXPAND)
             sizer.AddSpacer(10)
             sizer.Add(self.progress, 0, wx.EXPAND)
+            sizer.AddSpacer(10)
             self.SetSizer(sizer)
             sizer.Layout()
 
@@ -2392,7 +2393,7 @@ if have_wx:
         def noProgress(self):
             logging.insane('ProgressBox.Pulse')
             self.progress.Pulse()
-            wx.Yield()
+            wx.YieldIfNeeded()
 
         def setProgress(self, msg):
             logging.insane('ProgressBox.SetProgress')
@@ -2406,7 +2407,7 @@ if have_wx:
                 self.percent = 0.
             self.number.SetLabel("completed: {:5.1f}%".format(self.percent))
             self.progress.SetValue(int(self.percent))
-            wx.Yield()
+            wx.YieldIfNeeded()
 
         def incProgress(self, msg):
             logging.insane('ProgressBox.incProgress')
@@ -2416,7 +2417,7 @@ if have_wx:
                 inc = 0
             self.percent += inc
             logging.insane(str(self))
-            logging.insane(
+            logging.debug(
                 'percent: {:5.2f}% ( + {:.2f}% )'.format(self.percent, inc))
             if self.percent > 100.:
                 self.percent = 100.
@@ -2424,7 +2425,7 @@ if have_wx:
                 self.percent = 0.
             self.number.SetLabel("completed: {:5.1f}%".format(self.percent))
             self.progress.SetValue(int(self.percent))
-            wx.Yield()
+            wx.YieldIfNeeded()
 
         def setStage(self, msg):
             logging.insane('ProgressBox.SetStage')
@@ -2445,7 +2446,7 @@ if have_wx:
             self.percent = per
             self.number.SetLabel("completed: {:5.1f}%".format(self.percent))
             self.progress.SetValue(int(self.percent))
-            wx.Yield()
+            wx.YieldIfNeeded()
 
         def Done(self):
             logging.insane('ProgressBox.Done')
@@ -2717,7 +2718,7 @@ if have_wx:
                     else:
                         self.radio.EnableItem(i, False)
                 self.btn_start.Enabled = True
-            wx.Yield()
+            wx.YieldIfNeeded()
 
         def modifyConfig(self, reset=False):
             # make reduced config containing only the keys in gui_set
@@ -3018,7 +3019,7 @@ if have_wx:
                                   style=wx.ICON_QUESTION | wx.OK | wx.CANCEL) as dlg:
                 yesno = dlg.ShowModal() == wx.ID_OK
 #      dlg.Destroy()
-            wx.Yield()
+            wx.YieldIfNeeded()
             if yesno:
                 if have_com:
                     thread = Thread(target=ecengine.process, kwargs=dict(
@@ -3026,7 +3027,7 @@ if have_wx:
                     dlg = ProgressBox()
                     thread.start()
                     dlg.ShowModal()
-                    wx.Yield()
+                    wx.YieldIfNeeded()
                 else:
                     ecengine.process(self.project.conf, startat)
             self.Update()

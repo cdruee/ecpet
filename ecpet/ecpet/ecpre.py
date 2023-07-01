@@ -1705,6 +1705,9 @@ def qc_raw_init(conf, interval, dat):
     if not dat['pres'].isnull().all():
         t_pp = dat['pres'].interpolate('linear') * 1000.  # kPa -> Pa
         logging.insane('using pressure: fast')
+        if pd.isnull(interval['s_pp']):
+            interval['s_pp'] = np.nanmean(dat['pres']) * 1000. # kPa -> Pa
+            logging.info('filling reference pressure: fast')
     elif not pd.isnull(interval['s_pp']):
         t_pp = pd.Series(interval['s_pp'], dat.index)  # Pa
         logging.insane('using pressure: slow')

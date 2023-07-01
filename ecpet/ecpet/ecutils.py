@@ -190,8 +190,8 @@ def progress_stage(stage):
 def progress_percent(perc):
     if have_com:
         pub.sendMessage('progress', msg=perc)
-    else:
-        logging.info('[-- Stage progress: {:d} --]'.format(int(float(perc))))
+    #else:
+    logging.info('[-- Stage progress: {:.2f} --]'.format(float(perc)))
 
 
 def progress_pulse():
@@ -202,20 +202,21 @@ def progress_pulse():
 def progress_increment(perc):
     if have_com:
         pub.sendMessage('increment', msg=perc)
-    else:
-        logging.info('[-- Stage progress: {:d} --]'.format(int(float(perc))))
+    #else:
+    logging.info('[-- progress incr: +{:.2f} --]'.format(float(perc)))
 
 
 def progress_info(txt):
     if have_com:
         pub.sendMessage('info', msg=txt)
+    logging.info('[-- progress info : {:s} --]'.format(txt))
 
 
 def progress_done():
     if have_com:
         pub.sendMessage('done')
-    else:
-        logging.info('[-- Stage finished. --]')
+    #else:
+    logging.info('[-- Stage finished. --]')
 
 
 #
