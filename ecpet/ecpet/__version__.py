@@ -17,4 +17,4 @@ __release__ = '2.0.0-alpha4'  # +'+srcdate()
 __author__ = u'Clemens Drüe'
 __author_email__ = 'druee@uni-trier.de'
 __license__ = 'European Union Public Licence 1.2 (EUPL-1.2)'
-__copyright__ = 'Copyright 2018-2021 Clemens Drüe, Universität Trier'
+__copyright__ = 'Copyright 2018-2023 Clemens Drüe, Universität Trier'
