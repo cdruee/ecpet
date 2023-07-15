@@ -342,20 +342,20 @@ def limit(conf, dat):
             logging.debug('[limit] |w| > {:f} m/s'.format(pv['limw']))
 
         for tv in ['ts', 'tcoup']:
-            if (np.amin(np.absolute(dat[tv])) < pv['limtl'] or
-                    np.amax(np.absolute(dat[tv])) > pv['limth']):
+            if (np.amin(dat[tv]) < pv['limtl'] or
+                    np.amax(dat[tv]) > pv['limth']):
                 flags[tv] = 2
                 logging.debug('[limit] {:s} outside [{:f},{:f}] C'.format(
                     ec.stem[tv], pv['limtl'], pv['limth']))
 
-        if (np.amin(np.absolute(dat['q'])) < pv['limql'] or
-                np.amax(np.absolute(dat['q'])) > pv['limqh']):
+        if (np.amin(dat['q']) < pv['limql'] or
+                np.amax(dat['q']) > pv['limqh']):
             flags['h2o'] = 2
             logging.debug(
                 '[limit] q outside [{:f},{:f}] g/kg'.format(pv['limql'], pv['limqh']))
 
-        if (np.amin(np.absolute(dat['ppm'])) < pv['limcl'] or
-                np.amax(np.absolute(dat['ppm'])) > pv['limch']):
+        if (np.amin(dat['ppm']) < pv['limcl'] or
+                np.amax(dat['ppm']) > pv['limch']):
             flags['co2'] = 2
             logging.debug(
                 '[limit] q outside [{:f},{:f}] umol/mol'.format(pv['limcl'], pv['limch']))
