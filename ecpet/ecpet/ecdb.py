@@ -876,3 +876,37 @@ def retrieve_df(station_name, table_name, columns=None, tbegin=None, tend=None):
     # clean up
     conn.close()
     return df
+
+def retrieve_time_range(station_name, table_name):
+    logging.debug('retrieving from dataframe {:s} {:s}'.format(
+        station_name, table_name))
+    conn = sqlite3.connect(dbfile)
+    cur = conn.cursor()
+    #
+    # table name
+    dbtable = dbtable_name(station_name, table_name)
+    #
+    # read database
+    getcols = tab_skeleton_index
+    colstr = ', '.join(
+        ['%s(%s)' % (mm,col) for mm in ["MIN","MAX"] for col in getcols])
+    response = exe_sql(cur,
+                       ('SELECT %s FROM "%s" ;') % (colstr, dbtable))
+    #
+    conn.close()
+    #
+    # convert to dataframe
+    df = pd.DataFrame(response,
+                      columns=[x.strip() for x in colstr.split(',')])
+    logging.insane(df.columns)
+    for c in df:
+        if 'TIMESTAMP' in c:
+            df[c] = pd.to_datetime(df[c], utc=True)
+        else:
+            df[c] = pd.to_numeric(df[c], errors='coerce')
+
+    time_begin = df['MIN(TIMESTAMP)'][0]
+    time_end = df['MAX(TIMESTAMP)'][0]
+    logging.insane(format([time_begin, time_end]))
+
+    return time_begin, time_end

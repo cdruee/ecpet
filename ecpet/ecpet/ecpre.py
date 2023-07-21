@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 import netCDF4 as nc
-from multiprocessing import Pool
+from multiprocessing import Pool, Manager
 
 from . import ecdb
 from . import ecfile
@@ -30,6 +30,55 @@ from . import ecutils as ec
 def getconf(conf, par):
     val = conf.get(par, group=ec.qc_prefix, kind='float')
     return val
+
+
+# ----------------------------------------------------------------
+#
+def mask_diag(conf, dat):
+    """
+    remove flagged values
+
+    csatmask=b'1111000000000000' ! bits that must me lo
+    irgamask=b'11110000'         ! bits that must be hi
+    agclimit=70.
+    """
+    # get actual settings frpm config
+    csatmask = int(getconf(conf, 'csatmask'))
+    irgamask = int(getconf(conf, 'irgamask'))
+    agclimit = getconf(conf, 'agclimit')
+    #
+    # CSAT3 (or other anemometer)
+    mask = pd.Series(False, index=dat.index)
+    for i in dat.index:
+        # bad if one component or ts is nan or csat is flagged
+        if (pd.isnull(dat['ux'][i]) or
+                pd.isnull(dat['uy'][i]) or
+                pd.isnull(dat['uz'][i])):
+            mask[i] = True
+        if ("diag_csat" in dat and
+                (int(dat['diag_csat'][i]) & csatmask) > 0):
+            mask[i] = True
+    for k in ['ux', 'uy', 'uz', 'ts']:
+        dat[k].mask(mask, np.nan, inplace=True)
+    #
+    # LiCor Li-7xxx
+    mask = pd.Series(False, index=dat.index)
+    for i in dat.index:
+        # calculate agc from quality byte
+        if "diag_csat" in dat:
+            agc = float(int(dat['diag_irga'][i]) & 15) * 6.25
+        else:
+            agc = 1
+        # bad if one gas is nan or agc is elevated or licor is flagged
+        if (pd.isnull(dat['h2o'][i]) or
+                pd.isnull(dat['co2'][i]) or
+                (int(dat['diag_irga'][i]) & irgamask) != irgamask or
+                agc > agclimit):
+            mask[i] = True
+    for k in ['h2o', 'co2', 'pres']:
+        dat[k].mask(mask, np.nan, inplace=True)
+
+    return dat
 
 
 # ----------------------------------------------------------------
@@ -270,9 +319,9 @@ def dropout(conf, dat):
                             # avoid "ValueError: Bin edges must be unique"
                             # window width << numerical resolution of values:
                             # assume only center bin is populated
-                            cb = np.array((nbin//2) * [0] +
+                            cb = np.array((nbin // 2) * [0] +
                                           [len(dat[v])] +
-                                          (nbin - (nbin//2)) * [0])
+                                          (nbin - (nbin // 2)) * [0])
                         else:
                             # classify data
                             y = pd.cut(dat.loc[i:(i + wid - 1), v], bins)
@@ -1161,14 +1210,6 @@ def beta(conf, dat):
                     helpparam = [np.nan] * 2
                     helpparam[0] = r / 2. * (1. + rootterm)
                     helpparam[1] = r / 2. * (1. - rootterm)
-                except ZeroDivisionError:
-                    param1 = np.nan
-                    param2 = np.nan
-                    param3 = np.nan
-                    param4 = np.nan
-                    logging.debug(
-                        '[beta] {:s} strangely distributed'.format(v))
-                else:
                     if skew > 0:
                         param1 = np.min(helpparam)
                         param2 = np.max(helpparam)
@@ -1182,25 +1223,29 @@ def beta(conf, dat):
                     param3 = np.mean(data) - rang * param1 / (param1 + param2)
                     param4 = param3 + rang
 
-                if flag == 2:
-                    # already flagged 2
-                    pass
-                elif param1 < 1. and param2 < 1.:
-                    # bimodal (U-shaped) beta distribution
-                    # probably indicates jump in timeseries of data
+                except ZeroDivisionError:
+                    param1 = np.nan
+                    param2 = np.nan
+                    param3 = np.nan
+                    param4 = np.nan
+                    logging.debug(
+                        '[beta] {:s} strangely distributed'.format(v))
                     flag = 2
-                    logging.debug('[beta] bimodal distribution : {:f} {:f}'.format(
-                        param1, param2))
-                if flag == 1:
-                    # already flagged 1
-                    pass
-                elif param1 < 1. or param2 < 1.:
-                    # J-shaped beta distribution:
-                    # strongly non-gaussian but still may be ok
-                    flag = 1
-                else:  # ELSE
-                    # unimodal, similar-to-gaussian beta distribution
-                    flag = 0
+
+                else:  # no exception occurred
+                    if param1 < 1. and param2 < 1.:
+                        # bimodal (U-shaped) beta distribution
+                        # probably indicates jump in timeseries of data
+                        flag = 2
+                        logging.debug('[beta] bimodal distribution : {:f} {:f}'.format(
+                            param1, param2))
+                    elif param1 < 1. or param2 < 1.:
+                        # J-shaped beta distribution:
+                        # strongly non-gaussian but still may be ok
+                        flag = 1
+                    else:
+                        # unimodal, similar-to-gaussian beta distribution
+                        pass # keep flag = 0
 
         # store diagnostic data
         qms[qkey] = dev
@@ -1555,16 +1600,12 @@ def docovmax(conf, dat, dt):
 #  return dataframe
 #
 def init_intervals(conf):
-    #    db = conf.get('DateBegin', kind="str")+':00 UTC'
-    #    de = conf.get('DateEnd', kind="str")+':00 UTC'
-    #  date_begin=dateutil.parser.parse(db)
-    #  date_end=dateutil.parser.parse(de)
     db = conf.get('DateBegin', kind="str")
     de = conf.get('DateEnd', kind="str")
     date_begin = pd.to_datetime(db, utc=True)
     date_end = pd.to_datetime(de, utc=True)
 
-    #    print(date_begin.tz, date_end.tz)
+    logging.debug('%s --%s' % (str(date_begin), str(date_end)))
 
     date_intv = '{:d}s'.format(
         int(ec.string_to_interval(conf.get('AvgInterval', kind='str'))))
@@ -1706,7 +1747,7 @@ def qc_raw_init(conf, interval, dat):
         t_pp = dat['pres'].interpolate('linear') * 1000.  # kPa -> Pa
         logging.insane('using pressure: fast')
         if pd.isnull(interval['s_pp']):
-            interval['s_pp'] = np.nanmean(dat['pres']) * 1000. # kPa -> Pa
+            interval['s_pp'] = np.nanmean(dat['pres']) * 1000.  # kPa -> Pa
             logging.info('filling reference pressure: fast')
     elif not pd.isnull(interval['s_pp']):
         t_pp = pd.Series(interval['s_pp'], dat.index)  # Pa
@@ -1972,9 +2013,9 @@ def dat_to_netcdf(conf, dat):
     dat['hhmm'] = [x.hour * 100 + x.minute for x in dat['TIMESTAMP']]
     dat['sec'] = [float(x.second) + float(x.nanosecond) *
                   1.E-06 for x in dat['TIMESTAMP']]
-    dat['clock'] = [float(x.hour) * 1. + float(x.minute) / 100. +
-                    float(x.second) / (100. * 60.) +
-                    float(x.nanosecond) / (100. * 3600.) for x in dat['TIMESTAMP']]
+    dat['clock'] = [float(x.hour) * 1. + float(x.minute) / 60. +
+                    float(x.second) / (60. * 60.) +
+                    float(x.nanosecond) / (1000000. * 3600.) for x in dat['TIMESTAMP']]
     # replace nan by special value, if wanted
     try:
         outnan = conf.get(ec.qc_prefix + 'outnan', kind='float')
@@ -2117,9 +2158,9 @@ def flags1_to_file(conf, intervals):
             line = fmt.format(
                 *[i['begin'].dayofyear + (i['begin'].year % 100) * 1000, i['begin'].hour, i['begin'].minute,
                   i['end'].dayofyear + (i['end'].year % 100) * 1000, i['end'].hour, i['end'].minute] +
-                [ec.fint(i['_'.join([ec.val[v], t])]) for t in ec.tst for v in ec.metvar] +
-                [i['_'.join([ec.val[v], q])]
-                 for q in ec.qmn for v in ec.metvar]
+                 [ec.fint(i['_'.join([ec.val[v], t])]) for t in ec.tst for v in ec.metvar] +
+                 [i['_'.join([ec.val[v], q])]
+                  for q in ec.qmn for v in ec.metvar]
             ).replace('nan', 'NaN')
         except ValueError:
             if logging.getLevelName() < logging.DEBUG:
@@ -2148,7 +2189,7 @@ def flags1_to_file(conf, intervals):
 def process_fast_interval(args):
     #
     # unpack arguments
-    conf, interval, progress = args
+    conf, interval, progress, lock = args
     #
     # print interval
     logging.info('process {:s} -- {:s}'.format(
@@ -2179,6 +2220,7 @@ def process_fast_interval(args):
     #
     # run qc tests
     interval = qc_raw_init(conf, interval, dat)
+    dat = mask_diag(conf, dat)
     interval, dat = qc_raw_run(conf, interval, dat)
 
     #
@@ -2218,8 +2260,10 @@ def process_fast_interval(args):
     #  if pof in ['NetCDF','TOA5']:
     #    pass
     #  else:
-    ecdb.ingest_df(uncal, station_name='uncal', table_name='fast')
-    ecdb.ingest_df(cal, station_name='calib', table_name='fast')
+    with lock:
+        # execute only once at a time to prevent race conditons
+        ecdb.ingest_df(uncal, station_name='uncal', table_name='fast')
+        ecdb.ingest_df(cal, station_name='calib', table_name='fast')
 
     # print interval
     logging.debug('done    {:s} -- {:s}'.format(
@@ -2266,12 +2310,17 @@ def process_fast(conf, intervals, progress=100.):
     else:
         pool = None
     #
+    # create the shared lock:
+    # (https://stackoverflow.com/a/25558333)
+    manager = Manager()
+    lock = manager.Lock()
+    #
     # progress per interval:
     int_progress = float(progress) / float(len(intervals.index))
     #
     # pack arguments and run thread(s)
     #
-    args = [(conf, x, int_progress)
+    args = [(conf, x, int_progress, lock)
             for x in intervals.to_dict(orient='records')]
     if nproc == 1:
         #
@@ -2302,19 +2351,21 @@ def process_fast(conf, intervals, progress=100.):
 
 
 def preprocessor(conf):
-    #  db = conf.get('DateBegin',kind="str")
-    #  de = conf.get('DateEnd',kind="str")
-    #  logging.debug('DateBegin:  "{:s}"'.format(db))
-    #  logging.debug('DateEnd  :  "{:s}"'.format(de))
-    #  if len(db)==0 or len(de)==0:
-    #    time_range=ecfile.get_time_range(conf.get('RawDir'),conf.get('RawFastData'))
-    #    if len(db) == 0 :
-    #      conf['DateBegin']=time_range[0].strftime('"%Y-%m-%d %H:%M"')
-    #    if len(de) == 0 :
-    #      conf['DateEnd']=time_range[1].strftime('"%Y-%m-%d %H:%M"')
-    #    logging.info('auto-detected time range  "{:s}" - "{:s}"'.format(conf.get('DateBegin'),conf.get('DateEnd')))
-    #  else:
-    #    logging.info('requested data time range "{:s}" - "{:s}"'.format(conf.get('DateBegin'),conf.get('DateEnd')))
+    # if time interval is undefined by config:
+    db = conf.get('DateBegin', kind="str")
+    de = conf.get('DateEnd', kind="str")
+    if len(db) == 0 or len(de) == 0:
+        # autodetect time interval to process from raw data files
+        date_begin, date_end = ecdb.retrieve_time_range('raw', 'fast')
+        if len(db) == 0:
+            conf.put('DateBegin', date_begin.strftime('%Y-%m-%d %H:%M'))
+        if len(de) == 0:
+            conf.put('DateEnd', date_end.strftime('%Y-%m-%d %H:%M'))
+        logging.info('auto-detected time range  "{:s}" - "{:s}"'.format(
+            conf.get('DateBegin'), conf.get('DateEnd')))
+    else:
+        logging.info('processing data time range "{:s}" - "{:s}"'.format(
+            conf.get('DateBegin'), conf.get('DateEnd')))
 
     logging.debug('start initializing interval data')
     intervals = init_intervals(conf)

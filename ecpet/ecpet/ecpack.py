@@ -4033,7 +4033,7 @@ def process_flux_interval(args):
     if qcmean and not np.isfinite(means['h2o']):
         means['h2o'] = interval['s_rhov']
         means['q'] = ec.spechum(
-            interval['s_rhov'], means[whichtemp], means['s_pp'])
+            interval['s_rhov'], means[whichtemp], interval['s_pp'])
 
     # C
     # C Calculate alternate error of covariances after Finkestein&Sims
@@ -4086,7 +4086,7 @@ def process_flux_interval(args):
     if qcmean and not np.isfinite(means['h2o']):
         means['h2o'] = interval['s_rhov']
         means['q'] = ec.spechum(
-            interval['s_rhov'], means[whichtemp], means['s_pp'])
+            interval['s_rhov'], means[whichtemp], interval['s_pp'])
 
     # C
     # C Determine min and max of calibrated signal
