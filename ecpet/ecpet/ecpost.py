@@ -689,7 +689,7 @@ def apply_flags(conf, intervals):
                 logging.insane('fapply cond {:s} action {:s} thresh {:d}'.format(
                     tfname, action, thresh))
                 if action == 'u':
-                    if outflag < tfvalue:
+                    if tfvalue > outflag:
                         outflag = tfvalue
                         logging.insane(
                             '... fapply uses      {:s} = {:d}'.format(tfname, tfvalue))
@@ -698,14 +698,14 @@ def apply_flags(conf, intervals):
                         outflag = np.min([2, outflag+1])
                         logging.insane(
                             '... fapply increase  {:s} = {:d}'.format(tfname, tfvalue))
-                elif action == 'i':
+                elif action == 's':
                     if tfvalue >= thresh and outflag < 1:
                         outflag = 1
                         logging.insane(
                             '... fapply soft flag {:s} = {:d}'.format(tfname, tfvalue))
                 elif action == 'h':
                     if tfvalue >= thresh and outflag < 2:
-                        outflag = 1
+                        outflag = 2
                         logging.insane(
                             '... fapply hard flag {:s} = {:d}'.format(tfname, tfvalue))
                 else:
@@ -958,9 +958,9 @@ def flags2_to_file(conf, intervals):
     flag2name = os.path.join(flag2path, flag2base)
     #
     flag2file = io.open(flag2name, 'w+b')
-    line = (' doy1 h1 m1 doy2 h2 m2 ' +
+    line = ('doy1 h1 m1 doy2 h2 m2 ' +
             ' '.join(['_'.join([ec.val[v], t]) for t in ec.pts for v in ec.metvar]) +
-            ' '.join(['_'.join([ec.val[v], q]) for q in ec.q2n for v in ec.metvar]) +
+            ' '.join([q for q in ec.q2n]) +
             '\n'
             )
     flag2file.write(line.encode())

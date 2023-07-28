@@ -3037,8 +3037,8 @@ def flux_to_file(conf, intervals):
         'Cov(W,V)       Cov(W,W)         ',
         '\n'))
     line2 = ''.join((
-        '  -  -  -   ',
-        '  -  -  -  ',
+        '-  -  -     ',
+        '-  -  -    ',
         '[-]     ',
         '  [-]    [-]    [-] [-]    [-]    [-]       [-] [-]     ',
         '[degr] [degr]',

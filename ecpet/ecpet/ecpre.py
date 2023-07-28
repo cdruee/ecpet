@@ -27,8 +27,8 @@ from . import ecutils as ec
 #
 
 
-def getconf(conf, par):
-    val = conf.get(par, group=ec.qc_prefix, kind='float')
+def getconf(conf, par, kind='float'):
+    val = conf.get(par, group=ec.qc_prefix, kind=kind)
     return val
 
 
@@ -43,8 +43,8 @@ def mask_diag(conf, dat):
     agclimit=70.
     """
     # get actual settings frpm config
-    csatmask = int(getconf(conf, 'csatmask'))
-    irgamask = int(getconf(conf, 'irgamask'))
+    csatmask = getconf(conf, 'csatmask', kind='int')
+    irgamask = getconf(conf, 'irgamask', kind='int')
     agclimit = getconf(conf, 'agclimit')
     #
     # CSAT3 (or other anemometer)
@@ -987,13 +987,13 @@ def fwstat(conf, dat):
     qms = {}
     n = ec.safe_len(dat)
 
-    nsub = getconf(conf, 'fwsub')
+    nsub = getconf(conf, 'fwsub', kind='int')
     mdif1 = getconf(conf, 'fwlim1')
     mdif2 = getconf(conf, 'fwlim2')
 
     # for each variable explicitly:
     for v in ec.metvar:
-        logging.insane('mad: despiking {:s}'.format(v))
+        logging.insane('fws: checking {:s}'.format(v))
         fkey = '_'.join([ec.val[v], 'fws'])
         qkey = '_'.join([ec.val[v], 'qmfwd'])
 
@@ -1021,14 +1021,15 @@ def fwstat(conf, dat):
             diff = np.abs((com - coo) / coo)
             qms[qkey] = diff
             # flag if too large differnces
-            if diff > mdif1:
-                flags[fkey] = 1
-                logging.debug(
-                    '[fwstat] difference {:s} elevated  :{:f}%'.format(v, 100. * diff))
-            elif diff > mdif2:
+            if diff > mdif2:
                 flags[fkey] = 2
                 logging.info(
                     '[fwstat] difference {:s} too large :{:f}%'.format(v, 100. * diff))
+
+            elif diff > mdif1:
+                flags[fkey] = 1
+                logging.debug(
+                    '[fwstat] difference {:s} elevated  :{:f}%'.format(v, 100. * diff))
             else:
                 flags[fkey] = 0
                 logging.insane(
@@ -2143,8 +2144,9 @@ def flags1_to_file(conf, intervals):
     flag1name = os.path.join(flag1path, flag1base)
     #
     flag1file = io.open(flag1name, 'w+b')
-    line = (' doy1 h1 m1 doy2 h2 m2 ' +
+    line = ('doy1 h1 m1 doy2 h2 m2 ' +
             ' '.join(['_'.join([ec.val[v], t]) for t in ec.tst for v in ec.metvar]) +
+            ' ' +
             ' '.join(['_'.join([ec.val[v], q]) for q in ec.qmn for v in ec.metvar]) +
             '\n'
             )
@@ -2351,21 +2353,6 @@ def process_fast(conf, intervals, progress=100.):
 
 
 def preprocessor(conf):
-    # if time interval is undefined by config:
-    db = conf.get('DateBegin', kind="str")
-    de = conf.get('DateEnd', kind="str")
-    if len(db) == 0 or len(de) == 0:
-        # autodetect time interval to process from raw data files
-        date_begin, date_end = ecdb.retrieve_time_range('raw', 'fast')
-        if len(db) == 0:
-            conf.put('DateBegin', date_begin.strftime('%Y-%m-%d %H:%M'))
-        if len(de) == 0:
-            conf.put('DateEnd', date_end.strftime('%Y-%m-%d %H:%M'))
-        logging.info('auto-detected time range  "{:s}" - "{:s}"'.format(
-            conf.get('DateBegin'), conf.get('DateEnd')))
-    else:
-        logging.info('processing data time range "{:s}" - "{:s}"'.format(
-            conf.get('DateBegin'), conf.get('DateEnd')))
 
     logging.debug('start initializing interval data')
     intervals = init_intervals(conf)

@@ -150,6 +150,29 @@ def read_raw_data(conf):
 
 
 # ----------------------------------------------------------------
+#
+# get time processing interval
+#
+def get_start_end(conf):
+    # if time interval is undefined by config:
+    db = conf.get('DateBegin', kind="str")
+    de = conf.get('DateEnd', kind="str")
+    if len(db) == 0 or len(de) == 0:
+        # autodetect time interval to process from raw data files
+        logging.info('auto-detecting time range ...')
+        date_begin, date_end = ecdb.retrieve_time_range('raw', 'fast')
+        if len(db) == 0:
+            conf.put('DateBegin', date_begin.strftime('%Y-%m-%d %H:%M'))
+        if len(de) == 0:
+            conf.put('DateEnd', date_end.strftime('%Y-%m-%d %H:%M'))
+        logging.info(' ... detected time range  "{:s}" - "{:s}"'.format(
+            conf.get('DateBegin'), conf.get('DateEnd')))
+    else:
+        logging.info('processing data time range "{:s}" - "{:s}"'.format(
+            conf.get('DateBegin'), conf.get('DateEnd')))
+    return conf
+
+# ----------------------------------------------------------------
 #   stage-driver routines
 # ----------------------------------------------------------------
 
@@ -236,7 +259,9 @@ def process(conf, startat):
         conf = collectdata(conf)
 #        ecdb.conf_to_db(conf)
         logging.info('finished collectdata')
+
     if startat <= 1:
+        conf = get_start_end(conf)
         logging.info('calling preprocessor')
         if ec.have_com:
             ec.pub.sendMessage('stage', msg='pre')
@@ -246,6 +271,7 @@ def process(conf, startat):
         ecdb.ingest_df(intervals, station_name='pre',
                        table_name='intervals', time_column='begin')
     if startat <= 2:
+        conf = get_start_end(conf)
         if intervals is None:
             intervals = ecdb.retrieve_df(
                 station_name='pre', table_name='intervals')
@@ -257,6 +283,7 @@ def process(conf, startat):
         ecdb.ingest_df(intervals, station_name='plan',
                        table_name='intervals', time_column='begin')
     if startat <= 3:
+        conf = get_start_end(conf)
         if intervals is None:
             intervals = ecdb.retrieve_df(
                 station_name='plan', table_name='intervals')
@@ -268,6 +295,7 @@ def process(conf, startat):
         ecdb.ingest_df(intervals, station_name='flux',
                        table_name='intervals', time_column='begin')
     if startat <= 4:
+        conf = get_start_end(conf)
         if intervals is None:
             intervals = ecdb.retrieve_df(
                 station_name='flux', table_name='intervals')
@@ -279,6 +307,7 @@ def process(conf, startat):
         ecdb.ingest_df(intervals, station_name='post',
                        table_name='intervals', time_column='begin')
     if startat <= 5:
+        conf = get_start_end(conf)
         if intervals is None:
             intervals = ecdb.retrieve_df(
                 station_name='post', table_name='intervals')

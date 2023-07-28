@@ -365,6 +365,8 @@ def planarfit_times(conf):
         u = 'W'
     #
     freq = '{:d}{:s}'.format(int(v), u)
+    delta = pd.to_timedelta(freq)
+    logging.debug('planar fit interval: %s' % format(delta))
     #
     breaks = pd.date_range(date_begin, date_end, tz='UTC', freq=freq)
     if len(breaks) == 0:
@@ -375,31 +377,38 @@ def planarfit_times(conf):
     # replace first/last value by start/end of processing interval
     # https://stackoverflow.com/a/44263575
     # ... start
-    if (too_short or
-            breaks[0] > pd.date_range(date_begin, tz='UTC', periods=1)):
+    if (too_short or breaks[0] > date_begin + delta / 2):
         # if first break is inside data interval -> prepend data begin time
         breaks = pd.date_range(date_begin, tz='UTC',
-                               periods=1).union(breaks)  #
+                               periods=1).union(breaks)
+        logging.debug('prepending a first planar fit interval at data begin')
+    elif breaks[0] == date_begin:
+        pass
     else:
         # if first break is before data interval begin -> replace by data begin time
-        breaks = pd.date_range(date_end, tz='UTC', periods=1).union(breaks[1:])
+        breaks = pd.date_range(date_begin, tz='UTC', periods=1).union(breaks[1:])
+        logging.debug('nudging first planar fit interval end to data begin')
     # ... end
-    if (too_short or
-            breaks[-1] < pd.date_range(date_end, tz='UTC', periods=1)):
+    if (too_short or breaks[-1] < date_end - delta / 2):
         # if last break is inside data interval -> append data end time
-        breaks = breaks.union(pd.date_range(date_end, tz='UTC', periods=1))  #
+        breaks = breaks.union(
+            pd.date_range(date_end, tz='UTC', periods=1))  #
+        logging.debug('appending a last planar fit interval at data end')
+    elif breaks[-1] == date_end:
+        pass
     else:
         # if last break is after data interval end -> replace by data end time
-        breaks = breaks[:-
-                        1].union(pd.date_range(date_end, tz='UTC', periods=1))
+        breaks = breaks[:-1].union(
+            pd.date_range(date_end, tz='UTC', periods=1))
+        logging.debug('nudging last planar fit interval end to data end')
     # make dataframe witch columns for start/end of each
     # planar fit interval
     pint = pd.DataFrame(data={'begin': breaks[:-1],
                               'end': breaks[1:]})
 
-    logging.insane('planar fit interval boundaries:')
+    logging.debug('planar fit interval boundaries:')
     for i in pint.to_dict('records'):
-        logging.insane('{:s} -- {:s}'.format(
+        logging.debug('{:s} -- {:s}'.format(
             i['begin'].strftime('%Y-%m-%d %H:%M'),
             i['end'].strftime('%Y-%m-%d %H:%M')))
     return pint
@@ -423,7 +432,7 @@ def planarfit_to_file(conf, intervals):
     plfitfile = io.open(plfitname, 'w+')
     #
     #
-    fmt = '{:8d} '*6+' '+'{:20.10f} '*13
+    fmt = '{:8d} '*6+' '+'{:20.10f} '*13 + '\n'
     bla = ['apf_{:0d}{:0d}'.format(i+1, j+1)
            for j in range(3) for i in range(3)]
     for i in intervals.to_dict(orient='records'):
