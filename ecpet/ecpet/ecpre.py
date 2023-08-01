@@ -1704,6 +1704,7 @@ def process_slow(conf, intervals, progress=100):
         conf.get('AvgInterval', kind='str')))
     logging.debug('resampling rule: {:s}'.format(rule))
     do = di.resample(rule=rule, closed='right',
+                     origin=intervals.index[0]-pd.Timedelta(rule),
                      label='right').mean().reindex(intervals.index)
     ec.progress_increment(0.25 * progress)
     #
@@ -2191,7 +2192,7 @@ def flags1_to_file(conf, intervals):
 def process_fast_interval(args):
     #
     # unpack arguments
-    conf, interval, progress, lock = args
+    conf, interval, lock = args
     #
     # print interval
     logging.info('process {:s} -- {:s}'.format(
@@ -2270,7 +2271,6 @@ def process_fast_interval(args):
     # print interval
     logging.debug('done    {:s} -- {:s}'.format(
         str(interval['begin']), str(interval['end'])))
-    ec.progress_increment(progress)
     return interval
 
 
@@ -2322,7 +2322,7 @@ def process_fast(conf, intervals, progress=100.):
     #
     # pack arguments and run thread(s)
     #
-    args = [(conf, x, int_progress, lock)
+    args = [(conf, x, lock)
             for x in intervals.to_dict(orient='records')]
     if nproc == 1:
         #
@@ -2330,14 +2330,16 @@ def process_fast(conf, intervals, progress=100.):
         results = []
         for a in args:
             result = process_fast_interval(a)
+            ec.progress_increment(int_progress)
             if result is not None:
                 results.append(result)
     else:
-        #
-        # make progressbar spin
-        ec.progress_pulse()
         # execute parallel
-        results = pool.map(process_fast_interval, args)
+        results=[]
+        for result in pool.imap(process_fast_interval, args):
+            ec.progress_increment(int_progress)
+            if result is not None:
+                results.append(result)
     #
     # convert results into dataframe
     intervals_out = pd.DataFrame.from_records(results)

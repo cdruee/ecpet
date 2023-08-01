@@ -223,7 +223,7 @@ def dbtable_name(station, table):
 
 def ingest_toa5(params):
     # unpack params
-    infile, station_name, table_name, free_id, progress = params
+    infile, station_name, table_name, free_id = params
 
     conn = sqlite3.connect(dbfile, timeout=900)
     cur = conn.cursor()
@@ -427,7 +427,6 @@ def ingest_toa5(params):
                 logging.info('Processed data lines: %i' % len(to_db))
 
         conn.close()
-        ec.progress_increment(progress)
     else:
         logging.error('error reading data from %s' % infile)
 
@@ -554,12 +553,12 @@ def ingest(infiles, force=False, nproc=0, station_name=None, table_name=None, pr
     logging.info('building file-parameter list')
     pro_para = []
     reserved_ids = []
+    file_progress = float(progress) / float(len(infiles))
     for infile in sorted(infiles):
         free_id = get_free_index(cur, tab_file_name, 'file_id', reserved_ids)
         reserved_ids.append(free_id)
-        file_progress = float(progress) / float(len(infiles))
         pro_para.append(
-            (infile, station_name, table_name, free_id, file_progress))
+            (infile, station_name, table_name, free_id))
     #
     # close db for now
     #
@@ -580,7 +579,8 @@ def ingest(infiles, force=False, nproc=0, station_name=None, table_name=None, pr
             pool = Pool()
         else:
             pool = Pool(nproc)
-        pool.map(ingest_toa5, pro_para)
+        for result in pool.imap(ingest_toa5, pro_para):
+            ec.progress_increment(file_progress)
 
     logging.info('done ingesting data into database')
 

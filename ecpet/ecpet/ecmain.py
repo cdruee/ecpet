@@ -23,6 +23,7 @@ from . import ecutils as ec
 import argparse
 import logging
 import sys
+from time import sleep
 import re
 import os
 #
@@ -83,7 +84,7 @@ try:
     # from wx.lib.pubsub import pub
     from pubsub import pub
     from pubsub import __version__ as ver_pub
-    from threading import Thread
+    from threading import Thread, Event
     have_com = True
 except ImportError:
     have_com = False
@@ -3227,7 +3228,6 @@ def commandline_interface():
 # run in text mode
 #
 
-
 def processing_console(values, options):
     logging.debug('values: %s' % values)
     logging.debug('options: %s' % options)
@@ -3278,7 +3278,68 @@ def processing_console(values, options):
             startat = 0
 
         ecdb.conf_to_db(conf)
+
+        if have_com and sys.stdout.isatty():
+            logging.debug('initiaslizing progress indicator')
+
+            def getstage(msg):
+                global stage_progress, stage_name
+                stage_progress = 0
+                stage_name = msg
+
+            def getprogress(msg):
+                global stage_progress
+                stage_progress = msg
+
+            def getincrement(msg):
+                global stage_progress
+                stage_progress += msg
+
+            pub.subscribe(getprogress, "progress")
+            pub.subscribe(getincrement, "increment")
+            pub.subscribe(getstage, "stage")
+
+            logging.debug('progress indicator started')
+
+            def task(event):
+                global stage_progress, stage_name
+                stage_progress = 0
+                stage_name = ""
+                # execute a task in a loop
+                while True:
+                    # block for a moment
+                    sleep(2)
+                    # check for stop
+                    if event.is_set():
+                        break
+                    # refresh progress bar
+                    logging.normal('============ STAGE: %5s '
+                                   % stage_name
+                                   + ' PROGRESS: %5.1f%% ============)'
+                                   % stage_progress)
+
+            # create the event
+            event = Event()
+            # create and configure a new thread
+            thread = Thread(target=task, args=(event,))
+            # start the new thread
+            logging.debug('progress thread starting')
+            thread.start()
+
+            indicator = True
+        else:
+            indicator = False
+
         ecengine.process(conf, startat)
+
+        if indicator:
+            logging.debug('progress thread stopping')
+            event.set()
+            thread.join()
+
+        else:
+            ecengine.process(conf, startat)
+
     else:
         raise ValueError('unknown command "%s"' % options['command'])
 

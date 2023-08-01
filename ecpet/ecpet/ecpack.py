@@ -305,7 +305,7 @@ def calibrat(conf, dat, pres, cormean=None, badtc=False, tref=np.nan):
     #C OutPut: Sample: Calibrated sample
     '''
     # create copy so we can modify it without altering the
-    # funtion parameter value (dat)
+    # function parameter value (dat)
     # in EC-Pack a second field (error) contains a mask
     # that marks invalid data, here we set values is raw to np.nan,
     # instead
@@ -381,7 +381,7 @@ def calibrat(conf, dat, pres, cormean=None, badtc=False, tref=np.nan):
                 raw.loc[i, 'ux'] = np.nan
                 raw.loc[i, 'uy'] = np.nan
                 raw.loc[i, 'uz'] = np.nan
-# ??? muesste nicht auch:     raw.loc[i,'ts']=np.nan
+# FIXME muesste nicht auch:     raw.loc[i,'ts']=np.nan
 
     #  IF (.NOT.((Error(U).OR.Error(V)).OR.Error(W))) THEN
     # statement moved into each of the following block
@@ -610,7 +610,7 @@ def calibrat(conf, dat, pres, cormean=None, badtc=False, tref=np.nan):
     #      IF (HAVE_UNCAL(QUHumidity)) THEN
     #         Dum = RawSampl(QUHumidity)
     #         IF (Dum .GE. Epsilon) THEN
-    # ??? why this epsilon thing?
+    # FIXME why this epsilon thing?
     #            DO i=0,NINT(CalHyg(QQOrder))
     #              c(i) = CalHyg(QQC0+i)
     #            ENDDO
@@ -786,7 +786,7 @@ def convert(conf, dat):
     Delay['h2o'] = conf.get('QQDelay', group='HygCal', kind='float')
     Delay['co2'] = conf.get('QQDelay', group='Co2Cal', kind='float')
     Delay['tcoup'] = conf.get('QQDelay', group='CoupCal', kind='float')
-    # convert delay from miliseconds to number-of-records
+    # convert delay from milliseconds to number-of-records
     QEFreq = conf.get('Freq', group='Par', kind='float')
     Delay = {k: round(v*float(QEFreq)*0.001) for k, v in Delay.items()}
 
@@ -3178,7 +3178,7 @@ def flux_to_file(conf, intervals):
                 # &       Struct(TCouple,SpecHum), dStruct(TCouple,SpecHum),
                 np.nan, np.nan,
                 # &       Phys(QPMeanW),dPhys(QPMeanW),
-                i['mean_uz'], i['dmean_uz'],
+                i['meanw'], i['dmeanw'],
                 i['ok_qco2'],  # &       Mok(CO2),
                 # &       Mean(CO2), dMean(CO2),
                 i['mean_co2'], i['dmean_co2'],
@@ -3480,7 +3480,7 @@ def process_flux_interval(args):
     PreRoll = None
     #
     # unpack arguments
-    conf, interval, progress = args
+    conf, interval = args
     #
     # print interval
     logging.info('process {:s} -- {:s}'.format(
@@ -3577,7 +3577,7 @@ def process_flux_interval(args):
     elif any(np.isfinite(sample['tcoup'])):
         whichtemp = 'tcoup'
     else:
-        # ???     whichtemp = None
+        # FIXME     whichtemp = None
         whichtemp = 'ts'
 
     logging.debug('chosen temperature: '+str(whichtemp))
@@ -4016,7 +4016,6 @@ def process_flux_interval(args):
 
     # begin ==== EC_C_Main ====
 
-    ec.progress_increment(0.33*progress)
     logging.debug('apply all corrections')
     means, tolmean, covs, tolcov, webvel = cmain(
         conf, interval, means, tolmean, covs, tolcov)
@@ -4068,13 +4067,12 @@ def process_flux_interval(args):
     #      CALL EC_Ph_Flux(Mean,NMax,Cov,TolMean,TolCov,p,BadTc,
     #     &                QPhys, dQPhys, WebVel, DirYaw)
 
-    ec.progress_increment(0.33*progress)
     logging.debug('calculate fluxes')
     qphys, dqphys = flux(means, tolmean, covs, tolcov, badtc,
                          interval['s_pp'], webvel, diryaw)
-# ???
+# FIXME warum
     qphys['meanw'] = qpmeanw
-# ???
+# FIXME warum
     dqphys['meanw'] = dqpmeanw
 
     # C Re-establish the mean humidity signal if needed
@@ -4135,7 +4133,7 @@ def process_flux_interval(args):
     #        ENDIF
 
     if qcstruct:
-        # ??? schreiben!
+        # FIXME schreiben!
         # struct,dstruct = calcstruct(sample)
 
         # C
@@ -4186,7 +4184,6 @@ def process_flux_interval(args):
         res['d{:s}'.format(k)] = v
     res['whichtemp'] = ec.metvar.index(whichtemp)
 
-    ec.progress_increment(0.33*progress)
 
     return res
 
@@ -4217,7 +4214,7 @@ def process_flux(conf, intervals):
     # pack arguments and run thread(s)
     #
 
-    args = [(conf, x, int_progress)
+    args = [(conf, x)
             for x in intervals.to_dict(orient='records')]
     if nproc == 1:
         # execute serial
@@ -4227,7 +4224,12 @@ def process_flux(conf, intervals):
             results.append(result)
     else:
         # execute parallel
-        results = pool.map(process_flux_interval, args)
+        # results = pool.map(process_flux_interval, args)
+        # execute parallel
+        results = []
+        for result in pool.imap(process_flux_interval, args):
+            ec.progress_increment(int_progress)
+            results.append(result)
     #
     # convert results into dataframe
     intervals_out = pd.DataFrame.from_records(results)

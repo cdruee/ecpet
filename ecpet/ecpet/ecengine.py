@@ -186,7 +186,7 @@ def collectdata(conf):
     # expand filenam globbing patterns (e.g. "*ts*")
     conf1 = ecconfig.glob(conf)
 
-    # try to get get time interval to process
+    # try to get time interval to process
     db = conf1.get('DateBegin', kind="str")
     de = conf1.get('DateEnd', kind="str")
     logging.debug('DateBegin:  "%s"' % db)
@@ -216,7 +216,7 @@ def collectdata(conf):
     # call the reading routine
     read_raw_data(conf2)
     # set progress display
-    ec.progress_percent(99)
+    ec.progress_percent(100)
 
     return conf2
 
@@ -255,7 +255,7 @@ def process(conf, startat):
     if startat <= 0:
         logging.info('calling collectdata')
         if ec.have_com:
-            ec.pub.sendMessage('stage', msg='start')
+            ec.progress_stage('start')
         conf = collectdata(conf)
 #        ecdb.conf_to_db(conf)
         logging.info('finished collectdata')
@@ -264,7 +264,7 @@ def process(conf, startat):
         conf = get_start_end(conf)
         logging.info('calling preprocessor')
         if ec.have_com:
-            ec.pub.sendMessage('stage', msg='pre')
+            ec.progress_stage('pre')
         intervals = ecpre.preprocessor(conf)
         logging.info('finished preprocessor')
         logging.debug('{}'.format(intervals))
@@ -277,7 +277,7 @@ def process(conf, startat):
                 station_name='pre', table_name='intervals')
         logging.info('calling planar fit')
         if ec.have_com:
-            ec.pub.sendMessage('stage', msg='plan')
+            ec.progress_stage('plan')
         intervals = ecplan.planarfit(conf, intervals)
         logging.info('finished planar fit')
         ecdb.ingest_df(intervals, station_name='plan',
@@ -289,7 +289,7 @@ def process(conf, startat):
                 station_name='plan', table_name='intervals')
         logging.info('calling flux calclation')
         if ec.have_com:
-            ec.pub.sendMessage('stage', msg='flux')
+            ec.progress_stage('flux')
         intervals = ecpack.process_flux(conf, intervals)
         logging.info('finished flux calclation')
         ecdb.ingest_df(intervals, station_name='flux',
@@ -301,7 +301,7 @@ def process(conf, startat):
                 station_name='flux', table_name='intervals')
         logging.info('calling postprocessor')
         if ec.have_com:
-            ec.pub.sendMessage('stage', msg='post')
+            ec.progress_stage('post')
         intervals = ecpost.postprocessor(conf, intervals)
         logging.info('finished postprocessor')
         ecdb.ingest_df(intervals, station_name='post',
@@ -313,11 +313,11 @@ def process(conf, startat):
                 station_name='post', table_name='intervals')
         logging.info('calling output')
         if ec.have_com:
-            ec.pub.sendMessage('stage', msg='out')
+            ec.progress_stage('out')
         write_output(conf, intervals)
         logging.info('finished output')
         if ec.have_com:
-            ec.pub.sendMessage('done')
+            ec.progress_done()
         ecdb.mark_finished()
 
 
