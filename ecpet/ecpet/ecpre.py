@@ -23,13 +23,63 @@ from . import ecutils as ec
 
 # ----------------------------------------------------------------
 #
-# get a configuration value from the QC group and test if it's a number
-#
-
-
 def getconf(conf, par, kind='float'):
+    '''
+    get a configuration value from the QC group and test if it's a number
+
+    :param conf:  Configuration object
+    :param par:   (str) name of the parameter to get
+    :param kind:  (str) kind of value to return. defaults tp `float`
+    :return: parameter value. Type according to `kind`.
+    '''
     val = conf.get(par, group=ec.qc_prefix, kind=kind)
     return val
+
+# ----------------------------------------------------------------
+#
+def north_angle(conf):
+    '''
+    return the direction of the anemometer's north direction, phi,
+    in degrees clockwise from north.
+
+    phi is returned in degrees clockwise from north. 
+    Zero degrees denotes that the anemometer
+    x-axis is aligned with the geographix x-axis (to the east).
+    In this case, its y-axis points to the north (if the handness is right)
+    or south (if the handness is left).
+    
+    hand is returned as 1. for right handnes or -1. for left handness
+    
+    Example: Campell CSAT3: The direction from the sensor heads
+    to the mounting node ("into the device") is defined as along
+    the positve x direction. I.e. if the device "points" to the
+    west, its heading is zero. Its handness is right.
+    
+    :param conf:  Configuration object
+       
+    :return: phi (float), hand (float)
+    '''
+    # configuration for sonic anemometer type ("apparatus")
+    qqtype = ec.code_ap(conf.get('QQType', group=ec.sonprefix, kind='int'))
+    # "Yaw angle of apparatus relative to north"
+    qqyaw = conf.get('QQYaw', group=ec.sonprefix, kind='float')
+    # anemometer coordinate system handness (left or right)
+    uhand = 1  # default: right
+    if qqtype in ['ApKaijoTR61', 'ApKaijoTR90']
+        pass
+    elif qqtype in ['ApGillSolent','ApCSATSonic', 'ApSon3Dcal']:
+        phi = qqyaw - 270
+        hand = 1.
+    elif qqtype in ['ApGenericSonic']:
+        phi = qqyaw - 270
+        # anemometer coordinate system handness (left or right)
+        # from configuration
+        hand = conf.get('QQExt8', group=ec.sonprefix, kind='float')
+        hand = np.sign(uhand) if uhand != 0 else 1.
+    else:
+        raise ValueError('not an anemometer %s' % qqtype)
+
+    return phi, hand
 
 
 # ----------------------------------------------------------------
@@ -1474,16 +1524,19 @@ def docovmax(conf, dat, dt):
     posco2 = [conf.get(x, group=ec.co2prefix, kind='float') for x in pn]
     # thermocouple position
     postco = [conf.get(x, group=ec.coupprefix, kind='float') for x in pn]
-    # anemometer yaw angle (U-wind heading)
-    uyaw = conf.get('QQYaw', group=ec.sonprefix, kind='float')
+    # anemometer north angle
+    # (heading where north of device coordinate system is pointing to)
+    uphi,uhand = north_angle(conf)
     # x-axis heading
-    # ??? 90?
+    # FIXME xyaw is not really needed
     xyaw = 0.
 
     # for each variable explicitly:
     for v in ec.metvar:
         logging.insane('srv: evaluating {:s}'.format(v))
+        # quality measure name
         qkey = '_'.join([ec.val[v], 'qmcmx'])
+        # determine lag needed for maximum correlation
         if n == 0 or v in ['ux', 'uy', 'uz', 'ts', 'pres']:
             qms[qkey] = 0.
         else:
@@ -1516,7 +1569,7 @@ def docovmax(conf, dat, dt):
             else:
                 rmax = 1.
                 rnul = 1.
-            # compute index and log
+            # compute index of bet correlation and log it
             lcor = (rmax - rnul) / rnul
             # imax is opposite sign, compared to FORTRAN code!
             imax = -imax
@@ -1525,15 +1578,16 @@ def docovmax(conf, dat, dt):
                 '[lagcor] at shift: {:d} records {:f} s'.format(imax, imax * dt))
 
             # compute expected lag due to wind
-            #     mean wind
+            #   mean wind in anemometer coordinates
             umean = ec.allnanok(np.nanmean, res['ux'])
             vmean = ec.allnanok(np.nanmean, res['uy'])
-            #     mean wind in geographic coordinates
-            phi = uyaw + 180.
-            ugeo = (np.sin(phi * ec.deg2rad) * umean -
-                    np.cos(phi * ec.deg2rad) * vmean)
-            vgeo = (np.cos(phi * ec.deg2rad) * umean +
-                    np.sin(phi * ec.deg2rad) * vmean)
+            #   mean wind in geographic coordinates
+            #     uphi is clockwise angle between anemometer
+            #     coordinates and geographic coordinates
+            ugeo = (+ np.cos(uphi * ec.deg2rad) * umean
+                    + np.sin(uphi * ec.deg2rad) * vmean * uhand)
+            vgeo = (- np.sin(uphi * ec.deg2rad) * umean
+                    + np.cos(uphi * ec.deg2rad) * vmean * uhand)
             #     sensor separation (anemometer to scalar)
             if v == 'h2o':
                 posdat = poshyg

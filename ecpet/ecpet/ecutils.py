@@ -149,19 +149,19 @@ Epsilon = 1.E-30   # Infinitesimal small number
 
 
 def code_ap(i):
-    ap = ['Undefined',
-          'ApCSATSonic',   # 1
-          'ApTCouple',
-          'ApCampKrypton',
-          'ApPt100',
-          'ApPsychro',
-          'ApSon3Dcal',
-          'ApMierijLyma',
-          'ApLiCor7500',
-          'ApKaijoTR90',
-          'ApKaijoTR61',
-          'ApGillSolent',
-          'ApGenericSonic']
+    ap = ['Undefined',       #  0
+          'ApCSATSonic',     #  1
+          'ApTCouple',       #  2
+          'ApCampKrypton',   #  3
+          'ApPt100',         #  4
+          'ApPsychro',       #  5
+          'ApSon3Dcal',      #  6
+          'ApMierijLyma',    #  7
+          'ApLiCor7500',     #  8
+          'ApKaijoTR90',     #  9
+          'ApKaijoTR61',     # 10
+          'ApGillSolent',    # 11
+          'ApGenericSonic']  # 12
     i = int(i)
     if i not in range(len(ap)):
         i = 0
