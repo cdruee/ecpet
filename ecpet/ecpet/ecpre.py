@@ -65,7 +65,7 @@ def north_angle(conf):
     qqyaw = conf.get('QQYaw', group=ec.sonprefix, kind='float')
     # anemometer coordinate system handness (left or right)
     uhand = 1  # default: right
-    if qqtype in ['ApKaijoTR61', 'ApKaijoTR90']
+    if qqtype in ['ApKaijoTR61', 'ApKaijoTR90']:
         pass
     elif qqtype in ['ApGillSolent','ApCSATSonic', 'ApSon3Dcal']:
         phi = qqyaw - 270
