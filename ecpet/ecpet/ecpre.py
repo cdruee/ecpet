@@ -64,18 +64,18 @@ def north_angle(conf):
     # "Yaw angle of apparatus relative to north"
     qqyaw = conf.get('QQYaw', group=ec.sonprefix, kind='float')
     # anemometer coordinate system handness (left or right)
-    uhand = 1  # default: right
-    if qqtype in ['ApKaijoTR61', 'ApKaijoTR90']:
-        pass
-    elif qqtype in ['ApGillSolent','ApCSATSonic', 'ApSon3Dcal']:
-        phi = qqyaw - 270
-        hand = 1.
-    elif qqtype in ['ApGenericSonic']:
+    if qqtype in ['ApGenericSonic']:
         phi = qqyaw - 270
         # anemometer coordinate system handness (left or right)
         # from configuration
         hand = conf.get('QQExt8', group=ec.sonprefix, kind='float')
-        hand = np.sign(uhand) if uhand != 0 else 1.
+        hand = np.sign(hand) if hand != 0 else 1.
+    elif qqtype in ['ApKaijoTR61', 'ApKaijoTR90']:
+        phi = qqyaw
+        hand = 1.  # right
+    elif qqtype in ['ApGillSolent','ApCSATSonic', 'ApSon3Dcal']:
+        phi = qqyaw - 270  # QQYaw = hdg to where device is open
+        hand = 1.  # right
     else:
         raise ValueError('not an anemometer %s' % qqtype)
 
@@ -1525,11 +1525,12 @@ def docovmax(conf, dat, dt):
     # thermocouple position
     postco = [conf.get(x, group=ec.coupprefix, kind='float') for x in pn]
     # anemometer north angle
-    # (heading where north of device coordinate system is pointing to)
+    # (phi is where north of device coordinate system is pointing to,
+    # clockwise from north)
     uphi,uhand = north_angle(conf)
     # x-axis heading
     # FIXME xyaw is not really needed
-    xyaw = 0.
+    xphi = 0.
 
     # for each variable explicitly:
     for v in ec.metvar:
@@ -1600,10 +1601,10 @@ def docovmax(conf, dat, dt):
             dx = posdat[0] - posson[0]
             dy = posdat[1] - posson[1]
             #     sensor separation in geographic coordinates
-            dxgeo = (np.sin(xyaw * ec.deg2rad) * dx -
-                     np.cos(xyaw * ec.deg2rad) * dy)
-            dygeo = (np.cos(xyaw * ec.deg2rad) * dx +
-                     np.sin(xyaw * ec.deg2rad) * dy)
+            dxgeo = (+ np.cos(xphi * ec.deg2rad) * dx
+                     + np.sin(xphi * ec.deg2rad) * dy)
+            dygeo = (- np.sin(xphi * ec.deg2rad) * dx
+                     + np.cos(xphi * ec.deg2rad) * dy)
             sep = np.sqrt(dxgeo ** 2 + dygeo ** 2)
             #     sensor separation direction unity vectors
             if sep != 0.:
