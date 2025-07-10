@@ -96,6 +96,7 @@ try:
     mpl.use('WXAgg')
     from matplotlib.backends.backend_wxagg import FigureCanvasWxAgg as FigureCanvas
 #  from matplotlib.backends.backend_wx import NavigationToolbar2Wx
+    from matplotlib.pyplot import Figure
     from mpl_toolkits.basemap import Basemap as Basemap
     import numpy as np
     have_mpl = True
@@ -1355,7 +1356,7 @@ if have_wx:
             self.bsz_loc = wx.StaticBoxSizer(self.box_loc, wx.HORIZONTAL)
 
             if have_mpl:
-                self.fig_map = mpl.figure.Figure(figsize=(4.8, 3.6), dpi=75)
+                self.fig_map = Figure(figsize=(4.8, 3.6), dpi=75)
                 self.axs_map = self.fig_map.add_subplot(111)
                 self.fig_map.subplots_adjust(
                     left=0.0, right=1.0, top=1.0, bottom=0.0)
