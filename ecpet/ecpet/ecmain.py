@@ -95,13 +95,22 @@ try:
     import matplotlib as mpl
     mpl.use('WXAgg')
     from matplotlib.backends.backend_wxagg import FigureCanvasWxAgg as FigureCanvas
-#  from matplotlib.backends.backend_wx import NavigationToolbar2Wx
     from matplotlib.pyplot import Figure
-    from mpl_toolkits.basemap import Basemap as Basemap
     import numpy as np
+    import requests
+    from io import BytesIO
+    from PIL import Image
     have_mpl = True
 except ImportError:
     have_mpl = False
+
+
+# Try to import basemap for fallback
+try:
+    from mpl_toolkits.basemap import Basemap
+    HAVE_BASEMAP = True
+except ImportError:
+    HAVE_BASEMAP = False
 #
 # import common modules
 #
@@ -1331,277 +1340,609 @@ if have_wx:
                 self.store_settings()
             else:
                 event.Veto()
+    # ----------------------------------------------------------------------
+
+
+    class IPLocationDetector:
+        """Detects user location based on IP address"""
+
+        def __init__(self, fallback_lat=49.74811, fallback_lon=6.67557):
+            self.fallback_lat = fallback_lat
+            self.fallback_lon = fallback_lon
+
+        def get_location(self):
+            """Get location from IP address with fallback"""
+            # Try multiple IP location services
+            services = [
+                'http://ip-api.com/json/',
+                'https://ipapi.co/json/',
+                'https://freegeoip.app/json/'
+            ]
+
+            for service in services:
+                try:
+                    response = requests.get(service, timeout=3)
+                    if response.status_code == 200:
+                        data = response.json()
+
+                        # Different services use different field names
+                        lat = data.get('lat') or data.get('latitude')
+                        lon = data.get('lon') or data.get('longitude')
+
+                        if lat is not None and lon is not None:
+                            logging.info(
+                                f"Location detected from IP: {lat}, {lon}")
+                            return float(lat), float(lon)
+
+                except Exception as e:
+                    logging.debug(
+                        f"IP location service {service} failed: {e}")
+                    continue
+
+            # All services failed, use fallback
+            logging.info(
+                f"Using fallback location: {self.fallback_lat}, {self.fallback_lon}")
+            return self.fallback_lat, self.fallback_lon
+    # ----------------------------------------------------------------------
+
+
+    class MapTileDownloader:
+        """Handles downloading map tiles from various providers"""
+
+        def __init__(self):
+            self.providers = {
+                'osm': {
+                    'url': 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    'attribution': '© OpenStreetMap contributors'
+                },
+                'satellite': {
+                    'url': 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                    'attribution': '© Esri, DigitalGlobe, GeoEye, Earthstar Geographics'
+                },
+                'terrain': {
+                'url': 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+                'attribution': '© Esri, HERE, Garmin, Intermap, increment P Corp.'
+                }
+            }
+
+        def deg2tile(self, lat, lon, zoom):
+            """Convert lat/lon to tile coordinates"""
+            lat_rad = np.radians(lat)
+            n = 2.0 ** zoom
+            x = int((lon + 180.0) / 360.0 * n)
+            y = int((1.0 - np.arcsinh(np.tan(lat_rad)) / np.pi) / 2.0 * n)
+            return x, y
+
+        def tile2deg(self, x, y, zoom):
+            """Convert tile coordinates to lat/lon"""
+            n = 2.0 ** zoom
+            lon = x / n * 360.0 - 180.0
+            lat_rad = np.arctan(np.sinh(np.pi * (1 - 2 * y / n)))
+            lat = np.degrees(lat_rad)
+            return lat, lon
+
+        def download_tile(self, provider, zoom, x, y, timeout=5):
+            """Download a single tile"""
+            try:
+                url = self.providers[provider]['url'].format(z=zoom, x=x,
+                                                             y=y)
+                headers = {'User-Agent': 'LocationPicker/1.0'}
+                response = requests.get(url, timeout=timeout,
+                                        headers=headers)
+                response.raise_for_status()
+                return Image.open(BytesIO(response.content))
+            except Exception as e:
+                logging.debug(f"Failed to download tile {x},{y}: {e}")
+                return None
+
+        def get_map_tiles(self, lat, lon, zoom, width_tiles=3,
+                          height_tiles=3, provider='osm'):
+            """Download multiple tiles to create a map"""
+            center_x, center_y = self.deg2tile(lat, lon, zoom)
+
+            # Calculate tile range
+            start_x = center_x - width_tiles // 2
+            end_x = start_x + width_tiles
+            start_y = center_y - height_tiles // 2
+            end_y = start_y + height_tiles
+
+            tiles = {}
+            for x in range(start_x, end_x):
+                for y in range(start_y, end_y):
+                    tile = self.download_tile(provider, zoom, x, y)
+                    if tile:
+                        tiles[(x, y)] = tile
+
+            return tiles, (start_x, start_y, end_x, end_y)
+    # ----------------------------------------------------------------------
+
 
     class Page_Location(wx.adv.WizardPageSimple):
-
         lat = None
         lon = None
 
-        # ----------------------------------------------------------------------
-        def __init__(self, parent):
-            # call generic constructor
+        def __init__(self, parent, have_mpl=True):
             wx.adv.WizardPageSimple.__init__(self, parent)
+
+            self.have_mpl = have_mpl
             self.map = None
             self.wizard = parent
+            self.tile_downloader = MapTileDownloader()
+            self.ip_detector = IPLocationDetector()
+            self.current_provider = 'osm'
+            self.zoom_level = 10
+            self.is_dragging = False
+            self.drag_start = None
+            self.map_cache = {}
 
-            # define the elements
-            self.right_sizer = wx.BoxSizer(wx.VERTICAL)
+            self.init_ui()
+            self.bind_events()
+
+        def init_ui(self):
+            """Initialize the user interface"""
+            # Main sizer
+            self.main_sizer = wx.BoxSizer(wx.VERTICAL)
+
+            # Title
             self.title = wx.StaticText(self, wx.ID_ANY,
-                                       'Step5: Specify sensor locations',
-                                       style=wx.ALIGN_CENTRE,
-                                       size=(-1, Font_Title().GetPointSize()*2))
+                                       'Step 5: Specify sensor locations',
+                                       style=wx.ALIGN_CENTRE)
 
-            self.box_loc = wx.StaticBox(
-                self, wx.ID_ANY, label="Measurement Location")
-            self.bsz_loc = wx.StaticBoxSizer(self.box_loc, wx.HORIZONTAL)
+            # Map section
+            self.map_box = wx.StaticBox(self, wx.ID_ANY,
+                                        label="Interactive Map")
+            self.map_sizer = wx.StaticBoxSizer(self.map_box, wx.VERTICAL)
 
-            if have_mpl:
-                self.fig_map = Figure(figsize=(4.8, 3.6), dpi=75)
-                self.axs_map = self.fig_map.add_subplot(111)
-                self.fig_map.subplots_adjust(
-                    left=0.0, right=1.0, top=1.0, bottom=0.0)
-                self.can_map = FigureCanvas(self, -1, self.fig_map)
+            if self.have_mpl:
+                # Map controls
+                self.controls_sizer = wx.BoxSizer(wx.HORIZONTAL)
 
-                self.sizer_nav = wx.BoxSizer(wx.VERTICAL)
-                self.sizer_nav_zoom = wx.BoxSizer(wx.HORIZONTAL)
-                self.label_nav_zoom = wx.StaticText(self, wx.ID_ANY, 'Zoom')
-                self.spin_nav_zoom = wx.SpinButton(self, wx.ID_ANY,
-                                                   style=wx.SP_HORIZONTAL | wx.SP_ARROW_KEYS)
-                self.delta_step = [90, 20, 10, 5, 2,
-                                   1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01]
-                self.detail_step = ['c', 'c', 'c', 'l',
-                                    'l', 'l', 'i', 'i', 'i', 'h', 'h', 'h']
-                self.spin_nav_zoom.SetMin(0)
-                self.spin_nav_zoom.SetMax(len(self.delta_step)-1)
-                self.spin_nav_zoom.SetValue(4)
-                self.label_nav_move = wx.StaticText(self, wx.ID_ANY, 'Center')
-                self.btn_nav_move_u = wx.Button(self, wx.ID_ANY, label=' Up  ')
-                self.sizer_nav_move = wx.BoxSizer(wx.HORIZONTAL)
-                self.btn_nav_move_l = wx.Button(self, wx.ID_ANY, label='Left ',
-                                                style=wx.BU_EXACTFIT)
-                self.btn_nav_move_r = wx.Button(self, wx.ID_ANY, label='Right',
-                                                style=wx.BU_EXACTFIT)
-                self.btn_nav_move_d = wx.Button(self, wx.ID_ANY, label='Down ')
+                # Provider selection
+                self.provider_label = wx.StaticText(self, wx.ID_ANY,
+                                                    "Map Type:")
+                self.provider_choice = wx.Choice(self, wx.ID_ANY,
+                                                 choices=['OpenStreetMap',
+                                                          'Satellite',
+                                                          'Terrain'])
+                self.provider_choice.SetSelection(0)
 
-            self.sizer_latlon = wx.FlexGridSizer(3, 5, 15, 5)
-            self.label_latlon = wx.StaticText(self, wx.ID_ANY, 'Postion')
-            self.label_latlon_float = wx.StaticText(
-                self, wx.ID_ANY, 'in degrees /w decimals')
-            self.label_lat_float = wx.StaticText(self, wx.ID_ANY, 'Lat:')
-            self.label_lon_float = wx.StaticText(self, wx.ID_ANY, 'Lon:')
-            self.txt_lat_float = wx.TextCtrl(self, value='-000.0000',
-                                             style=wx.TE_PROCESS_ENTER,
-                                             size=(100, -1))
-            self.txt_lon_float = wx.TextCtrl(self, value='-000.0000',
-                                             style=wx.TE_PROCESS_ENTER,
-                                             size=(100, -1))
-            self.label_latlon_dms = wx.StaticText(
-                self, wx.ID_ANY, 'in degrees, minutes, and seconds')
-            self.label_lat_dms = wx.StaticText(self, wx.ID_ANY, 'Lat:')
-            self.label_lon_dms = wx.StaticText(self, wx.ID_ANY, 'Lon:')
-            self.txt_lat_dms = wx.TextCtrl(self, value='-000°00\'00\'\'',
-                                           style=wx.TE_PROCESS_ENTER,
-                                           size=(120, -1))
-            self.txt_lon_dms = wx.TextCtrl(self, value='-000°00\'00\'\'',
-                                           style=wx.TE_PROCESS_ENTER,
-                                           size=(120, -1))
+                # Zoom controls with buttons
+                self.zoom_label = wx.StaticText(self, wx.ID_ANY, "Zoom:")
+                self.zoom_out_btn = wx.Button(self, wx.ID_ANY, "−",
+                                              size=(30, 30))
+                self.zoom_slider = wx.Slider(self, wx.ID_ANY, value=10,
+                                             minValue=1, maxValue=18,
+                                             style=wx.SL_HORIZONTAL | wx.SL_LABELS)
+                self.zoom_in_btn = wx.Button(self, wx.ID_ANY, "+",
+                                             size=(30, 30))
 
-            # assemble the page
-            self.SetSizer(self.right_sizer)
+                # Refresh button
+                self.refresh_btn = wx.Button(self, wx.ID_ANY,
+                                             "Refresh Map")
 
-            self.right_sizer.Add(self.title, 0, wx.ALIGN_CENTRE | wx.ALL, 5)
-            if have_mpl:
-                self.right_sizer.Add(self.bsz_loc, 0, wx.EXPAND | wx.ALL, 5)
-                self.bsz_loc.Add(self.can_map, 0, wx.EXPAND | wx.ALL, 5)
-                self.bsz_loc.Add(self.sizer_nav, 0, wx.EXPAND | wx.ALL, 5)
-                self.sizer_nav.Add(self.sizer_nav_zoom)
-                self.sizer_nav_zoom.Add(
-                    self.label_nav_zoom, 0, wx.EXPAND | wx.ALL, 5)
-                self.sizer_nav_zoom.Add(
-                    self.spin_nav_zoom, 0, wx.EXPAND | wx.ALL, 5)
-                self.sizer_nav.AddSpacer(25)
+                # Add controls to sizer
+                self.controls_sizer.Add(self.provider_label, 0,
+                                        wx.ALIGN_CENTER_VERTICAL | wx.ALL,
+                                        5)
+                self.controls_sizer.Add(self.provider_choice, 0, wx.ALL, 5)
+                self.controls_sizer.Add(self.zoom_label, 0,
+                                        wx.ALIGN_CENTER_VERTICAL | wx.ALL,
+                                        5)
+                self.controls_sizer.Add(self.zoom_out_btn, 0, wx.ALL, 2)
+                self.controls_sizer.Add(self.zoom_slider, 1,
+                                        wx.EXPAND | wx.ALL, 5)
+                self.controls_sizer.Add(self.zoom_in_btn, 0, wx.ALL, 2)
+                self.controls_sizer.Add(self.refresh_btn, 0, wx.ALL, 5)
 
-                self.sizer_nav.Add(self.label_nav_move, 0,
+                # Create matplotlib figure
+                self.fig = Figure(figsize=(8, 6), dpi=100)
+                self.ax = self.fig.add_subplot(111)
+                self.fig.subplots_adjust(left=0.02, right=0.98, top=0.98,
+                                         bottom=0.02)
+
+                # Create canvas
+                self.canvas = FigureCanvas(self, -1, self.fig)
+                self.canvas.SetMinSize(wx.Size(600, 400))
+
+                # Add to map sizer
+                self.map_sizer.Add(self.controls_sizer, 0,
                                    wx.EXPAND | wx.ALL, 5)
-                self.sizer_nav.AddSpacer(10)
-                self.sizer_nav.Add(self.btn_nav_move_u, 0,
-                                   wx.CENTER | wx.ALL, 5)
-                self.sizer_nav.Add(self.sizer_nav_move, 0,
-                                   wx.EXPAND | wx.ALL, 5)
-                self.sizer_nav_move.Add(
-                    self.btn_nav_move_l, 0, wx.CENTER | wx.ALL, 5)
-                self.sizer_nav_move.Add(
-                    self.btn_nav_move_r, 0, wx.CENTER | wx.ALL, 5)
-                self.sizer_nav.Add(self.btn_nav_move_d, 0,
-                                   wx.CENTER | wx.ALL, 5)
+                self.map_sizer.Add(self.canvas, 1, wx.EXPAND | wx.ALL, 5)
 
-            self.right_sizer.Add(self.sizer_latlon, 0, wx.EXPAND | wx.ALL, 5)
-            self.sizer_latlon.Add(self.label_latlon)
-            self.sizer_latlon.Add((0, 0))
-            self.sizer_latlon.Add(self.label_latlon_float)
-            self.sizer_latlon.Add((0, 0))
-            self.sizer_latlon.Add(self.label_latlon_dms)
-            self.sizer_latlon.Add((0, 0))
-            self.sizer_latlon.Add(self.label_lat_float, 0, wx.RIGHT | wx.ALL)
-            self.sizer_latlon.Add(self.txt_lat_float)
-            self.sizer_latlon.Add(self.label_lat_dms, 0, wx.RIGHT | wx.ALL)
-            self.sizer_latlon.Add(self.txt_lat_dms)
-            self.sizer_latlon.Add((0, 0))
-            self.sizer_latlon.Add(self.label_lon_float, 0, wx.RIGHT | wx.ALL)
-            self.sizer_latlon.Add(self.txt_lon_float)
-            self.sizer_latlon.Add(self.label_lon_dms, 0, wx.RIGHT | wx.ALL)
-            self.sizer_latlon.Add(self.txt_lon_dms)
+                # Status bar
+                self.status_text = wx.StaticText(self, wx.ID_ANY,
+                                                 "Click on map to center location")
+                self.map_sizer.Add(self.status_text, 0, wx.EXPAND | wx.ALL,
+                                   5)
 
-            # set design
-            self.title.SetFont(Font_Title())
+            # Coordinate input section
+            self.coord_box = wx.StaticBox(self, wx.ID_ANY,
+                                          label="Coordinates")
+            self.coord_sizer = wx.StaticBoxSizer(self.coord_box,
+                                                 wx.VERTICAL)
 
-            # event bindings
-            self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.Enter)
-            self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.Leave)
-            if have_mpl:
-                self.Bind(wx.EVT_SPIN, self.OnZoom, self.spin_nav_zoom)
-                self.Bind(wx.EVT_BUTTON, self.OnMoveU, self.btn_nav_move_u)
-                self.Bind(wx.EVT_BUTTON, self.OnMoveL, self.btn_nav_move_l)
-                self.Bind(wx.EVT_BUTTON, self.OnMoveR, self.btn_nav_move_r)
-                self.Bind(wx.EVT_BUTTON, self.OnMoveD, self.btn_nav_move_d)
-            self.Bind(wx.EVT_TEXT_ENTER, self.OnTextdeg, self.txt_lat_float)
-            self.Bind(wx.EVT_TEXT_ENTER, self.OnTextdeg, self.txt_lon_float)
-            self.Bind(wx.EVT_TEXT_ENTER, self.OnTextdms, self.txt_lat_dms)
-            self.Bind(wx.EVT_TEXT_ENTER, self.OnTextdms, self.txt_lon_dms)
+            # Decimal degrees
+            self.decimal_sizer = wx.FlexGridSizer(2, 4, 5, 10)
+            self.decimal_label = wx.StaticText(self, wx.ID_ANY,
+                                               "Decimal Degrees:")
+            self.lat_label = wx.StaticText(self, wx.ID_ANY, "Latitude:")
+            self.lat_text = wx.TextCtrl(self, wx.ID_ANY, "0.00000",
+                                        style=wx.TE_PROCESS_ENTER)
+            self.lon_label = wx.StaticText(self, wx.ID_ANY, "Longitude:")
+            self.lon_text = wx.TextCtrl(self, wx.ID_ANY, "0.00000",
+                                        style=wx.TE_PROCESS_ENTER)
 
-            # fill in initially
-#      try:
-#        lat,lon=self.wizard.guilist.get('InstLatLon').split(',')
-#      except:
-#        lat,lon=('0','0')
-#      self.lat=float(lat)
-#      self.lon=float(lon)
-            self.lat, self.lon = self.wizard.guilist.get('InstLatLon',
-                                                         kind='float',
-                                                         na=0.0)
-            self.Update()
+            self.decimal_sizer.Add(self.decimal_label, 0,
+                                   wx.ALIGN_CENTER_VERTICAL)
+            self.decimal_sizer.Add(wx.StaticText(self, wx.ID_ANY, ""), 0)
+            self.decimal_sizer.Add(wx.StaticText(self, wx.ID_ANY, ""), 0)
+            self.decimal_sizer.Add(wx.StaticText(self, wx.ID_ANY, ""), 0)
+            self.decimal_sizer.Add(self.lat_label, 0,
+                                   wx.ALIGN_CENTER_VERTICAL)
+            self.decimal_sizer.Add(self.lat_text, 1, wx.EXPAND)
+            self.decimal_sizer.Add(self.lon_label, 0,
+                                   wx.ALIGN_CENTER_VERTICAL)
+            self.decimal_sizer.Add(self.lon_text, 1, wx.EXPAND)
 
-        if have_mpl:
-            def draw_map(self):
-                sandclock = wx.BusyCursor()
-                zoom = self.spin_nav_zoom.GetValue()
-                delta = self.delta_step[zoom]
-                detail = self.detail_step[zoom]
-                self.axs_map.clear()
-                self.map = Basemap(projection='merc',
-                                   llcrnrlat=self.lat-delta,
-                                   urcrnrlat=self.lat+delta,
-                                   llcrnrlon=self.lon-2*delta,
-                                   urcrnrlon=self.lon+2*delta,
-                                   lat_ts=20, resolution=detail,
-                                   ax=self.axs_map)
-                # draw coastlines, country boundaries, fill continents.
-                self.map.drawcoastlines(linewidth=0.25)
-                self.map.drawcountries(linewidth=0.25)
-                self.map.fillcontinents(color='coral', lake_color='aqua')
-                # draw the edge of the map projection region (the projection limb)
-                self.map.drawmapboundary(fill_color='aqua')
-                self.map.drawrivers(linewidth=0.25, color='blue')
-                # draw lat/lon grid lines every 30 degrees.
-                self.map.drawmeridians(np.arange(self.lon-2*delta,
-                                                 self.lon+2*delta,
-                                                 delta))
-                self.map.drawparallels(np.arange(self.lat-delta,
-                                                 self.lat+delta,
-                                                 0.5*delta))
-                self.can_map.draw()
-                del sandclock
+            # DMS format
+            self.dms_sizer = wx.FlexGridSizer(2, 4, 5, 10)
+            self.dms_label = wx.StaticText(self, wx.ID_ANY,
+                                           "Degrees, Minutes, Seconds:")
+            self.lat_dms_label = wx.StaticText(self, wx.ID_ANY,
+                                               "Latitude:")
+            self.lat_dms_text = wx.TextCtrl(self, wx.ID_ANY, "0°00'00\"",
+                                            style=wx.TE_PROCESS_ENTER)
+            self.lon_dms_label = wx.StaticText(self, wx.ID_ANY,
+                                               "Longitude:")
+            self.lon_dms_text = wx.TextCtrl(self, wx.ID_ANY, "0°00'00\"",
+                                            style=wx.TE_PROCESS_ENTER)
 
-            def OnZoom(self, event):
-                zoom = self.spin_nav_zoom.GetValue()
-                self.spin_nav_zoom.Disable()
-                logging.debug('request zoom level %i' % zoom)
-                self.draw_map()
-                self.spin_nav_zoom.Enable()
+            self.dms_sizer.Add(self.dms_label, 0, wx.ALIGN_CENTER_VERTICAL)
+            self.dms_sizer.Add(wx.StaticText(self, wx.ID_ANY, ""), 0)
+            self.dms_sizer.Add(wx.StaticText(self, wx.ID_ANY, ""), 0)
+            self.dms_sizer.Add(wx.StaticText(self, wx.ID_ANY, ""), 0)
+            self.dms_sizer.Add(self.lat_dms_label, 0,
+                               wx.ALIGN_CENTER_VERTICAL)
+            self.dms_sizer.Add(self.lat_dms_text, 1, wx.EXPAND)
+            self.dms_sizer.Add(self.lon_dms_label, 0,
+                               wx.ALIGN_CENTER_VERTICAL)
+            self.dms_sizer.Add(self.lon_dms_text, 1, wx.EXPAND)
 
-            def OnMoveU(self, event):
-                logging.debug('move center up')
-                self.Update(move=(0, 0.5))
+            # Configure sizers
+            self.decimal_sizer.AddGrowableCol(1)
+            self.decimal_sizer.AddGrowableCol(3)
+            self.dms_sizer.AddGrowableCol(1)
+            self.dms_sizer.AddGrowableCol(3)
 
-            def OnMoveL(self, event):
-                logging.debug('move center left')
-                self.Update(move=(-1, 0))
+            # Add to coordinate sizer
+            self.coord_sizer.Add(self.decimal_sizer, 0, wx.EXPAND | wx.ALL,
+                                 5)
+            self.coord_sizer.Add(self.dms_sizer, 0, wx.EXPAND | wx.ALL, 5)
 
-            def OnMoveR(self, event):
-                logging.debug('move center right')
-                self.Update(move=(1, 0))
+            # Assemble main layout
+            self.main_sizer.Add(self.title, 0, wx.ALIGN_CENTER | wx.ALL,
+                                10)
+            if self.have_mpl:
+                self.main_sizer.Add(self.map_sizer, 1, wx.EXPAND | wx.ALL,
+                                    5)
+            self.main_sizer.Add(self.coord_sizer, 0, wx.EXPAND | wx.ALL, 5)
 
-            def OnMoveD(self, event):
-                logging.debug('move center down')
-                self.Update(move=(0, -0.5))
+            self.SetSizer(self.main_sizer)
 
-        def OnTextdeg(self, event):
-            err = False
+        def bind_events(self):
+            """Bind all events"""
+            # Page events
+            self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGED, self.on_enter)
+            self.Bind(wx.adv.EVT_WIZARD_PAGE_CHANGING, self.on_leave)
+
+            # Text events
+            self.Bind(wx.EVT_TEXT_ENTER, self.on_coord_change,
+                      self.lat_text)
+            self.Bind(wx.EVT_TEXT_ENTER, self.on_coord_change,
+                      self.lon_text)
+            self.Bind(wx.EVT_TEXT_ENTER, self.on_dms_change,
+                      self.lat_dms_text)
+            self.Bind(wx.EVT_TEXT_ENTER, self.on_dms_change,
+                      self.lon_dms_text)
+
+            if self.have_mpl:
+                # Map control events
+                self.Bind(wx.EVT_CHOICE, self.on_provider_change,
+                          self.provider_choice)
+                self.Bind(wx.EVT_SLIDER, self.on_zoom_change,
+                          self.zoom_slider)
+                self.Bind(wx.EVT_BUTTON, self.on_zoom_in, self.zoom_in_btn)
+                self.Bind(wx.EVT_BUTTON, self.on_zoom_out,
+                          self.zoom_out_btn)
+                self.Bind(wx.EVT_BUTTON, self.on_refresh, self.refresh_btn)
+
+                # Canvas events - only click to center, no dragging
+                self.canvas.mpl_connect('button_press_event',
+                                        self.on_mouse_click)
+
+        def on_enter(self, event):
+            """Called when entering the page"""
+
+            # Get coordinates from wizard if available
             try:
-                self.lat = float(self.txt_lat_float.GetValue())
-            except:
-                self.txt_lat_float.SetBackgroundColour(wx.RED)
-                err = True
+                coords = getattr(self.wizard, 'guilist', {}).get(
+                    'InstLatLon', ['0.', '0.'])
+                logging.debug(f'Location found in old config: {coords}')
+                if isinstance(coords, (list, tuple)) and len(coords) == 2:
+                    latlon = [float(x) for x in coords]
+                else:
+                    latlon = None
+            except (AttributeError, ValueError, TypeError):
+                latlon = None
+
+            if latlon is None:
+                # Initialize coordinates with IP detection
+                self.lat, self.lon = self.ip_detector.get_location()
+
+            self.update_display()
+            if self.have_mpl:
+                self.refresh_map()
+
+        def on_leave(self, event):
+            """Called when leaving the page"""
+            # Store coordinates back to wizard
             try:
-                self.lon = float(self.txt_lon_float.GetValue())
-            except:
-                self.txt_lon_float.SetBackgroundColour(wx.RED)
-                err = True
-            if err:
-                event.Skip()
-            else:
+                coords = [float(self.lat_text.GetValue()),
+                          float(self.lon_text.GetValue())]
+                if hasattr(self.wizard, 'guilist'):
+                    self.wizard.guilist.put('InstLatLon', coords)
+                logging.debug(f'Stored InstLatLon: {coords}')
+            except (ValueError, AttributeError):
+                logging.warning('Failed to store coordinates')
+
+        def on_coord_change(self, event):
+            """Handle coordinate text changes"""
+            try:
+                self.lat = float(self.lat_text.GetValue())
+                self.lon = float(self.lon_text.GetValue())
+                self.update_display()
+                if self.have_mpl:
+                    self.refresh_map()
+            except ValueError:
+                # Invalid input - could add visual feedback here
                 pass
-                self.Update()
 
-        def OnTextdms(self, event):
-            err = False
+        def on_dms_change(self, event):
+            """Handle DMS format changes"""
             try:
-                d, m, s = [x for x in re.split(
-                    '[°\']', self.txt_lat_dms.GetValue()) if x]
-                self.lat = ec.dms2deg(d, m, s)
-            except:
-                self.txt_lat_dms.SetBackgroundColour(wx.RED)
-                err = True
+                # Parse DMS format (simple implementation)
+                lat_dms = self.lat_dms_text.GetValue()
+                lon_dms = self.lon_dms_text.GetValue()
+
+                # Convert DMS to decimal
+                self.lat = self.dms2deg(lat_dms)
+                self.lon = self.dms2deg(lon_dms)
+
+                self.update_display()
+                if self.have_mpl:
+                    self.refresh_map()
+            except ValueError:
+                pass
+
+        def on_provider_change(self, event):
+            """Handle map provider changes"""
+            providers = ['osm', 'satellite', 'terrain']
+            self.current_provider = providers[
+                self.provider_choice.GetSelection()]
+            self.refresh_map()
+
+        def on_zoom_change(self, event):
+            """Handle zoom changes"""
+            self.zoom_level = self.zoom_slider.GetValue()
+            self.refresh_map()
+
+        def on_refresh(self, event):
+            """Handle refresh button"""
+            self.refresh_map()
+
+        def on_zoom_in(self, event):
+            """Handle zoom in button"""
+            self.zoom_level = min(18, self.zoom_level + 1)
+            self.zoom_slider.SetValue(self.zoom_level)
+            self.refresh_map()
+
+        def on_zoom_out(self, event):
+            """Handle zoom out button"""
+            self.zoom_level = max(1, self.zoom_level - 1)
+            self.zoom_slider.SetValue(self.zoom_level)
+            self.refresh_map()
+
+        def on_mouse_click(self, event):
+            """Handle mouse click on map - center map at clicked position"""
+            if event.inaxes != self.ax or not event.xdata or not event.ydata:
+                return
+
+            # Convert click coordinates to lat/lon and center map there
+            clicked_lon = event.xdata
+            clicked_lat = event.ydata
+
+            # Update center coordinates
+            self.lat = clicked_lat
+            self.lon = clicked_lon
+
+            # Update display and refresh map
+            self.update_display()
+            self.refresh_map()
+
+            # Update status
+            self.status_text.SetLabel(
+                f"Centered at: {self.lat:.5f}°, {self.lon:.5f}°")
+
+        def refresh_map(self):
+            """Refresh the map display"""
+            if not self.have_mpl:
+                return
+
+            # show that we are busy
+            sandclock = wx.BusyCursor()
+
+            # Clear the axes
+            self.ax.clear()
+
+            # Try to get online tiles first
             try:
-                d, m, s = [x for x in re.split(
-                    '[°\']', self.txt_lon_dms.GetValue()) if x]
-                self.lon = ec.dms2deg(d, m, s)
-            except:
-                self.txt_lon_dms.SetBackgroundColour(wx.RED)
-                err = True
-            if err:
-                event.Skip()
-            else:
-                self.Update()
+                tiles, bounds = self.tile_downloader.get_map_tiles(
+                    self.lat, self.lon, self.zoom_level,
+                    provider=self.current_provider
+                )
 
-        def Enter(self, event):
-            pass
+                if tiles:
+                    self.draw_tile_map(tiles, bounds)
+                else:
+                    raise Exception("No tiles downloaded")
 
-        def Update(self, event=0, move=(0, 0)):
+                self.status_text.SetLabel(
+                    f"Online map loaded - {self.current_provider} (Click to center)")
+
+            except Exception as e:
+                logging.debug(f"Online map failed: {e}")
+                # Fall back to basemap if available
+                if HAVE_BASEMAP:
+                    self.draw_basemap()
+                    self.status_text.SetLabel(
+                        "Using offline basemap (Click to center)")
+                else:
+                    self.draw_simple_map()
+                    self.status_text.SetLabel(
+                        "Simple map view (Click to center)")
+
+            # Draw location marker
+            self.ax.plot(self.lon, self.lat, 'ro', markersize=10,
+                         markeredgecolor='white', markeredgewidth=2)
+
+            # Set title and labels
+            self.ax.set_title(
+                f'Location: {self.lat:.5f}°, {self.lon:.5f}°')
+            self.ax.set_xlabel('Longitude')
+            self.ax.set_ylabel('Latitude')
+
+            # Refresh canvas
+            self.canvas.draw()
+
+            del sandclock
+
+        def draw_tile_map(self, tiles, bounds):
+            """Draw map using downloaded tiles"""
+            start_x, start_y, end_x, end_y = bounds
+
+            # Calculate the geographic bounds
+            lat_min, lon_min = self.tile_downloader.tile2deg(start_x,
+                                                             end_y,
+                                                             self.zoom_level)
+            lat_max, lon_max = self.tile_downloader.tile2deg(end_x,
+                                                             start_y,
+                                                             self.zoom_level)
+
+            # Create a composite image
+            tile_size = 256
+            width = (end_x - start_x) * tile_size
+            height = (end_y - start_y) * tile_size
+
+            if width > 0 and height > 0:
+                composite = Image.new('RGB', (width, height))
+
+                for (x, y), tile in tiles.items():
+                    px = (x - start_x) * tile_size
+                    py = (y - start_y) * tile_size
+                    composite.paste(tile, (px, py))
+
+                # Display the composite image
+                self.ax.imshow(np.array(composite),
+                               extent=[lon_min, lon_max, lat_min, lat_max],
+                               aspect='auto')
+                self.ax.set_xlim(lon_min, lon_max)
+                self.ax.set_ylim(lat_min, lat_max)
+
+        def draw_basemap(self):
+            """Draw map using basemap (fallback)"""
+            try:
+                # Calculate bounds based on zoom level
+                delta = 180 / (2 ** (self.zoom_level - 1))
+
+                # Create basemap
+                m = Basemap(
+                    projection='merc',
+                    llcrnrlat=self.lat - delta,
+                    urcrnrlat=self.lat + delta,
+                    llcrnrlon=self.lon - delta,
+                    urcrnrlon=self.lon + delta,
+                    resolution='i',
+                    ax=self.ax
+                )
+
+                # Draw map features
+                m.drawcoastlines(linewidth=0.5)
+                m.drawcountries(linewidth=0.5)
+                m.fillcontinents(color='lightgray', lake_color='lightblue')
+                m.drawmapboundary(fill_color='lightblue')
+
+                # Convert lat/lon to map coordinates for marker
+                x, y = m(self.lon, self.lat)
+
+            except Exception as e:
+                logging.debug(f"Basemap failed: {e}")
+                self.draw_simple_map()
+
+        def draw_simple_map(self):
+            """Draw a simple coordinate grid (last resort)"""
+            # Calculate bounds
+            delta = 180 / (2 ** (self.zoom_level - 1))
+
+            self.ax.set_xlim(self.lon - delta, self.lon + delta)
+            self.ax.set_ylim(self.lat - delta, self.lat + delta)
+
+            # Draw grid
+            self.ax.grid(True, alpha=0.3)
+            self.ax.set_facecolor('lightblue')
+
+            # Add some geographic context
+            self.ax.axhline(y=0, color='k', linestyle='-', alpha=0.3,
+                            label='Equator')
+            self.ax.axvline(x=0, color='k', linestyle='-', alpha=0.3,
+                            label='Prime Meridian')
+
+        def update_display(self):
+            """Update the coordinate display"""
+            # Update decimal degrees
+            self.lat_text.ChangeValue(f"{self.lat:.5f}")
+            self.lon_text.ChangeValue(f"{self.lon:.5f}")
+
+            # Update DMS format
+            lat_dms = self.deg2dms(self.lat)
+            lon_dms = self.deg2dms(self.lon)
+            self.lat_dms_text.ChangeValue(lat_dms)
+            self.lon_dms_text.ChangeValue(lon_dms)
+
+            # Reset background colors
             color = wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW)
-            if have_mpl:
-                zoom = self.spin_nav_zoom.GetValue()
-                self.lat += move[1]*self.delta_step[zoom]
-                self.lon += move[0]*self.delta_step[zoom]
-                self.draw_map()
-            self.txt_lat_float.ChangeValue('%10.5f' % self.lat)
-            self.txt_lon_float.ChangeValue('%10.5f' % self.lon)
-            self.txt_lat_float.SetBackgroundColour(color)
-            self.txt_lon_float.SetBackgroundColour(color)
-            self.txt_lat_dms.ChangeValue(
-                u'%4i°%02i\'%5.2f\'\'' % ec.deg2dms(self.lat))
-            self.txt_lon_dms.ChangeValue(
-                u'%4i°%02i\'%5.2f\'\'' % ec.deg2dms(self.lon))
-            self.txt_lat_dms.SetBackgroundColour(color)
-            self.txt_lon_dms.SetBackgroundColour(color)
+            self.lat_text.SetBackgroundColour(color)
+            self.lon_text.SetBackgroundColour(color)
+            self.lat_dms_text.SetBackgroundColour(color)
+            self.lon_dms_text.SetBackgroundColour(color)
 
-        def Leave(self, event):
-            #      latlon=','.join((self.txt_lat_float.GetValue(),
-            #                                     self.txt_lon_float.GetValue()))
-            latlon = [float(self.txt_lat_float.GetValue()),
-                      float(self.txt_lon_float.GetValue())]
-            logging.debug('stored InstLatLon %s' % latlon)
-            self.wizard.guilist.put('InstLatLon', latlon)
+        def deg2dms(self, deg):
+            """Convert decimal degrees to DMS format"""
+            d = int(deg)
+            m = int((deg - d) * 60)
+            s = ((deg - d) * 60 - m) * 60
+            return f"{d}°{abs(m):02d}'{abs(s):05.2f}\""
+
+        def dms2deg(self, dms_str):
+            """Convert DMS string to decimal degrees"""
+            # Simple implementation - you might want to make this more robust
+            parts = re.split('[°\'"]+', dms_str.strip())
+            if len(parts) >= 3:
+                d = float(parts[0])
+                m = float(parts[1])
+                s = float(parts[2])
+                return d + m / 60 + s / 3600
+            return 0.0
+
 
     # ----------------------------------------------------------------------
     class Page_Apparatus(wx.adv.WizardPageSimple):

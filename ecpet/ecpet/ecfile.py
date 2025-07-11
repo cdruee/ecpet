@@ -27,36 +27,58 @@ def find(path, names):
         names = [names]
     elif len(names) == 0:
         names = ['']
-    # now iterate names
+
+    # Use list for efficient appending
     file_list = []
+
+    # Pre-compute path for reuse
     for name in names:
         pattern = os.path.join(path, name)
         logging.debug('searching for "%s"' % pattern)
+        # Check if path exists (single filesystem call)
         # if filename exists in RawDir
         if os.path.exists(pattern):
             # if it is a file -> use only this one
             if os.path.isfile(pattern):
-                file_list = file_list+[name]
+                file_list.append(name)
                 logging.debug('found data file %s' % pattern)
             # if it is a dir -> use all files in this dir (but no recursion)
             elif os.path.isdir(pattern):
-                new_list = os.listdir(pattern)
-                logging.debug('found %i data files in %s' %
-                              (len(new_list), pattern))
-                for file in new_list:
-                    file_list.append(os.path.join(name, file))
-        # if RawDir/filename does not exist, assume it's a glob pattern
+                try:
+                    new_list = os.listdir(pattern)
+                    logging.debug(
+                        'found %i data files in %s' % (len(new_list),
+                                                       pattern))
+                    # Extend is more efficient than repeated appends
+                    file_list.extend(
+                        os.path.join(name, file) for file in new_list)
+                except OSError:
+                    logging.warning(
+                        'Error reading directory: %s' % pattern)
         else:
-            new_list = []
-            for file in glob.glob(pattern):
-                if os.path.isfile(file):
-                    new_list.append(os.path.relpath(file, path))
-            logging.debug('found %i data files matching %s' %
-                          (len(new_list), pattern))
-            file_list = file_list+new_list
+            # if RawDir/filename does not exist, assume it's a glob pattern
+            try:
+                new_list = [
+                    os.path.relpath(file, path)
+                    for file in glob.glob(pattern)
+                    if os.path.isfile(file)
+                ]
+                logging.debug(
+                    'found %i data files matching %s' % (len(new_list),
+                                                         pattern))
+                file_list.extend(new_list)
+            except OSError:
+                logging.warning('Error with glob pattern: %s' % pattern)
+
     logging.debug('found %i files in total' % len(file_list))
-    # check if files are in TOA5-format:
-    toa5_list = [x for x in file_list if toa5_check(os.path.join(path, x))]
+
+    # Filter for TOA5 files - pre-compute full paths to avoid repeated joins
+    toa5_list = []
+    for filename in file_list:
+        full_path = os.path.join(path, filename)
+        if toa5_check(full_path):
+            toa5_list.append(filename)
+
     logging.debug('found %i files in TOA5 format' % len(toa5_list))
     return toa5_list
 # ----------------------------------------------------------------
@@ -66,21 +88,27 @@ def find(path, names):
 
 
 def toa5_check(filename):
+    """
+    Optimized version that only reads the first 5 characters instead of the entire file.
+    """
     try:
         with io.open(filename, 'r', encoding='latin1') as fid:
-            # read header line 1
-            magic = fid.read()[1:5]
-    except IOError:
-        logging.warning('Error reading file: '+filename)
-        result = False
-    else:
-        if magic != 'TOA5':
-            logging.debug('expected "TOA5", got %s' % str(magic))
-            logging.warning('not a TOA5 file: '+filename)
-            result = False
-        else:
-            result = True
-    return result
+            # Only read the first 5 characters we need
+            magic = fid.read(5)
+            if len(magic) < 5:
+                logging.debug('file too short: %s' % filename)
+                return False
+            magic = magic[1:5]  # Skip first character, get next 4
+    except (IOError, UnicodeDecodeError) as e:
+        logging.warning('Error reading file: %s - %s' % (filename, str(e)))
+        return False
+
+    if magic != 'TOA5':
+        logging.debug('expected "TOA5", got "%s"' % magic)
+        logging.warning('not a TOA5 file: %s' % filename)
+        return False
+
+    return True
 
 # ----------------------------------------------------------------
 #
