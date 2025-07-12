@@ -4,11 +4,11 @@ Created on Thu Feb 22 21:28:40 2018
 
 @author: clemens
 """
-import re
-import os
-import sys
-import site
 import logging
+import os
+import re
+import site
+import sys
 
 try:
     import importlib.resources as resources
@@ -21,6 +21,7 @@ from .__version__ import __title__
 from . import ecfile
 from .ecutils import quote, str_to_bool, uncomment, unquote
 
+logger = logging.getLogger(__name__)
 
 home = os.path.expanduser("~")
 package_name = __title__
@@ -32,22 +33,21 @@ class Config(object):
     Object class to hold a configuration with methods to store and retrieve
     config values in an orderly way.
     '''
+    _dict = {}
 
     def __init__(self, values=None, reduced=False):
         self._dict = {}
-        if not reduced:
-            for k, v in defaults.items():
-                self._dict[k] = ''
         if values is None:
-            logging.debug('Config init from defaults')
-            self._dict = defaults
+            logger.debug('Config init from defaults')
+            self._dict = defaults.copy()
         elif not isinstance(values, dict):
-            logging.error('Config init values not of type dict')
+            logger.error('Config init values not of type dict')
             raise TypeError
         else:
-            for k, v in values.items():
-                #                self._put(k,v)
-                self._dict[k] = v
+            if not reduced:
+                for k, v in defaults.items():
+                    self._dict[k] = ''
+            self._dict.update(values)
         self.changed = False
 
     def put(self, k, v):
@@ -101,9 +101,9 @@ def read_file(filename):
 
     :returns: dictionary containg configurtion (quoted values as in Conf._dict)
     '''
-    logging.debug('parsing config file %s' % filename)
+    logger.debug('parsing config file %s' % filename)
     if not os.path.exists(filename):
-        logging.error('file not found: %s' % filename)
+        logger.error('file not found: %s' % filename)
         raise FileNotFoundError
     with open(filename, 'r') as fid:
         content = fid.readlines()
@@ -131,7 +131,7 @@ def write_file(filename, cd):
 
     :returns `True`:
     '''
-    logging.debug('writing config file %s' % filename)
+    logger.debug('writing config file %s' % filename)
     # write all values
     # with quotes, as in _dict
     with open(filename, 'w') as fid:
@@ -161,12 +161,12 @@ def find_imagepath():
         ]
     ip = None
     for p in pp:
-        logging.debug('probing image path %s' % p)
+        logger.debug('probing image path %s' % p)
         if ip is None and os.path.isdir(p):
             if os.path.isfile(os.path.join(p, 'gui-image_text.png')):
-                logging.debug('probing image %s' %
+                logger.debug('probing image %s' %
                               os.path.join(p, 'gui-image_text.png'))
-                logging.debug('images path found')
+                logger.debug('images path found')
                 ip = p
     if ip is None:
         raise EnvironmentError
@@ -193,9 +193,9 @@ def default():
         ]
     df = None
     for p in dp:
-        logging.debug('probing defaults file %s' % p)
+        logger.debug('probing defaults file %s' % p)
         if df is None and os.path.isfile(p):
-            logging.debug('defaults file found')
+            logger.debug('defaults file found')
             df = p
             break
     if df is None:
@@ -236,77 +236,77 @@ def check_basic(conf, correct=True):
     # ... 3D Wind
     if min(col_f['U'], col_f['V'], col_f['W']) <= 0:
         err = 'less than three columns specified for wind'
-        logging.error(err)
+        logger.error(err)
         raise ConfigError(err)
     # ... any fast Temperature
     if max(col_f['Tsonic'], col_f['Tcouple']) <= 0:
-        logging.debug(
+        logger.debug(
             'Tsonic={:d}; Tcouple={:d}'.format(+col_f['Tsonic'], col_f['Tcouple']))
         err = 'no columns specified for temperature'
-        logging.error(err)
+        logger.error(err)
         raise ConfigError(err)
     # ... any pressure
     if max(col_s['Pref'], col_f['Press']) <= 0:
-        logging.debug(
+        logger.debug(
             'Pref={:d}; Press={:d}'.format(+col_s['Pref'], col_f['Press']))
         err = 'no pressure column specified at all'
-        logging.error(err)
+        logger.error(err)
         raise ConfigError(err)
 
     # consistency between Sensor Type ("absent") and (internal) netCDF variable
     # ... for Humidity
     if col_f['Humidity'] <= 0:
-        logging.warning('no column specified for H2O')
+        logger.warning('no column specified for H2O')
         if correct and conf.get('Humidity_var') != '':
             conf.put('Humidity_var', '')
-            logging.info('adjusted "Humidity_var" setting to ""')
+            logger.info('adjusted "Humidity_var" setting to ""')
     else:
         if correct and conf.get('Humidity_var') == '':
             conf.put('Humidity_var', defaults['Humidity_var'])
-            logging.info('adjusted "Humidity_var" setting to "%s"' %
+            logger.info('adjusted "Humidity_var" setting to "%s"' %
                          defaults['Humidity_var'])
 
     # ... for CO2
     if col_f['CO2'] <= 0:
-        logging.warning('no column specified for CO2')
+        logger.warning('no column specified for CO2')
         if correct and conf.get('CO2_var') != '':
             conf.put('CO2_var', '')
-            logging.info('adjusted "CO2_var" setting to ""')
+            logger.info('adjusted "CO2_var" setting to ""')
     else:
         if correct and conf.get('CO2_var') == '':
             conf.put('CO2_var', defaults['CO2_var'])
-            logging.info('adjusted "CO2_var" setting to "%s"' %
+            logger.info('adjusted "CO2_var" setting to "%s"' %
                          defaults['CO2_var'])
 
     # ... for TSonic
     if col_f['Tsonic'] <= 0:
-        logging.info('no column specified for Tsonic')
+        logger.info('no column specified for Tsonic')
         if correct and conf.get('Tsonic_var') != '':
             conf.put('Tsonic_var', '')
-            logging.info('adjusted "Tsonic_var" setting to ""')
+            logger.info('adjusted "Tsonic_var" setting to ""')
     else:
         if correct and conf.get('Tsonic_var') == '':
             conf.put('Tsonic_var', defaults['Tsonic_var'])
-            logging.info('adjusted "Tsonic_var" setting to "%s"' %
+            logger.info('adjusted "Tsonic_var" setting to "%s"' %
                          defaults['Tsonic_var'])
 
     # ... for Tcouple
     if col_f['Tcouple'] <= 0:
-        logging.info('no column specified for Tcouple')
+        logger.info('no column specified for Tcouple')
         if correct and conf.get('Tcouple_var') != '':
             conf.put('Tcouple_var', '')
-            logging.info('adjusted "Tcouple_var" setting to ""')
+            logger.info('adjusted "Tcouple_var" setting to ""')
     else:
         if correct and conf.get('Tcouple_var') == '':
             conf.put('Tcouple_var', defaults['Tcouple_var'])
-            logging.info('adjusted "Tcouple_var" setting to "%s"' %
+            logger.info('adjusted "Tcouple_var" setting to "%s"' %
                          defaults['Tcouple_var'])
 
     # warn if diagnostics are missing
     if col_f['diag'] <= 0:
-        logging.warning('no column specified for Anemometer diganostics')
+        logger.warning('no column specified for Anemometer diganostics')
     if col_f['agc'] <= 0:
-        logging.warning('no column specified for IRGA diganostics')
+        logger.warning('no column specified for IRGA diganostics')
 
     return conf
 
@@ -333,10 +333,10 @@ def complete(arglist):
         if k in conf.keys():
             if not conf.is_default(k):
                 res.put(k, conf.get(k))
-                logging.debug('copying option value: %s: %s' %
+                logger.debug('copying option value: %s: %s' %
                               (k, conf.get(k)))
             else:
-                logging.debug('filling with default: %s' % k)
+                logger.debug('filling with default: %s' % k)
     return res
 
 # ----------------------------------------------------------------
@@ -350,7 +350,7 @@ def apply(old, arglist):
     conf = old.copy()
     for i in arglist:
         if arglist[i] is not None:
-            logging.debug('applying option: %s = %s' % (i, arglist[i]))
+            logger.debug('applying option: %s = %s' % (i, arglist[i]))
             conf[i] = arglist[i]
     return conf
 
@@ -375,9 +375,9 @@ def reduce(conf):
     values = {}
     for k, v in conf.items():
         if conf.is_default(k):
-            logging.info('reducing   option %s [%s]' % (k, defaults[k]))
+            logger.info('reducing   option %s [%s]' % (k, defaults[k]))
         else:
-            logging.info('extracting option %s: %s [%s]' % (
+            logger.info('extracting option %s: %s [%s]' % (
                 k, v, defaults[k]))
             values[k] = v
     changed = Config(values, reduced=True)
@@ -389,7 +389,7 @@ def reduce(conf):
 #
 
 
-def glob(conf):
+def unglob(conf):
     #
     # shorthands:
     RawDir = conf.get('RawDir')
@@ -398,14 +398,14 @@ def glob(conf):
 
     #
     # test if RawDir exists
-    logging.debug('got RawDir string "%s"' % RawDir)
+    logger.debug('got RawDir string "%s"' % RawDir)
     if RawDir == '':
         RawDir = '.'
     if not os.path.isdir(RawDir):
-        logging.critical('data directory not found: %s' % RawDir)
+        logger.critical('data directory not found: %s' % RawDir)
         quit()
     else:
-        logging.info('data directory found: %s' % RawDir)
+        logger.info('data directory found: %s' % RawDir)
 
     #
     # create fast-data file list (expand patterns)
@@ -414,30 +414,30 @@ def glob(conf):
         list_fast += ecfile.find(RawDir, x)
     # quit if nothing is found
     if len(list_fast) == 0:
-        logging.critical('no fast-data files found')
+        logger.critical('no fast-data files found')
         quit()
     else:
-        logging.info('found %i fast-data files' % len(list_fast))
+        logger.info('found %i fast-data files' % len(list_fast))
     conf.put('RawFastData', list_fast)
-    logging.debug('RawFastData = {}'.format(list_fast))
+    logger.debug('RawFastData = {}'.format(list_fast))
 
     #
     # create slow-data file list (expand patterns)
     if RawSlowData == ['']:
         list_slow = list_fast
-        logging.info('using fast-data files as slow-data files)')
+        logger.info('using fast-data files as slow-data files)')
     else:
         list_slow = []
         for x in RawSlowData.split():
             list_slow += ecfile.find(RawDir, x)
     # quit if nothing is found
     if len(list_slow) == 0:
-        logging.critical('no slow-data files found')
+        logger.critical('no slow-data files found')
         quit()
     else:
-        logging.info('found %i slow data files' % len(list_slow))
+        logger.info('found %i slow data files' % len(list_slow))
     conf.put('RawSlowData', list_slow)
-    logging.debug('RawSlowData = {}'.format(list_slow))
+    logger.debug('RawSlowData = {}'.format(list_slow))
 
     return conf
 
@@ -504,11 +504,11 @@ def tokenize(name, group=''):
 
     '''
     if not isinstance(group, str):
-        logging.error(
+        logger.error(
             'group name must be type str but is {:s}'.format(type(group)))
         raise TypeError
     if not isinstance(name, str):
-        logging.error(
+        logger.error(
             'parameter name must be type str but is {:s}'.format(type(group)))
         raise TypeError
     if group == '':
@@ -523,7 +523,7 @@ def tokenize(name, group=''):
             break
     else:
         # if for loop was not broken, i.e. token not found:
-        logging.error('not in configuration: {:s}'.format(token))
+        logger.error('not in configuration: {:s}'.format(token))
         raise KeyError
     return token
 #
@@ -536,7 +536,7 @@ def _get(conf, name, group='', kind=None, unlist=True, na=''):
     get a configuration value by group + name
     '''
     if not isinstance(conf, dict):
-        logging.error('conf name must be type dict but is %s' %
+        logger.error('conf name must be type dict but is %s' %
                       format(type(group)))
         raise TypeError
     token = tokenize(name, group)
@@ -546,7 +546,7 @@ def _get(conf, name, group='', kind=None, unlist=True, na=''):
             break
     else:
         # if for loop was not broken, i.e. token not found:
-        logging.error('not in configuration: {:s}'.format(token))
+        logger.error('not in configuration: {:s}'.format(token))
         raise KeyError
     # split multiple values:
     if isinstance(string, (str, bytes)):
@@ -565,30 +565,30 @@ def _get(conf, name, group='', kind=None, unlist=True, na=''):
         field = [unquote(x) if isinstance(
             x, (str, bytes)) else x for x in string]
     else:
-        logging.error('config value {} type is not list or str but {}'.format(
+        logger.error('config value {} type is not list or str but {}'.format(
             token, type(string)))
         raise TypeError
 #    field=[string]
     n = len(field)
-    logging.insane('token %s returned %i fields: %s ' % (token, n, str(field)))
+    logger.insane('token %s returned %i fields: %s ' % (token, n, str(field)))
     if n > 0:
         if kind == 'float':
             try:
                 val = [float(x) if x != '' else na for x in field]
             except:
-                logging.error('value of token {:s} is no float'.format(token))
+                logger.error('value of token {:s} is no float'.format(token))
                 raise ValueError
         elif kind == 'int':
             try:
                 val = [int(float(x)) if x != '' else na for x in field]
             except:
-                logging.error('value of token {:s} is no number'.format(token))
+                logger.error('value of token {:s} is no number'.format(token))
                 raise ValueError
         elif kind == 'bool':
             try:
                 val = [str_to_bool(x) if x != '' else na for x in field]
             except:
-                logging.error('value of token {:s} is no bool'.format(token))
+                logger.error('value of token {:s} is no bool'.format(token))
                 raise ValueError
         elif kind == 'str' or kind is None:
             val = field
@@ -605,7 +605,7 @@ def _get(conf, name, group='', kind=None, unlist=True, na=''):
             val = na
         else:
             val = []
-    logging.insane('get {}: {}'.format(token, val))
+    logger.insane('get {}: {}'.format(token, val))
     return val
 
 
@@ -613,7 +613,7 @@ def _put(conf, name, value, group='', kind=None, unlist=True):
     '''
     '''
     if not isinstance(conf, dict):
-        logging.error(
+        logger.error(
             'conf name must be type dict but is {:s}'.format(type(group)))
         raise TypeError
     token = tokenize(name, group)

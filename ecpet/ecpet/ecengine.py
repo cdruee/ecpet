@@ -5,15 +5,16 @@ import argparse
 import logging
 import os
 
-from . import ecutils as ec
-from . import ecpost
+from . import ecconfig
+from . import ecdb
+from . import ecfile
 from . import ecpack
 from . import ecplan
+from . import ecpost
 from . import ecpre
-from . import ecdb
-from . import ecconfig
-from . import ecfile
+from . import ecutils as ec
 
+logger = logging.getLogger(__name__)
 
 # ----------------------------------------------------------------
 #
@@ -184,7 +185,7 @@ def collectdata(conf):
     '''
 
     # expand filenam globbing patterns (e.g. "*ts*")
-    conf1 = ecconfig.glob(conf)
+    conf1 = ecconfig.unglob(conf)
 
     # try to get time interval to process
     db = conf1.get('DateBegin', kind="str")

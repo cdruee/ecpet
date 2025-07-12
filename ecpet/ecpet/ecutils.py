@@ -21,6 +21,8 @@ try:
 except ImportError:
     pub = None
     have_com = False
+
+logger = logging.getLogger(__name__)
 #
 # globals
 #

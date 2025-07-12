@@ -4,15 +4,19 @@ Created on Thu Feb 22 21:55:19 2018
 
 @author: clemens
 """
-import io
-import os
-import logging
-import glob
-import re
-import hashlib
-import pandas as pd
 import csv
+import glob
+import hashlib
+import io
+import logging
+import os
+import re
+
+import pandas as pd
+
 from .ecutils import getfields
+
+logger = logging.getLogger(__name__)
 
 
 # ----------------------------------------------------------------
@@ -34,26 +38,26 @@ def find(path, names):
     # Pre-compute path for reuse
     for name in names:
         pattern = os.path.join(path, name)
-        logging.debug('searching for "%s"' % pattern)
+        logger.debug('searching for "%s"' % pattern)
         # Check if path exists (single filesystem call)
         # if filename exists in RawDir
         if os.path.exists(pattern):
             # if it is a file -> use only this one
             if os.path.isfile(pattern):
                 file_list.append(name)
-                logging.debug('found data file %s' % pattern)
+                logger.debug('found data file %s' % pattern)
             # if it is a dir -> use all files in this dir (but no recursion)
             elif os.path.isdir(pattern):
                 try:
                     new_list = os.listdir(pattern)
-                    logging.debug(
+                    logger.debug(
                         'found %i data files in %s' % (len(new_list),
                                                        pattern))
                     # Extend is more efficient than repeated appends
                     file_list.extend(
                         os.path.join(name, file) for file in new_list)
                 except OSError:
-                    logging.warning(
+                    logger.warning(
                         'Error reading directory: %s' % pattern)
         else:
             # if RawDir/filename does not exist, assume it's a glob pattern
@@ -63,14 +67,14 @@ def find(path, names):
                     for file in glob.glob(pattern)
                     if os.path.isfile(file)
                 ]
-                logging.debug(
+                logger.debug(
                     'found %i data files matching %s' % (len(new_list),
                                                          pattern))
                 file_list.extend(new_list)
             except OSError:
-                logging.warning('Error with glob pattern: %s' % pattern)
+                logger.warning('Error with glob pattern: %s' % pattern)
 
-    logging.debug('found %i files in total' % len(file_list))
+    logger.debug('found %i files in total' % len(file_list))
 
     # Filter for TOA5 files - pre-compute full paths to avoid repeated joins
     toa5_list = []
@@ -79,8 +83,9 @@ def find(path, names):
         if toa5_check(full_path):
             toa5_list.append(filename)
 
-    logging.debug('found %i files in TOA5 format' % len(toa5_list))
+    logger.debug('found %i files in TOA5 format' % len(toa5_list))
     return toa5_list
+
 # ----------------------------------------------------------------
 #
 # check if a file is in TOA5-format
@@ -96,16 +101,16 @@ def toa5_check(filename):
             # Only read the first 5 characters we need
             magic = fid.read(5)
             if len(magic) < 5:
-                logging.debug('file too short: %s' % filename)
+                logger.debug('file too short: %s' % filename)
                 return False
             magic = magic[1:5]  # Skip first character, get next 4
     except (IOError, UnicodeDecodeError) as e:
-        logging.warning('Error reading file: %s - %s' % (filename, str(e)))
+        logger.warning('Error reading file: %s - %s' % (filename, str(e)))
         return False
 
     if magic != 'TOA5':
-        logging.debug('expected "TOA5", got "%s"' % magic)
-        logging.warning('not a TOA5 file: %s' % filename)
+        logger.debug('expected "TOA5", got "%s"' % magic)
+        logger.warning('not a TOA5 file: %s' % filename)
         return False
 
     return True
@@ -140,6 +145,7 @@ def toa5_get_header(filename):
         # read header line 4
         header['column_sampling'] = getfields(fid.readline())
     return header
+
 # ----------------------------------------------------------------
 #
 # get checksum of TOA5-file
@@ -155,6 +161,7 @@ def toa5_get_hash(filename):
             hasher.update(buf)
             buf = afile.read(blocksise)
     return hasher.hexdigest()
+
 # ----------------------------------------------------------------
 #
 # get TOA5-file time information
@@ -240,6 +247,7 @@ def toa5_put_header(file, header):
 #
 # format numbers in Campbell Scientific TOA style
 #
+
 def cs_style(v):
     if type(v) == bytes:
         s = '"'+str(v).rstrip('0').rstrip('.')+'"'

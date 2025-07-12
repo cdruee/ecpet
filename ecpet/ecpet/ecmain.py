@@ -10,60 +10,45 @@
 #
 # ##############################################################
 
-
-from . import __version__ as version
-from . import ecengine
-from . import ecdb
-from . import ecconfig
-from . import ecfile
-from . import ecutils as ec
-#
-#
-#
 import argparse
 import logging
+import os
+import re
 import sys
 from time import sleep
-import re
-import os
-#
-#
-from pandas import to_datetime as pd_to_datetime
-#
+
+import numpy as np
 from numpy import version as ver_np
 from pandas import __version__ as ver_pd
+from pandas import to_datetime as pd_to_datetime
 from scipy import __version__ as ver_scipy
-from matplotlib import __version__ as ver_mpl
-##
-# improved logging
-#
+
+# improved logging # ------------------------------------------------------
+
 logging.INSANE = 5
 logging.addLevelName(logging.INSANE, 'INSANE')
-
 
 def INSANE(self, message, *args, **kws):
     self.log(logging.INSANE, message, *args, **kws)
 
-
 logging.Logger.insane = INSANE
-logging.insane = logging.root.insane
 #
 logging.NORMAL = 25
 logging.addLevelName(logging.NORMAL, 'NORMAL')
 
-
 def NORMAL(self, message, *args, **kws):
     self.log(logging.NORMAL, message, *args, **kws)
 
-
 logging.Logger.normal = NORMAL
-logging.normal = logging.root.normal
-
-logger = logging.getLogger('root')
-formatter = logging.Formatter(fmt='%(levelname)-7s: %(module)s: %(message)s')
-handler = logger.handlers[0].setFormatter(formatter)
-logger.setLevel(logging.NORMAL)
-
+#
+# import modules using improved logging # ---------------------------------
+#
+from . import __version__ as version
+from . import ecconfig
+from . import ecdb
+from . import ecengine
+from . import ecfile
+from . import ecutils as ec
 #
 #  optional : GUI framework
 #
@@ -87,6 +72,7 @@ try:
     from threading import Thread, Event
     have_com = True
 except ImportError:
+    ver_pub = None
     have_com = False
 #
 #  optional : maps
@@ -96,15 +82,15 @@ try:
     mpl.use('WXAgg')
     from matplotlib.backends.backend_wxagg import FigureCanvasWxAgg as FigureCanvas
     from matplotlib.pyplot import Figure
-    import numpy as np
+    from matplotlib import __version__ as ver_mpl
     import requests
     from io import BytesIO
     from PIL import Image
     have_mpl = True
 except ImportError:
+    ver_pub = None
+    ver_mpl = None
     have_mpl = False
-
-
 # Try to import basemap for fallback
 try:
     from mpl_toolkits.basemap import Basemap
@@ -112,12 +98,19 @@ try:
 except ImportError:
     HAVE_BASEMAP = False
 #
-# import common modules
+# setup logging
 #
+logging.basicConfig(
+    level=logging.NORMAL,
+    format="%(levelname)s: %(module)s: %(message)s",
+#    datefmt="%Y-%m-%d %H:%M:%S"
+)
+logger = logging.getLogger(__name__)
 
-verb = logging.NORMAL
-logging.basicConfig(level=verb)
-global command
+
+# suppress annoying findfont debug messages
+# https://stackoverflow.com/a/58393562
+logging.getLogger('matplotlib.font_manager').setLevel(logging.WARNING)
 
 ApCodes = ['Not present',
            'CSATSonic', 'TCouple', 'CampKrypton', 'Pt100', 'Psychro',
@@ -445,7 +438,7 @@ if have_wx:
             self.Update()
 
         def Enter(self, event=0):
-            logging.debug('actual working directory:'+str(os.getcwd()))
+            logger.debug('actual working directory:'+str(os.getcwd()))
             self.curdir_txt.SetLabel(os.getcwd())
             self.Update()
 
@@ -538,27 +531,27 @@ if have_wx:
             self.files_slow = []
 
         def rawfast_find(self, pattern):
-            logging.debug('Page_Files:rawfast_find')
+            logger.debug('Page_Files:rawfast_find')
             sandclock = wx.BusyCursor()
             self.files_fast = ecfile.find(
                 self.wizard.guilist.get('RawDir'), pattern.split(' '))
             del sandclock
 
         def rawslow_find(self, pattern):
-            logging.debug('Page_Files:rawslow_find')
+            logger.debug('Page_Files:rawslow_find')
             sandclock = wx.BusyCursor()
             self.files_slow = ecfile.find(
                 self.wizard.guilist.get('RawDir'), pattern.split(' '))
             del sandclock
 
         def store_files(self):
-            logging.debug('Page_Files:store_files')
+            logger.debug('Page_Files:store_files')
 
             # store fast file list
             if self.files_fast_chk.IsChecked():
                 # selected to store individual files
                 nf = self.rawfast_list.GetSelectedItemCount()
-                logging.debug('fast files selcted: '+str(nf))
+                logger.debug('fast files selcted: '+str(nf))
                 files = []
                 for i in range(self.rawfast_list.GetItemCount()):
                     if self.rawfast_list.IsSelected(i):
@@ -574,7 +567,7 @@ if have_wx:
             if self.files_slow_chk.IsChecked():
                 # selected to store individual files
                 ns = self.rawslow_list.GetSelectedItemCount()
-                logging.debug('slow files selcted: '+str(ns))
+                logger.debug('slow files selcted: '+str(ns))
                 files = []
                 for i in range(self.rawslow_list.GetItemCount()):
                     if self.rawslow_list.IsSelected(i):
@@ -587,7 +580,7 @@ if have_wx:
                 self.wizard.storage['SampleFileSlow'] = self.files_slow[0]
 
         def check_toggle(self, event):
-            logging.debug('Page_Files:check_toggle')
+            logger.debug('Page_Files:check_toggle')
             # empty list if one of the files_*_chk was unchecked
             origin = event.GetEventObject()
             if origin == self.files_fast_chk and event.IsChecked() is False:
@@ -598,19 +591,19 @@ if have_wx:
             self.Update()
 
         def patfast_apply(self, event):
-            logging.debug('Page_Files:patfast_apply')
+            logger.debug('Page_Files:patfast_apply')
             self.filter_fast = self.patfast_txt.GetValue()
             self.rawfast_find(self.filter_fast)
             self.Update()
 
         def patslow_apply(self, event):
-            logging.debug('Page_Files:patslow_apply')
+            logger.debug('Page_Files:patslow_apply')
             self.filter_slow = self.patslow_txt.GetValue()
             self.rawslow_find(self.filter_slow)
             self.Update()
 
         def Enter(self, event):
-            logging.debug('Page_Files:Enter')
+            logger.debug('Page_Files:Enter')
 
             # fill the controls for fast files
             if ec.isglob(self.wizard.guilist.get('RawFastData')):
@@ -651,9 +644,9 @@ if have_wx:
             self.Update()
 
         def Update(self, event=0):
-            logging.debug('Page_Files:Update')
-            logging.debug('RawDir'+str(self.wizard.guilist.get('RawDir')))
-            logging.debug('rawslow_chk.IsChecked' +
+            logger.debug('Page_Files:Update')
+            logger.debug('RawDir'+str(self.wizard.guilist.get('RawDir')))
+            logger.debug('rawslow_chk.IsChecked' +
                           str(self.rawslow_chk.IsChecked()))
 
             if self.rawslow_chk.IsChecked():
@@ -673,13 +666,13 @@ if have_wx:
             # fill files lists
             self.rawslow_list.DeleteAllItems()
             for i in range(len(self.files_slow)):
-                logging.debug('rawslow_list:'+sorted(self.files_slow)[i])
+                logger.debug('rawslow_list:'+sorted(self.files_slow)[i])
                 self.rawslow_list.InsertItem(0, sorted(self.files_slow)[i])
             self.rawslow_list.Refresh()
             #
             self.rawfast_list.DeleteAllItems()
             for i in range(len(self.files_fast)):
-                logging.debug('rawfast_list:'+sorted(self.files_fast)[i])
+                logger.debug('rawfast_list:'+sorted(self.files_fast)[i])
                 self.rawfast_list.InsertItem(0, sorted(self.files_fast)[i])
             self.rawfast_list.Refresh()
 
@@ -726,7 +719,7 @@ if have_wx:
                     wx.SystemSettings.GetColour(wx.SYS_COLOUR_GRAYTEXT))
 
         def Leave(self, event):
-            logging.debug('Page_Files:Leave')
+            logger.debug('Page_Files:Leave')
 
             # do nothing if we're going backward
             if not event.GetDirection():
@@ -758,11 +751,11 @@ if have_wx:
                     pass
                 dlg.Destroy()
                 event.Veto()
-                logging.debug('wizard page next blocked')
+                logger.debug('wizard page next blocked')
                 return
 
             # store selection
-            logging.debug(
+            logger.debug(
                 'files selected: {:d} fast, {:d} slow'.format(nf, ns))
             self.store_files()
 
@@ -922,7 +915,7 @@ if have_wx:
                     else:
                         # number not set or not in range of existing columns
                         setting = ''
-                    logging.debug(
+                    logger.debug(
                         f'{i}: convert col {col_num} -> nam {setting}')
                 if self.var_type[i] == 'fast':
                     if setting in self.fastcols:
@@ -963,11 +956,11 @@ if have_wx:
                     raise TypeError
                 # store column names
                 self.wizard.guilist.put(self.var_para[i], setting)
-                logging.debug(
+                logger.debug(
                     ' '.join(['stored', self.var_para[i], str(setting)]))
                 # column number in config is 1-based : '' -> 0 = undefined
                 self.wizard.guilist.put(self.col_para[i], set_num)
-                logging.debug(
+                logger.debug(
                     ' '.join(['stored', self.col_para[i], str(set_num)]))
 
         def check_double(self, event=0):
@@ -988,7 +981,7 @@ if have_wx:
                         # same item selected in other column
                         self.box_nam[i].SetBackgroundColour(wx.RED)
                         double = True
-                        logging.debug(
+                        logger.debug(
                             'column selection not unique '+selected[i])
                     else:
                         self.box_nam[i].SetBackgroundColour(
@@ -1033,7 +1026,7 @@ if have_wx:
                     self.store_settings()
                 else:
                     event.Veto()
-                    logging.debug('wizard page next blocked')
+                    logger.debug('wizard page next blocked')
             else:
                 pass
 
@@ -1176,7 +1169,7 @@ if have_wx:
             DateTimestart += self.timstart.GetValue(as_wxTimeSpan=True)
             DateTimestop += self.timstop.GetValue(as_wxTimeSpan=True)
             if DateTimestart >= DateTimestop:
-                logging.debug('begin datetime after end datetime')
+                logger.debug('begin datetime after end datetime')
                 ok = False
                 color = wx.RED
             else:
@@ -1194,12 +1187,12 @@ if have_wx:
                 f = float(self.txt_freq.GetValue())
             except:
                 self.txt_freq.SetBackgroundColour(wx.RED)
-                logging.debug('non-numeric value entered for frequency')
+                logger.debug('non-numeric value entered for frequency')
                 ok = False
             else:
                 if f < 1 or f > 50:
                     self.txt_freq.SetBackgroundColour(wx.RED)
-                    logging.debug('frequency out of range 0.1..50 Hz')
+                    logger.debug('frequency out of range 0.1..50 Hz')
                     ok = False
                 else:
                     self.txt_freq.SetBackgroundColour(
@@ -1222,11 +1215,11 @@ if have_wx:
                 self.wizard.guilist.put('DateEnd', '')
             self.wizard.guilist.put('Par.FREQ', self.txt_freq.GetValue())
 
-            logging.debug('stored DateBegin: %s' %
+            logger.debug('stored DateBegin: %s' %
                           self.wizard.guilist.get('DateBegin'))
-            logging.debug('stored DateEnd  : %s' %
+            logger.debug('stored DateEnd  : %s' %
                           self.wizard.guilist.get('DateEnd'))
-            logging.debug('stored Par.FREQ : %s' %
+            logger.debug('stored Par.FREQ : %s' %
                           self.wizard.guilist.get('Par.FREQ'))
 
         def Enter(self, event):
@@ -1252,22 +1245,22 @@ if have_wx:
                 de = nix
                 self.wizard.guilist.put('DateEnd', '')
 
-            logging.debug('found DateBegin: %s' % str(db))
-            logging.debug('found DateEnd  : %s' % str(de))
+            logger.debug('found DateBegin: %s' % str(db))
+            logger.debug('found DateEnd  : %s' % str(de))
 
             # no times specified in config:
             if db == nix and de == nix:
-                logging.debug('switched to auto')
+                logger.debug('switched to auto')
                 self.radio_auto.SetSelection(0)
             # start AND end time specified in config:
             elif db != nix and de != nix:
-                logging.debug('switched manual (both)')
+                logger.debug('switched manual (both)')
                 self.radio_auto.SetSelection(1)
                 self.timstart.SetValue(db)
                 self.calstart.SetDate(db)
             # only one date specified
             else:
-                logging.debug('switched manual (one)')
+                logger.debug('switched manual (one)')
                 self.time_guess()
                 if db != nix:
                     self.calstart.SetDate(db)
@@ -1321,7 +1314,7 @@ if have_wx:
             time_first = pd_to_datetime(fs[0][0:16], utc=True)
             time_last = pd_to_datetime(fs[1][0:16], utc=True)
             f_raw = (fs[2]-1)/(time_last-time_first).total_seconds()
-            logging.debug('raw frequeny estimate %f' % f_raw)
+            logger.debug('raw frequeny estimate %f' % f_raw)
             f = round(f_raw)
             self.txt_freq.SetValue('%3i' % f)
             del sandclock
@@ -1370,17 +1363,17 @@ if have_wx:
                         lon = data.get('lon') or data.get('longitude')
 
                         if lat is not None and lon is not None:
-                            logging.info(
+                            logger.info(
                                 f"Location detected from IP: {lat}, {lon}")
                             return float(lat), float(lon)
 
                 except Exception as e:
-                    logging.debug(
+                    logger.debug(
                         f"IP location service {service} failed: {e}")
                     continue
 
             # All services failed, use fallback
-            logging.info(
+            logger.info(
                 f"Using fallback location: {self.fallback_lat}, {self.fallback_lon}")
             return self.fallback_lat, self.fallback_lon
     # ----------------------------------------------------------------------
@@ -1432,7 +1425,7 @@ if have_wx:
                 response.raise_for_status()
                 return Image.open(BytesIO(response.content))
             except Exception as e:
-                logging.debug(f"Failed to download tile {x},{y}: {e}")
+                logger.debug(f"Failed to download tile {x},{y}: {e}")
                 return None
 
         def get_map_tiles(self, lat, lon, zoom, width_tiles=3,
@@ -1667,7 +1660,7 @@ if have_wx:
             try:
                 coords = getattr(self.wizard, 'guilist', {}).get(
                     'InstLatLon', ['0.', '0.'])
-                logging.debug(f'Location found in old config: {coords}')
+                logger.debug(f'Location found in old config: {coords}')
                 if isinstance(coords, (list, tuple)) and len(coords) == 2:
                     latlon = [float(x) for x in coords]
                 else:
@@ -1691,9 +1684,9 @@ if have_wx:
                           float(self.lon_text.GetValue())]
                 if hasattr(self.wizard, 'guilist'):
                     self.wizard.guilist.put('InstLatLon', coords)
-                logging.debug(f'Stored InstLatLon: {coords}')
+                logger.debug(f'Stored InstLatLon: {coords}')
             except (ValueError, AttributeError):
-                logging.warning('Failed to store coordinates')
+                logger.warning('Failed to store coordinates')
 
         def on_coord_change(self, event):
             """Handle coordinate text changes"""
@@ -1800,7 +1793,7 @@ if have_wx:
                     f"Online map loaded - {self.current_provider} (Click to center)")
 
             except Exception as e:
-                logging.debug(f"Online map failed: {e}")
+                logger.debug(f"Online map failed: {e}")
                 # Fall back to basemap if available
                 if HAVE_BASEMAP:
                     self.draw_basemap()
@@ -1885,7 +1878,7 @@ if have_wx:
                 x, y = m(self.lon, self.lat)
 
             except Exception as e:
-                logging.debug(f"Basemap failed: {e}")
+                logger.debug(f"Basemap failed: {e}")
                 self.draw_simple_map()
 
         def draw_simple_map(self):
@@ -2161,21 +2154,21 @@ if have_wx:
             except:
                 i = 0
             self.code_sonic = ApCodes[i]
-            logging.debug('SonCal.QQType = %i -> code_sonic = %s' %
+            logger.debug('SonCal.QQType = %i -> code_sonic = %s' %
                           (i, self.code_sonic))
             try:
                 i = self.wizard.guilist.get('CoupCal.QQType', kind='int')
             except:
                 i = 0
             self.code_thermo = ApCodes[i]
-            logging.debug('CoupCal.QQType = %i -> code_thermo = %s' %
+            logger.debug('CoupCal.QQType = %i -> code_thermo = %s' %
                           (i, self.code_thermo))
             try:
                 i = self.wizard.guilist.get('HygCal.QQType', kind='int')
             except:
                 i = 0
             self.code_hygro = ApCodes[i]
-            logging.debug('HygCal.QQType = %i -> code_hygro = %s' %
+            logger.debug('HygCal.QQType = %i -> code_hygro = %s' %
                           (i, self.code_hygro))
             # Co2Cal.QQType ignored since all known devices are dual-use
             try:
@@ -2183,7 +2176,7 @@ if have_wx:
             except:
                 v = 0.
             self.yaw_sonic = v
-            logging.debug('SonCal.QQYaw = %f -> code_hygro = %f' %
+            logger.debug('SonCal.QQYaw = %f -> code_hygro = %f' %
                           (v, self.yaw_sonic))
             axname = ['QQX', 'QQY', 'QQZ']
             for i in range(3):
@@ -2193,7 +2186,7 @@ if have_wx:
                 except:
                     v = 0.
                 self.pos_sonic[i] = str(v)
-                logging.debug('%s -> pos_sonic[%i] = %f' % (key, i, v))
+                logger.debug('%s -> pos_sonic[%i] = %f' % (key, i, v))
             for i in range(3):
                 key = 'CoupCal.'+axname[i]
                 try:
@@ -2201,7 +2194,7 @@ if have_wx:
                 except:
                     v = 0.
                 self.pos_thermo[i] = str(v)
-                logging.debug('%s -> pos_thermo[%i] = %f' % (key, i, v))
+                logger.debug('%s -> pos_thermo[%i] = %f' % (key, i, v))
             for i in range(3):
                 key = 'HygCal.'+axname[i]
                 try:
@@ -2209,7 +2202,7 @@ if have_wx:
                 except:
                     v = 0.
                 self.pos_hygro[i] = str(v)
-                logging.debug('%s -> pos_hygro[%i] = %f' % (key, i, v))
+                logger.debug('%s -> pos_hygro[%i] = %f' % (key, i, v))
 
         def store_settings(self):
             axname = ['QQX', 'QQY', 'QQZ']
@@ -2222,7 +2215,7 @@ if have_wx:
             self.wizard.guilist.put('Co2Cal.QQType', str(
                 ApCodes.index(self.code_hygro)))
             for k in ['Son', 'Coup', 'Hyg', 'Co2']:
-                logging.debug('stored '+k+'Cal.QQType %s' %
+                logger.debug('stored '+k+'Cal.QQType %s' %
                               self.wizard.guilist.get(k+'Cal.QQType'))
 
             # only used if fixed angles are selected
@@ -2231,7 +2224,7 @@ if have_wx:
             self.wizard.guilist.put('SonCal.QQRoll', str(0.0))
             self.wizard.guilist.put('SonCal.QQYaw', str(self.yaw_sonic))
             for k in ['Pitch', 'Roll', 'Yaw']:
-                logging.debug('stored SonCal.QQ'+k+' %s' %
+                logger.debug('stored SonCal.QQ'+k+' %s' %
                               self.wizard.guilist.get('SonCal.QQ'+k))
 
             self.wizard.guilist.put(
@@ -2242,7 +2235,7 @@ if have_wx:
             self.wizard.guilist.put(
                 'Co2Cal.QQPath', str(ApPath[self.code_hygro]))
             for k in ['Son', 'Hyg', 'Co2']:
-                logging.debug('stored '+k+'Cal.QQPath %s' %
+                logger.debug('stored '+k+'Cal.QQPath %s' %
                               self.wizard.guilist.get(k+'Cal.QQPath'))
 
             for i in range(3):
@@ -2255,7 +2248,7 @@ if have_wx:
                 self.wizard.guilist.put(
                     'Co2Cal.'+axname[i], str(float(self.pos_hygro[i])))
                 for k in ['Son', 'Coup', 'Hyg', 'Co2']:
-                    logging.debug(
+                    logger.debug(
                         'stored '+k+'Cal.'+axname[i]+' %s' % self.wizard.guilist.get(k+'Cal.'+axname[i]))
 
         def Update(self):
@@ -2296,15 +2289,18 @@ if have_wx:
             self.Update()
 
         def OnSelection(self, event):
+            self.code_sonic = self.cho_sonic.GetStringSelection()
+            self.code_thermo = self.cho_thermo.GetStringSelection()
             self.code_hygro = self.cho_hygro.GetStringSelection()
+            logger.debug('selection changed')
             self.Update()
 
         def OnEdit(self, event):
             for i in range(3):
-                logging.debug(self.txc_sonic_pos[i].GetValue())
+                logger.debug(self.txc_sonic_pos[i].GetValue())
                 self.pos_sonic[i] = self.txc_sonic_pos[i].GetValue()
                 try:
-                    qq = float(self.pos_sonic[i])
+                    _ = float(self.pos_sonic[i])
                 except:
                     self.txc_sonic_pos[i].SetBackgroundColour(wx.RED)
                 else:
@@ -2312,7 +2308,7 @@ if have_wx:
                         wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
                 self.pos_thermo[i] = self.txc_thermo_pos[i].GetValue()
                 try:
-                    qq = float(self.pos_thermo[i])
+                    _ = float(self.pos_thermo[i])
                 except:
                     self.txc_thermo_pos[i].SetBackgroundColour(wx.RED)
                 else:
@@ -2320,7 +2316,7 @@ if have_wx:
                         wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
                 self.pos_hygro[i] = self.txc_hygro_pos[i].GetValue()
                 try:
-                    qq = float(self.pos_hygro[i])
+                    _ = float(self.pos_hygro[i])
                 except:
                     self.txc_hygro_pos[i].SetBackgroundColour(wx.RED)
                 else:
@@ -2419,7 +2415,7 @@ if have_wx:
             except:
                 i = 0
             self.interval_avg = i
-            logging.debug('AvgInterval = %i s' % self.interval_avg)
+            logger.debug('AvgInterval = %i s' % self.interval_avg)
             # convert longer intervals to longer units
             if self.interval_avg % 3600 == 0:
                 self.unit_avg = 'h'
@@ -2436,7 +2432,7 @@ if have_wx:
                 i = 0
             # convert days to seconds
             self.interval_plfit = i*86400
-            logging.debug('PlfitInterval = %i s' % self.interval_plfit)
+            logger.debug('PlfitInterval = %i s' % self.interval_plfit)
             # convert longer intervals to longer units
             if self.interval_plfit % (7*86400) == 0:
                 self.unit_plfit = 'w'
@@ -2460,12 +2456,12 @@ if have_wx:
 
             self.wizard.guilist.put('AvgInterval', str(
                 int(float(self.txc_averaging.GetValue()))))
-            logging.debug('stored AvgInterval %s s' %
+            logger.debug('stored AvgInterval %s s' %
                           self.wizard.guilist.get('AvgInterval'))
 
             self.wizard.guilist.put('PlfitInterval', str(
                 float(self.txc_planarfit.GetValue())))
-            logging.debug('stored PlfitInterval %s d' %
+            logger.debug('stored PlfitInterval %s d' %
                           self.wizard.guilist.get('PlfitInterval'))
 
         def Update(self):
@@ -2621,13 +2617,13 @@ if have_wx:
             self.guilist = pars
             self.storage = dict()
             for k, v in self.guilist.items():
-                logging.insane('old value: {} = {}'.format(k, v))
+                logger.insane('old value: {} = {}'.format(k, v))
             # catch the events
             self.Bind(wx.adv.EVT_WIZARD_CANCEL, self.on_cancel)
 
         def on_cancel(self, evt):
             # Cancel button has been pressed
-            logging.info('cancelled by user')
+            logger.info('cancelled by user')
             self.Destroy()
 
     def setup_wizard(guilist):
@@ -2658,7 +2654,7 @@ if have_wx:
 
         guilist = wizard.guilist
         action = wizard.action
-        logging.debug('setup_wizard: action = %s' % action)
+        logger.debug('setup_wizard: action = %s' % action)
         wizard.Destroy()
         return guilist, action
 
@@ -2674,10 +2670,10 @@ if have_wx:
         def load(self, name):
             ecdb.dbfile = name
             self.conf = ecdb.conf_from_db()
-            logging.insane('loaded config: %s' % str(self.conf._dict))
+            logger.insane('loaded config: %s' % str(self.conf._dict))
             self.changed = False
             tables = ecdb.list_tables()
-            logging.insane(tables)
+            logger.insane(tables)
             if 'out:files' in tables:
                 self.stage = 'out'
             elif 'post:intervals' in tables:
@@ -2690,7 +2686,7 @@ if have_wx:
                 self.stage = 'pre'
             else:
                 self.stage = 'start'
-            logging.insane(self.stage)
+            logger.insane(self.stage)
             self.file = os.path.abspath(name)
 
         def store(self):
@@ -2734,12 +2730,12 @@ if have_wx:
             pub.subscribe(self.Done,        "done")
 
         def noProgress(self):
-            logging.insane('ProgressBox.Pulse')
+            logger.insane('ProgressBox.Pulse')
             self.progress.Pulse()
             wx.YieldIfNeeded()
 
         def setProgress(self, msg):
-            logging.insane('ProgressBox.SetProgress')
+            logger.insane('ProgressBox.SetProgress')
             try:
                 self.percent = float(msg)
             except:
@@ -2753,14 +2749,14 @@ if have_wx:
             wx.YieldIfNeeded()
 
         def incProgress(self, msg):
-            logging.insane('ProgressBox.incProgress')
+            logger.insane('ProgressBox.incProgress')
             try:
                 inc = float(msg)
             except:
                 inc = 0
             self.percent += inc
-            logging.insane(str(self))
-            logging.debug(
+            logger.insane(str(self))
+            logger.debug(
                 'percent: {:5.2f}% ( + {:.2f}% )'.format(self.percent, inc))
             if self.percent > 100.:
                 self.percent = 100.
@@ -2771,7 +2767,7 @@ if have_wx:
             wx.YieldIfNeeded()
 
         def setStage(self, msg):
-            logging.insane('ProgressBox.SetStage')
+            logger.insane('ProgressBox.SetStage')
             if msg in ec.stages:
                 sn = r_labels[msg]
                 st = ec.stages.index(msg)
@@ -2792,7 +2788,7 @@ if have_wx:
             wx.YieldIfNeeded()
 
         def Done(self):
-            logging.insane('ProgressBox.Done')
+            logger.insane('ProgressBox.Done')
             self.Destroy()
 
 
@@ -2816,9 +2812,9 @@ if have_wx:
 
         def OpenEditor(self, col, row):
             """allow only editing of column #2 (Values)"""
-            logging.insane('CLICK column {:d}, row {:d}'.format(col, row))
+            logger.insane('CLICK column {:d}, row {:d}'.format(col, row))
             if col != 3:
-                logging.insane(
+                logger.insane(
                     'column {:d}, row {:d} not editable'.format(col, row))
                 return
 
@@ -3001,7 +2997,7 @@ if have_wx:
         # object methods
         #
         def Update(self):
-            logging.debug('current dir: {:s}'.format(os.getcwd()))
+            logger.debug('current dir: {:s}'.format(os.getcwd()))
             if self.project is None:
                 #
                 # disable controls
@@ -3049,7 +3045,7 @@ if have_wx:
                 # show process completeness
                 perc = int(self.progress.GetRange()*(float(ec.stages.index(self.project.stage))
                                                      / float(len(ec.stages)-1)))
-                logging.insane('percentage: {:d} ({:d}/{:d})'.format(
+                logger.insane('percentage: {:d} ({:d}/{:d})'.format(
                     perc, ec.stages.index(self.project.stage), len(ec.stages)-1))
                 self.progress.SetValue(perc)
                 #
@@ -3082,14 +3078,14 @@ if have_wx:
             # put new values into project config
             for k in guilist.keys():
                 if k not in self.project.conf.keys():
-                    logging.error(f'unknown key {k} returned by Wizard')
+                    logger.error(f'unknown key {k} returned by Wizard')
                     raise ValueError
                 v = guilist.get(k)
                 if self.project.conf.get(k) != v:
                     # value was changes  by wizard
                     self.project.changed = True
                     self.project.conf.put(k, v)
-                    logging.debug('new value: {} = {}'.format(k, v))
+                    logger.debug('new value: {} = {}'.format(k, v))
             try:
                 self.project.conf = ecconfig.check_basic(self.project.conf,
                                                          correct=True)
@@ -3168,7 +3164,7 @@ if have_wx:
                 key = t
             old_data = self.project.conf.get(key)
             self.project.conf.put(key, new_data)
-            logging.debug('config value "%s" changed from "%s" to "%s"' % (
+            logger.debug('config value "%s" changed from "%s" to "%s"' % (
                 key, old_data, new_data))
             self.project.store()
             self.Update()
@@ -3238,7 +3234,7 @@ if have_wx:
                 ecdb.dbfile = pathname
                 self.project.file = pathname
                 self.project.conf = ecconfig.Config()
-                logging.insane(
+                logger.insane(
                     'new project filename: {:s}'.format(self.project.file))
                 self.project.changed = False
                 self.project.stage = 'start'
@@ -3355,7 +3351,7 @@ if have_wx:
 
         def OnRun(self, stage):
             startat = self.radio.GetSelection()
-            logging.debug('running stage'+ec.stages[startat])
+            logger.debug('running stage'+ec.stages[startat])
             with wx.MessageDialog(self, '(Re)Starting processing at stage: ' +
                                   ' {:s} '.format(
                                       r_labels[ec.stages[startat]]),
@@ -3493,9 +3489,15 @@ def commandline_interface():
                             metavar='DAYS')
 
     varg = parser.add_mutually_exclusive_group()
-    varg.add_argument('-v', dest='verbose', action='count',
+    varg.add_argument('-v', '--verbose',
+                      dest='verbose', action='count',
                       help='increase output verbosity')
-    varg.add_argument('-q', dest='quiet', action='count',
+    varg.add_argument('--debug',
+                      dest='verbose', action='store_const',
+                      const=2,
+                      help='decrease output verbosity')
+    varg.add_argument('-q', '--quiet',
+                      dest='quiet', action='count',
                       help='decrease output verbosity')
 
     # parse
@@ -3519,7 +3521,7 @@ def commandline_interface():
     elif arglist['quiet'] is not None:
         logging_numeric = max(0, logging_numeric-arglist['quiet'])
     logger.setLevel(logging_levels[logging_numeric])
-    logging.normal('logging level: {:s}'.format(
+    logger.normal('logging level: {:s}'.format(
         logging.getLevelName(logging.root.getEffectiveLevel())))
 
     # set command
@@ -3537,19 +3539,19 @@ def commandline_interface():
 
     # convert averaging string into seconds
     if 'avgstring' in values and values['avgstring'] is not None:
-        logging.debug('got averaging string "%s"' % values['avgstring'])
+        logger.debug('got averaging string "%s"' % values['avgstring'])
         values['AvgInterval'] = ec.string_to_interval(values['avgstring'])
-        logging.debug('converted to AvgInterval=%is' % values['AvgInterval'])
+        logger.debug('converted to AvgInterval=%is' % values['AvgInterval'])
         del(values['avgstring'])
     else:
         values['AvgInterval'] = None
 
     # convert planarfit interval string into seconds
     if 'plfitstring' in values and values['plfitstring'] is not None:
-        logging.debug('got planar-fit interval string "%s"' %
+        logger.debug('got planar-fit interval string "%s"' %
                       values['plfitstring'])
         values['PlfitInterval'] = ec.string_to_interval(values['plfitstring'])
-        logging.debug('converted to PlfitInterval=%is' %
+        logger.debug('converted to PlfitInterval=%is' %
                       values['PlfitInterval'])
         del(values['plfitstring'])
     else:
@@ -3559,9 +3561,9 @@ def commandline_interface():
     for k, v in list(values.items()):
         if v is None:
             del values[k]
-            logging.insane('values: %s deleted' % k)
+            logger.insane('values: %s deleted' % k)
         else:
-            logging.debug('values: %s = %s' % (k, v))
+            logger.debug('values: %s = %s' % (k, v))
 
     return values, options
 
@@ -3571,8 +3573,8 @@ def commandline_interface():
 #
 
 def processing_console(values, options):
-    logging.debug('values: %s' % values)
-    logging.debug('options: %s' % options)
+    logger.debug('values: %s' % values)
+    logger.debug('options: %s' % options)
     if options['command'] == 'make':
         conf = ecconfig.Config(values)
         ecconfig.write(defaults, conf, full=True)
@@ -3586,31 +3588,31 @@ def processing_console(values, options):
     elif options['command'] == 'run':
         if options['config'] is not None and options['project'] is not None:
             if not os.path.exists(options['ConfName']):
-                logging.fatal('config file %s not found!' %
+                logger.fatal('config file %s not found!' %
                               options['ConfName'])
                 sys.exit(2)
             if os.path.exists(options['project']):
-                logging.error('project file %s already exists. ' +
+                logger.error('project file %s already exists. ' +
                               'please rename or remove %s' % options['project'])
                 sys.exit(1)
             conf = ecconfig.complete(ecconfig.read_file(options['config']))
             ecdb.dbfile = options['project']
         elif options['config'] is not None and options['project'] is None:
             if not os.path.exists(options['config']):
-                logging.fatal('config file %s not found!' % options['config'])
+                logger.fatal('config file %s not found!' % options['config'])
                 sys.exit(2)
             conf = ecconfig.complete(ecconfig.read_file(options['config']))
             base = os.path.splitext(os.path.basename(options['config']))[0]
             ecdb.dbfile = base+'.ecp'
         elif options['config'] is None and options['project'] is not None:
             if not os.path.exists(options['project']):
-                logging.fatal('project file %s not found!' %
+                logger.fatal('project file %s not found!' %
                               options['project'])
                 sys.exit(2)
             ecdb.dbfile = options['project']
             conf = ecdb.conf_from_db()
         else:
-            logging.critical('either a config file (-c) or a project (-p) ' +
+            logger.critical('either a config file (-c) or a project (-p) ' +
                              'must be specified!')
             sys.exit(2)
         #
@@ -3622,7 +3624,7 @@ def processing_console(values, options):
         ecdb.conf_to_db(conf)
 
         if have_com and sys.stdout.isatty():
-            logging.debug('initiaslizing progress indicator')
+            logger.debug('initiaslizing progress indicator')
 
             def getstage(msg):
                 global stage_progress, stage_name
@@ -3641,7 +3643,7 @@ def processing_console(values, options):
             pub.subscribe(getincrement, "increment")
             pub.subscribe(getstage, "stage")
 
-            logging.debug('progress indicator started')
+            logger.debug('progress indicator started')
 
             def task(event):
                 global stage_progress, stage_name
@@ -3655,7 +3657,7 @@ def processing_console(values, options):
                     if event.is_set():
                         break
                     # refresh progress bar
-                    logging.normal('============ STAGE: %5s '
+                    logger.normal('============ STAGE: %5s '
                                    % stage_name
                                    + ' PROGRESS: %5.1f%% ============)'
                                    % stage_progress)
@@ -3665,7 +3667,7 @@ def processing_console(values, options):
             # create and configure a new thread
             thread = Thread(target=task, args=(event,))
             # start the new thread
-            logging.debug('progress thread starting')
+            logger.debug('progress thread starting')
             thread.start()
 
             indicator = True
@@ -3675,7 +3677,7 @@ def processing_console(values, options):
         ecengine.process(conf, startat)
 
         if indicator:
-            logging.debug('progress thread stopping')
+            logger.debug('progress thread stopping')
             event.set()
             thread.join()
 
@@ -3702,15 +3704,15 @@ def user_interface():
         options = {}
         if not have_wx:
             # quit if no graphic environment is available
-            logging.critical('only command-line interface availabe.')
-            logging.critical('Run '+__file__+' -h for help')
+            logger.critical('only command-line interface availabe.')
+            logger.critical('Run '+__file__+' -h for help')
             sys.exit(1)
         else:
             options = {'command': 'gui',
                        'project': None,
                        'stage': None}
 
-    logging.debug('selected command: {:s}'.format(options['command']))
+    logger.debug('selected command: {:s}'.format(options['command']))
     # create a complete config with all the user settings
     if options['command'] == 'gui':
         if 'project' in values.keys():
@@ -3718,7 +3720,7 @@ def user_interface():
         graphical_interface(options)
     else:
         processing_console(values, options)
-    logging.normal('finished successfully')
+    logger.normal('finished successfully')
 
 
 # ----------------------------------------------------------------

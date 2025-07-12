@@ -8,18 +8,19 @@ import io
 import logging
 import os
 import warnings
+from multiprocessing import Pool, Manager
 
+import netCDF4 as nc
 import numpy as np
 import pandas as pd
 from scipy import stats
-import netCDF4 as nc
-from multiprocessing import Pool, Manager
 
 from . import ecdb
 from . import ecfile
 from . import ecpack
 from . import ecutils as ec
 
+logger = logging.getLogger(__name__)
 
 # ----------------------------------------------------------------
 #
@@ -145,7 +146,7 @@ def mask_diag(conf, dat):
 
 # noinspection GrazieInspection
 def vmspike(conf, dat, dt):
-    logging.insane('vmspike')
+    logger.insane('vmspike')
 
     flags = {'_'.join([ec.val[x], 'spk']): 0 for x in ec.metvar}
     qms = {'_'.join([ec.val[x], 'qmspk']): np.nan for x in ec.metvar}
@@ -164,20 +165,20 @@ def vmspike(conf, dat, dt):
     frac = np.nan
 
     for v in ec.metvar:
-        logging.debug('[vmspike] despiking {:s}'.format(v))
+        logger.debug('[vmspike] despiking {:s}'.format(v))
         fkey = '_'.join([ec.val[v], 'spk'])
         qkey = '_'.join([ec.val[v], 'qmspk'])
         nospike = len(res.index)
         total_removed = 0
         if n < l1:
-            logging.info('[vmspike] time series too short')
+            logger.info('[vmspike] time series too short')
         else:
             # max. 10 Iterations
             for it in range(1, 11):
                 if not (nospike > 0):
                     # stop iteration, if no spikes lest
                     break
-                logging.insane('starting iteration #{:d}'.format(it))
+                logger.insane('starting iteration #{:d}'.format(it))
                 # increase thresh. with iteration
                 trfac = (limt + inc * float(it))
                 # cycle through values, initialize fast variance
@@ -188,7 +189,8 @@ def vmspike(conf, dat, dt):
                 # flag values
                 thresh = trfac * stdv
                 # True -> 1, False -> 0
-                spike = (np.abs(res[v] - mean) > thresh) * 1
+                spike = [1 if x > thresh else 0
+                         for x in np.abs(res[v] - mean)]
                 # count number of consecutive outliers
                 concnt = 0
                 for i in range(len(spike)):
@@ -217,17 +219,17 @@ def vmspike(conf, dat, dt):
                 # spikes not removed in this pass
                 nospike = sum(spike > 0) - removed
                 frac = float(removed) / float(n)
-                logging.insane(
+                logger.insane(
                     'iteration #{:d} spikes removed: {:d}'.format(it, removed))
             qms[qkey] = float(total_removed) / float(n)
 
         if total_removed > int(float(n) * crit):
             flags[fkey] = 1
-            logging.debug('[vmspike] numerous {:s} spikes : {:f}%'.format(
+            logger.debug('[vmspike] numerous {:s} spikes : {:f}%'.format(
                 v, round(frac * 100.)))
         if nospike > 0:
             flags[fkey] = 2
-            logging.info('[vmspike] not all {:s} spikes removed'.format(v))
+            logger.info('[vmspike] not all {:s} spikes removed'.format(v))
 
     return flags, qms, res
 
@@ -243,13 +245,13 @@ def ampres(conf, dat):
     maxempty = getconf(conf, 'mxem')
     nbin = 100
 
-    logging.insane('ampres')
+    logger.insane('ampres')
     flags = {}
     qms = {}
     n = ec.safe_len(dat)
 
     for v in ec.metvar:
-        logging.debug('[ampres] binning {:s}'.format(v))
+        logger.debug('[ampres] binning {:s}'.format(v))
         fkey = '_'.join([ec.val[v], 'res'])
         qkey = '_'.join([ec.val[v], 'qmebi'])
         if v == 'pres':
@@ -257,7 +259,7 @@ def ampres(conf, dat):
             # -> never test pres
             fracempty = 0
         elif n < wid:
-            logging.warning('[ampres] not enough data')
+            logger.warning('[ampres] not enough data')
             fracempty = 0
         else:
             empty = []
@@ -305,11 +307,11 @@ def ampres(conf, dat):
 
         qms[qkey] = fracempty
         if fracempty > maxempty:
-            logging.debug('[ampres] too many empty bins: {:f}%'.format(
+            logger.debug('[ampres] too many empty bins: {:f}%'.format(
                 round(100. * fracempty)))
             flags[fkey] = 2
         else:
-            logging.insane(
+            logger.insane(
                 '[ampres] fracempty {:f}%'.format((100. * fracempty)))
 
     return flags, qms
@@ -330,18 +332,18 @@ def dropout(conf, dat):
     nbin = 100
     mcon = np.nan
 
-    logging.insane('dropout')
+    logger.insane('dropout')
     flags = {}
     qms = {}
     n = ec.safe_len(dat)
 
     if n < wid:
-        logging.warning('[dropout] not enough data')
+        logger.warning('[dropout] not enough data')
         flags = {'_'.join([ec.val[v], 'drp']): 2 for v in ec.metvar}
         qms = {'_'.join([ec.val[v], 'qmcon']): 0 for v in ec.metvar}
     else:
         for v in ec.metvar:
-            logging.debug('drp: binning {:s}'.format(v))
+            logger.debug('drp: binning {:s}'.format(v))
             fkey = '_'.join([ec.val[v], 'drp'])
             qkey = '_'.join([ec.val[v], 'qmcon'])
             if v == 'pres':
@@ -402,11 +404,11 @@ def dropout(conf, dat):
 
             qms[qkey] = mcon
             if fail:
-                logging.debug(
+                logger.debug(
                     '[dropout] too many consecutive values: {:.0f}'.format(maxcon))
                 flags[fkey] = 2
             else:
-                logging.insane(
+                logger.insane(
                     '[dropout] max. consecutive values {:.0f}'.format(maxcon))
 
     return flags, qms
@@ -420,7 +422,7 @@ def dropout(conf, dat):
 
 
 def limit(conf, dat):
-    logging.insane('limit')
+    logger.insane('limit')
 
     flags = {}
     n = ec.safe_len(dat)
@@ -434,29 +436,29 @@ def limit(conf, dat):
         if np.amax(uh) > pv['limu']:
             flags['ux'] = 2
             flags['uy'] = 2
-            logging.debug('[limit] |v| > {:f} m/s'.format(pv['limu']))
+            logger.debug('[limit] |v| > {:f} m/s'.format(pv['limu']))
 
         if np.amax(np.absolute(dat['uz'])) > pv['limw']:
             flags['uz'] = 2
-            logging.debug('[limit] |w| > {:f} m/s'.format(pv['limw']))
+            logger.debug('[limit] |w| > {:f} m/s'.format(pv['limw']))
 
         for tv in ['ts', 'tcoup']:
             if (np.amin(dat[tv]) < pv['limtl'] or
                     np.amax(dat[tv]) > pv['limth']):
                 flags[tv] = 2
-                logging.debug('[limit] {:s} outside [{:f},{:f}] C'.format(
+                logger.debug('[limit] {:s} outside [{:f},{:f}] C'.format(
                     ec.stem[tv], pv['limtl'], pv['limth']))
 
         if (np.amin(dat['q']) < pv['limql'] or
                 np.amax(dat['q']) > pv['limqh']):
             flags['h2o'] = 2
-            logging.debug(
+            logger.debug(
                 '[limit] q outside [{:f},{:f}] g/kg'.format(pv['limql'], pv['limqh']))
 
         if (np.amin(dat['ppm']) < pv['limcl'] or
                 np.amax(dat['ppm']) > pv['limch']):
             flags['co2'] = 2
-            logging.debug(
+            logger.debug(
                 '[limit] q outside [{:f},{:f}] umol/mol'.format(pv['limcl'], pv['limch']))
 
     return flags
@@ -469,7 +471,7 @@ def limit(conf, dat):
 # Detect strange higher moments in data
 #
 def himom(conf, dat):
-    logging.insane('himom')
+    logger.insane('himom')
 
     flv = [1, 2]
     maxskew = [getconf(conf, 'maxskew_1'), getconf(conf, 'maxskew_2')]
@@ -542,10 +544,10 @@ def himom(conf, dat):
                 flags[fkey] = max([flags[fkey], flv[i]])
 
         if flags[fkey] == 2:
-            logging.debug('[himom] excessive moments: skew: {:F}, kurtosis: {:f}'.
+            logger.debug('[himom] excessive moments: skew: {:F}, kurtosis: {:f}'.
                           format(skew, kurt))
         elif flags[fkey] == 1:
-            logging.insane('[himom] higher moments: skew: {:F}, kurtosis: {:f}'.
+            logger.insane('[himom] higher moments: skew: {:F}, kurtosis: {:f}'.
                            format(skew, kurt))
 
     return flags, qms
@@ -558,7 +560,7 @@ def himom(conf, dat):
 # Detect Discontinuities in data (using Haar transformation)
 #
 def disco(conf, dat, dt):
-    logging.insane('disco')
+    logger.insane('disco')
 
     l1 = getconf(conf, 'L1')
     wid = int((l1 / dt) / 2)  # half window width
@@ -585,12 +587,12 @@ def disco(conf, dat, dt):
 
         if scale == 0:
             # max=min or stdev==0 -> unusual, but no spikes
-            logging.warning('[disco] zero scale in {:s}'.format(v))
+            logger.warning('[disco] zero scale in {:s}'.format(v))
             qms[hkey] = 0
             qms[vkey] = 0
             flags[fkey] = 0
         elif sum(dat[v].notnull()) <= 5:
-            logging.warning('[disco] too many nan data in {:s}'.format(v))
+            logger.warning('[disco] too many nan data in {:s}'.format(v))
             qms[hkey] = 0
             qms[vkey] = 0
             flags[fkey] = 0
@@ -620,15 +622,15 @@ def disco(conf, dat, dt):
             # flag record
             if hmax > 3.:
                 flags[fkey] = 2
-                logging.debug(
+                logger.debug(
                     '[disco] {:s} Haar max. disontinuity {:f} > 3.'.format(v, hmax))
             if varmax > 3.:
                 flags[fkey] = 2
-                logging.debug(
+                logger.debug(
                     '[disco] {:s} coherent variance change {:f} > 3.'.format(v, varmax))
             elif (hmax > 2.) or (varmax > 2.):
                 flags[fkey] = 1
-                logging.insane(
+                logger.insane(
                     '[disco] {:s} elevated Haar or variance change ({:f}; {:f})'.format(v, hmax, varmax))
             else:
                 flags[fkey] = 0
@@ -645,7 +647,7 @@ def disco(conf, dat, dt):
 
 
 def nonstat(conf, dat):
-    logging.insane('nonstat')
+    logger.insane('nonstat')
 
     n = ec.safe_len(dat)
     # min acceptable wind speed reduction (in 1)
@@ -762,7 +764,7 @@ def crosscorr(datax, datay, lag=0):
 
 
 def lagcor(conf, dat, dt):
-    logging.insane('lagcor')
+    logger.insane('lagcor')
 
     n = ec.safe_len(dat)
     l2 = getconf(conf, 'L2')
@@ -812,15 +814,15 @@ def lagcor(conf, dat, dt):
             qms[qkey] = lcor
             if lcor > 0.10:
                 flags[fkey] = 2
-                logging.debug(
+                logger.debug(
                     '[lagcor] response ratio too large: {:f}'.format(lcor))
-                logging.debug(
+                logger.debug(
                     '[lagcor] best correlation at {:d} records shift'.format(imax))
             else:
                 flags[fkey] = 0
-                logging.insane(
+                logger.insane(
                     '[lagcor] max response ratio: {:f}'.format(lcor))
-                logging.insane(
+                logger.insane(
                     '[lagcor] best correlation at {:d} records shift'.format(imax))
 
     return flags, qms
@@ -838,7 +840,7 @@ def lagcor(conf, dat, dt):
 #       returns despiked data
 #
 def ratespike(conf, dat):
-    logging.insane('ratepike')
+    logger.insane('ratepike')
 
     flags = {}
     qms = {}
@@ -865,7 +867,7 @@ def ratespike(conf, dat):
     #
     # for each variable explicitly:
     for v in ec.metvar:
-        logging.debug('[ratespike] despiking {:s}'.format(v))
+        logger.debug('[ratespike] despiking {:s}'.format(v))
         fkey = '_'.join([ec.val[v], 'chr'])
         qmkey = '_'.join([ec.val[v], 'qmrat'])
         qfkey = '_'.join([ec.val[v], 'qmcsp'])
@@ -883,7 +885,7 @@ def ratespike(conf, dat):
         spike = (rate > mrate[v])
         # count values
         nspike = sum(spike)
-        logging.insane(('[ratespike] max {:s} rate found: {:f}' +
+        logger.insane(('[ratespike] max {:s} rate found: {:f}' +
                         '(limit: {:f})').format(v, rate.max(), mrate[v]))
         #
         # remove spikes
@@ -911,14 +913,14 @@ def ratespike(conf, dat):
         qms[qfkey] = frac
         if frac > mxfrac:
             flags[fkey] = 1
-            logging.debug('[ratespike] numerous {:s} spikes : {:f}%'.format(
+            logger.debug('[ratespike] numerous {:s} spikes : {:f}%'.format(
                 v, round(frac * 100.)))
         else:
-            logging.insane(
+            logger.insane(
                 '[ratespike] {:s} spikes : {:f}%'.format(v, round(frac * 100.)))
         if remain > 0:
             flags[fkey] = 2
-            logging.info('[ratespike]  not all spikes removed')
+            logger.info('[ratespike]  not all spikes removed')
 
     return flags, qms, res
 
@@ -944,14 +946,14 @@ def derive(v, o):
         # 2nd derivative (centered differences)
         d = v.diff(periods=2).shift(-1).diff(periods=2).shift(-1)
     else:
-        logging.warning(
+        logger.warning(
             '[madspike] illegal derivative {:d}; skipping test'.format(o))
         d = v * np.nan
     return d
 
 
 def madspike(conf, dat):
-    logging.insane('madspike')
+    logger.insane('madspike')
 
     flags = {}
     qms = {}
@@ -967,7 +969,7 @@ def madspike(conf, dat):
 
     # for each variable explicitly:
     for v in ec.metvar:
-        logging.debug('mad: despiking {:s}'.format(v))
+        logger.debug('mad: despiking {:s}'.format(v))
         fkey = '_'.join([ec.val[v], 'mad'])
         qkey = '_'.join([ec.val[v], 'qmmsp'])
 
@@ -1011,14 +1013,14 @@ def madspike(conf, dat):
         qms[qkey] = frac
         if frac > madcr:
             flags[fkey] = 1
-            logging.debug('[madspike] numerous {:s} spikes : {:f}%'.format(
+            logger.debug('[madspike] numerous {:s} spikes : {:f}%'.format(
                 v, round(frac * 100.)))
         else:
-            logging.insane(
+            logger.insane(
                 '[madspike] {:s} spikes : {:f}%'.format(v, round(frac * 100.)))
         if remain > 0:
             flags[fkey] = 2
-            logging.info('[madspike]  not all spikes removed')
+            logger.info('[madspike]  not all spikes removed')
 
     return flags, qms, res
 
@@ -1031,7 +1033,7 @@ def madspike(conf, dat):
 
 
 def fwstat(conf, dat):
-    logging.insane('fwstat')
+    logger.insane('fwstat')
 
     flags = {}
     qms = {}
@@ -1043,7 +1045,7 @@ def fwstat(conf, dat):
 
     # for each variable explicitly:
     for v in ec.metvar:
-        logging.insane('fws: checking {:s}'.format(v))
+        logger.insane('fws: checking {:s}'.format(v))
         fkey = '_'.join([ec.val[v], 'fws'])
         qkey = '_'.join([ec.val[v], 'qmfwd'])
 
@@ -1073,16 +1075,16 @@ def fwstat(conf, dat):
             # flag if too large differnces
             if diff > mdif2:
                 flags[fkey] = 2
-                logging.info(
+                logger.info(
                     '[fwstat] difference {:s} too large :{:f}%'.format(v, 100. * diff))
 
             elif diff > mdif1:
                 flags[fkey] = 1
-                logging.debug(
+                logger.debug(
                     '[fwstat] difference {:s} elevated  :{:f}%'.format(v, 100. * diff))
             else:
                 flags[fkey] = 0
-                logging.insane(
+                logger.insane(
                     '[fwstat] difference {:s} normal    :{:f}%'.format(v, 100. * diff))
 
     return flags, qms
@@ -1112,7 +1114,7 @@ def fwstat(conf, dat):
 
 
 def cotrend(conf, dat):
-    logging.insane('cotrend')
+    logger.insane('cotrend')
 
     flags = {}
     qms = {}
@@ -1122,7 +1124,7 @@ def cotrend(conf, dat):
 
     # for each variable explicitly:
     for v in ec.metvar:
-        logging.insane('mad: evaluating {:s}'.format(v))
+        logger.insane('mad: evaluating {:s}'.format(v))
         fkey = '_'.join([ec.val[v], 'cot'])
         qkey = '_'.join([ec.val[v], 'qmtrd'])
         # linear regressions
@@ -1132,7 +1134,7 @@ def cotrend(conf, dat):
             residualsw = dat[v] - [slope * x + offset for x in np.arange(n)]
         except TypeError:
             residualsw = None
-            logging.info('[cotrend]  not enough data: ' + v)
+            logger.info('[cotrend]  not enough data: ' + v)
 
         if v not in ['co2', 'h2o', 'ts', 'tcoup'] or residualsw is None:
             flags[fkey] = 0
@@ -1147,7 +1149,7 @@ def cotrend(conf, dat):
                                           offset for x in np.arange(n)]
             except TypeError:
                 residualsv = None
-                logging.info('[cotrend]  not enough data: ' + v)
+                logger.info('[cotrend]  not enough data: ' + v)
 
         if residualsv is None:
             flags[fkey] = 0
@@ -1166,11 +1168,11 @@ def cotrend(conf, dat):
             # flag if too many spikes
             if np.abs(diff) > mxdiff:
                 flags[fkey] = 2
-                logging.info(
+                logger.info(
                     '[cotrend] difference too large :{:f}'.format(100. * diff))
             else:
                 flags[fkey] = 0
-                logging.insane(
+                logger.insane(
                     '[cotrend] relative difference  :{:f}'.format(100. * diff))
 
     return flags, qms
@@ -1182,7 +1184,7 @@ def cotrend(conf, dat):
 # Stationarity Test after Foken & Wichura 1996
 #
 def beta(conf, dat):
-    logging.insane('beta')
+    logger.insane('beta')
 
     flags = {}
     qms = {}
@@ -1193,7 +1195,7 @@ def beta(conf, dat):
 
     # for each variable explicitly:
     for v in ec.metvar:
-        logging.insane('bet: evaluating {:s}'.format(v))
+        logger.insane('bet: evaluating {:s}'.format(v))
         fkey = '_'.join([ec.val[v], 'bet'])
         qkey = '_'.join([ec.val[v], 'qmbdv'])  # dev
         key1 = '_'.join([ec.val[v], 'qmbpp'])  # param1
@@ -1206,7 +1208,7 @@ def beta(conf, dat):
         else:
             ok = [False]
         if sum(ok) <= 5:
-            logging.warning('[beta] too many nan data in {:s}'.format(v))
+            logger.warning('[beta] too many nan data in {:s}'.format(v))
             dev = 0.
             param1 = 0.
             param2 = 0.
@@ -1238,10 +1240,10 @@ def beta(conf, dat):
                 # even more leptokurtic than user-defined tolerance?
                 if dev > tol:
                     flag = 2
-                    logging.info(
+                    logger.info(
                         '[beta] {:s} too leptokurtic : {:f}'.format(v, dev))
                 else:
-                    logging.debug(
+                    logger.debug(
                         '[beta] {:s} leptokurtic : {:f}'.format(v, dev))
                     flag = 1
                 param1 = np.nan
@@ -1279,7 +1281,7 @@ def beta(conf, dat):
                     param2 = np.nan
                     param3 = np.nan
                     param4 = np.nan
-                    logging.debug(
+                    logger.debug(
                         '[beta] {:s} strangely distributed'.format(v))
                     flag = 2
 
@@ -1288,7 +1290,7 @@ def beta(conf, dat):
                         # bimodal (U-shaped) beta distribution
                         # probably indicates jump in timeseries of data
                         flag = 2
-                        logging.debug('[beta] bimodal distribution : {:f} {:f}'.format(
+                        logger.debug('[beta] bimodal distribution : {:f} {:f}'.format(
                             param1, param2))
                     elif param1 < 1. or param2 < 1.:
                         # J-shaped beta distribution:
@@ -1315,7 +1317,7 @@ def beta(conf, dat):
 # Detect Discontinuities in variance
 #
 def varstat(conf, dat, dt):
-    logging.insane('varstat')
+    logger.insane('varstat')
 
     flags = {}
     qms = {}
@@ -1328,12 +1330,12 @@ def varstat(conf, dat, dt):
 
     # for each variable explicitly:
     for v in ec.metvar:
-        logging.insane('vst: evaluating {:s}'.format(v))
+        logger.insane('vst: evaluating {:s}'.format(v))
         fkey = '_'.join([ec.val[v], 'vst'])
         qkey = '_'.join([ec.val[v], 'qmvst'])  # dev
 
         if n == 0 or (sum(dat[v].notnull()) <= 5):
-            logging.warning('[varstat] too many nan data in {:s}'.format(v))
+            logger.warning('[varstat] too many nan data in {:s}'.format(v))
             flags[fkey] = 0
             qms[qkey] = 0
         else:
@@ -1352,11 +1354,11 @@ def varstat(conf, dat, dt):
             # flag record
             if varmax > varlim:
                 flags[fkey] = 2
-                logging.info(
+                logger.info(
                     '[disco] {:s} excessive variance change {:f}'.format(v, varmax))
             else:
                 flags[fkey] = 0
-                logging.insane(
+                logger.insane(
                     '[disco] {:s}       max. variance change {:f}'.format(v, varmax))
 
     return flags, qms
@@ -1368,7 +1370,7 @@ def varstat(conf, dat, dt):
 # Detect turbulent fraction of intermittency
 #
 def fturb(conf, dat, dt):
-    logging.insane('fturb')
+    logger.insane('fturb')
 
     flags = {}
     qms = {}
@@ -1383,10 +1385,10 @@ def fturb(conf, dat, dt):
     # check the subrecords
     nsub = n / ll
     if ll <= 0:
-        logging.warning('[fturb]  subwindow too short')
+        logger.warning('[fturb]  subwindow too short')
         skip_test = True
     elif nsub <= 2:
-        logging.warning('[fturb]  not enough data')
+        logger.warning('[fturb]  not enough data')
         skip_test = True
     else:
         skip_test = False
@@ -1399,7 +1401,7 @@ def fturb(conf, dat, dt):
             flags[fkey] = 0
             qms[qkey] = 0
         else:
-            logging.insane('ftu: evaluating {:s}'.format(v))
+            logger.insane('ftu: evaluating {:s}'.format(v))
 
             #
             # calculate subrecord variances and their sum
@@ -1411,7 +1413,7 @@ def fturb(conf, dat, dt):
             covi = bbb.apply(lambda x: x['w'].cov(x['a']))
             covsum = ec.allnanok(np.nansum, covi.values)
             if covsum == 0:
-                logging.warning(
+                logger.warning(
                     '[fturb] not enough covariances: {:s}'.format(v))
                 continue
             #
@@ -1436,15 +1438,15 @@ def fturb(conf, dat, dt):
             # flag if too large differences
             if frturb < ftmin2:
                 flags[fkey] = 2
-                logging.info(
+                logger.info(
                     '[fturb] {:s} turbulence too intermittent : {:.1f}%'.format(v, 100. * frturb))
             elif frturb < ftmin1:
                 flags[fkey] = 1
-                logging.debug(
+                logger.debug(
                     '[fturb] {:s} elevated intermittent turb. : {:.1f}%'.format(v, 100. * frturb))
             else:
                 flags[fkey] = 1
-                logging.insane(
+                logger.insane(
                     '[fturb] {:s} nominal intermittent turb. : {:.1f}%'.format(v, 100. * frturb))
 
     return flags, qms
@@ -1456,7 +1458,7 @@ def fturb(conf, dat, dt):
 # Fraction of surviving data
 #
 def survive(conf, dat, ch):
-    logging.insane('survive')
+    logger.insane('survive')
 
     flags = {}
     qms = {}
@@ -1467,7 +1469,7 @@ def survive(conf, dat, ch):
 
     # for each variable explicitly:
     for v in ec.metvar:
-        logging.insane('srv: evaluating {:s}'.format(v))
+        logger.insane('srv: evaluating {:s}'.format(v))
         fkey = '_'.join([ec.val[v], 'srv'])
         qkey = '_'.join([ec.val[v], 'qmsrv'])
 
@@ -1479,15 +1481,15 @@ def survive(conf, dat, ch):
         qms[qkey] = surv
         if surv < msurv2:
             flags[fkey] = 2
-            logging.info(
+            logger.info(
                 '[survive] {:s} too few surviving data ({:f}%)'.format(v, surv * 100.))
         elif surv < msurv1:
             flags[fkey] = 1
-            logging.debug(
+            logger.debug(
                 '[survive] {:s} reduced  surviving data ({:f}%)'.format(v, surv * 100.))
         else:
             flags[fkey] = 0
-            logging.insane(
+            logger.insane(
                 '[survive] {:s} nominal  surviving data ({:f}%)'.format(v, surv * 100.))
 
     return flags, qms
@@ -1504,7 +1506,7 @@ def survive(conf, dat, ch):
 
 
 def docovmax(conf, dat, dt):
-    logging.insane('docovmax')
+    logger.insane('docovmax')
 
     qms = {}
     n = ec.safe_len(dat)
@@ -1534,7 +1536,7 @@ def docovmax(conf, dat, dt):
 
     # for each variable explicitly:
     for v in ec.metvar:
-        logging.insane('srv: evaluating {:s}'.format(v))
+        logger.insane('srv: evaluating {:s}'.format(v))
         # quality measure name
         qkey = '_'.join([ec.val[v], 'qmcmx'])
         # determine lag needed for maximum correlation
@@ -1574,8 +1576,8 @@ def docovmax(conf, dat, dt):
             lcor = (rmax - rnul) / rnul
             # imax is opposite sign, compared to FORTRAN code!
             imax = -imax
-            logging.insane('[lagcor] max response ratio: {:f}'.format(lcor))
-            logging.insane(
+            logger.insane('[lagcor] max response ratio: {:f}'.format(lcor))
+            logger.insane(
                 '[lagcor] at shift: {:d} records {:f} s'.format(imax, imax * dt))
 
             # compute expected lag due to wind
@@ -1623,18 +1625,18 @@ def docovmax(conf, dat, dt):
             #
             mgeo = np.sqrt(ugeo ** 2 + vgeo ** 2)
             dgeo = 180. + np.arctan2(ugeo, vgeo) / ec.deg2rad % 360.
-            logging.insane(
+            logger.insane(
                 '[docovmax] mean wind: {:.1f} m/s from {:.1f} deg'.format(mgeo, dgeo))
-            logging.insane(
+            logger.insane(
                 '[docovmax] mean wind along separation: {:.1f} m/s'.format(wsep))
-            logging.insane(
+            logger.insane(
                 '[docovmax] corresponding shift: {:.3f} s or {:d} rec'.format(tsep, isep))
             #
             #  calculate  correction
             shift = imax - isep
             tshift = dt * float(shift)
             qms[qkey] = tshift
-            logging.insane(
+            logger.insane(
                 '[docovmax] shift applied      : {:.3f} s or {:d} rec'.format(tshift, shift))
             #  apply correction
             if shift != 0:
@@ -1661,7 +1663,7 @@ def init_intervals(conf):
     date_begin = pd.to_datetime(db, utc=True)
     date_end = pd.to_datetime(de, utc=True)
 
-    logging.debug('%s --%s' % (str(date_begin), str(date_end)))
+    logger.debug('%s --%s' % (str(date_begin), str(date_end)))
 
     date_intv = '{:d}s'.format(
         int(ec.string_to_interval(conf.get('AvgInterval', kind='str'))))
@@ -1748,7 +1750,7 @@ def process_slow(conf, intervals, progress=100):
     #    date_end = dateutil.parser.parse(conf.get('DateEnd', kind='str')+':00 UTC')
     date_begin = pd.to_datetime(conf.get('DateBegin', kind='str'), utc=True)
     date_end = pd.to_datetime(conf.get('DateEnd', kind='str'), utc=True)
-    logging.debug('%s --%s' % (str(date_begin), str(date_end)))
+    logger.debug('%s --%s' % (str(date_begin), str(date_end)))
     di = ecdb.retrieve_df('raw', 'slow', columns, date_begin, date_end)
     di.index = di['TIMESTAMP']
     ec.progress_increment(0.5 * progress)
@@ -1757,7 +1759,7 @@ def process_slow(conf, intervals, progress=100):
     #
     rule = '{:.0f}S'.format(ec.string_to_interval(
         conf.get('AvgInterval', kind='str')))
-    logging.debug('resampling rule: {:s}'.format(rule))
+    logger.debug('resampling rule: {:s}'.format(rule))
     do = di.resample(rule=rule, closed='right',
                      origin=intervals.index[0]-pd.Timedelta(rule),
                      label='right').mean().reindex(intervals.index)
@@ -1771,7 +1773,7 @@ def process_slow(conf, intervals, progress=100):
     intervals['s_rhov'] = np.nan
     for v in ec.refvar:
         if len(colnam[v]) != 0:
-            logging.debug('we got a reference column "%s"' % ec.refstem[v])
+            logger.debug('we got a reference column "%s"' % ec.refstem[v])
             if v == 'pp':
                 intervals['s_pp'] = do[colnam[v]].values * 100.  # hPa -> Pa
             elif v == 'tc':
@@ -1802,30 +1804,30 @@ def qc_raw_init(conf, interval, dat):
     # fill nan values pressure
     if not dat['pres'].isnull().all():
         t_pp = dat['pres'].interpolate('linear') * 1000.  # kPa -> Pa
-        logging.insane('using pressure: fast')
+        logger.insane('using pressure: fast')
         if pd.isnull(interval['s_pp']):
             interval['s_pp'] = np.nanmean(dat['pres']) * 1000.  # kPa -> Pa
-            logging.info('filling reference pressure: fast')
+            logger.info('filling reference pressure: fast')
     elif not pd.isnull(interval['s_pp']):
         t_pp = pd.Series(interval['s_pp'], dat.index)  # Pa
-        logging.insane('using pressure: slow')
+        logger.insane('using pressure: slow')
     else:
         t_pp = pd.Series(np.nan, dat.index)
-        logging.insane('using pressure: nan')
+        logger.insane('using pressure: nan')
     #
     # fill nan values temperature
     if not dat['tcoup'].isnull().all():
         t_tc = dat['tcoup'].interpolate('linear')  # C
-        logging.insane('using temperature: fast Thermometer')
+        logger.insane('using temperature: fast Thermometer')
     elif not dat['ts'].isnull().all():
         t_tc = dat['ts'].interpolate('linear')  # C
-        logging.insane('using temperature: fast Sonic')
+        logger.insane('using temperature: fast Sonic')
     elif not pd.isnull(interval['s_tc']):
         t_tc = pd.Series(interval['s_tc'], dat.index)  # Pa
-        logging.insane('using temperature: slow')
+        logger.insane('using temperature: slow')
     else:
         t_tc = pd.Series(np.nan, dat.index)
-        logging.insane('using temperature: nan')
+        logger.insane('using temperature: nan')
     #
     # dry air density
     rho = t_pp / (ec.r_l * (ec.Kelvin + t_tc))  # kg/m^3
@@ -1843,13 +1845,13 @@ def qc_raw_init(conf, interval, dat):
         #  pretend everything is normal
         dat['diag_csat'] = np.remainder(np.arange(len(dat.index)), 64)
     elif 'Campbell' in conf.get('Qflags', kind='str'):
-        logging.info('expect CSAT diag to be scrambled by Campbell')
+        logger.info('expect CSAT diag to be scrambled by Campbell')
         if (dat['diag_csat'] <= 4096).all():
             #   move csat quality bits left
             dat['diag_csat'] = (dat['diag_csat'] * 4096 +
                                 np.remainder(np.arange(len(dat.index)), 64))
         else:
-            logging.critical('CSAT3 flags NOT scrambled by the' +
+            logger.critical('CSAT3 flags NOT scrambled by the' +
                              'example program, remove directive to unscramble')
             raise ValueError
     if len(conf.get(ec.fccprefix + ec.stem['diag_irga'] + '_nam')) == 0:
@@ -1861,7 +1863,7 @@ def qc_raw_init(conf, interval, dat):
         # flag unrealistic humidity values
         ratio = dat['q'] / interval['s_qf']
         dat.loc[(ratio < 0.75) | (ratio > 1.5), 'diag_irga'] = 0
-        logging.info('mean q ratio {:f}, irga flagged {:f}'.format(
+        logger.info('mean q ratio {:f}, irga flagged {:f}'.format(
             np.mean(ratio), (dat.loc[:, 'diag_irga'] == 0).count()))
     return interval
 
@@ -1889,7 +1891,7 @@ def qc_raw_run(conf, interval, dat):
               ).total_seconds() / float(len(dat.index))
     except (IndexError, ValueError):
         dt = 1. / conf.get('FREQ', 'Par', kind='float')
-        logging.warning(
+        logger.warning(
             'could not calculate frequency, using Par.FREQ instead.')
     #
 
@@ -2046,7 +2048,7 @@ def qc_raw_run(conf, interval, dat):
 
 
 def dat_to_netcdf(conf, dat):
-    logging.insane('start writing to netcdf file')
+    logger.insane('start writing to netcdf file')
     if len(dat.index) == 0:
         return ''  # i.e. no filename
     # read netcdf variable names from config
@@ -2080,11 +2082,11 @@ def dat_to_netcdf(conf, dat):
         pass
     else:
         dat = dat.fillna(value=outnan)
-        logging.info('nan replaced by {:f}'.format(outnan))
+        logger.info('nan replaced by {:f}'.format(outnan))
     #
     # open netcdf file
     #
-    logging.debug('opening file {:s}'.format(ncdfname))
+    logger.debug('opening file {:s}'.format(ncdfname))
     ncfile = nc.Dataset(ncdfname, 'w')
     #
     # create variables
@@ -2094,7 +2096,7 @@ def dat_to_netcdf(conf, dat):
     for k, v in varnamf.items():
         # add only if variable is defined:
         if v != '':
-            logging.insane('adding {:s} as variable "{:s}"'.format(k, v))
+            logger.insane('adding {:s} as variable "{:s}"'.format(k, v))
             # define variables: from name, type, dims
             # datatype 'f4' or 'f' (NC_FLOAT)
             ncvar[k] = ncfile.createVariable(v, 'f', dimensions='clock')
@@ -2108,7 +2110,7 @@ def dat_to_netcdf(conf, dat):
     for k, v in varnamf.items():
         # add only if variable is defined:
         if v != '':
-            logging.insane('adding {:s} data'.format(k))
+            logger.insane('adding {:s} data'.format(k))
             ncfile.variables[v][:] = dat[k].values
     ncfile.variables['clock'][:] = dat['clock'].values
     #
@@ -2116,12 +2118,12 @@ def dat_to_netcdf(conf, dat):
     #
     ncfile.close()
 
-    logging.insane('done writing to netcdf file')
+    logger.insane('done writing to netcdf file')
     return ncdfname
 
 
 def dat_to_toa5(conf, dat):
-    logging.insane('start writing to toa5 file')
+    logger.insane('start writing to toa5 file')
     # read variable names from config
     varnamf = {x: conf.get(y, kind='str') for x, y in ec.intnamkey.items()}
     # replace nan by special value, if wanted
@@ -2131,7 +2133,7 @@ def dat_to_toa5(conf, dat):
         pass
     else:
         dat = dat.fillna(value=outnan)
-        logging.info('nan replaced by {:f}'.format(outnan))
+        logger.info('nan replaced by {:f}'.format(outnan))
     #
     # collect toa5 header info
     #
@@ -2164,11 +2166,11 @@ def dat_to_toa5(conf, dat):
     toa5path = conf.get('DatDir')
     toa5name = os.path.join(toa5path, toa5base)
 
-    logging.insane('writing header to toa5 file: ' + toa5name)
+    logger.insane('writing header to toa5 file: ' + toa5name)
     ecfile.toa5_put_header(toa5name, header)
 
     # put data into file
-    logging.insane('writing data   to toa5 file: ' + toa5name)
+    logger.insane('writing data   to toa5 file: ' + toa5name)
     rn = 0
     with io.open(toa5name, 'ab') as fid:
         for v in dat.to_dict(orient='rows'):
@@ -2179,9 +2181,10 @@ def dat_to_toa5(conf, dat):
             # format data fields
             fields += [ecfile.cs_style(v[x]) for x in ec.var]
             linesep = '\r\n'
-            fid.write(','.join(fields) + linesep)
+            line = ','.join(fields) + linesep
+            fid.write(line.encode('latin-1'))  # Encode to bytes
 
-    logging.insane('done writing to toa5 file')
+    logger.insane('done writing to toa5 file')
     return toa5name
 
 
@@ -2221,7 +2224,7 @@ def flags1_to_file(conf, intervals):
                   for q in ec.qmn for v in ec.metvar]
             ).replace('nan', 'NaN')
         except ValueError:
-            if logging.getLevelName() < logging.DEBUG:
+            if logger.getLevelName() < logger.DEBUG:
                 for t in ec.tst:
                     for v in ec.metvar:
                         key = '_'.join([ec.val[v], t])
@@ -2250,7 +2253,7 @@ def process_fast_interval(args):
     conf, interval, lock = args
     #
     # print interval
-    logging.info('process {:s} -- {:s}'.format(
+    logger.info('process {:s} -- {:s}'.format(
         str(interval['begin']), str(interval['end'])))
     #
     # get columns
@@ -2264,16 +2267,16 @@ def process_fast_interval(args):
                            columns=getcols,
                            tbegin=interval['begin'],
                            tend=interval['end'])
-    logging.debug('got {:d} data'.format(len(dat.index)))
+    logger.debug('got {:d} data'.format(len(dat.index)))
     #
     # rename columns to ec.var names
-    logging.insane('got columns :' + ', '.join(dat.columns))
+    logger.insane('got columns :' + ', '.join(dat.columns))
     dat.rename(columns={colnam[x]: x for x in ec.var if not len(colnam[x]) == 0},
                inplace=True)
     for x in ec.var:
         if x not in dat.columns:
             dat[x] = np.nan
-    logging.insane('to columns :' + ', '.join(dat.columns))
+    logger.insane('to columns :' + ', '.join(dat.columns))
 
     #
     # run qc tests
@@ -2298,18 +2301,18 @@ def process_fast_interval(args):
     # ??? should be done before QC but is done here for
     #     backward consistency
     #
-    logging.debug('calibrating values')
+    logger.debug('calibrating values')
     # C Apply gain and offset given in calibration file
     uncal = ecpack.convert(conf, dat)
     # C Do calibration i.e. do Device-specific corrections
     cal = ecpack.calibrat(conf, uncal, interval['s_pp'], tref=interval['s_tc'])
     #
     # add calibrated averages to intervals dataframe
-    logging.debug('got calibrated values ' + ','.join(cal.columns))
+    logger.debug('got calibrated values ' + ','.join(cal.columns))
     for v in cal.columns:
         if v not in ['TIMESTAMP', 'RECORD', 'diag_csat', 'diag_irga']:
             akey = '_'.join(['f', v])
-            logging.insane('adding calibrated mean: ' + akey)
+            logger.insane('adding calibrated mean: ' + akey)
             interval[akey] = cal[v].mean(skipna=True)
 
     #
@@ -2324,7 +2327,7 @@ def process_fast_interval(args):
         ecdb.ingest_df(cal, station_name='calib', table_name='fast')
 
     # print interval
-    logging.debug('done    {:s} -- {:s}'.format(
+    logger.debug('done    {:s} -- {:s}'.format(
         str(interval['begin']), str(interval['end'])))
     return interval
 
@@ -2332,7 +2335,7 @@ def process_fast_interval(args):
 # ----------------------------------------------------------------
 #
 def process_fast(conf, intervals, progress=100.):
-    logging.debug('start processing "fast" data')
+    logger.debug('start processing "fast" data')
     with warnings.catch_warnings():
         warnings.filterwarnings(
             'ignore', message='DataFrame is highly fragmented')
@@ -2359,7 +2362,7 @@ def process_fast(conf, intervals, progress=100.):
     #
     nproc = conf.get('nproc', kind='int')
 
-    logging.info('starting {:d} parallel processes'.format(nproc))
+    logger.info('starting {:d} parallel processes'.format(nproc))
     if nproc == 0:
         pool = Pool()
     elif nproc > 1:
@@ -2399,7 +2402,7 @@ def process_fast(conf, intervals, progress=100.):
     # convert results into dataframe
     intervals_out = pd.DataFrame.from_records(results)
 
-    logging.debug('done processing "fast" data')
+    logger.debug('done processing "fast" data')
     return intervals_out
 
 
@@ -2411,16 +2414,16 @@ def process_fast(conf, intervals, progress=100.):
 
 def preprocessor(conf):
 
-    logging.debug('start initializing interval data')
+    logger.debug('start initializing interval data')
     intervals = init_intervals(conf)
-    logging.debug('done initializing interval data')
+    logger.debug('done initializing interval data')
     ec.progress_percent(5)
 
-    logging.debug('start processing slow data')
+    logger.debug('start processing slow data')
     intervals = process_slow(conf, intervals, progress=5)
-    logging.debug('done  processing slow data')
+    logger.debug('done  processing slow data')
 
-    logging.debug('start processing fast data')
+    logger.debug('start processing fast data')
     intervals = process_fast(conf, intervals, progress=90)
     logging.debug('done  processing fast data')
 

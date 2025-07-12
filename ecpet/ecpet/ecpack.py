@@ -5,17 +5,20 @@ Created on Thu Apr 12 16:57:17 2018
 @author: druee
 """
 
-import logging
 import datetime
-import pandas as pd
-import numpy as np
-import os
 import io
+import logging
+import os
 from multiprocessing import Pool
+
+import numpy as np
+import pandas as pd
 
 from . import ecdb
 from . import ecutils as ec
 from .__version__ import __release__ as version
+
+logger = logging.getLogger(__name__)
 
 # ----------------------------------------------------------------
 #

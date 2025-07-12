@@ -6,15 +6,17 @@ Created on Sat May 26 18:47:48 2018
 """
 
 import datetime
-import logging
 import io
+import logging
 import os
+
 import numpy as np
 import pandas as pd
 
-
 from . import ecutils as ec
 from .__version__ import __release__ as version
+
+logger = logging.getLogger(__name__)
 
 
 # ----------------------------------------------------------------
@@ -34,21 +36,21 @@ def derived_variables(intervals):
     intervals['dh_0'] = np.nan
     for i in intervals.index:
         if intervals.loc[i, 'whichtemp'] == ec.metvar.index('ts'):
-            logging.insane('whichtemp = ts -> hson selected')
+            logger.insane('whichtemp = ts -> hson selected')
             tl[i] = intervals.loc[i, 'mean_ts']
             intervals.loc[i, 'h_0'] = intervals.loc[i, 'hson']
             intervals.loc[i, 'dh_0'] = intervals.loc[i, 'dhson']
 # rho schon hier
             intervals['rho'] = intervals['rhoson']
         elif intervals[i, 'whichtemp'] == ec.metvar.index('tcoup'):
-            logging.insane('whichtemp = tcoup -> hcoup selected')
+            logger.insane('whichtemp = tcoup -> hcoup selected')
             tl[i] = intervals.loc[i, 'mean_tcoup']
             intervals.loc[i, 'h_0'] = intervals.loc[i, 'hcoup']
             intervals.loc[i, 'dh_0'] = intervals.loc[i, 'dhcoup']
 # rho schon hier
             intervals['rho'] = intervals['rhocoup']
         else:
-            logging.critical('internal error: unknown whichtemp')
+            logger.critical('internal error: unknown whichtemp')
             raise ValueError
 
     # !derived variables
@@ -77,7 +79,7 @@ def derived_variables(intervals):
     #        theta_v(nd) = nan
     #      END IF
     intervals['theta_v'] = intervals['theta']*(1.+0.61*intervals['mean_q'])
-    logging.insane('theta_v = {:f}'.format(intervals['theta_v'].mean()))
+    logger.insane('theta_v = {:f}'.format(intervals['theta_v'].mean()))
     # !             write (*,*)"Theta_v(nd) = ",Theta_v(nd)
     #      IF (notnan(theta(nd))) THEN
     #        a_theta=0.61*cp*theta(nd)/l_v
@@ -85,7 +87,7 @@ def derived_variables(intervals):
     #        a_theta = nan
     #      END IF
     intervals['a_theta'] = 0.61*ec.cp*intervals['theta']/ec.l_v
-    logging.insane('a_theta = {:f}'.format(intervals['a_theta'].mean()))
+    logger.insane('a_theta = {:f}'.format(intervals['a_theta'].mean()))
     # !             write (*,*)"a_theta = ",a_theta
     #      IF (notnan(u_st(nd)).AND. notnan(theta_v(nd)).AND.  &
     #            notnan(h0(nd)).AND. notnan(a_theta).AND.  &
@@ -135,7 +137,7 @@ def derived_variables(intervals):
             )
         else:
             intervals.loc[i, 'lstar'] = np.nan
-    logging.insane('lstar = {:f}'.format(intervals['lstar'].mean()))
+    logger.insane('lstar = {:f}'.format(intervals['lstar'].mean()))
 
     # !convert kg_m^-2_m^-1 to mumol_m^-2_s^-1
     #      IF (notnan(c0(nd))) THEN
@@ -150,8 +152,8 @@ def derived_variables(intervals):
     # convert kg_m^-2_m^-1 to mumol_m^-2_s^-1
     intervals['cn'] = 1000000./0.044*intervals['fco2sum']
     intervals['dcn'] = (1000000./0.044)*intervals['dfco2sum']
-    logging.insane('cn = {:f}'.format(intervals['cn'].mean()))
-    logging.insane('dcn = {:f}'.format(intervals['dcn'].mean()))
+    logger.insane('cn = {:f}'.format(intervals['cn'].mean()))
+    logger.insane('dcn = {:f}'.format(intervals['dcn'].mean()))
 
     # !convert kg_m^-3 to mumol/mol
     #      IF (notnan(cco2(nd)).AND. notnan(tl(nd)).AND.  &
@@ -173,7 +175,7 @@ def derived_variables(intervals):
                            28.96*tl)/(intervals['s_pp']*44.01)
     # mol/mol -> umol/mol
     intervals['molco2'] = intervals['molco2'] * 1000000.
-    logging.insane('molco2 = {:f}'.format(intervals['molco2'].mean()))
+    logger.insane('molco2 = {:f}'.format(intervals['molco2'].mean()))
 
     #      IF (notnan(cco2_err(nd)).AND. notnan(tl(nd)).AND.  &
     #            notnan(pp(nd))) THEN
@@ -188,7 +190,7 @@ def derived_variables(intervals):
                             287.102*28.96*tl) / (intervals['s_pp']*44.01)
     # mol/mol->umol/mol
     intervals['dmolco2'] = intervals['dmolco2']*1000000.
-    logging.insane('dmolco2 = {:f}'.format(intervals['dmolco2'].mean()))
+    logger.insane('dmolco2 = {:f}'.format(intervals['dmolco2'].mean()))
 
     return intervals
 
@@ -442,7 +444,7 @@ def qc_mean_run(conf, intervals):
                 it = iter(breaks)
                 exclude = zip(it, it)
             else:
-                logging.error(
+                logger.error(
                     'config value ExcludeSector must an even number of values')
                 raise ValueError
             for ex in exclude:
@@ -486,7 +488,7 @@ def qc_mean_run(conf, intervals):
         # ???
         intervals['qmfkf'] = 0.
         intervals['qmfkx'] = 0.
-        logging.warning('footprint model not yet implemented !!')
+        logger.warning('footprint model not yet implemented !!')
 
     else:
         intervals['qmfkf'] = np.nan
@@ -597,14 +599,14 @@ def apply_flags(conf, intervals):
     for f in ec.flx:
         frules = conf.get('flag_{:s}'.format(f), group='qcconf', kind='str')
         if any(len(x) < 7 for x in frules):
-            logging.critical(
+            logger.critical(
                 'in flagrules: invalid test flag name in "{:s}"'.format(' '.join(frules)))
             raise ValueError
         testflagnames = [x[0:7] for x in frules]
 #    testflagaction= [x[7:8] for x in frules]
 #    testflagthresh= [x[8:9] for x in frules]
         if any(x not in intervals.columns for x in testflagnames):
-            logging.critical('in flagrules: test flag name not found')
+            logger.critical('in flagrules: test flag name not found')
             raise ValueError
 #    testflag = intervals.filter(items=testflagnames)
 
@@ -686,30 +688,30 @@ def apply_flags(conf, intervals):
                 else:
                     action = 'q'
                     thresh = 0
-                logging.insane('fapply cond {:s} action {:s} thresh {:d}'.format(
+                logger.insane('fapply cond {:s} action {:s} thresh {:d}'.format(
                     tfname, action, thresh))
                 if action == 'u':
                     if tfvalue > outflag:
                         outflag = tfvalue
-                        logging.insane(
+                        logger.insane(
                             '... fapply uses      {:s} = {:d}'.format(tfname, tfvalue))
                 elif action == 'i':
                     if tfvalue >= thresh:
                         outflag = np.min([2, outflag+1])
-                        logging.insane(
+                        logger.insane(
                             '... fapply increase  {:s} = {:d}'.format(tfname, tfvalue))
                 elif action == 's':
                     if tfvalue >= thresh and outflag < 1:
                         outflag = 1
-                        logging.insane(
+                        logger.insane(
                             '... fapply soft flag {:s} = {:d}'.format(tfname, tfvalue))
                 elif action == 'h':
                     if tfvalue >= thresh and outflag < 2:
                         outflag = 2
-                        logging.insane(
+                        logger.insane(
                             '... fapply hard flag {:s} = {:d}'.format(tfname, tfvalue))
                 else:
-                    logging.critical('unknown action in apply_flags')
+                    logger.critical('unknown action in apply_flags')
                     raise ValueError
 
             flag.loc[k, f] = outflag
@@ -794,10 +796,10 @@ def apply_flags(conf, intervals):
     flagtmp = flag.copy()
     irules = conf.get('interrule', group='qcconf', kind='str')
     for ir in irules:
-        logging.insane('flux flag interdependence rule: {:s}'.format(ir))
+        logger.insane('flux flag interdependence rule: {:s}'.format(ir))
         if (len(ir)-7) % 3 != 0:
             # minimum 7 chars, optionally added N * 3 chrs
-            logging.critical('incomplete FluxInter rule: {:s}'.format(ir))
+            logger.critical('incomplete FluxInter rule: {:s}'.format(ir))
             raise ValueError
         else:
             ifff = ir[0:3]
@@ -807,44 +809,44 @@ def apply_flags(conf, intervals):
             for c in range(4, len(ir), 3):
                 iccc.append(ir[c:c+3])
         if ifff not in ec.flx:
-            logging.critical(
+            logger.critical(
                 'unknown target flux in FluxInter rules: {:s}'.format(ifff))
             raise ValueError
         else:
-            logging.insane('FluxInter target: {:s}'.format(ifff))
+            logger.insane('FluxInter target: {:s}'.format(ifff))
         if iact not in ['i', 'd']:
-            logging.critical(
+            logger.critical(
                 'unknown target action in FluxInter rules: {:s}'.format(iact))
             raise ValueError
         else:
-            logging.insane('FluxInter action: {:s}'.format(iact))
+            logger.insane('FluxInter action: {:s}'.format(iact))
         for c in iccc:
             if c not in ec.flx:
-                logging.critical(
+                logger.critical(
                     'unknown condition action in FluxInter rules: {:s}'.format(c))
                 raise ValueError
             else:
-                logging.insane('FluxInter condition: {:s}'.format(c))
+                logger.insane('FluxInter condition: {:s}'.format(c))
 
             for k in intervals.index:
                 if flagtmp.loc[k, c] >= 2:
                     yes = True
-                    logging.insane('                   ... yes')
+                    logger.insane('                   ... yes')
                 else:
                     yes = False
-                    logging.insane('                   ... no')
+                    logger.insane('                   ... no')
 
                 if yes:
                     if iact == 'd':
                         flag.loc[k, ifff] = 2
-                        logging.debug(
+                        logger.debug(
                             '... FluxInter mark bad {:s}'.format(ifff))
                     elif iact == 'i':
                         flag.loc[k, ifff] = np.min([2, flag.loc[k, ifff]+1])
-                        logging.debug(
+                        logger.debug(
                             '... FluxInter increase {:s}'.format(ifff))
                     else:
-                        logging.critical('unknown action in FluxInter rules')
+                        logger.critical('unknown action in FluxInter rules')
                         raise ValueError
             # end for k in intervals-index
         # end for c in iccc
@@ -987,13 +989,13 @@ def flags2_to_file(conf, intervals):
             for t in ec.pts:
                 for v in ec.metvar:
                     key = '_'.join([ec.val[v], t])
-                    logging.debug(key, i[key])
-                    logging.debug(' {:01d}'.format(ec.fint(i[key])))
+                    logger.debug(key, i[key])
+                    logger.debug(' {:01d}'.format(ec.fint(i[key])))
             for q in ec.q2n:
                 #               for v in ec.metvar:
                 key = q
-                logging.debug(key, i[key])
-                logging.debug(' {:11.4G}'.format(i[key]))
+                logger.debug(key, i[key])
+                logger.debug(' {:11.4G}'.format(i[key]))
             raise ValueError
         flag2file.write(line.encode())
 
@@ -1314,19 +1316,19 @@ def itc_t(zeta):
 #
 def postprocessor(conf, intervals):
 
-    logging.debug('posprocessor is calling derived variable calculation')
+    logger.debug('posprocessor is calling derived variable calculation')
     intervals = derived_variables(intervals)
-    logging.debug('posprocessor returned from derived variable calculation')
+    logger.debug('posprocessor returned from derived variable calculation')
     ec.progress_percent(10)
 
-    logging.debug('posprocessor is calling mean-value QC test')
+    logger.debug('posprocessor is calling mean-value QC test')
     intervals = qc_mean_run(conf, intervals)
-    logging.debug('posprocessor returned mean-value QC test')
+    logger.debug('posprocessor returned mean-value QC test')
     ec.progress_percent(90)
 
-    logging.debug('posprocessor is calling flux flag application')
+    logger.debug('posprocessor is calling flux flag application')
     intervals = apply_flags(conf, intervals)
-    logging.debug('posprocessor returned flux flag application')
+    logger.debug('posprocessor returned flux flag application')
     ec.progress_percent(100)
 
 #  flags2_to_file(conf,intervals)
