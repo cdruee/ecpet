@@ -68,10 +68,11 @@ def check_raw_columns(conf):
                 for ff in [os.path.join(rawdir, x) for x in conf.get(filepar)]:
                     logging.insane('scanning file "'+ff+'"')
                     hh = ecfile.toa5_get_header(ff)
-                    hh['dbcolumn'] = [ecdb.dbcolumn_name(hh['column_names'][x],
-                                                         hh['column_units'][x],
-                                                         hh['column_sampling'][x])
-                                      for x in range(hh['column_count'])]
+                    hh['dbcolumn'] = [
+                        ecdb.dbcolumn_name(hh['column_names'][x],
+                                           hh['column_units'][x],
+                                           hh['column_sampling'][x])
+                        for x in range(hh['column_count'])]
                     h.append(hh)
                 #
                 #  extract the column numbers

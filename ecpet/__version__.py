@@ -5,7 +5,7 @@ from datetime import datetime
 
 
 def srcdate():
-    dirdate = os.path.getmtime('.')
+    dirdate = os.path.getmtime('')
     date = datetime.fromtimestamp(dirdate).strftime('%Y%m%d_%H%M')
     return date
 

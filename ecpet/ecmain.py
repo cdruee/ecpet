@@ -3581,7 +3581,8 @@ def processing_console(values, options):
     elif options['command'] == 'update':
         if options['project'] is not None:
             ecdb.dbfile = options['project']
-        oldconf = ecconfig.complete(ecconfig.read_file(options['ConfName']))
+        oldconf = ecconfig.complete(
+            ecconfig.read_file(options['ConfName']))
         conf = ecconfig.apply(oldconf, values)
         ecconfig.write(defaults, conf, full=True)
         startat = None
@@ -3603,7 +3604,7 @@ def processing_console(values, options):
                 sys.exit(2)
             conf = ecconfig.complete(ecconfig.read_file(options['config']))
             base = os.path.splitext(os.path.basename(options['config']))[0]
-            ecdb.dbfile = base+'.ecp'
+            ecdb.dbfile = base + '.ecp'
         elif options['config'] is None and options['project'] is not None:
             if not os.path.exists(options['project']):
                 logger.fatal('project file %s not found!' %
