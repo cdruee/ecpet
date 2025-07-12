@@ -860,7 +860,7 @@ def retrieve_df(station_name, table_name, columns=None, tbegin=None, tend=None):
     #
     # convert to dataframe
     df = pd.DataFrame(response, columns=outcols)
-    df = df.applymap(lambda x: ec.unquote(
+    df = df.map(lambda x: ec.unquote(
         x) if isinstance(x, (str, bytes)) else x)
 
     logger.insane(df.columns)

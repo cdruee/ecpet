@@ -23,6 +23,7 @@ except ImportError:
     have_com = False
 
 logger = logging.getLogger(__name__)
+
 #
 # globals
 #
@@ -167,7 +168,7 @@ def code_ap(i):
     i = int(i)
     if i not in range(len(ap)):
         i = 0
-    logging.insane('code Ap {:d}: "{:s}"'.format(i, ap[i]))
+    logger.insane('code Ap {:d}: "{:s}"'.format(i, ap[i]))
     return ap[i]
 
 # ----------------------------------------------------------------
@@ -186,14 +187,14 @@ def progress_stage(stage):
     if have_com:
         pub.sendMessage('stage', msg=stage)
     else:
-        logging.info('[-- Entering stage: {:s} --]'.format(stage))
+        logger.info('[-- Entering stage: {:s} --]'.format(stage))
 
 
 def progress_percent(perc):
     if have_com:
         pub.sendMessage('progress', msg=perc)
     #else:
-    logging.info('[-- Stage progress: {:.2f} --]'.format(float(perc)))
+    logger.info('[-- Stage progress: {:.2f} --]'.format(float(perc)))
 
 
 def progress_pulse():
@@ -205,20 +206,20 @@ def progress_increment(perc):
     if have_com:
         pub.sendMessage('increment', msg=perc)
     #else:
-    logging.info('[-- progress incr: +{:.2f} --]'.format(float(perc)))
+    logger.info('[-- progress incr: +{:.2f} --]'.format(float(perc)))
 
 
 def progress_info(txt):
     if have_com:
         pub.sendMessage('info', msg=txt)
-    logging.info('[-- progress info : {:s} --]'.format(txt))
+    logger.info('[-- progress info : {:s} --]'.format(txt))
 
 
 def progress_done():
     if have_com:
         pub.sendMessage('done')
     #else:
-    logging.info('[-- Stage finished. --]')
+    logger.info('[-- Stage finished. --]')
 
 
 #
@@ -267,7 +268,7 @@ def str_to_bool(string):
 
 def bool_to_str(x):
     if not isinstance(x, bool):
-        logging.error('val %s is not bool' % x)
+        logger.error('val %s is not bool' % x)
         raise TypeError
     if x:
         string = 'T'
@@ -432,7 +433,7 @@ def string_to_interval(string):
         # weeks
         factor = 7*86400
     else:
-        logging.insane('s', suffix)
+        logger.insane('s', suffix)
         raise ValueError(
             'unkown time unit "%s" in time interval string: %s' % (suffix, string))
     return factor*interval
@@ -452,11 +453,11 @@ def amount(x):
     try:
         x = np.array(x)
     except (TypeError, ValueError):
-        logging.error('argument does not coerce to array')
+        logger.error('argument does not coerce to array')
         raise TypeError
     # check if argument is a vector
     if len(x.shape) != 1:
-        logging.error('argument does not coerce to vector')
+        logger.error('argument does not coerce to vector')
         raise TypeError
     # calculate amount
     return np.sqrt((x*x).sum())
@@ -526,10 +527,10 @@ def rhodry(RhoV, T, P):
     #      Density of dry part of air (kg/m^3)
     if not (np.isnan(RhoV) or np.isnan(T) or np.isnan(P)):
         if P < 10000.:
-            logging.error('P = {:f} seems to be not given in Pa'.format(P))
+            logger.error('P = {:f} seems to be not given in Pa'.format(P))
             raise ValueError
         if T < 150.:
-            logging.error('T = {:f} seems to be not given in K'.format(T))
+            logger.error('T = {:f} seems to be not given in K'.format(T))
             raise ValueError
         r = P/(r_l*T) - RhoV*r_v/r_l	  # [kg m^{-3}]
     else:
@@ -669,7 +670,7 @@ def safe_len(arg):
     try:
         n = len(arg)
     except TypeError:
-        logging.error('argument is has no len attribute')
+        logger.error('argument is has no len attribute')
         n = 0
     return n
 #

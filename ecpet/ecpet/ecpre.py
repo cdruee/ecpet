@@ -189,8 +189,7 @@ def vmspike(conf, dat, dt):
                 # flag values
                 thresh = trfac * stdv
                 # True -> 1, False -> 0
-                spike = [1 if x > thresh else 0
-                         for x in np.abs(res[v] - mean)]
+                spike = (np.abs(res[v] - mean) > thresh).astype(int)
                 # count number of consecutive outliers
                 concnt = 0
                 for i in range(len(spike)):
@@ -383,7 +382,7 @@ def dropout(conf, dat):
                             cc = y.groupby((y != y.shift()).cumsum()
                                            ).cumcount() + 1
                             # find maximum in each class
-                            cb = cc.groupby(y).max()
+                            cb = cc.groupby(y, observed=False).max()
                         # flag window as too low resolution if too many bins empty
                         per10 = int(0.1 * float(nbin))
                         per90 = int(0.9 * float(nbin))
@@ -513,13 +512,21 @@ def himom(conf, dat):
 
             # nan_policy='omit'  only scipy >0.17
 
-            res = stats.skew(data, bias=True)
+            with warnings.catch_warnings():
+                warnings.filterwarnings("ignore",
+                    message=r".*Precision loss occurred "
+                            r"in moment calculation.*" )
+                res = stats.skew(data, bias=True)
             if isinstance(res, np.ma.masked_array):
                 skew = float(res.data)
             else:
                 skew = float(res)
 
-            res = stats.kurtosis(data, fisher=False, bias=True)
+            with warnings.catch_warnings():
+                warnings.filterwarnings("ignore",
+                    message=r".*Precision loss occurred "
+                            r"in moment calculation.*" )
+                res = stats.kurtosis(data, fisher=False, bias=True)
             if isinstance(res, np.ma.masked_array):
                 kurt = float(res.data)
             else:
@@ -1000,7 +1007,9 @@ def madspike(conf, dat):
         # count spikes again:
         der = derive(res[v], mader)
         med = der.median(skipna=True)
-        mad = der.mad(skipna=True)
+        # mad is deprecated since pandas 1.5.0, gone in 2.0.0
+        # mad = der.mad(skipna=True)
+        mad = (der - der.median(skipna=True)).abs().median()
         spike = (np.abs(der - med) / mad > madth)
         remain = sum(spike)
 
@@ -1269,6 +1278,9 @@ def beta(conf, dat):
                     else:
                         param1 = np.max(helpparam)
                         param2 = np.min(helpparam)
+
+                    if (param1 * param2) == 0:
+                        raise ZeroDivisionError
 
                     rang = np.sqrt((param1 + param2 + 1.) / (param1 * param2))
                     rang = rang * (np.sum(data ** 2) /
@@ -2425,15 +2437,15 @@ def preprocessor(conf):
 
     logger.debug('start processing fast data')
     intervals = process_fast(conf, intervals, progress=90)
-    logging.debug('done  processing fast data')
+    logger.debug('done  processing fast data')
 
     #  dopf = conf.get('DateBegin')
-    #  logging.insane('dopf: '+str(dopf))
+    #  logger.insane('dopf: '+str(dopf))
     #  if not (dopf=='F' or dopf == False):
     #    intervals=planarfit(conf,intervals)
 
     pof = conf.get('PreOutFormat')
-    logging.insane('pof: ' + str(pof))
+    logger.insane('pof: ' + str(pof))
     if pof == 'NetCDF' or pof == 'TOA5':
         intervals_to_file(conf, intervals)
         flags1_to_file(conf, intervals)

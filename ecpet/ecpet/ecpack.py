@@ -527,7 +527,7 @@ def calibrat(conf, dat, pres, cormean=None, badtc=False, tref=np.nan):
 
     function_type = conf.get('QQFunc', group='CoupCal')
     if function_type == 1 and not tref.isnull():
-        logging.insane('Tcoup function type 1 (NormPoly)')
+        logger.insane('Tcoup function type 1 (NormPoly)')
         # C
         # C This is calibration according to Campbells P14 instruction
         # C      T =  Calibration(voltage +
@@ -582,11 +582,11 @@ def calibrat(conf, dat, pres, cormean=None, badtc=False, tref=np.nan):
                 sample.loc[i, 'Tcouple'] = np.nan
 
     elif function_type == 2 and not tref.isnull():
-        logging.critical('Tcoup function type 2 (LogPoly) not implemented')
+        logger.critical('Tcoup function type 2 (LogPoly) not implemented')
         raise ValueError
 
     else:
-        logging.insane(
+        logger.insane(
             'Tcoup function type 0 (None) or no reference temperature')
         # C
         # C Suppose that sample is already temperature (now in Kelvin, Sept. 18, 2002!)
@@ -619,7 +619,7 @@ def calibrat(conf, dat, pres, cormean=None, badtc=False, tref=np.nan):
     #            ENDDO
     function_type = conf.get('QQFunc', group='HygCal')
     if function_type == 1:
-        logging.insane('h2o function type 1 (NormPoly)')
+        logger.insane('h2o function type 1 (NormPoly)')
         Order = conf.get('QQOrder', group='HygCal')
         QQC = [conf.get('QQC{:1d}'.format(x), group='HygCal')
                for x in range(Order)]
@@ -628,11 +628,11 @@ def calibrat(conf, dat, pres, cormean=None, badtc=False, tref=np.nan):
         #     &           NINT(CalHyg(QQOrder)),c)
         sample['h2o'] = cormean['h2o'] + np.polyval(QQC, raw['h2o'])
     elif function_type == 2:
-        logging.critical('h2o function type 2 (LogPoly) not implemented')
+        logger.critical('h2o function type 2 (LogPoly) not implemented')
         raise ValueError
 
     else:
-        logging.insane(
+        logger.insane(
             'h2o function type 0 (None) or no reference temperature')
         sample['h2o'] = raw['h2o']
     # C
@@ -685,7 +685,7 @@ def calibrat(conf, dat, pres, cormean=None, badtc=False, tref=np.nan):
     #     &          .OR. (Sample(CO2).LT.MinRhoCO2))
     function_type = conf.get('QQFunc', group='Co2Cal')
     if function_type == 1:
-        logging.insane('co2 function type 1 (NormPoly)')
+        logger.insane('co2 function type 1 (NormPoly)')
         Order = conf.get('QQOrder', group='Co2Cal')
         QQC = [conf.get('QQC{:1d}'.format(x), group='Co2Cal')
                for x in range(Order)]
@@ -694,11 +694,11 @@ def calibrat(conf, dat, pres, cormean=None, badtc=False, tref=np.nan):
         #     &           NINT(CalHyg(QQOrder)),c)
         sample['co2'] = cormean['co2'] + np.polyval(QQC, raw['co2'])
     elif function_type == 2:
-        logging.critical('co2 function type 2 (LogPoly) not implemented')
+        logger.critical('co2 function type 2 (LogPoly) not implemented')
         raise ValueError
 
     else:
-        logging.insane(
+        logger.insane(
             'co2 function type 0 (None) or no reference temperature')
         sample['co2'] = raw['co2']
     # C
@@ -843,7 +843,7 @@ def detrend(x):
     Returns
          o    : pandas DataFrame or Series with detrended columns
     '''
-    logging.insane('detrending')
+    logger.insane('detrending')
     if isinstance(x, pd.DataFrame):
         # normal input
         pass
@@ -851,7 +851,7 @@ def detrend(x):
         # convert Series in one-column DataFrame
         x = pd.DataFrame(x)
     else:
-        logging.error('argument must be pandas DataFrame or Series')
+        logger.error('argument must be pandas DataFrame or Series')
         raise TypeError
     #  use linear regression of non-nan values to eliminate trend
     # data=signal.detrend(dat[v],type='linear')
@@ -915,7 +915,7 @@ def errfisi(val):
     '''
     if ec.safe_len(val) < 8:
         sigma = pd.DataFrame(np.nan, index=ec.ecvar, columns=ec.ecvar)
-        logging.debug('skipped, too few data')
+        logger.debug('skipped, too few data')
     else:
         #
         # select only numeric values
@@ -924,7 +924,7 @@ def errfisi(val):
         #
         # C     linear interpolate data gaps
         spl = spl.interpolate(method='linear', axis=0, limit_direction='both')
-        logging.debug('... filled gaps')
+        logger.debug('... filled gaps')
         #
         # C     Calculate Fourier Transforms of all quantities
         #      to remove trend
@@ -942,7 +942,7 @@ def errfisi(val):
                           index=spl.index[range(rlen)])
         for c in spl.columns:
             rf[c] = np.fft.irfft(f[c])
-        logging.debug('... removed means')
+        logger.debug('... removed means')
 
         # covariance error:
         # create empty array
@@ -993,9 +993,9 @@ def errfisi(val):
 
                     # keep the impatient user informed:
                     isig += 1
-                    logging.debug('... sigma {:d}/{:d}'.format(isig, nsig))
+                    logger.debug('... sigma {:d}/{:d}'.format(isig, nsig))
 
-        logging.debug('... done')
+        logger.debug('... done')
 
     return sigma
 
@@ -3244,7 +3244,7 @@ def cmain(conf, interval, Means, TolMean, Covs, TolCov):
     # C               response
     # C     WebVel  : Webb velocity
 
-    logging.debug('doing corrections')
+    logger.debug('doing corrections')
 
     DoIterate = conf.get('DoIterate', group='Par', kind='bool')
     MaxIter = conf.get('MaxIter', group='Par', kind='int')
@@ -3270,7 +3270,7 @@ def cmain(conf, interval, Means, TolMean, Covs, TolCov):
         WhichTemp = 'tcoup'
     else:
         WhichTemp = None
-    logging.debug('selected Temperature: '+str(WhichTemp))
+    logger.debug('selected Temperature: '+str(WhichTemp))
     # C
     # C The following correction are optionally iterated to
     # C account for their interdependence
@@ -3305,7 +3305,7 @@ def cmain(conf, interval, Means, TolMean, Covs, TolCov):
     BCov = None
     while IIter <= NIter and IterRelChange > IterMinChange:
         #
-        logging.debug('iteration #{:d}'.format(IIter))
+        logger.debug('iteration #{:d}'.format(IIter))
         # store covariance/Temperature matrix after last iteration
         TCov = Covs.copy()
         TTso = Means['ts']
@@ -3326,7 +3326,7 @@ def cmain(conf, interval, Means, TolMean, Covs, TolCov):
         #     &                    DumIndep, DumCindep)
         if qcsonic:
             if np.isfinite(Means['q']):
-                logging.debug('applying schotanus part 1')
+                logger.debug('applying schotanus part 1')
                 factor, TSonFact = schotanus1(Means['q'], TTso, Covs)
                 Covs, Means[WhichTemp] = schotanus2(
                     factor, TSonFact, Means['ts'], Covs)
@@ -3385,10 +3385,10 @@ def cmain(conf, interval, Means, TolMean, Covs, TolCov):
 
         if qcfreq:
             if WhichTemp is not None:
-                logging.debug('applying frequency correction')
+                logger.debug('applying frequency correction')
                 Covs, TolCov = freqcorr(conf, Means, Covs, TolCov, WhichTemp)
             else:
-                logging.error('can not perform freq. response ' +
+                logger.error('can not perform freq. response ' +
                               ' correction without a temperature')
 
         # C
@@ -3417,9 +3417,9 @@ def cmain(conf, interval, Means, TolMean, Covs, TolCov):
     # !          Cov=BCov
     # !      ENDIF
     if DoIterate:
-        logging.debug('done {:d} iterations'.format(IIter))
+        logger.debug('done {:d} iterations'.format(IIter))
     if DoIterate and IIter > NIter:
-        logging.warning('[iterate] **** iteration didnt converge !')
+        logger.warning('[iterate] **** iteration didnt converge !')
         Covs = BCov
     # C
     # C
@@ -3446,11 +3446,11 @@ def cmain(conf, interval, Means, TolMean, Covs, TolCov):
 
     if qcwebb:
         if WhichTemp is not None:
-            logging.debug('applying Webb correction')
+            logger.debug('applying Webb correction')
             WebVel = webb(Means, Covs, interval['s_pp'], WhichTemp)
         else:
             WebVel = np.nan
-            logging.error('can not perform Webb correction' +
+            logger.error('can not perform Webb correction' +
                           ' without a temperature')
     else:
         WebVel = np.nan
@@ -3486,7 +3486,7 @@ def process_flux_interval(args):
     conf, interval = args
     #
     # print interval
-    logging.info('process {:s} -- {:s}'.format(
+    logger.info('process {:s} -- {:s}'.format(
         str(interval['begin']), str(interval['end'])))
     #
     # get config values
@@ -3501,26 +3501,26 @@ def process_flux_interval(args):
     qcstruct = conf.get('DoStruct', group='Par', kind='bool')
     #
     # get the data
-    logging.debug('getting raw data')
+    logger.debug('getting raw data')
     rawsampl = ecdb.retrieve_df('uncal', 'fast',
                                 tbegin=interval['begin'],
                                 tend=interval['end'])
     sample = ecdb.retrieve_df('calib', 'fast',
                               tbegin=interval['begin'],
                               tend=interval['end'])
-    logging.debug('got {:d} data'.format(len(sample.index)))
+    logger.debug('got {:d} data'.format(len(sample.index)))
     #
     # rename columns to ec.var names
-    logging.insane('got uncalibrated columns :'+', '.join(sample.columns))
-    logging.insane('got   calibrated columns :'+', '.join(sample.columns))
+    logger.insane('got uncalibrated columns :'+', '.join(sample.columns))
+    logger.insane('got   calibrated columns :'+', '.join(sample.columns))
     for x in ec.var:
         if x not in rawsampl.columns:
             rawsampl[x] = np.nan
-            logging.insane(
+            logger.insane(
                 'add empty column to uncalibrated data: {:s}'.format(x))
         if x not in sample.columns:
             sample[x] = np.nan
-            logging.insane(
+            logger.insane(
                 'add empty column to   calibrated data: {:s}'.format(x))
 
     #
@@ -3529,7 +3529,7 @@ def process_flux_interval(args):
     #
     #      IF (DoCorr(QCPF)) THEN
     if qcpf:
-        logging.debug('get planar fit parameters')
+        logger.debug('get planar fit parameters')
         # C Undo Yaw angle of planar fit untilt matrix
         #           CosGamma = COS(GAMMA*pi/180)
         #           SinGamma = SIN(GAMMA*pi/180)
@@ -3557,7 +3557,7 @@ def process_flux_interval(args):
             InvYaw = pd.DataFrame(np.linalg.pinv(
                 Yaw.values), Yaw.columns, Yaw.index)
         except np.linalg.LinAlgError:
-            logging.error('planar fit inversion did not converge')
+            logger.error('planar fit inversion did not converge')
             InvYaw = pd.DataFrame(np.full((3, 3), np.nan))
         Apf = InvYaw.dot(Apf)
         M = len(sample.index)
@@ -3583,7 +3583,7 @@ def process_flux_interval(args):
         # FIXME     whichtemp = None
         whichtemp = 'ts'
 
-    logging.debug('chosen temperature: '+str(whichtemp))
+    logger.debug('chosen temperature: '+str(whichtemp))
 
     # C
     # C If thermocouple too bad, or absent
@@ -3613,7 +3613,7 @@ def process_flux_interval(args):
     # C
     #      IF (DoCorr(QCMean)) THEN
     if qcmean:
-        logging.debug('replacing means by slow references')
+        logger.debug('replacing means by slow references')
         # C
         # C Find the shift/drift in humidity of the krypton hygrometer
         # C
@@ -3651,14 +3651,14 @@ def process_flux_interval(args):
         #     &      Have_Uncal, FirstDay, i)
         #        ENDDO
         #      ENDIF
-        logging.debug('calculate means')
+        logger.debug('calculate means')
         means, tolmean, covs, tolcov, mindep, cindep = averag(sample)
         cormean_humidity = interval['s_rhov'] - means['h2o']  # kg m^{-3}
         if np.isfinite(cormean_humidity):
-            logging.debug('replacing mean humidity')
+            logger.debug('replacing mean humidity')
             rawsampl['h2o'] = rawsampl['h2o'] + cormean_humidity
             # repeat calibration to adjust humidity-dependent corrections
-            logging.debug('re-calibrate raw values')
+            logger.debug('re-calibrate raw values')
             sample = calibrat(
                 conf, rawsampl, interval['s_pp'], tref=interval['s_tc'])
 
@@ -3685,7 +3685,7 @@ def process_flux_interval(args):
     #        Mean(Humidity) = Psychro
     #        MEAN(SpecHum) = EC_Ph_Q(Mean(Humidity), Mean(WhichTemp), P)
     #      ENDIF
-    logging.debug('(re-)calculate means')
+    logger.debug('(re-)calculate means')
     means, tolmean, covs, tolcov, mindep, cindep = averag(sample)
     if not np.isfinite(means['h2o']):
         means['h2o'] = interval['s_rhov']
@@ -3714,7 +3714,7 @@ def process_flux_interval(args):
     # ! always sample - mean + mean -> does nothing
     #        ENDIF
     if qcdetrend:
-        logging.debug('detrend data')
+        logger.debug('detrend data')
         sample = detrend(sample)
         # C
         # C
@@ -3733,7 +3733,7 @@ def process_flux_interval(args):
         #        CALL EC_M_MinMax(Sample, NMax, N, MMax, M, Flag, MINS, MAXS)
         #  #
         #      ENDIF
-        logging.debug('re-calculate means')
+        logger.debug('re-calculate means')
         means, tolmean, covs, tolcov, mindep, cindep = averag(sample)
         if qcmean and not np.isfinite(means['h2o']):
             means['h2o'] = interval['s_rhov']
@@ -3756,7 +3756,7 @@ def process_flux_interval(args):
     # C
     qcpf = conf.get('DoPF', group='Par', kind='bool')
     if qcpf:
-        logging.debug('apply planar fit')
+        logger.debug('apply planar fit')
         #      IF (DoCorr(QCPF)) THEN
         # C
         # C Tilt ALL samples
@@ -3801,7 +3801,7 @@ def process_flux_interval(args):
         #          Mean(Humidity) = Psychro
         #          MEAN(SpecHum) = EC_Ph_Q(Mean(Humidity), Mean(WhichTemp), P)
         #      ENDIF
-        logging.debug('re-calculate means')
+        logger.debug('re-calculate means')
         means, tolmean, covs, tolcov, mindep, cindep = averag(sample)
         if qcmean and not np.isfinite(means['h2o']):
             means['h2o'] = interval['s_rhov']
@@ -3836,7 +3836,7 @@ def process_flux_interval(args):
     AnyTilt = (qctilt or qcyaw or qcpitch or qcroll)
     diryaw = 0
     if AnyTilt:
-        logging.debug('apply rotation')
+        logger.debug('apply rotation')
 
         # begin ==== EC_C_Main ====
 
@@ -3849,7 +3849,7 @@ def process_flux_interval(args):
         #        CALL EC_C_T10(ExpVar(QEPreRoll),Roll)
         #        CALL EC_C_T05(Mean,NMax,N,Cov,Roll)
         if qctilt:
-            logging.debug('apply pre-selected rotation')
+            logger.debug('apply pre-selected rotation')
 
             PreYaw = conf.get('PreYaw', group='Par', kind='float')
             Yaw = tilt_matrix_yaw(PreYaw)
@@ -3867,7 +3867,7 @@ def process_flux_interval(args):
         #        CALL EC_C_T07(Mean(U),Mean(V),DirYaw)
         #       CALL EC_C_T05(Mean,NMax,N,Cov,Yaw)
         if qcyaw:
-            logging.debug('apply mean-wind rotation')
+            logger.debug('apply mean-wind rotation')
             diryaw = tilt_mean_dir(means['ux'], means['uy'])
             Yaw = tilt_matrix_yaw(diryaw)
             means, covs = tilt_rot_mean(means, covs, Yaw)
@@ -3881,7 +3881,7 @@ def process_flux_interval(args):
         #        CALL EC_C_T09(Mean(U),Mean(W),DirPitch)
         #        CALL EC_C_T05(Mean,NMax,N,Cov,Pitch)
         if qcpitch:
-            logging.debug('apply pitch rotation (w->0)')
+            logger.debug('apply pitch rotation (w->0)')
             DirPitch = tilt_mean_vert(means['ux'], means['uw'])
             Pitch = tilt_matrix_pitch(DirPitch)
             means, covs = tilt_rot_mean(means, covs, Pitch)
@@ -3895,7 +3895,7 @@ def process_flux_interval(args):
         #        CALL EC_C_T11(Cov(V,V),Cov(V,W),Cov(W,W),DirRoll)
         #        CALL EC_C_T05(Mean,NMax,N,Cov,Roll)
         if qcroll:
-            logging.debug('apply roll rotation (cov(w,v)->0)')
+            logger.debug('apply roll rotation (cov(w,v)->0)')
             DirRoll = tilt_mean_roll(covs['uy', 'uy'],
                                      covs['uy', 'uz'],
                                      covs['uz', 'uz'])
@@ -3936,7 +3936,7 @@ def process_flux_interval(args):
         #            CALL EC_C_T10(ExpVar(QEPreRoll),Roll)
         #            CALL EC_C_T05(Speed,3,3,DumCov,Roll)
         if qctilt:
-            logging.debug('apply pre-selected rotation to raw data')
+            logger.debug('apply pre-selected rotation to raw data')
 
             Yaw = tilt_matrix_yaw(PreYaw)
             sample = tilt_rot_speed(sample, Yaw)
@@ -3960,15 +3960,15 @@ def process_flux_interval(args):
         #            CALL EC_C_T05(Speed,3,3,DumCov,Roll)
         #          ENDIF
         if qcyaw:
-            logging.debug('apply mean wind rotation to raw data')
+            logger.debug('apply mean wind rotation to raw data')
             Yaw = tilt_matrix_yaw(diryaw)
             sample = tilt_rot_speed(sample, Yaw)
         if qcpitch:
-            logging.debug('apply pitch rotation to raw data')
+            logger.debug('apply pitch rotation to raw data')
             Pitch = tilt_matrix_pitch(DirPitch)
             sample = tilt_rot_speed(sample, Pitch)
         if qcroll:
-            logging.debug('apply roll rotation to raw data')
+            logger.debug('apply roll rotation to raw data')
             Roll = tilt_matrix_roll(DirRoll)
             sample = tilt_rot_speed(sample, Roll)
         # C
@@ -3990,7 +3990,7 @@ def process_flux_interval(args):
         #          Mean(Humidity) = Psychro
         #          MEAN(SpecHum) = EC_Ph_Q(Mean(Humidity), Mean(WhichTemp), P)
         #        ENDIF
-        logging.debug('re-calculate means')
+        logger.debug('re-calculate means')
         means, tolmean, covs, tolcov, mindep, cindep = averag(sample)
         if qcmean and not np.isfinite(means['h2o']):
             means['h2o'] = interval['s_rhov']
@@ -4019,7 +4019,7 @@ def process_flux_interval(args):
 
     # begin ==== EC_C_Main ====
 
-    logging.debug('apply all corrections')
+    logger.debug('apply all corrections')
     means, tolmean, covs, tolcov, webvel = cmain(
         conf, interval, means, tolmean, covs, tolcov)
 
@@ -4045,7 +4045,7 @@ def process_flux_interval(args):
     #      ENDIF
 
     if qcerrfisi:
-        logging.debug('re-calculate errors after Finkelstein&Sims')
+        logger.debug('re-calculate errors after Finkelstein&Sims')
         tolcov = 2. * errfisi(sample)
 
     # C
@@ -4070,7 +4070,7 @@ def process_flux_interval(args):
     #      CALL EC_Ph_Flux(Mean,NMax,Cov,TolMean,TolCov,p,BadTc,
     #     &                QPhys, dQPhys, WebVel, DirYaw)
 
-    logging.debug('calculate fluxes')
+    logger.debug('calculate fluxes')
     qphys, dqphys = flux(means, tolmean, covs, tolcov, badtc,
                          interval['s_pp'], webvel, diryaw)
 # FIXME warum
@@ -4194,12 +4194,12 @@ def process_flux_interval(args):
 # ----------------------------------------------------------------
 #
 def process_flux(conf, intervals):
-    logging.debug('start processing fluxes')
+    logger.debug('start processing fluxes')
     #
     # define number of threads
     #
     nproc = conf.get('nproc', kind='int')
-    logging.info('starting {:d} parallel processes'.format(nproc))
+    logger.info('starting {:d} parallel processes'.format(nproc))
     if nproc > 1:
         # execute parallel
         pool = Pool(nproc)
@@ -4237,5 +4237,5 @@ def process_flux(conf, intervals):
     # convert results into dataframe
     intervals_out = pd.DataFrame.from_records(results)
 
-    logging.debug('done processing fluxes')
+    logger.debug('done processing fluxes')
     return intervals_out
