@@ -958,9 +958,9 @@ def errfisi(val):
         isig = 0
         ccf = dict()
         for x in spl.columns:
-            # ccf[x]=(np.correlate(rf[x],rf[x],'full')/np.float(n))[n-m-1:n+m-1]
+            # ccf[x]=(np.correlate(rf[x],rf[x],'full')/float(n))[n-m-1:n+m-1]
             # ist das gleiche wie
-            ccf[x] = (np.correlate(rf[x], rf[x], 'same')/np.float(n))
+            ccf[x] = (np.correlate(rf[x], rf[x], 'same')/float(n))
         for x in spl.columns:
             for y in spl.columns:
                 if (x in only and y in only) or x == y:
@@ -978,18 +978,18 @@ def errfisi(val):
                         if x == y:
                             ccxy = ccf[x]
                         else:
-                            # ccxy=(np.correlate(rf[x],rf[y],'full')/np.float(n))[n-m-1:n+m-1]
+                            # ccxy=(np.correlate(rf[x],rf[y],'full')/float(n))[n-m-1:n+m-1]
                             # ist das gleiche wie:
                             ccxy = (np.correlate(
-                                rf[x], rf[y], 'same')/np.float(n))
-                        # ccyx=(np.correlate(rf[y],rf[x],'full')/np.float(n))[n-m-1:n+m-1]
+                                rf[x], rf[y], 'same')/float(n))
+                        # ccyx=(np.correlate(rf[y],rf[x],'full')/float(n))[n-m-1:n+m-1]
                         # ist das gleiche wie:
-                        # ccyx=(np.correlate(rf[y],rf[x],'same')/np.float(n))
+                        # ccyx=(np.correlate(rf[y],rf[x],'same')/float(n))
                         # faster:
                         ccyx = ccxy[::-1]
                         #
                         sigma.loc[x, y] = np.sqrt(
-                            (sum(ccxx*ccyy)+sum(ccxy*ccyx)) / np.float(n))
+                            (sum(ccxx*ccyy)+sum(ccxy*ccyx)) / float(n))
 
                     # keep the impatient user informed:
                     isig += 1
@@ -3388,7 +3388,7 @@ def cmain(conf, interval, Means, TolMean, Covs, TolCov):
                 logger.debug('applying frequency correction')
                 Covs, TolCov = freqcorr(conf, Means, Covs, TolCov, WhichTemp)
             else:
-                logger.error('can not perform freq. response ' +
+                logger.info('can not perform freq. response ' +
                               ' correction without a temperature')
 
         # C
@@ -3450,7 +3450,7 @@ def cmain(conf, interval, Means, TolMean, Covs, TolCov):
             WebVel = webb(Means, Covs, interval['s_pp'], WhichTemp)
         else:
             WebVel = np.nan
-            logger.error('can not perform Webb correction' +
+            logger.info('can not perform Webb correction' +
                           ' without a temperature')
     else:
         WebVel = np.nan
@@ -3557,7 +3557,7 @@ def process_flux_interval(args):
             InvYaw = pd.DataFrame(np.linalg.pinv(
                 Yaw.values), Yaw.columns, Yaw.index)
         except np.linalg.LinAlgError:
-            logger.error('planar fit inversion did not converge')
+            logger.warning('planar fit inversion did not converge')
             InvYaw = pd.DataFrame(np.full((3, 3), np.nan))
         Apf = InvYaw.dot(Apf)
         M = len(sample.index)
@@ -4213,6 +4213,7 @@ def process_flux(conf, intervals):
     # progress per interval:
     progress = 100.
     int_progress = float(progress)/float(len(intervals.index))
+    ec.progress_reset()
     #
     # pack arguments and run thread(s)
     #

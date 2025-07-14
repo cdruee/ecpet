@@ -13,6 +13,7 @@ import pandas as pd
 
 from . import ecutils as ec
 
+logger = logging.getLogger(__name__)
 
 # -----------------------------------------------------------------------
 #
@@ -60,7 +61,7 @@ from . import ecutils as ec
 
 def planarfit_interval(dowbias, singlerun, interval, progress=100):
     # -----------------------------------------------------------------------
-    logging.insane('planarfit calculation started')
+    logger.insane('planarfit calculation started')
 #  print interval[['f_ux', 'f_uy', 'f_uz']]
     #
     # Make all sums of mean velocity components and of products of
@@ -79,10 +80,10 @@ def planarfit_interval(dowbias, singlerun, interval, progress=100):
 
     if not singlerun:
         # determine rotation for all runs
-        logging.insane('determine rotation for all runs')
+        logger.insane('determine rotation for all runs')
         if dowbias:
             # compute bias in mean vertical wind
-            logging.insane('compute bias in mean vertical wind')
+            logger.insane('compute bias in mean vertical wind')
             # C
             # C Make matrix in relation W.48
             # C
@@ -126,7 +127,7 @@ def planarfit_interval(dowbias, singlerun, interval, progress=100):
             #          WBias = b(0)
             wbias = b[0]
         else:
-            logging.insane('do NOT compute bias in mean vertical wind')
+            logger.insane('do NOT compute bias in mean vertical wind')
             # C
             # C Make the sub-matrix of relation W.48 for a plane through origin
             # C
@@ -144,7 +145,7 @@ def planarfit_interval(dowbias, singlerun, interval, progress=100):
                 ss2inv = pd.DataFrame(np.linalg.pinv(
                     ss2.values), ss2.columns, ss2.index)
             except np.linalg.LinAlgError:
-                logging.error('planar fit did not converge')
+                logger.error('planar fit did not converge')
                 # set output b = [w, b1, b2] to nan
                 b = [0, np.nan, np.nan]
             else:
@@ -165,7 +166,7 @@ def planarfit_interval(dowbias, singlerun, interval, progress=100):
                 #          WBias = 0.D0
             wbias = 0.
     else:
-        logging.insane('apply Wilczak et al. (2001) code')
+        logger.insane('apply Wilczak et al. (2001) code')
         # Wilczak et al. (2001) Appendix A: Matlab example code
         #    flen=length(u);
         #    su=sum(u);
@@ -204,7 +205,7 @@ def planarfit_interval(dowbias, singlerun, interval, progress=100):
 #    print('b',b)
         wbias = b[0]
 
-    logging.insane('planar fit coefs b1,b2 : '+str(b[0:2]))
+    logger.insane('planar fit coefs b1,b2 : '+str(b[0:2]))
     # C
     # C Construct the factors involved in the planar angles
     # C
@@ -234,7 +235,7 @@ def planarfit_interval(dowbias, singlerun, interval, progress=100):
     alpha = np.arctan2(sinalpha, cosalpha)/ec.deg2rad
     beta = np.arctan2(sinbeta, cosbeta)/ec.deg2rad
 #  print alpha,beta
-    logging.insane('planar fit angles al,be : {:f},{:f}'.format(alpha, beta))
+    logger.insane('planar fit angles al,be : {:f},{:f}'.format(alpha, beta))
     # C
     # C Planar (un-)tilt matrix P from relation W.36
     # C
@@ -277,7 +278,7 @@ def planarfit_interval(dowbias, singlerun, interval, progress=100):
     if gamma > 180:
         gamma = gamma - 360.
 #  print('gamma raw:',gamma)
-    logging.insane('planar fit angles gamma : {:g}'.format(gamma))
+    logger.insane('planar fit angles gamma : {:g}'.format(gamma))
 
     #
     #      Yaw(1,1) = CosGamma
@@ -303,7 +304,7 @@ def planarfit_interval(dowbias, singlerun, interval, progress=100):
     res = an.copy()
     res.update(ad)
 
-    logging.insane('planarfit calculation done')
+    logger.insane('planarfit calculation done')
     ec.progress_increment(progress)
     return res
 
@@ -366,7 +367,7 @@ def planarfit_times(conf):
     #
     freq = '{:d}{:s}'.format(int(v), u)
     delta = pd.to_timedelta(freq)
-    logging.debug('planar fit interval: %s' % format(delta))
+    logger.debug('planar fit interval: %s' % format(delta))
     #
     breaks = pd.date_range(date_begin, date_end, tz='UTC', freq=freq)
     if len(breaks) == 0:
@@ -381,34 +382,34 @@ def planarfit_times(conf):
         # if first break is inside data interval -> prepend data begin time
         breaks = pd.date_range(date_begin, tz='UTC',
                                periods=1).union(breaks)
-        logging.debug('prepending a first planar fit interval at data begin')
+        logger.debug('prepending a first planar fit interval at data begin')
     elif breaks[0] == date_begin:
         pass
     else:
         # if first break is before data interval begin -> replace by data begin time
         breaks = pd.date_range(date_begin, tz='UTC', periods=1).union(breaks[1:])
-        logging.debug('nudging first planar fit interval end to data begin')
+        logger.debug('nudging first planar fit interval end to data begin')
     # ... end
     if (too_short or breaks[-1] < date_end - delta / 2):
         # if last break is inside data interval -> append data end time
         breaks = breaks.union(
             pd.date_range(date_end, tz='UTC', periods=1))  #
-        logging.debug('appending a last planar fit interval at data end')
+        logger.debug('appending a last planar fit interval at data end')
     elif breaks[-1] == date_end:
         pass
     else:
         # if last break is after data interval end -> replace by data end time
         breaks = breaks[:-1].union(
             pd.date_range(date_end, tz='UTC', periods=1))
-        logging.debug('nudging last planar fit interval end to data end')
+        logger.debug('nudging last planar fit interval end to data end')
     # make dataframe witch columns for start/end of each
     # planar fit interval
     pint = pd.DataFrame(data={'begin': breaks[:-1],
                               'end': breaks[1:]})
 
-    logging.debug('planar fit interval boundaries:')
+    logger.debug('planar fit interval boundaries:')
     for i in pint.to_dict('records'):
-        logging.debug('{:s} -- {:s}'.format(
+        logger.debug('{:s} -- {:s}'.format(
             i['begin'].strftime('%Y-%m-%d %H:%M'),
             i['end'].strftime('%Y-%m-%d %H:%M')))
     return pint
@@ -428,7 +429,7 @@ def planarfit_to_file(conf, intervals):
     plfitname = os.path.join(plfitpath, plfitbase)
     #
     # open file
-    logging.debug('writing planarfit output to: {:s}'.format(plfitname))
+    logger.debug('writing planarfit output to: {:s}'.format(plfitname))
     plfitfile = io.open(plfitname, 'w+')
     #
     #
@@ -459,7 +460,8 @@ def planarfit_to_file(conf, intervals):
 
 
 def planarfit(conf, intervals):
-    logging.insane('starting planarfit')
+    logger.insane('starting planarfit')
+    ec.progress_reset()
     #
     # get planarfit intervals
     pint = planarfit_times(conf)
@@ -478,9 +480,9 @@ def planarfit(conf, intervals):
             if i['begin'] < p['end'] and i['end'] >= p['begin']:
                 intervals.loc[ii, 'plfitint'] = pi
 
-    logging.insane('planar fit intervals:')
+    logger.insane('planar fit intervals:')
     for i in pint.to_dict('records'):
-        logging.insane('{:s} - {:s}: {:d}'.format(
+        logger.insane('{:s} - {:s}: {:d}'.format(
             i['begin'].strftime('%Y-%m-%d %H:%M'),
             i['end'].strftime('%Y-%m-%d %H:%M'),
             i['plfitint']))
@@ -492,9 +494,9 @@ def planarfit(conf, intervals):
     planang = pd.DataFrame.from_records(plcalc.values)
 
     # be verbose
-    logging.info('fitted angles: (alpha,beta,gamma,wbias)')
+    logger.info('fitted angles: (alpha,beta,gamma,wbias)')
     for p in planang.to_dict('records'):
-        logging.info('               ({:.3f}, {:.3f}, {:.3f}, {:.3f})'.format(
+        logger.info('               ({:.3f}, {:.3f}, {:.3f}, {:.3f})'.format(
             p['alpha'], p['beta'], p['gamma'], p['wbias']))
     #
     # distribute planar fit results back to each averaging interval
@@ -514,5 +516,5 @@ def planarfit(conf, intervals):
 
     ec.progress_percent(100)
 
-    logging.insane('finished planarfit')
+    logger.insane('finished planarfit')
     return intervals

@@ -116,7 +116,7 @@ def mask_diag(conf, dat):
     mask = pd.Series(False, index=dat.index)
     for i in dat.index:
         # calculate agc from quality byte
-        if "diag_csat" in dat:
+        if "diag_csat" in dat and not pd.isnull(dat['diag_irga'][i]):
             agc = float(int(dat['diag_irga'][i]) & 15) * 6.25
         else:
             agc = 1
@@ -258,7 +258,7 @@ def ampres(conf, dat):
             # -> never test pres
             fracempty = 0
         elif n < wid:
-            logger.warning('[ampres] not enough data')
+            logger.info('[ampres] not enough data')
             fracempty = 0
         else:
             empty = []
@@ -337,7 +337,7 @@ def dropout(conf, dat):
     n = ec.safe_len(dat)
 
     if n < wid:
-        logger.warning('[dropout] not enough data')
+        logger.info('[dropout] not enough data')
         flags = {'_'.join([ec.val[v], 'drp']): 2 for v in ec.metvar}
         qms = {'_'.join([ec.val[v], 'qmcon']): 0 for v in ec.metvar}
     else:
@@ -594,12 +594,12 @@ def disco(conf, dat, dt):
 
         if scale == 0:
             # max=min or stdev==0 -> unusual, but no spikes
-            logger.warning('[disco] zero scale in {:s}'.format(v))
+            logger.info('[disco] zero scale in {:s}'.format(v))
             qms[hkey] = 0
             qms[vkey] = 0
             flags[fkey] = 0
         elif sum(dat[v].notnull()) <= 5:
-            logger.warning('[disco] too many nan data in {:s}'.format(v))
+            logger.info('[disco] too many nan data in {:s}'.format(v))
             qms[hkey] = 0
             qms[vkey] = 0
             flags[fkey] = 0
@@ -953,7 +953,7 @@ def derive(v, o):
         # 2nd derivative (centered differences)
         d = v.diff(periods=2).shift(-1).diff(periods=2).shift(-1)
     else:
-        logger.warning(
+        logger.info(
             '[madspike] illegal derivative {:d}; skipping test'.format(o))
         d = v * np.nan
     return d
@@ -1217,7 +1217,7 @@ def beta(conf, dat):
         else:
             ok = [False]
         if sum(ok) <= 5:
-            logger.warning('[beta] too many nan data in {:s}'.format(v))
+            logger.info('[beta] too many nan data in {:s}'.format(v))
             dev = 0.
             param1 = 0.
             param2 = 0.
@@ -1235,8 +1235,12 @@ def beta(conf, dat):
                 data = dat[v][ok].copy()
 
             # skewness, kurtosis
-            skew = stats.skew(data, bias=True)
-            kurt = stats.kurtosis(data, fisher=False, bias=True)
+            with warnings.catch_warnings():
+                warnings.filterwarnings("ignore",
+                    message=r".*Precision loss occurred "
+                            r"in moment calculation.*" )
+                skew = stats.skew(data, bias=True)
+                kurt = stats.kurtosis(data, fisher=False, bias=True)
 
             # test criteria
             # if skew=0, dev indicates kurt deviation from Gaussian
@@ -1347,7 +1351,7 @@ def varstat(conf, dat, dt):
         qkey = '_'.join([ec.val[v], 'qmvst'])  # dev
 
         if n == 0 or (sum(dat[v].notnull()) <= 5):
-            logger.warning('[varstat] too many nan data in {:s}'.format(v))
+            logger.info('[varstat] too many nan data in {:s}'.format(v))
             flags[fkey] = 0
             qms[qkey] = 0
         else:
@@ -1400,7 +1404,7 @@ def fturb(conf, dat, dt):
         logger.warning('[fturb]  subwindow too short')
         skip_test = True
     elif nsub <= 2:
-        logger.warning('[fturb]  not enough data')
+        logger.info('[fturb]  not enough data')
         skip_test = True
     else:
         skip_test = False
@@ -1425,7 +1429,7 @@ def fturb(conf, dat, dt):
             covi = bbb.apply(lambda x: x['w'].cov(x['a']))
             covsum = ec.allnanok(np.nansum, covi.values)
             if covsum == 0:
-                logger.warning(
+                logger.info(
                     '[fturb] not enough covariances: {:s}'.format(v))
                 continue
             #
@@ -1753,6 +1757,7 @@ def process_slow(conf, intervals, progress=100):
     # values of config tokens
     colnam = {x: conf.get(parnam[x], kind='str') for x in ec.refvar}
     #
+    ec.progress_reset()
     #
     # get slow data
     #
@@ -2389,6 +2394,7 @@ def process_fast(conf, intervals, progress=100.):
     #
     # progress per interval:
     int_progress = float(progress) / float(len(intervals.index))
+    ec.progress_reset()
     #
     # pack arguments and run thread(s)
     #
@@ -2426,6 +2432,7 @@ def process_fast(conf, intervals, progress=100.):
 
 def preprocessor(conf):
 
+    ec.progress_reset()
     logger.debug('start initializing interval data')
     intervals = init_intervals(conf)
     logger.debug('done initializing interval data')

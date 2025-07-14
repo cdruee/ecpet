@@ -359,11 +359,17 @@ def qc_mean_run(conf, intervals):
         intervals[fkey] = np.nan
     if 'itc' not in disable:
         # Position
-        latlon = conf.get('InstLatLon', kind='float')
+        latlon = conf.get('InstLatLon', kind='float', na=None)
+        if latlon is None:
+            logger.warning('`InstLatLon` not configured, assuming 50N.')
+            lanlon = [50.,np.nan]
         # height of (wind) measurement
         zm = conf.get('QQZ', group='SonCal', kind='float')
         # displacement height
-        dh = conf.get('Displacement', kind='float')
+        dh = conf.get('Displacement', kind='float', na=None)
+        if dh is None:
+            logger.warning('Displacement not configured, assuming zero.')
+            dh = 0.
         # calculate Coriolis-parameter
         coriolis = 2.*ec.omega*np.sin(latlon[0]*ec.deg2rad)
 
@@ -436,7 +442,7 @@ def qc_mean_run(conf, intervals):
     # iii. excluded sector wind direction
     if 'exs' not in disable:
         flag = pd.Series(0, index=intervals.index)
-        breaks = conf.get('ExcludeSector', kind='float')
+        breaks = conf.get('ExcludeSector', kind='float', na=[])
         if len(breaks) > 0:
             # convert list into list of pairs
             if len(breaks) % 2 == 0:

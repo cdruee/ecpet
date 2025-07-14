@@ -40,6 +40,13 @@ def NORMAL(self, message, *args, **kws):
     self.log(logging.NORMAL, message, *args, **kws)
 
 logging.Logger.normal = NORMAL
+
+logging.basicConfig(
+    level=logging.NORMAL,
+    format="%(levelname)s: %(module)s: %(message)s",
+#    datefmt="%Y-%m-%d %H:%M:%S"
+)
+
 #
 # import modules using improved logging # ---------------------------------
 #
@@ -98,13 +105,8 @@ try:
 except ImportError:
     HAVE_BASEMAP = False
 #
-# setup logging
+# setup logger
 #
-logging.basicConfig(
-    level=logging.NORMAL,
-    format="%(levelname)s: %(module)s: %(message)s",
-#    datefmt="%Y-%m-%d %H:%M:%S"
-)
 logger = logging.getLogger(__name__)
 
 
@@ -3490,14 +3492,28 @@ def commandline_interface():
 
     varg = parser.add_mutually_exclusive_group()
     varg.add_argument('-v', '--verbose',
-                      dest='verbose', action='count',
+                      dest='verbose', 
+                      action='store_const',
+                      const=logging.INFO,
+                      default=logging.WARNING,
                       help='increase output verbosity')
     varg.add_argument('--debug',
-                      dest='verbose', action='store_const',
-                      const=2,
+                      dest='verbose', 
+                      action='store_const',
+                      const=logging.DEBUG,
+                      default=logging.NORMAL,
+                      help='decrease output verbosity')
+    varg.add_argument('--debug-insane',
+                      dest='verbose', 
+                      action='store_const',
+                      const=logging.INSANE,
+                      default=logging.NORMAL,
                       help='decrease output verbosity')
     varg.add_argument('-q', '--quiet',
-                      dest='quiet', action='count',
+                      dest='verbose',
+                      action='store_const',
+                      const=logging.ERROR,
+                      default=logging.NORMAL,
                       help='decrease output verbosity')
 
     # parse
@@ -3512,15 +3528,10 @@ def commandline_interface():
     # collect the conf values among the arguments
     values = {k: v for k, v in arglist.items() if k in ecconfig.defaults.keys()}
 
-    logging_levels = [logging.CRITICAL, logging.ERROR, logging.WARNING,
-                      logging.NORMAL, logging.INFO, logging.DEBUG, logging.INSANE]
-    logging_numeric = logging_levels.index(logging.NORMAL)
-    if arglist['verbose'] is not None:
-        logging_numeric = min(len(logging_levels)-1,
-                              logging_numeric+arglist['verbose'])
-    elif arglist['quiet'] is not None:
-        logging_numeric = max(0, logging_numeric-arglist['quiet'])
-    logger.setLevel(logging_levels[logging_numeric])
+    if arglist['verbose'] in [logging.CRITICAL, logging.ERROR,
+                              logging.WARNING, logging.NORMAL,
+                              logging.INFO, logging.DEBUG, logging.INSANE]:
+        logging.root.setLevel(arglist['verbose'])
     logger.normal('logging level: {:s}'.format(
         logging.getLevelName(logging.root.getEffectiveLevel())))
 

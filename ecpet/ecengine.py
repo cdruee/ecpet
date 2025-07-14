@@ -37,12 +37,12 @@ def check_raw_columns(conf):
         #
         if numnams > 0:
             if numcols == 0:
-                logging.debug('toa5 columns given by column names')
+                logger.debug('toa5 columns given by column names')
             else:
-                logging.warning('toa5 columns given by both names and' +
+                logger.warning('toa5 columns given by both names and' +
                                 ' numbers: numbers will be ignored!')
         elif numnams == 0 and numcols > 0:
-            logging.debug('toa5 columns given by column numbers')
+            logger.debug('toa5 columns given by column numbers')
             #
             # test fast and slow data seperatedly
             #
@@ -66,7 +66,7 @@ def check_raw_columns(conf):
                 #
                 rawdir = conf.get('RawDir', kind='str')
                 for ff in [os.path.join(rawdir, x) for x in conf.get(filepar)]:
-                    logging.insane('scanning file "'+ff+'"')
+                    logger.insane('scanning file "'+ff+'"')
                     hh = ecfile.toa5_get_header(ff)
                     hh['dbcolumn'] = [
                         ecdb.dbcolumn_name(hh['column_names'][x],
@@ -90,15 +90,15 @@ def check_raw_columns(conf):
                             colnams = set(hh['dbcolumn'][colnum[i]-1]
                                           for hh in h)
                         except ValueError:
-                            logging.error('column "{:s}" ({:d}) is missing in one or more files'.format(
+                            logger.error('column "{:s}" ({:d}) is missing in one or more files'.format(
                                 colpar[i], i+1,))
                             raise ValueError
                         if len(colnams) > 1:
-                            logging.error('column "{:s}" ({:d}) has different names : {:s}'.format(
+                            logger.error('column "{:s}" ({:d}) has different names : {:s}'.format(
                                 colpar[i], i+1, ', '.join(colnams)))
                             raise ValueError
                         elif len(colnams) != 1:
-                            logging.error('column "{:s}" ({:d}) not found in any file'.format(
+                            logger.error('column "{:s}" ({:d}) not found in any file'.format(
                                 colpar[i], colnum[i]))
                             raise ValueError
                         #
@@ -112,11 +112,11 @@ def check_raw_columns(conf):
                     if colnam[i] is not None:
                         nampar = colpar[i].replace('_col', '_nam')
                         conf.put(nampar, '"{:s}"'.format(colnam[i]))
-                        logging.debug(
+                        logger.debug(
                             'added to config: {:s} = {:s}'.format(nampar, colnam[i]))
                     conf.put(colpar[i], '')
         else:
-            logging.debug(
+            logger.debug(
                 'toa5 columns not given (numbers {:d}, names {:d})'.format(numcols, numnams))
             raise ValueError
 
@@ -146,7 +146,7 @@ def read_raw_data(conf):
                         table_name='slow', progress=4)
         ec.progress_percent(99)
     else:
-        logging.critical('RawFormat "{:s}" not implemented'.format(
+        logger.critical('RawFormat "{:s}" not implemented'.format(
             conf.get('RawFormat', kind='str')))
         raise ValueError
 
@@ -161,16 +161,16 @@ def get_start_end(conf):
     de = conf.get('DateEnd', kind="str")
     if len(db) == 0 or len(de) == 0:
         # autodetect time interval to process from raw data files
-        logging.info('auto-detecting time range ...')
+        logger.info('auto-detecting time range ...')
         date_begin, date_end = ecdb.retrieve_time_range('raw', 'fast')
         if len(db) == 0:
             conf.put('DateBegin', date_begin.strftime('%Y-%m-%d %H:%M'))
         if len(de) == 0:
             conf.put('DateEnd', date_end.strftime('%Y-%m-%d %H:%M'))
-        logging.info(' ... detected time range  "{:s}" - "{:s}"'.format(
+        logger.info(' ... detected time range  "{:s}" - "{:s}"'.format(
             conf.get('DateBegin'), conf.get('DateEnd')))
     else:
-        logging.info('processing data time range "{:s}" - "{:s}"'.format(
+        logger.info('processing data time range "{:s}" - "{:s}"'.format(
             conf.get('DateBegin'), conf.get('DateEnd')))
     return conf
 
@@ -191,8 +191,8 @@ def collectdata(conf):
     # try to get time interval to process
     db = conf1.get('DateBegin', kind="str")
     de = conf1.get('DateEnd', kind="str")
-    logging.debug('DateBegin:  "%s"' % db)
-    logging.debug('DateEnd  :  "%s"' % de)
+    logger.debug('DateBegin:  "%s"' % db)
+    logger.debug('DateEnd  :  "%s"' % de)
 
     # autodetect time interval to process if it is not specified
     if len(db) == 0 or len(de) == 0:
@@ -202,10 +202,10 @@ def collectdata(conf):
             conf1.put('DateBegin', time_range[0].strftime('%Y-%m-%d %H:%M'))
         if len(de) == 0:
             conf1.put('DateEnd', time_range[1].strftime('%Y-%m-%d %H:%M'))
-        logging.info('auto-detected time range  "{}" - "{}"'.format(
+        logger.info('auto-detected time range  "{}" - "{}"'.format(
             conf1.get('DateBegin'), conf1.get('DateEnd')))
     else:
-        logging.info('requested data time range "{}" - "{}"'.format(
+        logger.info('requested data time range "{}" - "{}"'.format(
             conf1.get('DateBegin'), conf1.get('DateEnd')))
     # set progress display
     ec.progress_percent(1)
@@ -251,25 +251,25 @@ def process(conf, startat):
     intervals = None
     # get the number of processes to run
     nproc = conf.get('nproc', kind='int')
-    logging.info('using {:d} parallel processes'.format(nproc))
+    logger.info('using {:d} parallel processes'.format(nproc))
 
     # start processing at the desired stage
     if startat <= 0:
-        logging.info('calling collectdata')
+        logger.info('calling collectdata')
         if ec.have_com:
             ec.progress_stage('start')
         conf = collectdata(conf)
 #        ecdb.conf_to_db(conf)
-        logging.info('finished collectdata')
+        logger.info('finished collectdata')
 
     if startat <= 1:
         conf = get_start_end(conf)
-        logging.info('calling preprocessor')
+        logger.info('calling preprocessor')
         if ec.have_com:
             ec.progress_stage('pre')
         intervals = ecpre.preprocessor(conf)
-        logging.info('finished preprocessor')
-        logging.debug('{}'.format(intervals))
+        logger.info('finished preprocessor')
+        logger.debug('{}'.format(intervals))
         ecdb.ingest_df(intervals, station_name='pre',
                        table_name='intervals', time_column='begin')
     if startat <= 2:
@@ -277,11 +277,11 @@ def process(conf, startat):
         if intervals is None:
             intervals = ecdb.retrieve_df(
                 station_name='pre', table_name='intervals')
-        logging.info('calling planar fit')
+        logger.info('calling planar fit')
         if ec.have_com:
             ec.progress_stage('plan')
         intervals = ecplan.planarfit(conf, intervals)
-        logging.info('finished planar fit')
+        logger.info('finished planar fit')
         ecdb.ingest_df(intervals, station_name='plan',
                        table_name='intervals', time_column='begin')
     if startat <= 3:
@@ -289,11 +289,11 @@ def process(conf, startat):
         if intervals is None:
             intervals = ecdb.retrieve_df(
                 station_name='plan', table_name='intervals')
-        logging.info('calling flux calclation')
+        logger.info('calling flux calculation')
         if ec.have_com:
             ec.progress_stage('flux')
         intervals = ecpack.process_flux(conf, intervals)
-        logging.info('finished flux calclation')
+        logger.info('finished flux calculation')
         ecdb.ingest_df(intervals, station_name='flux',
                        table_name='intervals', time_column='begin')
     if startat <= 4:
@@ -301,11 +301,11 @@ def process(conf, startat):
         if intervals is None:
             intervals = ecdb.retrieve_df(
                 station_name='flux', table_name='intervals')
-        logging.info('calling postprocessor')
+        logger.info('calling postprocessor')
         if ec.have_com:
             ec.progress_stage('post')
         intervals = ecpost.postprocessor(conf, intervals)
-        logging.info('finished postprocessor')
+        logger.info('finished postprocessor')
         ecdb.ingest_df(intervals, station_name='post',
                        table_name='intervals', time_column='begin')
     if startat <= 5:
@@ -313,11 +313,11 @@ def process(conf, startat):
         if intervals is None:
             intervals = ecdb.retrieve_df(
                 station_name='post', table_name='intervals')
-        logging.info('calling output')
+        logger.info('calling output')
         if ec.have_com:
             ec.progress_stage('out')
         write_output(conf, intervals)
-        logging.info('finished output')
+        logger.info('finished output')
         if ec.have_com:
             ec.progress_done()
         ecdb.mark_finished()

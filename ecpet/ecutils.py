@@ -182,19 +182,26 @@ def code_ap(i):
 # announce stage in gui progress dialog
 #
 
+global progress_state
+progress_state = 0.
 
 def progress_stage(stage):
     if have_com:
         pub.sendMessage('stage', msg=stage)
     else:
-        logger.info('[-- Entering stage: {:s} --]'.format(stage))
+        logger.normal('[-- Entering stage: {:s} --]'.format(stage))
 
+def progress_reset():
+    progress_percent(0.)
 
 def progress_percent(perc):
+    global progress_state
+    progress_state = perc
     if have_com:
         pub.sendMessage('progress', msg=perc)
     #else:
-    logger.info('[-- Stage progress: {:.2f} --]'.format(float(perc)))
+    logger.normal('[-- Stage progress: {:.2f} --]'.format(
+        float(progress_state)))
 
 
 def progress_pulse():
@@ -203,23 +210,28 @@ def progress_pulse():
 
 
 def progress_increment(perc):
+    global progress_state
+    progress_state += perc
     if have_com:
         pub.sendMessage('increment', msg=perc)
     #else:
-    logger.info('[-- progress incr: +{:.2f} --]'.format(float(perc)))
+    logger.normal('[-- Stage progress: {:.2f} --]'.format(
+        float(progress_state)))
 
 
 def progress_info(txt):
     if have_com:
         pub.sendMessage('info', msg=txt)
-    logger.info('[-- progress info : {:s} --]'.format(txt))
+    logger.normal('[-- progress info : {:s} --]'.format(txt))
 
 
 def progress_done():
+    global progress_state
+    progress_state = 100.
     if have_com:
         pub.sendMessage('done')
     #else:
-    logger.info('[-- Stage finished. --]')
+    logger.normal('[-- Stage finished. --]')
 
 
 #
@@ -279,7 +291,7 @@ def bool_to_str(x):
 
 def quote(string, always=False, required=False):
     '''
-    contionally quote string
+    conditionally quote string
 
     :param string: string to quote
     :param always: always quote, regeardless of content [False]
@@ -444,7 +456,7 @@ def string_to_interval(string):
 # input:
 #   x: 1-dimensional vector (list, tuple, np.array or DataFrame)
 # returns:
-#   amount (np.float)
+#   amount (float)
 #
 
 
