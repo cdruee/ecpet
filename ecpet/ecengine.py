@@ -256,8 +256,7 @@ def process(conf, startat):
     # start processing at the desired stage
     if startat <= 0:
         logger.info('calling collectdata')
-        if ec.have_com:
-            ec.progress_stage('start')
+        ec.progress_stage('start')
         conf = collectdata(conf)
 #        ecdb.conf_to_db(conf)
         logger.info('finished collectdata')
@@ -265,8 +264,7 @@ def process(conf, startat):
     if startat <= 1:
         conf = get_start_end(conf)
         logger.info('calling preprocessor')
-        if ec.have_com:
-            ec.progress_stage('pre')
+        ec.progress_stage('pre')
         intervals = ecpre.preprocessor(conf)
         logger.info('finished preprocessor')
         logger.debug('{}'.format(intervals))
@@ -278,8 +276,7 @@ def process(conf, startat):
             intervals = ecdb.retrieve_df(
                 station_name='pre', table_name='intervals')
         logger.info('calling planar fit')
-        if ec.have_com:
-            ec.progress_stage('plan')
+        ec.progress_stage('plan')
         intervals = ecplan.planarfit(conf, intervals)
         logger.info('finished planar fit')
         ecdb.ingest_df(intervals, station_name='plan',
@@ -290,8 +287,7 @@ def process(conf, startat):
             intervals = ecdb.retrieve_df(
                 station_name='plan', table_name='intervals')
         logger.info('calling flux calculation')
-        if ec.have_com:
-            ec.progress_stage('flux')
+        ec.progress_stage('flux')
         intervals = ecpack.process_flux(conf, intervals)
         logger.info('finished flux calculation')
         ecdb.ingest_df(intervals, station_name='flux',
@@ -302,8 +298,7 @@ def process(conf, startat):
             intervals = ecdb.retrieve_df(
                 station_name='flux', table_name='intervals')
         logger.info('calling postprocessor')
-        if ec.have_com:
-            ec.progress_stage('post')
+        ec.progress_stage('post')
         intervals = ecpost.postprocessor(conf, intervals)
         logger.info('finished postprocessor')
         ecdb.ingest_df(intervals, station_name='post',
@@ -314,12 +309,10 @@ def process(conf, startat):
             intervals = ecdb.retrieve_df(
                 station_name='post', table_name='intervals')
         logger.info('calling output')
-        if ec.have_com:
-            ec.progress_stage('out')
+        ec.progress_stage('out')
         write_output(conf, intervals)
         logger.info('finished output')
-        if ec.have_com:
-            ec.progress_done()
+        ec.progress_done()
         ecdb.mark_finished()
 
 

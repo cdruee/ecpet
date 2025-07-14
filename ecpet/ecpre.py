@@ -1757,8 +1757,6 @@ def process_slow(conf, intervals, progress=100):
     # values of config tokens
     colnam = {x: conf.get(parnam[x], kind='str') for x in ec.refvar}
     #
-    ec.progress_reset()
-    #
     # get slow data
     #
     columns = list(filter(lambda x: len(x) != 0, colnam.values()))
@@ -2394,7 +2392,6 @@ def process_fast(conf, intervals, progress=100.):
     #
     # progress per interval:
     int_progress = float(progress) / float(len(intervals.index))
-    ec.progress_reset()
     #
     # pack arguments and run thread(s)
     #

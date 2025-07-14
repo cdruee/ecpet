@@ -188,8 +188,7 @@ progress_state = 0.
 def progress_stage(stage):
     if have_com:
         pub.sendMessage('stage', msg=stage)
-    else:
-        logger.normal('[-- Entering stage: {:s} --]'.format(stage))
+    logger.normal('[==== Entering stage: {:6s} ====]'.format(stage))
 
 def progress_reset():
     progress_percent(0.)
@@ -200,7 +199,7 @@ def progress_percent(perc):
     if have_com:
         pub.sendMessage('progress', msg=perc)
     #else:
-    logger.normal('[-- Stage progress: {:.2f} --]'.format(
+    logger.normal('[---- Stage progress: {:6.2f} ----]'.format(
         float(progress_state)))
 
 
@@ -215,14 +214,14 @@ def progress_increment(perc):
     if have_com:
         pub.sendMessage('increment', msg=perc)
     #else:
-    logger.normal('[-- Stage progress: {:.2f} --]'.format(
+    logger.normal('[---- Stage progress: {:6.2f} ----]'.format(
         float(progress_state)))
 
 
 def progress_info(txt):
     if have_com:
         pub.sendMessage('info', msg=txt)
-    logger.normal('[-- progress info : {:s} --]'.format(txt))
+    logger.normal('[---- progress info : {:6s} ----]'.format(txt))
 
 
 def progress_done():
@@ -231,7 +230,7 @@ def progress_done():
     if have_com:
         pub.sendMessage('done')
     #else:
-    logger.normal('[-- Stage finished. --]')
+    logger.normal('[==== Stage finished. ====]')
 
 
 #

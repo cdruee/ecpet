@@ -43,7 +43,7 @@ logging.Logger.normal = NORMAL
 
 logging.basicConfig(
     level=logging.NORMAL,
-    format="%(levelname)s: %(module)s: %(message)s",
+    format="%(levelname)7s: %(module)8s: %(message)s",
 #    datefmt="%Y-%m-%d %H:%M:%S"
 )
 
@@ -3495,25 +3495,22 @@ def commandline_interface():
                       dest='verbose', 
                       action='store_const',
                       const=logging.INFO,
-                      default=logging.WARNING,
+                      default=logging.NORMAL,
                       help='increase output verbosity')
     varg.add_argument('--debug',
                       dest='verbose', 
                       action='store_const',
                       const=logging.DEBUG,
-                      default=logging.NORMAL,
                       help='decrease output verbosity')
     varg.add_argument('--debug-insane',
                       dest='verbose', 
                       action='store_const',
                       const=logging.INSANE,
-                      default=logging.NORMAL,
                       help='decrease output verbosity')
     varg.add_argument('-q', '--quiet',
                       dest='verbose',
                       action='store_const',
                       const=logging.ERROR,
-                      default=logging.NORMAL,
                       help='decrease output verbosity')
 
     # parse
@@ -3692,9 +3689,6 @@ def processing_console(values, options):
             logger.debug('progress thread stopping')
             event.set()
             thread.join()
-
-        else:
-            ecengine.process(conf, startat)
 
     else:
         raise ValueError('unknown command "%s"' % options['command'])
