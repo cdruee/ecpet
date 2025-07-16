@@ -2452,6 +2452,7 @@ def preprocessor(conf):
     logger.insane('pof: ' + str(pof))
     if pof == 'NetCDF' or pof == 'TOA5':
         intervals_to_file(conf, intervals)
-        flags1_to_file(conf, intervals)
+
+    # flags1_to_file(conf, intervals)
 
     return intervals

@@ -194,7 +194,7 @@ def averag(df):
         # count sign changes
         nminus = {c: sum(np.sign(prime[c]) < 0) for c in prime.columns}
         nplus = {c: sum(np.sign(prime[c]) > 0) for c in prime.columns}
-        nchange = {c: sum(prime[c]*prime[c].shift(-1) <= 0)
+        nchange = {c: sum(prime[c].ffill()*prime[c].ffill().shift(-1) <= 0)
                    for c in prime.columns}
         ntot = len(prime.index)
         # ist ok:   https://github.com/pandas-dev/pandas/issues/16837
@@ -205,17 +205,17 @@ def averag(df):
         mindep = {}
         tolmean = {}
         for c in numcols.columns:
-            try:
+            if (nminus[c]+nplus[c]) != 0:
                 pswap[c] = 2.*nminus[c]*nplus[c] / (nminus[c]+nplus[c])**2
-            except:
+            else:
                 pswap[c] = np.nan
-            try:
-                mindep[c] = np.max([np.int(nchange[c]/pswap[c]) - 1, 1])
-            except:
+            if pswap[c] not in [0., np.nan]:
+                mindep[c] = np.max([int(nchange[c]/pswap[c]) - 1, 1])
+            else:
                 mindep[c] = np.nan
-            try:
+            if mindep[c] not in [0., np.nan]:
                 tolmean[c] = 2.*np.sqrt(covs.loc[c, c]/mindep[c])
-            except:
+            else:
                 tolmean[c] = np.nan
         # C
         # C Find tolerances for (co-)variances
