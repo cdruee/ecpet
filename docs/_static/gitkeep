@@ -1,0 +1,8 @@
+# This file ensures the _static directory is created
+# Place static files like images, CSS, and JavaScript here
+# 
+# Expected files for complete documentation:
+# - gui_start.png (screenshot of GUI)
+# - workflow_diagram.png (processing workflow diagram)
+# - ec-pet-workflow.png (main workflow overview)
+# - custom.css (any custom styling)
