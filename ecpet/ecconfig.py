@@ -17,7 +17,7 @@ except:
     __haveimp__ = False
 
 
-from .__version__ import __title__
+from ._version import __title__
 from . import ecfile
 from .ecutils import quote, str_to_bool, uncomment, unquote
 

@@ -105,7 +105,7 @@ pip install -r requirements.txt
 
 ### Version Information
 
-The documentation version is automatically extracted from the `ecpet.__version__` attribute. Ensure this is properly set in your package's `__init__.py`.
+The documentation version is automatically extracted from the `ecpet._version` attribute. Ensure this is properly set in your package's `__init__.py`.
 
 ### Deployment
 

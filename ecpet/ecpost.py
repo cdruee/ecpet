@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 from . import ecutils as ec
-from .__version__ import __release__ as version
+from ._version import __release__ as version
 
 logger = logging.getLogger(__name__)
 

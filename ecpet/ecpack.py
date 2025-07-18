@@ -16,7 +16,7 @@ import pandas as pd
 
 from . import ecdb
 from . import ecutils as ec
-from .__version__ import __release__ as version
+from ._version import __release__ as version
 
 logger = logging.getLogger(__name__)
 

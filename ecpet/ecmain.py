@@ -50,7 +50,7 @@ logging.basicConfig(
 #
 # import modules using improved logging # ---------------------------------
 #
-from . import __version__ as version
+from . import _version as version
 from . import ecconfig
 from . import ecdb
 from . import ecengine

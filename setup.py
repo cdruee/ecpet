@@ -13,7 +13,7 @@ from setuptools import setup
 def read(fname):
     return open(os.path.join(os.path.dirname(__file__), fname)).read()
 
-import ecpet.__version__ as lib
+import ecpet._version as lib
 
 # Core dependencies (always required)
 core_requires = [

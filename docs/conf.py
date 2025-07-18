@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.abspath('..'))
 # Import the package to get version
 try:
     import ecpet
-    version = ecpet.__version__.__release__
+    version = ecpet._version.__release__
 except (ImportError, AttributeError):
     version = '0.0.0'
 
