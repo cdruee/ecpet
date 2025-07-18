@@ -42,7 +42,7 @@ build_pages:
       - docs/conf.py
   script:
     - pip install setuptools
-    - pip install sphinx sphinx-argparse
+    - pip install sphinx sphinx-argparse sphinxcontrib-bibtex
     - pip install numpy pandas
     - BUILDING_SPHINX=true sphinx-build -b html docs build/sphinx/html
     - mv build/sphinx/html/ public/
