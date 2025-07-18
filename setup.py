@@ -45,7 +45,7 @@ setup(
     test_suite='tests',
     entry_points={
         'console_scripts': [
-            'ec-pet=ecpet.ecmain:main',
+            'ecpet=ecpet:main',
         ],
     },
     author = lib.__author__ ,
@@ -85,12 +85,6 @@ setup(
         'Programming Language :: Python :: 3.11',
         'Topic :: Scientific/Engineering :: Atmospheric Science',
     ],
-
-    entry_points={
-        'console_scripts': [
-            'ecpet=ecpet:main',
-        ],
-    },
     package_data={
         'ecpet':[
             'default.conf',
