@@ -1,3 +1,4 @@
+# requirements.txt (full installation with GUI dependencies - now default)
 pandas
 numpy
 netCDF4

@@ -334,7 +334,7 @@ each record in a way, so the mean flow comes from on the positive
 To ensure adequate accuracy while keeping the computational load
 reasonable the model is integrated over a cone centered along the
 :math:`x` axis. The width of this cone is chosen to cover
-99.9% (:math:`3σ`) of the flux. Inside this cone, the footprint is
+99.9% (:math:`3\sigma`) of the flux. Inside this cone, the footprint is
 integrated over all grid cells who’s center is inside the AOI polygon.
 The integration is stopped at the distance :math:`x`, where more than 99%
 of the footprint have been covered or :math:`x` exceeds the maximum
@@ -408,7 +408,7 @@ steps can be summarized as follows:
     In the second iteration of this recipe, tilt corrections are applied
     to the raw data as part of the calibration.
     In both calibration iterations, all velocity vectors are corrected
-    for flow-distortion̄.
+    for flow-distortion.
 
 2. **Provisional mean quantities**:
    Calculated for each averaging interval.
@@ -433,7 +433,7 @@ steps can be summarized as follows:
      It is assumed that the mean velocity per run cannot have a
      vertical component (i.e. :math:`w = 0`) and
      that lateral velocity correlations must vanish
-     (i.e. :math:`\left.\overline{v′w′}\right. = 0`).
+     (i.e. :math:`\left.\overline{v´w´}\right. = 0`).
    * **planar fit**: application of the angles determined from
      the :ref:`planar fit <planar-fit>`.
 

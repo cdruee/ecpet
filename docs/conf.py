@@ -71,6 +71,8 @@ latex_elements = {
 \usepackage[utf8]{inputenc}
 \usepackage{longtable}
 \usepackage{fancyvrb}
+\DeclareUnicodeCharacter{03BC}{$\mu$}
+\DeclareUnicodeCharacter{03C3}{$\mu$}
 ''',
 }
 
