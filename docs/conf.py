@@ -60,7 +60,7 @@ html_sidebars = {
 
 html_static_path = ['_static']
 html_title = f'EC-PeT Documentation'
-html_short_title = f'EC-PeT ({release})'
+html_short_title = f'EC-PeT'
 
 # -- Options for LaTeX output ------------------------------------------------
 
@@ -133,3 +133,15 @@ napoleon_use_rtype = True
 napoleon_preprocess_types = False
 napoleon_type_aliases = None
 napoleon_attr_annotations = True
+
+# -- Make some variables accessible in rst ---------------------------------
+variables_to_export = [
+    "project",
+    "copyright",
+    "release",
+]
+frozen_locals = dict(locals())
+rst_epilog = '\n'.join(map(lambda x:
+                           f".. |{x}| replace:: {frozen_locals[x]}",
+                           variables_to_export))
+del frozen_locals

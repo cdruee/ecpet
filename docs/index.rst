@@ -16,7 +16,7 @@ Welcome to the EC-PeT documentation. EC-PeT is a comprehensive software package 
 
 .. toctree::
    :maxdepth: 2
-   :caption: User Guide
+   :caption: User Guide (|release|)
 
    introduction
    installation
