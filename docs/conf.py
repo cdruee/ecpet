@@ -46,7 +46,8 @@ exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store']
 
 html_theme = 'alabaster'
 html_theme_options = {
-    'logo': 'logo.png'
+    'logo': 'logo.png',
+    'description': f'Version {version}',
 }
 html_sidebars = {
     '**': [
