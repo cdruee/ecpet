@@ -8,16 +8,22 @@ Before the actual processing, the user creates a configuration, either by writin
 Processing Stages
 -----------------
 
-Collect Data
-~~~~~~~~~~~~
+.. figure:: _static/workflow_diagram.png
+   :alt: EC-PeT Processing Workflow
+   :width: 50%
+   :align: center
+
+
+Collect Data -- ``start``
+~~~~~~~~~~~~~~~~~~~~~~~~~
 
 First all data files will be scanned to determine the time period covered and to check if the files are present and accessible. Subsequently they will be read and stored inside the project file, which is a plain SQLite3 database :cite:`sqlite`. 
 
 .. note::
    This step eliminates all redundancies, i.e. input files that cover overlapping time periods are merged automatically.
 
-Preprocessor
-~~~~~~~~~~~~
+Preprocessor -- ``pre``
+~~~~~~~~~~~~~~~~~~~~~~~
 
 First, the slow data (also called reference data) are processed, i.e. averaged over the output intervals.
 
@@ -26,38 +32,29 @@ Raw fast values are from the database are converted using gain and offset values
 .. note::
    Optionally, despiked but not calibrated data in raw-data format (TOA5) may be written after this step. This is for users that want to use legacy unmodified EC-PACK.
 
-Planar Fit
-~~~~~~~~~~
+Planar Fit -- ``planar``
+~~~~~~~~~~~~~~~~~~~~~~~~
 
 Optionally, the planar-fit rotation angles are calculated for each planar-fit interval (a multiple of output intervals usually several days).
 
 .. note::
    Optionally, planar fit results in EC-PACK format may be written after this step. This is for users that want to use legacy unmodified EC-PACK.
 
-Flux Calculation
-~~~~~~~~~~~~~~~~
+Flux Calculation -- ``flux``
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 All device-dependent and physical corrections are applied to the fast data and all mean covariances and their uncertainties are calculated for each output interval. The corrections are optionally iterated to account for any interdependencies.
 
-Postprocessor
-~~~~~~~~~~~~~
+Postprocessor -- ``post``
+~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The quality tests for the average values and fluxes are applied. From the results of all predecessor and postprocessor quality tests are combined to quality flags for each flux.
 
-Write Output
-~~~~~~~~~~~~
+Write Output -- ``out``
+~~~~~~~~~~~~~~~~~~~~~~~
 
 The averaged values, fluxes, quality flags and quality measures are written to one or multiple files of the desired output format(s).
 
-Workflow Diagram
-----------------
-
-.. figure:: _static/workflow_diagram.png
-   :alt: EC-PeT Processing Workflow
-   :width: 80%
-   :align: center
-   
-   Complete processing workflow showing data flow between stages
 
 Data Flow
 ---------
@@ -66,55 +63,52 @@ The data flow through EC-PeT follows this pattern:
 
 1. **Raw Data Input**
    
-   - TOA5 files from Campbell Scientific dataloggers
-   - Fast measurements (20 Hz): wind components, sonic temperature, gas concentrations
-   - Slow measurements (0.1 Hz): reference temperature, pressure, humidity
+   - Input files as put out by the datalogger, e.g. TOA5 from Campbell Scientific dataloggers
+   - Either in one single file per time covered
+   - Or split into
+      - Fast measurements (e.g. 20 Hz: wind components, sonic temperature, gas concentrations)
+      - Slow measurements (e.g. every 10 min: reference temperature, pressure, humidity)
 
 2. **Data Storage**
    
-   - All data stored in SQLite3 project database
-   - Automatic merging of overlapping time periods
+   - All data stored in the project file (whic is a SQLite3 database file that may be viewed or edited by any compatible database browser).
+   - Automatic merging of overlapping time periods and deuplication
    - Metadata preservation and data integrity checks
 
-3. **Quality Control**
+3. **Preprocessor**
    
    - Preprocessor tests on raw high-frequency data
    - Spike detection and removal
    - Instrument diagnostic flag evaluation
-   - Statistical quality assessment
 
-4. **Flux Calculation**
+4a. **Planar fit (optional)**
+
+   - Calculation of uncorrected mean wind
+   - Determination of instrument tilt by fit over a user specified time interval
    
-   - Coordinate rotation (planar fit or standard rotations)
+4. **Flux Calculation**
+
+   - Coordinate rotation (planar fit or double rotation)
+   - Correction of wind dependent time delay between signals (optional)
    - Covariance computation with uncertainty estimates
    - Physical corrections (WPL, frequency response, etc.)
-   - Iterative correction procedures
 
-5. **Quality Assessment**
+5. **Postprocessor**
    
-   - Postprocessor tests on computed fluxes
-   - Footprint analysis
+   - Quality Assessment based on computed fluxes
+   - Footprint analysis (optional)
    - Stationarity checks
    - Final quality flag assignment
 
 6. **Output Generation**
    
    - Multiple output formats available
-   - Quality-controlled flux files
-   - Diagnostic and quality measure files
+   - Quality-controlled and unredacted flux files
+   - Diagnostic test result and quality measure files
    - Processing logs and metadata
 
 Stage Dependencies
 ------------------
-
-The processing stages have specific dependencies:
-
-- **Collect Data**: Independent starting point
-- **Preprocessor**: Requires collected data
-- **Planar Fit**: Requires preprocessed data (optional)
-- **Flux Calculation**: Requires preprocessed data and optionally planar fit results
-- **Postprocessor**: Requires calculated fluxes
-- **Write Output**: Requires postprocessor results
 
 This dependency structure allows for:
 
@@ -128,17 +122,23 @@ Performance Considerations
 Processing time and resource usage depend on:
 
 - **Dataset size**: Larger datasets require more time and memory
-- **Quality control settings**: More stringent QC requires additional computation
-- **Output options**: Multiple output formats increase processing time
+- **Quality control settings**: More stringent QC requires additional computation time, in particular iterative mthods.
 - **Hardware resources**: Multi-core systems can parallelize some operations
 
-Typical processing rates:
+Typical processing rate:
 
-- Small datasets (< 1 month): Minutes to hours
-- Medium datasets (1 year): Hours to days  
-- Large datasets (multi-year): Days to weeks
+The processing of:
 
-Memory usage scales approximately linearly with dataset size, with the project database reaching similar size to the raw data files.
+- 20 Hz data
+- Full preprocessor test suite
+- Full postprocesor test suite
+- No footprint model
+- 8 cores (Core-I Gen12)
+
+takes approx 8 hours per mont data.
+
+Disk memory usage scales approximately linearly with dataset size,
+with the project database reaching similar size to the raw data files.
 
 Error Handling and Recovery
 ---------------------------
@@ -151,9 +151,3 @@ EC-PeT includes robust error handling:
 - **Data validation**: Input data checked for consistency and completeness
 - **Graceful degradation**: Processing continues even if some data is problematic
 
-Common recovery scenarios:
-
-- **Power interruption**: Resume from last completed stage
-- **Memory exhaustion**: Process data in smaller chunks
-- **Configuration errors**: Modify settings and restart affected stages
-- **Data corruption**: Identify and skip problematic files or time periods

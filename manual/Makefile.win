@@ -1,4 +1,0 @@
-include Makefile
-
-clean-compile: clean
-	rm -vf *.aux *.bbl *.blg *.log *.toc

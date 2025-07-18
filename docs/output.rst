@@ -1,23 +1,35 @@
 Output Files
 ============
 
-EC-PeT generates several types of output files that provide comprehensive information about the processed data, quality control results, and computed fluxes. All output files follow standardized formats for easy integration with other analysis tools.
+EC-PeT generates several types of output files that provide comprehensive
+information about the processed data, quality control results, and
+computed fluxes. All output files follow standardized formats for easy
+integration with other analysis tools.
 
 Preprocessor Test Results
 -------------------------
 
-The preprocessor test output results are written into one file. Each line corresponds to one record. Apart from the headers, each line in this file corresponds to the same line in the interval and EC-PACK flux data file.
+The preprocessor test output results are written into one file.
+Each line corresponds to one record. Apart from the headers, each
+line in this file corresponds to the same line in the interval and
+EC-PACK flux data file.
 
 File Structure
 ~~~~~~~~~~~~~~
 
 Each line contains:
 
-1. **Time information**: Start and end time of the record in three consecutive integer values: day of year, hour and minute (identical to the interval file)
-2. **Quality control flags**: For each test and each variable, grouped by the tests
-3. **Quality measures**: Calculated during the tests for each variable, grouped by the individual measures
+1. **Time information**:
+   Start and end time of the record in three consecutive integer values:
+   day of year, hour and minute (identical to the interval file)
+2. **Quality control flags**:
+   For each test and each variable, grouped by the tests
+3. **Quality measures**:
+   Calculated during the tests for each variable,
+   grouped by the individual measures
 
-The first line contains a space-separated list of column titles. Flag titles are constructed as variable-ID, underscore, test-ID.
+The first line contains a space-separated list of column titles.
+Flag titles are constructed as variable-ID, underscore, test-ID.
 
 Variable IDs
 ~~~~~~~~~~~~
@@ -58,52 +70,73 @@ The quality measures output include:
      - Description
    * - ``qmnan``
      - Fraction of values removed due to error flags raised by the sensor
+       (produced by instrument-flags check)
    * - ``qmspk``
      - Fraction of values removed as spikes by standard deviation despiking
+       (produced by ``spk``)
    * - ``qmebi``
      - Maximum fraction of empty bins of the value distribution
+       (produced by ``res``)
    * - ``qmcon``
      - Maximum number of consecutive values falling into the same bins
+       (produced by ``drp``)
    * - ``qmskw``
-     - Skewness of the values in the record
+     - Skewness of the values in the record (produced by ``mom``)
    * - ``qmkrt``
-     - Kurtosis of the values in the record
+     - Kurtosis of the values in the record (produced by ``mom``)
    * - ``qmtrs``
-     - Maximum Haar transform value in the record
+     - Maximum Haar transform value in the record (produced by ``dis``)
    * - ``qmvrn``
-     - Maximum coherent variance change value
+     - Maximum coherent variance change value (produced by ``dis``)
    * - ``qmred``
-     - Minimum reduction of mean wind vector amount compared to mean wind speed
+     - Minimum reduction of mean wind vector amount compared
+        to mean wind speed  (produced by ``nst``)
    * - ``qmrnu``
      - Along-wind relative nonstationarity
+       (relative increase of the mean wind over the record,
+       approximated by a linear fit, produced by ``nst``)
    * - ``qmrnv``
      - Cross-wind relative nonstationarity
+       (relative increase of the mean wind over the record,
+       approximated by a linear fit, produced by ``nst``)
    * - ``qmrns``
      - Vector wind relative nonstationarity
+       (relative increase of the mean wind over the record,
+       approximated by a linear fit, produced by ``nst``)
    * - ``qmlag``
-     - Response ratio (correlation at zero shift normalized by maximum correlation)
+     - Response ratio
+       (correlation at zero shift normalized by maximum correlation,
+       produced by ``lag``)
    * - ``qmcsp``
      - Fraction of values removed as spikes by change rate despiking
+        (produced by ``chr``)
    * - ``qmrat``
-     - Maximum value-to-value change rate in record
+     - Maximum value-to-value change rate in record  (produced by ``chr``)
    * - ``qmmsp``
      - Fraction of values removed as spikes by MAD despiking
+        (produced by ``mad``)
    * - ``qmfwd``
-     - Difference between averaged subrecord covariance and record covariance
+     - Difference between averaged subrecord covariance and
+       record covariance  (produced by ``fws``)
    * - ``qmtrd``
      - Difference between covariances with and without linear detrending
+        (produced by ``cot``)
    * - ``qmbdv``
      - Kurtosis deviation from Gaussian distribution
+        (produced by ``bet``)
    * - ``qmbpp``, ``qmbpq``
      - Parameters p and q of estimated probability density function
+        (produced by ``bet``)
    * - ``qmbpi``, ``qmbpx``
      - Minimum and maximum values of variable in record
+       (produced by ``bet``)
    * - ``qmvst``
-     - Maximum coherent variance change value
+     - Maximum coherent variance change value  (produced by ``vst``)
    * - ``qmftu``
-     - Turbulent fraction
+     - Turbulent fraction  (produced by ``ftu``)
    * - ``qmsrv``
      - Fraction of values not removed as spikes or due to instrument flags
+        (produced by ``srv``)
 
 Example Output
 ~~~~~~~~~~~~~~
@@ -118,15 +151,19 @@ Example Output
 Postprocessor Test Results  
 --------------------------
 
-The format is the same as for the preprocessor test results, except that test results are not grouped by individual variables but by fluxes. Quality measures are only calculated for tests that apply to all fluxes.
+The format is the same as for the preprocessor test results, except that
+test results are not grouped by individual variables but by fluxes.
+Quality measures are only calculated for tests that apply to all fluxes.
 
 File Structure
 ~~~~~~~~~~~~~~
 
 Each line contains:
 
-1. **Time information**: Start and end time in three integer values (day of year, hour, minute)
-2. **Quality control flags**: For each test and each flux, grouped by tests
+1. **Time information**:
+   Start and end time in three integer values (day of year, hour, minute)
+2. **Quality control flags**:
+    For each test and each flux, grouped by tests
 3. **Quality measures**: Calculated during the tests
 
 .. note::
@@ -163,14 +200,19 @@ Quality Measures
      - Description
    * - ``qmmnw``
      - Maximum amount of vertical wind after wind field correction
+       (produced by ``mnw``)
    * - ``qmitt``
      - Difference between calculated and measured ITC of temperature
+       (produced by ``itc``)
    * - ``qmitw``
      - Difference between calculated and measured ITC of vertical wind
+       (produced by ``itc``)
    * - ``qmfkf``
      - Fraction of footprint in the area of interest
+       (produced by ``fkm``)
    * - ``qmfkx``
      - Distance of the point of maximum footprint PDF
+       (produced by ``fkm``)
 
 Example Output
 ~~~~~~~~~~~~~~
@@ -184,12 +226,19 @@ Example Output
 Quality-Checked Fluxes
 ----------------------
 
-The main output file contains quality-controlled flux data. Each line corresponds to one record, and the format is similar to the EC-PACK flux data file.
+The main output file contains quality-controlled flux data.
+Each line corresponds to one record, and the format is similar
+to the EC-PACK flux data file.
 
 File Structure
 ~~~~~~~~~~~~~~
 
-The first six columns give the start and end time of each record. Quantities copied from EC-PACK output carry the same names. Each column giving a quantity is followed by a column giving its uncertainty (denoted by prefixing the name with "d"). Some quantities are output once in the unit used by EC-PACK and once in a unit more common in literature.
+The first six columns give the start and end time of each record.
+Quantities copied from EC-PACK output carry the same names.
+Each column giving a quantity is followed by a column giving its
+uncertainty (denoted by prefixing the name with "d").
+Some quantities are output once in the unit used by EC-PACK and
+once in a unit more common in literature.
 
 Standard Output Variables
 ~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -213,103 +262,73 @@ Standard Output Variables
    * - ``dUStar_qc``
      - m/s
      - Uncertainty in friction velocity
+   * - ``UStar_flag``
+     - index
+     - Quality flag for friction velocity
    * - ``H_qc``
      - W/m²
      - Sensible heat flux (quality controlled)
    * - ``dH_qc``
      - W/m²
      - Uncertainty in sensible heat flux
-   * - ``LE_qc``
+   * - ``H_flag``
+     - index
+     - Quality flag for sensible heat flux
+   * - ``LvE_qc``
      - W/m²
      - Latent heat flux (quality controlled)
-   * - ``dLE_qc``
+   * - ``dLvE_qc``
      - W/m²
      - Uncertainty in latent heat flux
-   * - ``Fc_qc``
-     - μmol/m²/s
-     - CO₂ flux (quality controlled)
-   * - ``dFc_qc``
-     - μmol/m²/s
-     - Uncertainty in CO₂ flux
-   * - ``Flag_H``
-     - -
-     - Quality flag for sensible heat flux (0=good, 1=suspicious, 2=bad)
-   * - ``Flag_LE``
-     - -
+   * - ``LvE_flag``
+     - index
      - Quality flag for latent heat flux
-   * - ``Flag_Fc``
-     - -
+   * - ``FCO2_qc``
+     - kg/m²/s
+     - CO₂ flux in mass units (quality controlled)
+   * - ``dFCO2``
+     - kg/m²/s
+     - Uncertainty in CO₂ flux (mass units)
+   * - ``FCO2_flag``
+     - index
      - Quality flag for CO₂ flux
-   * - ``Flag_tau``
-     - -
-     - Quality flag for momentum flux
-
-Meteorological Variables
-~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. list-table::
-   :header-rows: 1
-   :widths: 20 15 55
-
-   * - Variable
-     - Unit
-     - Description
-   * - ``WS_qc``
-     - m/s
-     - Mean wind speed
-   * - ``WD_qc``
+   * - ``FmolCO2_qc``
+     - μmol/m²/s
+     - CO₂ flux in molar units (quality controlled)
+   * - ``dFmolCO2``
+     - μmol/m²/s
+     - Uncertainty in CO₂ flux (molar units)
+   * - ``Dir``
      - deg
-     - Mean wind direction
-   * - ``T_air_qc``
-     - °C
-     - Mean air temperature
-   * - ``RH_qc``
-     - %
-     - Mean relative humidity
-   * - ``P_air_qc``
-     - kPa
-     - Mean air pressure
-   * - ``VPD_qc``
-     - kPa
-     - Vapor pressure deficit
-   * - ``Rn_qc``
-     - W/m²
-     - Net radiation (if available)
+     - Mean wind direction (0-360° from north)
+   * - ``Mean(vectorU)``
+     - m/s
+     - Mean horizontal wind speed (vector average)
+   * - ``Thetason``
+     - K
+     - Mean sonic temperature
+   * - ``Mean(q)``
+     - kg/kg
+     - Mean specific humidity
+   * - ``CO2Mixr``
+     - μmol/mol
+     - Mean CO₂ mixing ratio
+   * - ``dCO2Mixr``
+     - μmol/mol
+     - Uncertainty in CO₂ mixing ratio
+   * - ``rho``
+     - kg/m³
+     - Mean air density
+   * - ``LStar``
+     - m
+     - Obukhov length scale
+   * - ``FPTarget``
+     - percent
+     - Footprint fraction within target area
+   * - ``pres``
+     - hPa
+     - Mean atmospheric pressure
 
-Turbulence Statistics
-~~~~~~~~~~~~~~~~~~~~~
-
-.. list-table::
-   :header-rows: 1
-   :widths: 20 15 55
-
-   * - Variable
-     - Unit
-     - Description
-   * - ``var_u``
-     - m²/s²
-     - Variance of u wind component
-   * - ``var_v``
-     - m²/s²
-     - Variance of v wind component
-   * - ``var_w``
-     - m²/s²
-     - Variance of w wind component
-   * - ``var_T``
-     - K²
-     - Variance of temperature
-   * - ``cov_uw``
-     - m²/s²
-     - Covariance u'w'
-   * - ``cov_vw``
-     - m²/s²
-     - Covariance v'w'
-   * - ``cov_wT``
-     - K⋅m/s
-     - Covariance w'T'
-   * - ``TKE``
-     - m²/s²
-     - Turbulent kinetic energy
 
 Example Output
 ~~~~~~~~~~~~~~
@@ -344,116 +363,14 @@ Processing logs contain detailed information about:
 - Data statistics and summaries
 - Quality control results summary
 
-NetCDF Output
-~~~~~~~~~~~~~
-
-When NetCDF output is enabled, EC-PeT can generate CF-compliant NetCDF files containing:
-
-- All flux and meteorological variables
-- Complete metadata and units
-- Quality flags and uncertainty estimates
-- Processing history and configuration
-- Coordinate information
-
-The NetCDF format provides:
-
-- **Self-describing files**: Metadata included in file
-- **Standard compliance**: CF conventions for atmospheric data
-- **Tool compatibility**: Compatible with analysis tools like MATLAB, Python, R
-- **Compression**: Efficient storage of large datasets
-
-CSV Output
-~~~~~~~~~~
-
-For users preferring spreadsheet-compatible formats, CSV output includes:
-
-- All numerical data in comma-separated format
-- Header row with variable names and units
-- Quality flags as separate columns
-- Compatible with Excel, R, Python pandas
-
-Custom Output Formats
-~~~~~~~~~~~~~~~~~~~~~
-
-EC-PeT supports plugin-based output formats for specialized applications:
-
-- **AmeriFlux format**: For submission to AmeriFlux network
-- **FLUXNET format**: For FLUXNET data products
-- **Site-specific formats**: Custom formats for specific research programs
-- **Database formats**: Direct output to SQL databases
-
-Data Visualization
-------------------
-
-EC-PeT can generate diagnostic plots for quality assessment:
-
-Time Series Plots
-~~~~~~~~~~~~~~~~~
-
-- Flux time series with quality flags
-- Meteorological variable time series  
-- Quality measure time series
-- Gap identification plots
-
-Statistical Plots
-~~~~~~~~~~~~~~~~~
-
-- Flux footprint plots
-- Wind rose diagrams
-- Quality statistics histograms
-- Correlation matrices
-- Spectral analysis plots
-
-Quality Assessment Plots
-~~~~~~~~~~~~~~~~~~~~~~~~
-
-- Flag frequency distributions
-- Uncertainty vs. flux magnitude
-- Seasonal quality patterns
-- Diurnal quality patterns
-
-Output File Management
-----------------------
-
 File Naming Conventions
 ~~~~~~~~~~~~~~~~~~~~~~~
 
 EC-PeT uses standardized file naming conventions:
 
-- ``SITE_YYYY_flux.dat``: Main flux file
-- ``SITE_YYYY_qc_pre.dat``: Preprocessor quality control
-- ``SITE_YYYY_qc_post.dat``: Postprocessor quality control  
-- ``SITE_YYYY_log.txt``: Processing log
-- ``SITE_YYYY_config.conf``: Configuration used
+- ``flags1.dat``: Preprocessor quality control
+- ``planang.dat``: Planar-fit tilt angles
+- ``ec-flux.dat``: Main flux file
+- ``flags2.dat``: Postprocessor quality control
+- ``qc-flux.dat``: Quality-controlled flux file
 
-Directory Structure
-~~~~~~~~~~~~~~~~~~~
-
-Recommended output directory structure::
-
-    output/
-    ├── flux/           # Main flux files
-    ├── qc/             # Quality control files  
-    ├── logs/           # Processing logs
-    ├── plots/          # Diagnostic plots
-    └── metadata/       # Configuration and metadata
-
-Data Integrity
-~~~~~~~~~~~~~~
-
-EC-PeT ensures data integrity through:
-
-- **Checksums**: MD5 checksums for all output files
-- **Version tracking**: Software version in all outputs
-- **Audit trails**: Complete processing history
-- **Backup options**: Automatic backup of critical files
-
-File Compression
-~~~~~~~~~~~~~~~
-
-Large output files can be automatically compressed:
-
-- **gzip compression**: Reduces file size by 60-80%
-- **Selective compression**: Only large files compressed
-- **Transparent access**: Compressed files readable by most tools
-- **Archive formats**: TAR archives for long-term storage

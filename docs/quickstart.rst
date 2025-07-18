@@ -68,40 +68,37 @@ Basic Command Examples
 
 3. **Run processing with existing configuration**::
 
-    ec-pet run -c my_config.conf -p my_project.db
+    ec-pet run -c my_config.conf -p my_project.ecp
 
 4. **Update configuration and run**::
 
-    ec-pet update -c my_config.conf -p my_project.db --start-date 2023-01-01 --end-date 2023-01-31
+    ec-pet update -c my_config.conf -p my_project.ecp --start-date 2023-01-01 --end-date 2023-01-31
 
 Verbosity
 ~~~~~~~~~
 
-The program normally tries to inform the user about the progress of the processing. To reduce the amount of output, use the ``-q`` option. Repeat up to four times to mute information, warnings, errors, or critical errors. Use ``-v`` to get more detailed information; repeat for more. Be warned ``-vvv`` gives an insane amount of output.
+The program usually provides the user with information about the processing progress. To reduce the amount of output, use the ``-q`` option. Use ``-v`` to get more detailed information. Use ``--debug`` to enable debugging output. The ``--debug-insane`` option provides full debugging output, even from code that is executed many times (be warned: this option produces insane amounts of output — that's why it's named this way).
 
 Quick Processing Example
 ------------------------
 
 Here's a complete example for processing a dataset:
 
-1. **Prepare your data**: Ensure your TOA5 files are in a directory, e.g., ``/data/raw/``
+1. **Prepare your data**: Choose your a working directory, e.g. ``/home/user/data/`` and ensure your TOA5 files are in the subdirectory ``in/``, e.g., ``/home/user/data/in/``
 
-2. **Create configuration**::
+2. **Create configuration**:: Change to your a working directory, e.g. ``cd /home/user/data/`` and run::
 
     ec-pet make -o processing.conf \
-        --data-dir /data/raw/ \
-        --output-dir /data/processed/ \
         --start-date 2023-06-01 \
-        --end-date 2023-06-30 \
-        --avg-interval 1800
+        --end-date 2023-06-30
 
 3. **Edit configuration**: Open ``processing.conf`` in a text editor and adjust settings as needed
 
 4. **Run processing**::
 
-    ec-pet run -c processing.conf -p flux_project.db -v
+    ec-pet run -c processing.conf -p my_project.ecp -v
 
-5. **Check results**: Output files will be in ``/data/processed/``
+5. **Check results**: Output files will be in ``/home/user/data/processed/``
 
 Common Issues
 -------------
@@ -112,7 +109,7 @@ Common Issues
 
 **Configuration errors**: Use ``ec-pet make`` to generate a valid template configuration file.
 
-**Path issues**: Use absolute paths in configuration files to avoid ambiguity.
+**Path issues**: Use absolute paths in configuration files to avoid ambiguity. Use relative paths in configuration files for portability.
 
 Next Steps
 ----------

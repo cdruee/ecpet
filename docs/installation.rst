@@ -25,28 +25,33 @@ Available architectures:
 
 Supported Distributions:
 
-* Ubuntu 16.04 "**Xenial** Xerus", LTS, i386 & amd64
-* Ubuntu 18.04 "**Bionic** Beaver", LTS, i386 & amd64
-* Debian 8 "**jessie**", armhf only
-* Debian 9 "**stretch**", armhf only
+* Ubuntu 24.04 "**Noble** Numbat", LTS, i386 & amd64
+* Ubuntu 22.04 "**Jammy** Jellyfish", LTS, i386 & amd64
 
-Windows
--------
+..
+  * Debian 8 "**jessie**", armhf only
+  * Debian 9 "**stretch**", armhf only
 
-Windows support via the `Anaconda Python Distribution <https://www.anaconda.com/what-is-anaconda/>`_ is planned as soon as wxPython 4.0 has become mature enough to allow seamless porting of the code to Python 3.
+..
+    Windows
+    -------
+
+    Windows support via the `Anaconda Python Distribution <https://www.anaconda.com/what-is-anaconda/>`_ is planned as soon as wxPython 4.0 has become mature enough to allow seamless porting of the code to Python 3.
 
 Python Package Installation
 ----------------------------
 
 EC-PeT can be installed using pip::
 
-    pip install ec-pet
+    pip install ec-pet-<version>.tar.gz
 
-Or from source::
 
-    git clone https://github.com/your-repo/ec-pet.git
-    cd ec-pet
-    pip install -e .
+..
+  Or from source::
+
+        git clone https://github.com/your-repo/ec-pet.git
+        cd ec-pet
+        pip install -e .
 
 Requirements
 ~~~~~~~~~~~~
@@ -61,15 +66,16 @@ EC-PeT requires Python 3.7 or later and the following packages:
 * netCDF4 >= 1.5.0
 * sqlite3 (included in Python standard library)
 
-Docker Installation
--------------------
+..
+    Docker Installation
+    -------------------
 
-EC-PeT is also available as a Docker container::
+    EC-PeT is also available as a Docker container::
 
-    docker pull ecpet/ec-pet:latest
-    docker run -it --rm -v /path/to/data:/data ecpet/ec-pet
+        docker pull ecpet/ec-pet:latest
+        docker run -it --rm -v /path/to/data:/data ecpet/ec-pet
 
-This provides a consistent environment across different platforms and eliminates dependency issues.
+    This provides a consistent environment across different platforms and eliminates dependency issues.
 
 Verification
 ------------

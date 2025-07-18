@@ -4,9 +4,15 @@ Configuration
 Configuration File
 ------------------
 
-EC-PeT uses a single configuration file. The tokens are mostly identical to the ones used by EC-frame and modified EC-PACK. The tokens are organized in groups (corresponding to the different configuration files used by EC-PACK). The tokens in each group begin with a specific prefix, followed by a period and the actual token name.
+EC-PeT uses a single configuration file. The tokens are mostly identical
+to the ones used by EC-frame and modified EC-PACK. The tokens are
+organized in groups (corresponding to the different configuration files
+used by EC-PACK). The tokens in each group begin with a specific prefix,
+followed by a period and the actual token name.
 
-**Comments**: In each line, any characters behind either a hash (#) are ignored as comments (the sequence ``//$`` used by EC-PACK is not supported).
+**Comments**: In each line, any characters behind a hash (``#``)
+are ignored as comments
+(the sequence ``//$`` used by EC-PACK is not supported).
 
 Main Group
 ~~~~~~~~~~
@@ -21,11 +27,13 @@ Files and Directories
    * - Token
      - Meaning
    * - OutDir
-     - Directory for output files (flux files, intermediate result file, flags files), **will be overridden by command line arguments**
+     - Directory for output files (flux files, intermediate result file,
+       flags files), **will be overridden by command line arguments**
    * - DatDir
      - Directory for data files
    * - Parmdir
-     - Directory for parameter file (processing parameters, calibration files, interval files)
+     - Directory for parameter file (processing parameters,
+       calibration files, interval files)
    * - InterName
      - Name of interval file
    * - FluxName
@@ -41,23 +49,36 @@ Variable Names
    * - Token
      - Meaning
    * - U_var
-     - Name of u-velocity variable in **TOA5 column definition, will be used also for the** NetCDF file
+     - Name of u-velocity variable in TOA5 column definition,
+       will be used also for the NetCDF file
    * - V_var
-     - Name of v-velocity variable in **TOA5 column definition, will be used also for the** NetCDF file
+     - Name of v-velocity variable in TOA5 column definition,
+       will be used also for the NetCDF file
    * - W_var
-     - Name of w-velocity variable in **TOA5 column definition, will be used also for the** NetCDF file
+     - Name of w-velocity variable in TOA5 column definition,
+       will be used also for the NetCDF file
    * - CO2_var
-     - Name of CO2 variables in **TOA5 column definition, will be used also for the** NetCDF file (CO2 concentration should be in kg/m³ or the calibration file should take care of that)
+     - Name of CO₂ variables in TOA5 column definition,
+       will be used also for the NetCDF file
+       (CO₂  concentration should be in kg/m³ or the calibration
+       file should take care of that)
    * - Humidity_var
-     - Name of humidity variable in **TOA5 column definition, will be used also for the** NetCDF file (H2O concentration should be in kg/m³ or the calibration file should take care of that)
+     - Name of humidity variable in TOA5 column definition,
+       will be used also for the NetCDF file
+       (H₂O concentration should be in kg/m³ or the calibration
+       file should take care of that)
    * - Tsonic_var
-     - Name of sonic temperature variable in **TOA5 column definition, will be used also for the** NetCDF file
+     - Name of sonic temperature variable in TOA5 column definition,
+       will be used also for the NetCDF file
    * - diag_var
-     - Name of diagnostic variable **TOA5 column definition, will be used also for the** NetCDF file
+     - Name of diagnostic variable TOA5 column definition,
+       will be used also for the NetCDF file
    * - Doy_var
      - Name of day of year variable in NetCDF file
    * - Hourmin_var
-     - Name of hour/minute variable in NetCDF file (presently this should be a la the Campbell hour/minutes: e.g. 1845 means 18:45)
+     - Name of hour/minute variable in NetCDF file
+       (presently this should be a la the Campbell
+       hour/minutes: e.g. 1845 means 18:45)
    * - sec_var
      - Name of seconds variable in NetCDF
 
@@ -66,20 +87,26 @@ Device Calibration Groups
 
 Supported Devices
 ^^^^^^^^^^^^^^^^^
-EC-PeT supports up to four different devices taking measurements at high frequency (referenced as fast data):
+EC-PeT supports up to four different devices taking measurements at
+high frequency (referenced as 'fast data'):
 
 * a three-dimensional sonic anemometer,
 * a separate fast thermometer,
 * a fast Hygrometer, and
-* a fast CO2 sensor,
+* a fast CO₂ sensor,
 
-as well as up tho three conventional sensors that can be used to provide potentially more stable
-reference values for mean values (referenced as slow data):
+as well as up tho three conventional sensors that can be used to
+provide potentially more stable reference values for mean values
+(referenced as 'slow data'):
 
 * a thermometer,
 * a barometer, and
 * a hygrometer.
-Each sesnsor is optional, except for the anemometer. If mulitple of these measurements are taken by the same device (for exapmle: humidity and CO2 ), they are configured as if the were taken by indiviual devices.
+
+Each sesnsor is optional, except for the anemometer.
+If mulitple of these measurements are taken by the same device
+(for exapmle: humidity and CO₂), they are configured as if the were
+taken by indiviual devices.
 
 Information about the four fast sensors is provided in separate groups:
 
@@ -120,19 +147,21 @@ A total of 12 types of sensors is known:
    * - 5
      - Psychrometer (used for what?)
    * - 6
-     - Wind tunnel calibrated sonic anemometer
+     - :ref:`Wind tunnel calibrated sonic <wind_tunnel_sonic>` anemometer
    * - 7
      - Mierij Lyman-alpha
    * - 8
-     - LiCor7500 IR H2O/CO2 sensor
+     - LiCor7500 IR H₂O/CO₂ sensor
    * - 9
      - Kaijo Denki TR90 3-D sonic
    * - 10
      - Kaijo Denki TR61 3-D sonic
    * - 11
-     - Gill Solent anemometer (45 degree angle with vertical, wind direction might still be incorrect: not tested)
+     - Gill Solent anemometer (45 degree angle with vertical,
+       wind direction might still be incorrect: not tested)
    * - 12
-     - Generic sonic (specific parameters are passed as extra calibration coefficients)
+     - :ref:`Generic sonic <generic_sonic>`
+       (specific parameters are passed as extra calibration coefficients)
 
 Calibration Parameters
 ^^^^^^^^^^^^^^^^^^^^^^
@@ -146,7 +175,9 @@ Each device group supports the following parameters:
    * - Parameter
      - Description
    * - QQX, QQY, QQZ
-     - Position coordinates (m) and height above ground for frequency response corrections
+     - Position coordinates (m) and height above ground
+       (or better: above the displacement height) for
+       frequency response corrections
    * - QQType
      - Device type code (see table above)
    * - QQGain
@@ -154,22 +185,30 @@ Each device group supports the following parameters:
    * - QQOffset
      - Calibration offset
    * - QQFunc
-     - Calibration function type (1=polynomial, 2=logarithmic polynomial)
+     - Calibration function type (1=polynomial, 2=logarithmic polynomial),
+       only evaluated with ``QQType`` = 2 (thermocouple),
+       3 and 7 (hygrometer), and 8 (H₂O/CO₂ sensor)
    * - QQC0, QQC1, QQOrder
      - Calibration curve coefficients
-   * - QQExt1-QQExt11
-     - Additional calibration factors specific to sensor type
+   * - QQExt1-QQExt5
+     - Calibration factors specific to a type of sensor
+   * - QQExt5-QQExt9
+     - Additional calibration factors specific to
+       :ref:`sensor type 12 <generic_sonic>`
+   * - QQExt6-QQExt11
+     - Additional calibration factors specific to
+       :ref:`sensor type 6 <wind_tunnel_sonic>`
 
 Calibration Order
 ^^^^^^^^^^^^^^^^^
 
-The order in which the various gains, offsets and calibrations are applied to the data is:
+The order in which the various gains,
+offsets and calibrations are applied to the data is:
 
-1. If scale_factor present: sample = sample × scale_factor
-2. If add_offset present: sample = sample + add_offset  
-3. Gain from calibration file: sample = sample / gain
-4. Offset from calibration file: sample = sample + offset
-5. Calibration curve: sample = calibration_function(sample)
+1. If ``QQGain`` present: sample = sample / QQGain
+2. If ``QQOffset`` present: sample = sample + QQOffset
+3. If ``QQOrder`` present: sample = calibration_function(sample)
+
 
 Time Selection
 ~~~~~~~~~~~~~~
@@ -181,11 +220,16 @@ Time Selection
    * - Token
      - Meaning
    * - DateBegin
-     - Beginning time of the period to process, format: ``yyyy/mm/dd-hh:mm:ss.ss``, **will be overridden by command line arguments**
+     - Beginning time of the period to process, format:
+       ``yyyy/mm/dd-hh:mm:ss.ss``,
+       **will be overridden by command line arguments**
    * - DateEnd
-     - End time of the period to process, format: ``yyyy/mm/dd-hh:mm:ss.ss``, **will be overridden by command line arguments**
+     - End time of the period to process, format:
+       ``yyyy/mm/dd-hh:mm:ss.ss``,
+       **will be overridden by command line arguments**
    * - AvgInterval
-     - Averaging interval in seconds, **will be overridden by command line arguments**
+     - Averaging interval in seconds,
+       **will be overridden by command line arguments**
 
 Site-specific Information
 ~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -197,7 +241,12 @@ Site-specific Information
    * - Token
      - Meaning
    * - ExcludeSector
-     - Definition of one or more excluded sectors (for example, where the sensors are downwind from a tower). This directive has to be repeated for each sector. Start and end of each sector should be supplied as space-separated list in degrees from north (0-360). Sectors including north have to be split at 0°.
+     - Definition of one or more excluded sectors
+       (for example, where the sensors are downwind from a tower).
+       This directive has to be repeated for each sector.
+       Start and end of each sector should be supplied as
+       space-separated list in degrees from north (0-360).
+       Sectors including north have to be split at 0°.
    * - Displacement
      - Aerodynamic displacement height at the instrument site
 
@@ -211,15 +260,28 @@ Selection of Tests and Corrections
    * - Token
      - Meaning
    * - Despiking
-     - Select despiking method: ``spk`` = despiking by Vickers & Mahrt based on standard deviation over a moving window, ``chr`` = despiking based on value-to-value change rate, ``mad`` = despiking based on median absolute deviation (MAD), (empty) = do not apply despiking
+     - Select despiking method:
+
+       - ``spk`` = despiking by :cite:`vim_jaot97` based on standard
+         deviation over a moving window,
+       - ``chr`` = despiking based on value-to-value change rate,
+       - ``mad`` = despiking based on median absolute deviation (MAD),
+       - (empty) = do not apply despiking
    * - QCdisable
-     - Space-separated list of quality control tests to disable for faster processing, use three-letter codes
+     - Space-separated list of quality control tests to disable for
+       faster processing, use three-letter codes from tables
+       :ref:`pre_tests` and :ref:`post_tests`.
    * - Qflags
      - Select special ways to treat diagnostic words: ``noirga`` = simulate missing IRGA diag word, ``Campbell`` = rebuild CSAT diagnostic flag if scrambled by Campbell-supplied example program
    * - FlagRules
-     - Code for the flux the rule is valid for, followed by space-separated list of rules describing how results of individual tests should be combined to final output flag
+     - Code for the flux the rule is valid for,
+       followed by space-separated list of rules describing how results
+       of individual tests should be combined to final output flag.
+       See :ref:`flag_rules` for syntax.
    * - InterRules
-     - Space-separated list of rules describing interdependence of final flags associated with different flux values
+     - Space-separated list of rules describing interdependence of
+       final flags associated with different flux values.
+       See :ref:`inter_rules` for syntax.
 
 Fast-data Input File Format
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -267,12 +329,16 @@ Quality Control Configuration
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. note::
-   All tokens in this section must be prefixed with the string ``QCConf.``.
+   All tokens in this section must be prefixed with the
+   string ``QCConf.`` .
 
-Instrument Flags
-^^^^^^^^^^^^^^^^
+Preprocessor tests
+^^^^^^^^^^^^^^^^^^
 
-Error flags raised by the instruments usually void usability of the data. Values not meeting these criteria are treated as missing.
+**Instrument flags**
+
+Error flags raised by the instruments usually void usability of the data.
+Values not meeting these criteria are treated as missing.
 
 .. list-table::
    :header-rows: 1
@@ -291,10 +357,28 @@ Error flags raised by the instruments usually void usability of the data. Values
      - 60.
      - Max. accepted value for LiCor auto gain control
 
-Spike Detection Parameters
-^^^^^^^^^^^^^^^^^^^^^^^^^^
+**NaN values**
 
-**1. Standard Deviation Spikes**
+Value representing nans in despiked intermediate output:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 15 10 65
+
+   * - Parameter
+     - Default
+     - Meaning
+   * - doutnan
+     - NaN
+     - produces “Nan” in TOA5 and missing value in NetCDF.
+       Other values may be selected if needed.
+   * - spfill
+     - 0
+     - If :math:`= 0`: spikes are repplacd by “Nan”,
+       if :math:`\neq 0`: spikes are interpolated
+
+
+**1. spikes (Vickers & Mahrt)**
 
 .. list-table::
    :header-rows: 1
@@ -319,54 +403,7 @@ Spike Detection Parameters
      - 0.01
      - Max. acceptable fraction of values removed as spikes
 
-**9. Change Rate Spikes**
-
-.. list-table::
-   :header-rows: 1
-   :widths: 15 10 65
-
-   * - Parameter
-     - Default
-     - Meaning
-   * - chr_u
-     - 5.
-     - Max. horizontal wind change in m/s
-   * - chr_w
-     - 5.
-     - Max. vertical wind change in m/s
-   * - chr_t
-     - 5.
-     - Max. temperature change in K
-   * - chrh2o
-     - 3.6
-     - Max. specific humidity change in g/m³
-   * - chrco2
-     - 20.
-     - Max. CO₂ concentration change in mg/m³
-   * - chrcr
-     - 0.01
-     - Max. acceptable fraction of values removed as spikes
-
-**10. MAD Spikes**
-
-.. list-table::
-   :header-rows: 1
-   :widths: 15 10 65
-
-   * - Parameter
-     - Default
-     - Meaning
-   * - madth
-     - 5.18
-     - Threshold for spike detection in median absolute deviations (MAD). Note: for normal distribution 1.48 MAD correspond to 1 stdev.
-   * - madcr
-     - 0.01
-     - Max. acceptable fraction of values removed as spikes
-
-Data Quality Parameters
-^^^^^^^^^^^^^^^^^^^^^^^
-
-**2. Amplitude Resolution**
+**2. Amplitude Resolution (Vickers & Mahrt)**
 
 .. list-table::
    :header-rows: 1
@@ -382,7 +419,7 @@ Data Quality Parameters
      - 0.5
      - Max. acceptable fraction of empty cells in histogram
 
-**3. Dropouts**
+**3. Dropouts (Vickers & Mahrt)**
 
 .. list-table::
    :header-rows: 1
@@ -435,7 +472,7 @@ Data Quality Parameters
      - 2500.
      - Upper CO₂ concentration in ppm
 
-**5. Higher Moments**
+**5. Higher Moments (Vickers & Mahrt)**
 
 .. list-table::
    :header-rows: 1
@@ -463,10 +500,20 @@ Data Quality Parameters
      - 8
      - Upper kurtosis threshold for hard flag
 
-Stationarity and Turbulence Parameters
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+**6. discontinuities (Vickers & Mahrt)**
 
-**7. Nonstationarity**
+.. list-table::
+   :header-rows: 1
+   :widths: 15 10 65
+
+   * - Parameter
+     - Default
+     - Meaning
+   * - L1
+     - 300.
+     - Averaging subrecord width in s
+
+**7. Nonstationarity (Vickers & Mahrt)**
 
 .. list-table::
    :header-rows: 1
@@ -481,6 +528,63 @@ Stationarity and Turbulence Parameters
    * - maxrn
      - 0.5
      - Max. acceptable mean, cross, and vector wind relative nonstationarity
+
+**8. Lag correlation (Vickers & Mahrt)**
+
+.. list-table::
+   :header-rows: 1
+   :widths: 15 10 65
+
+   * - Parameter
+     - Default
+     - Meaning
+   * - L2
+     - 2.
+     - Lag search window in s
+
+**9. Change Rate Spikes**
+
+.. list-table::
+   :header-rows: 1
+   :widths: 15 10 65
+
+   * - Parameter
+     - Default
+     - Meaning
+   * - chr_u
+     - 5.
+     - Max. horizontal wind change in m/s
+   * - chr_w
+     - 5.
+     - Max. vertical wind change in m/s
+   * - chr_t
+     - 5.
+     - Max. temperature change in K
+   * - chrh2o
+     - 3.6
+     - Max. specific humidity change in g/m³
+   * - chrco2
+     - 20.
+     - Max. CO₂ concentration change in mg/m³
+   * - chrcr
+     - 0.01
+     - Max. acceptable fraction of values removed as spikes
+
+**10. MAD Spikes**
+
+.. list-table::
+   :header-rows: 1
+   :widths: 15 10 65
+
+   * - Parameter
+     - Default
+     - Meaning
+   * - madth
+     - 5.18
+     - Threshold for spike detection in median absolute deviations (MAD). Note: for normal distribution 1.48 MAD correspond to 1 stdev.
+   * - madcr
+     - 0.01
+     - Max. acceptable fraction of values removed as spikes
 
 **11. Stationarity after Foken & Wichura**
 
@@ -497,6 +601,53 @@ Stationarity and Turbulence Parameters
    * - fwlimit
      - 0.30
      - Max. acceptable relative difference between subrecord and full record variances
+
+**12. Stationarity  from flux by linear trend**
+
+.. list-table::
+   :header-rows: 1
+   :widths: 15 10 65
+
+   * - Parameter
+     - Default
+     - Meaning
+   * - cotlimit
+     - 0.30
+     - Max. acceptable relative difference between covariances
+       with and without detrending
+
+**13. Higher moments compared to beta distribution**
+
+.. list-table::
+   :header-rows: 1
+   :widths: 15 10 65
+
+   * - Parameter
+     - Default
+     - Meaning
+   * - bettol
+     - 1.
+     - Max. tolerated deviation from borderline beta / gamma distribution
+   * - betdet
+     - 1.
+     - Apply detrending, 0 = no , 1 = yes
+
+**14. Stationarity of variance**
+
+.. list-table::
+   :header-rows: 1
+   :widths: 15 10 65
+
+   * - Parameter
+     - Default
+     - Meaning
+   * - L1
+     - 300.
+     - averaging subrecord width in s
+   * - betdet
+     - 3.
+     - Max. variance change between left and right side of a subrecord
+
 
 **15. Fraction of Turbulence**
 
@@ -517,10 +668,7 @@ Stationarity and Turbulence Parameters
      - 0.5
      - Min. acceptable fraction before raising a hard flag
 
-Footprint and Error Parameters
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-**Footprint Model after Kormann & Meixner**
+**16. Surviving values**
 
 .. list-table::
    :header-rows: 1
@@ -529,11 +677,64 @@ Footprint and Error Parameters
    * - Parameter
      - Default
      - Meaning
-   * - minfoot
+   * - msurv1
+     - 0.99
+     - Minimum acceptable fraction of surviving values before
+       raising a soft flag (1)
+   * - msurv2
+     - 0.90
+     - Minimum acceptable fraction of surviving values before
+       raising a hard flag (2)
+
+Postprocessor tests
+^^^^^^^^^^^^^^^^^^^
+
+**i. Mean vertical wind**
+
+.. list-table::
+   :header-rows: 1
+   :widths: 15 10 65
+
+   * - Parameter
+     - Default
+     - Meaning
+   * - wlimit
+     - 5.
+     - Max. acceptable magnitude of mean vertical wind
+
+**ii.  Integrated turb. characteristics (Foken & Wichura)**
+
+.. list-table::
+   :header-rows: 1
+   :widths: 15 10 65
+
+   * - Parameter
+     - Default
+     - Meaning
+   * - wlimit
+     - 0.3
+     - Max. acceptable relative difference between measured and
+       modeled integr. turb. characteristics (ITC)
+
+**iii. Excluded sector wind direction**
+
+no configurable parameters
+(sectors are defined in main configuration file).
+
+**iv. Footprint model after Kormann & Meixner**
+
+.. list-table::
+   :header-rows: 1
+   :widths: 15 10 65
+
+   * - Parameter
+     - Default
+     - Meaning
+   * - wlimit
      - 0.75
      - Min. acceptable fraction of footprint in the area of interest
 
-**Excessive Error**
+**iv. Excessive Error**
 
 .. list-table::
    :header-rows: 1
@@ -567,8 +768,10 @@ Footprint and Error Parameters
      - 0.12
      - Max. acceptable relative error in momentum flux
 
-Flag Rules
-~~~~~~~~~~
+Flagging Rules
+~~~~~~~~~~~~~~
+
+.. _flag_rules:
 
 Flag Rules Syntax
 ^^^^^^^^^^^^^^^^^^
@@ -579,12 +782,18 @@ Each rule is of the form ``vvv_ttt[al]``:
 - Available actions are:
 
   - ``u`` (use): take the maximum value of "used" flags
-  - ``i`` (increase): increase, take the maximum value of "used" flags and increase by one (0→1, 1→2, 2→2)
-  - ``s`` (soft): set flag to 1 (suspicious), if no other condition implies a higher value
-  - ``h`` (hard): set flag to 2 (bad), if no other condition implies a higher value
+  - ``i`` (increase): increase, take the maximum value of "used" flags
+    and increase by one (0→1, 1→2, 2→2)
+  - ``s`` (soft): set flag to 1 (suspicious), if no other condition
+    implies a higher value
+  - ``h`` (hard): set flag to 2 (bad), if no other condition implies
+    a higher value
 
 - If no action is specified, action ``u`` is assumed as default
-- ``l`` denotes the minimum value of the flag ``vvv_ttt`` that triggers action ``a``
+- ``l`` denotes the minimum value of the flag ``vvv_ttt`` that
+  triggers action ``a``
+
+.. _inter_rules:
 
 Inter Rules Syntax
 ^^^^^^^^^^^^^^^^^^^
@@ -603,9 +812,13 @@ Each rule is of the form ``fffaccc[ccc[ccc]]``:
 Area-of-interest File
 ~~~~~~~~~~~~~~~~~~~~~
 
-The area is given as a polygon. It is assumed that the polygonal path is a loop, or there is an arc from the last to the first position. The positions are to be given in meters, relative to the position of the measurements.
+The area is given as a polygon. It is assumed that the polygonal
+path is a loop, or there is an arc from the last to the first position.
+The positions are to be given in meters, relative to the position of
+the measurements.
 
-**Comments**: Lines starting with a hash sign (#) or any characters following a hash sign are ignored as comments.
+**Comments**: Lines starting with a hash sign (``#``) or any characters
+following a hash sign are ignored as comments.
 
 **Example**::
 
@@ -646,7 +859,7 @@ Here's a minimal configuration file example::
     SonCal.QQOffset = 0.0
 
 Advanced Configuration
-~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~
 
 For a complete setup with gas analyzer::
 
@@ -720,3 +933,4 @@ For a complete setup with gas analyzer::
     
     # Inter-dependencies
     InterRules = h_0itau e_0itau
+

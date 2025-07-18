@@ -33,6 +33,7 @@ extensions = [
     'sphinx.ext.mathjax',
     'sphinx.ext.ifconfig',
     'sphinx.ext.githubpages',
+    'sphinxcontrib.bibtex'
 ]
 
 templates_path = ['_templates']
@@ -41,7 +42,22 @@ exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store']
 # -- Options for HTML output -------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
 
-html_theme = 'nature'
+#html_theme = 'nature'
+
+html_theme = 'alabaster'
+html_theme_options = {
+    'logo': 'logo.png'
+}
+html_sidebars = {
+    '**': [
+        'about.html',
+        'searchfield.html',
+        'navigation.html',
+        'relations.html',
+        'donate.html',
+    ]
+}
+
 html_static_path = ['_static']
 html_title = f'EC-PeT Documentation'
 html_short_title = f'EC-PeT ({release})'
@@ -95,6 +111,11 @@ autodoc_default_options = {
 }
 
 # -- Options for napoleon extension ------------------------------------------
+
+bibtex_bibfiles = ['references.bib']
+bibtex_reference_style = 'author_year'
+
+# -- Options for BibTeX extension ------------------------------------------
 
 napoleon_google_docstring = True
 napoleon_numpy_docstring = True

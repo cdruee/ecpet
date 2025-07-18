@@ -22,12 +22,12 @@ Welcome to the EC-PeT documentation. EC-PeT is a comprehensive software package 
    installation
    quickstart
    workflow
-   configuration
    methods
+   configuration
    output
 
 .. toctree::
-   :maxdepth: 1
+   :maxdepth: 4
    :caption: Technical Reference
 
    technical/modules
