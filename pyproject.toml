@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "ecpet"
 dynamic = ["version"]
 readme = "README.md"
-license = "EUPL-1.2"
+license = {text = "EUPL-1.2"}
 authors = [
     {name = "Clemens Drüe", email = "druee@uni-trier.de"}
 ]
