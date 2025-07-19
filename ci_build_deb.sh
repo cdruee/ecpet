@@ -7,8 +7,13 @@ VERSION=${FULLNAME##*-}
 NAME=${FULLNAME%%-*}
 CODENAME=$(cat /etc/os-release | grep VERSION_CODENAME | sed s/.*=// | tr -d '"')
 
-function version () {
-  grep $1 ${NAME}/_version.py | sed 's/.*'\''\(.*\)'\''.*/\1/'
+function get_from_pyproject () {
+  python3 -c "
+import tomllib
+with open('pyproject.toml', 'rb') as f:
+    data = tomllib.load(f)
+$1
+"
 }
 
 if [ -e deb_dist/$CODENAME ]; then
@@ -18,24 +23,22 @@ else
 fi
 pushd deb_dist/$CODENAME
 
-
-
 cp ../../dist/${FULLNAME}.tar.gz .
 tar -xzvf ${FULLNAME}.tar.gz
 pushd ${FULLNAME}
 
-AUTHOR=`version '__author__'`
-EMAIL=`version '__author_email__'`
-DESCRIPTION=`version '__description__'`
+AUTHOR=`get_from_pyproject "print(data['project']['authors'][0]['name'])"`
+EMAIL=`get_from_pyproject "print(data['project']['authors'][0]['email'])"`
+DESCRIPTION=`get_from_pyproject "print(data['project']['description'])"`
 
 rm -r debian/
 
-export DEBFULLNAME=$AUTHOR
+export DEBFULLNAME="$AUTHOR"
 dh_make --python -p ${NAME}_${VERSION}-1${CODENAME}1 \
   -f ../${FULLNAME}.tar.gz \
   -c custom \
   --copyrightfile ../LICENSE.txt \
-  --email $EMAIL \
+  --email "$EMAIL" \
   --yes
 
 ls -l debian
@@ -66,7 +69,6 @@ BEGIN{doc=0}
 
 #touch README.Debian
 #touch README.source
-
 
 # build the packages
 RASPBIAN_CODENAMES=("wheezy" "jessie" "stretch" "buster" "bullseye" "bookworm" "trixie" "forky")
