@@ -21,7 +21,7 @@ build_sdist:
   before_script:
     - pip install setuptools
   script:
-    - python setup.py sdist
+    - python -m build -n --sdist
     - echo 'ls dist/*tar.gz'
     - ls dist/*tar.gz
     - echo 'cd dist && ls *tar.gz'

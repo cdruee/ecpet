@@ -1,0 +1,8 @@
+[build-system]
+requires = [
+    "sphinx",
+    "sphinx-argparse",
+    "sphinxcontrib-bibtex",
+    "setuptools >= 40.9.0",
+]
+build-backend = "setuptools.build_meta"

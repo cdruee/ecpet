@@ -13,7 +13,7 @@ def srcdate():
 __title__ = 'ecpet'
 __description__ = 'A modern eddy-covariance software inspired by EC-PACK.'
 __url__ = 'https://meteo.uni-trier.de/ec-pet/'
-__release__ = '2.0.0-beta7'  # +'+srcdate()
+__release__ = '2.0.0-beta7'
 __author__ = u'Clemens Drüe'
 __author_email__ = 'druee@uni-trier.de'
 __license__ = 'EUPL-1.2'
