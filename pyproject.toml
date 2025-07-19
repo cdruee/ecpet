@@ -57,3 +57,26 @@ ecpet = ["default.conf", "images/*"]
 
 [tool.setuptools.exclude-package-data]
 "*" = [".gitignore", "*.pyc", "__pycache__"]
+
+[tool.stdeb]
+Build-Depends = [
+    "python3-numpy",
+    "python3-pandas",
+    "python3-matplotlib",
+    "python3-wxgtk4.0-dev",
+    "python3-setuptools",
+    "dh-python",
+    "debhelper (>= 9)",
+    "pybuild-plugin-pyproject"
+]
+Depends = [
+    "python3-scipy",
+    "python3-netcdf4",
+    "python3-numpy",
+    "python3-pandas",
+    "python3-requests",
+    "python3-matplotlib",
+    "python3-wxgtk4.0",
+    "python3-pubsub",
+    "python3-pil"
+]
