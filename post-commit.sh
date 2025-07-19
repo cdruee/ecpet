@@ -1,12 +1,16 @@
 #!/bin/bash
 #
-# automatic tagging if package version in setup.py is changed
+# automatic tagging if package version in _version.py is changed
 #
 
 PYTHON="/usr/bin/env python3"
 SCRIPT=$( basename $0 )
 
-NEWVER=$( $PYTHON setup.py --version )
+function version () {
+  grep $1 ${NAME}/_version.py | sed 's/.*'\''\(.*\)'\''.*/\1/'
+}
+
+NEWVER=`version '__release__'`
 
 OLDVERS=$( git tag | grep -E '^[0-9]*\.[0-9]*\.[0-9]*.*' | sort -V )
 
