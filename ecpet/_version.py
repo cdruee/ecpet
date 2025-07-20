@@ -3,5 +3,5 @@
 
 
 __title__ = 'ecpet'
-__release__ = '2.0.0-beta7'
+__release__ = '2.0.0-beta8'
 
