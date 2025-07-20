@@ -56,7 +56,6 @@ Available architectures:
 Supported Distributions (as of 07-2025):
 
 * Ubuntu 24.04 "**Noble** Numbat", LTS, amd64
-* Ubuntu 22.04 "**Jammy** Jellyfish", LTS, amd64
 
 * Debian 12 "**bookworm**", armhf only
 

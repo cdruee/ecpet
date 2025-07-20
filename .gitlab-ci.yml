@@ -86,7 +86,6 @@ build_deb:
     matrix:
       - PUBLISHER: ubuntu
         DISTRIB:
-          - jammy
           - noble
       - PUBLISHER: debian
         DISTRIB:
