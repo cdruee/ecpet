@@ -86,12 +86,10 @@ build_deb:
     matrix:
       - PUBLISHER: ubuntu
         DISTRIB:
-          - focal
           - jammy
           - noble
       - PUBLISHER: debian
         DISTRIB:
-          - bullseye
           - bookworm
 
 #merge_github:

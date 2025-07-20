@@ -1,49 +1,18 @@
 Installation
 ============
 
-Debian and Ubuntu
-------------------
-
-All Debian-based Linux distributions using APT (Advanced Packaging Tool); also including: Linux Mint, elementaryOS, bash on Windows and others.
-
-EC-PeT is available from the repository at Universität Trier. For the time being you will need a password to access it.
-
-To add the certificate of the repository to your keyring use::
-
-    wget -qO - https://meteo.uni-trier.de/debian/keyFile | sudo apt-key add -
-
-Then download the repository contents and install ec-pet::
-
-    sudo apt-get update
-    sudo apt-get install -y ec-pet
-
-Available architectures:
-
-* i386 (32-bit Intel)
-* amd64 (64-bit Intel)
-* armhf (ARM 32-bit hard-float)
-
-Supported Distributions:
-
-* Ubuntu 24.04 "**Noble** Numbat", LTS, i386 & amd64
-* Ubuntu 22.04 "**Jammy** Jellyfish", LTS, i386 & amd64
-
-..
-  * Debian 8 "**jessie**", armhf only
-  * Debian 9 "**stretch**", armhf only
-
-..
-    Windows
-    -------
-
-    Windows support via the `Anaconda Python Distribution <https://www.anaconda.com/what-is-anaconda/>`_ is planned as soon as wxPython 4.0 has become mature enough to allow seamless porting of the code to Python 3.
-
 Python Package Installation
 ----------------------------
 
-EC-PeT can be installed using pip::
+EC-PeT can be installed from the Python Package Index site (``pypi.org``)
+using pip::
 
-    pip install ec-pet-<version>.tar.gz
+    pip install ecpet
+
+As an alternative, it can be instelled using a release tarball
+(e.g. downloaded from gitlab)::
+
+    pip install ecpet-<version>.tar.gz
 
 
 ..
@@ -52,6 +21,44 @@ EC-PeT can be installed using pip::
         git clone https://github.com/your-repo/ec-pet.git
         cd ec-pet
         pip install -e .
+
+Debian and Ubuntu
+------------------
+
+All Debian-based Linux distributions using APT (Advanced Packaging Tool); also including: Linux Mint, elementaryOS, bash on Windows and others.
+
+EC-PeT ``.deb`` is currently only available from the repository at
+Universität Trier and you will need a password to access it from
+outside the campus.
+
+First, add the certificate of the repository to your keyring files::
+
+    wget -qO - https://meteo.uni-trier.de/debian/keyFile | sudo tee /usr/share/keyrings/uwm-archive-keyring.gpg
+
+Then add the the repository::
+
+    echo "deb [arch=amd64 signed-by=/usr/share/keyrings/uwm-archive-keyring.gpg] https://meteo.uni-trier.de/ubuntu/ noble main non-free contrib" | sudo tee /etc/apt/sources.list.d/uwm.list
+
+Next, store the password (replace ++++++ with username and ****** with the actual password)::
+
+    echo "machine meteo.uni-trier.de login ++++++ password ******" | tee -a /etc/apt/auth.conf
+
+Finally download the repository contents and install ec-pet::
+
+    sudo apt-get update
+    sudo apt-get install -y ec-pet
+
+Available architectures:
+
+* amd64 (64-bit Intel)
+* armhf (ARM 32-bit hard-float)
+
+Supported Distributions (as of 07-2025):
+
+* Ubuntu 24.04 "**Noble** Numbat", LTS, amd64
+* Ubuntu 22.04 "**Jammy** Jellyfish", LTS, amd64
+
+* Debian 12 "**bookworm**", armhf only
 
 Requirements
 ~~~~~~~~~~~~
