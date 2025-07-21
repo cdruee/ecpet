@@ -1,8 +1,44 @@
 # -*- coding: utf-8 -*-
 """
-Created on Sat May 26 18:47:48 2018
+EC-PeT Postprocessing Module
+============================
 
-@author: clemens
+Advanced quality control and flux calculation routines for eddy-covariance data.
+Implements comprehensive postprocessing following established methodologies for
+surface-atmosphere exchange measurements, including flux quality assessment,
+meteorological variable derivation, and standardized output generation.
+
+The module performs:
+    - Derived meteorological variable calculations (potential temperature,
+      Obukhov length, mixing ratios, density corrections)
+    - Mean-value quality control tests following established protocols
+    - Integral turbulence characteristic analysis (Foken & Wichura methods)
+    - Stationarity assessment using multiple approaches
+    - Wind sector exclusion and footprint analysis
+    - Error threshold validation for flux measurements
+    - Quality flag application with configurable rules
+    - Flux interdependency assessment
+
+Quality Control Framework:
+    - Mean vertical wind validation
+    - Integral turbulence characteristics vs. theoretical expectations
+    - Excluded wind sector filtering
+    - Footprint representativeness (Kormann & Meixner model)
+    - Excessive flux error detection
+    - Multi-level flagging system (0=good, 1=questionable, 2=bad)
+
+Theoretical Background:
+    Implements quality tests from literature
+    and extends with additional stationarity and representativeness criteria.
+    Uses Monin-Obukhov similarity theory for turbulence characteristic validation
+    and atmospheric stability corrections.
+
+Output Products:
+    - Quality-controlled flux time series
+    - Comprehensive quality flags and measures
+    - Supporting meteorological variables
+    - Standardized file formats for flux networks
+
 """
 
 import datetime
@@ -20,8 +56,20 @@ logger = logging.getLogger(__name__)
 
 
 # ----------------------------------------------------------------
-#
+
 def derived_variables(intervals):
+    """
+    Calculate derived meteorological and flux variables.
+
+    :param intervals: DataFrame with basic flux and meteorological measurements
+    :type intervals: pandas.DataFrame
+    :return: Updated DataFrame with derived variables
+    :rtype: pandas.DataFrame
+
+    :note: Calculates potential temperature, virtual potential temperature,
+           Obukhov length, CO2 mixing ratios, and density corrections.
+           Temperature selection based on 'whichtemp' indicator.
+    """
 
     # copy fluxes to be quality controlled
     intervals['tau'] = intervals['tausum']
@@ -195,12 +243,22 @@ def derived_variables(intervals):
     return intervals
 
 # ----------------------------------------------------------------
-#
-# !Quality checks
-#
-
 
 def qc_mean_run(conf, intervals):
+    """
+    Execute quality control tests on mean flux and meteorological values.
+
+    :param conf: Configuration object with QC test parameters
+    :type conf: object
+    :param intervals: DataFrame with calculated mean values and fluxes
+    :type intervals: pandas.DataFrame
+    :return: Updated DataFrame with QC flags and quality measures
+    :rtype: pandas.DataFrame
+
+    :note: Implements tests including mean vertical wind check,
+           integral turbulence characteristics, excluded sectors,
+           footprint analysis, and excessive error detection.
+    """
 
     disable = conf.get('QCdisable', kind='str')
 
@@ -572,12 +630,22 @@ def qc_mean_run(conf, intervals):
     return intervals
 
 # ----------------------------------------------------------------
-#
-# !Apply quality flags
-#
-
 
 def apply_flags(conf, intervals):
+    """
+    Apply quality control flag rules to flux measurements.
+
+    :param conf: Configuration object with flagging rules and thresholds
+    :type conf: object
+    :param intervals: DataFrame with QC test results and flags
+    :type intervals: pandas.DataFrame
+    :return: Updated DataFrame with final flux flags and deleted bad values
+    :rtype: pandas.DataFrame
+
+    :note: Uses configurable rules to combine individual test flags into
+           final flux quality flags. Supports soft/hard flagging and
+           flux interdependency rules.
+    """
 
     # del=0
     # DO k=1,nd
@@ -920,13 +988,20 @@ def apply_flags(conf, intervals):
 
     return intervals
 
-
 # ----------------------------------------------------------------
-#
-#
-# !wite flags to flags file
-#
+
 def flags2_to_file(conf, intervals):
+    """
+    Write second-level quality flags to output file.
+
+    :param conf: Configuration object with output directory settings
+    :type conf: object
+    :param intervals: DataFrame containing second-level QC flags
+    :type intervals: pandas.DataFrame
+
+    :note: Creates flags2.dat file with mean-value QC test results
+           and quality measures for postprocessing analysis.
+    """
 
     # OPEN(ff2fid,FILE=trim(opath)//'/'//trim(ff2name),STATUS="replace")
     # IF (nsrc <= 1) THEN
@@ -1010,12 +1085,19 @@ def flags2_to_file(conf, intervals):
     return
 
 # ----------------------------------------------------------------
-#
-# !write output data
-#
-
 
 def output_to_file(conf, intervals):
+    """
+    Write final quality-controlled flux data to output file.
+
+    :param conf: Configuration object with output settings
+    :type conf: object
+    :param intervals: DataFrame with final QC results and flux values
+    :type intervals: pandas.DataFrame
+
+    :note: Generates main output file with quality-controlled fluxes,
+           flags, and supporting meteorological variables in standardized format.
+    """
     # filnam=trim(opath)//'/'//trim(outname)
     # OPEN(outfid,FILE=trim(filnam),STATUS="replace")
     # FMT='(2(I3,1X,2(I2,1X)),'// '4(3(G15.5:,1X)),'//  &
@@ -1130,11 +1212,23 @@ def output_to_file(conf, intervals):
     return
 
 # ----------------------------------------------------------------------
-# Integral Turbulence Characteristics:   Universal Funtions (u)
-#
-
 
 def itc_u(zeta, ust, f):
+    """
+    Calculate integral turbulence characteristic for horizontal wind component.
+
+    :param zeta: Stability parameter (z-d)/L
+    :type zeta: float
+    :param ust: Friction velocity [m/s]
+    :type ust: float
+    :param f: Coriolis parameter [s^-1]
+    :type f: float
+    :return: Integral turbulence characteristic for u-component
+    :rtype: float
+
+    :note: Combined Thomas (2001) & Foken (1997) formulation.
+           Uses different expressions for unstable, neutral, and stable conditions.
+    """
 
     # REAL FUNCTION itc_u(zeta,ust,f)
     # !Combined Thomas (2001) & Foken (1997), as in TK3
@@ -1198,11 +1292,24 @@ def itc_u(zeta, ust, f):
     # !      end function
     # !
 
-
 # ----------------------------------------------------------------------
-# Integral Turbulence Characteristics:   Universal Funtions (w)
-#
+
 def itc_w(zeta, ust, f):
+    """
+    Calculate integral turbulence characteristic for vertical wind component.
+
+    :param zeta: Stability parameter (z-d)/L
+    :type zeta: float
+    :param ust: Friction velocity [m/s]
+    :type ust: float
+    :param f: Coriolis parameter [s^-1]
+    :type f: float
+    :return: Integral turbulence characteristic for w-component
+    :rtype: float
+
+    :note: Combined Thomas (2001) & Foken (1997) formulation.
+           Accounts for atmospheric stability effects on vertical wind variance.
+    """
     # REAL FUNCTION itc_w(zeta,ust,f)
     # !Combined Thomas (2001) & Foken (1997), as in TK3
     # REAL, INTENT(IN) :: zeta,ust,f
@@ -1265,11 +1372,19 @@ def itc_w(zeta, ust, f):
     # !      end function
 
 # ----------------------------------------------------------------------
-# Integral Turbulence Characteristics:   Universal Functions (w)
-#
-
 
 def itc_t(zeta):
+    """
+    Calculate integral turbulence characteristic for scalar quantities.
+
+    :param zeta: Stability parameter (z-d)/L
+    :type zeta: float
+    :return: Integral turbulence characteristic for temperature/scalars
+    :rtype: float
+
+    :note: Thomas & Foken (2002) formulation for temperature and scalar
+           variance scaling. Applied to both temperature and humidity.
+    """
     # REAL FUNCTION itc_t(zeta)
     # !Thomas & Foken (2002)
     # !also as in TK3
@@ -1316,11 +1431,23 @@ def itc_t(zeta):
 
 # ----------------------------------------------------------------------
 
-# ----------------------------------------------------------------
-#
-#  postprocessor main routine
-#
 def postprocessor(conf, intervals):
+    """
+    Main postprocessing routine for eddy-covariance flux data.
+
+    :param conf: Configuration object with all processing parameters
+    :type conf: object
+    :param intervals: DataFrame with preprocessed flux measurements
+    :type intervals: pandas.DataFrame
+    :return: DataFrame with final quality-controlled flux results
+    :rtype: pandas.DataFrame
+
+    :note: Orchestrates complete postprocessing workflow:
+           - Calculate derived meteorological variables
+           - Execute mean-value quality control tests
+           - Apply flux quality flagging rules
+           - Generate output files
+    """
 
     logger.debug('posprocessor is calling derived variable calculation')
     intervals = derived_variables(intervals)

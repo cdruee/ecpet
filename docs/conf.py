@@ -27,7 +27,7 @@ author = 'Clemens Drüe'
 
 extensions = [
     'sphinx.ext.autodoc',
-    'sphinx.ext.viewcode',
+#    'sphinx.ext.viewcode',
     'sphinx.ext.napoleon',
     'sphinx.ext.intersphinx',
     'sphinx.ext.mathjax',

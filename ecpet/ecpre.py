@@ -1,6 +1,20 @@
-# -*- coding: utf-8 -*-
 """
-Created on Tue Mar 13 19:58:34 2018
+EC-PeT Preprocessing Module
+===========================
+
+Comprehensive quality control and preprocessing routines for eddy-covariance data.
+Implements quality checks following :cite:`vim_jaot97` (Vickers & Mahrt, 1997)
+and extended tests from Mauder et al. (2013). Provides multiprocessing support
+for efficient processing of large datasets.
+
+The module performs:
+    - Spike detection and removal
+    - Data resolution and dropout analysis
+    - Statistical moment analysis
+    - Discontinuity detection using Haar wavelets
+    - Stationarity tests
+    - Lag correlation analysis
+    - Instrument diagnostic filtering
 
 @author: druee
 """
@@ -22,44 +36,48 @@ from . import ecutils as ec
 
 logger = logging.getLogger(__name__)
 
+
 # ----------------------------------------------------------------
 #
 def getconf(conf, par, kind='float'):
-    '''
-    get a configuration value from the QC group and test if it's a number
+    """
+    Get configuration value from QC group with type validation.
 
-    :param conf:  Configuration object
-    :param par:   (str) name of the parameter to get
-    :param kind:  (str) kind of value to return. defaults tp `float`
-    :return: parameter value. Type according to `kind`.
-    '''
+    :param conf: Configuration object
+    :type conf: object
+    :param par: Parameter name to retrieve
+    :type par: str
+    :param kind: Expected data type, defaults to 'float'
+    :type kind: str
+    :return: Parameter value converted to specified type
+    :rtype: type specified by kind parameter
+    """
     val = conf.get(par, group=ec.qc_prefix, kind=kind)
     return val
+
 
 # ----------------------------------------------------------------
 #
 def north_angle(conf):
-    '''
-    return the direction of the anemometer's north direction, phi,
-    in degrees clockwise from north.
+    """
+    Returns anemometer orientation relative to north.
 
-    phi is returned in degrees clockwise from north. 
-    Zero degrees denotes that the anemometer
-    x-axis is aligned with the geographix x-axis (to the east).
-    In this case, its y-axis points to the north (if the handness is right)
-    or south (if the handness is left).
-    
-    hand is returned as 1. for right handnes or -1. for left handness
-    
-    Example: Campell CSAT3: The direction from the sensor heads
-    to the mounting node ("into the device") is defined as along
-    the positve x direction. I.e. if the device "points" to the
-    west, its heading is zero. Its handness is right.
-    
-    :param conf:  Configuration object
-       
-    :return: phi (float), hand (float)
-    '''
+    Determines the direction of the anemometer's north direction (phi) in degrees
+    clockwise from north, and the coordinate system handedness.
+
+    :param conf: Configuration object containing apparatus settings
+    :type conf: object
+    :return: Tuple of (phi, hand) where phi is orientation angle and hand is ±1 for handedness
+    :rtype: tuple(float, float)
+    :raises ValueError: If apparatus type is not a recognized anemometer
+
+    :note: Zero degrees indicates anemometer x-axis aligned with geographic east.
+           For right-handed systems, y-axis points north; for left-handed, south.
+
+    :example: Campbell CSAT3: Direction from sensor heads to mounting node
+              defines positive x direction. If device "points" west, heading is zero.
+              Its handness is right.
+    """
     # configuration for sonic anemometer type ("apparatus")
     qqtype = ec.code_ap(conf.get('QQType', group=ec.sonprefix, kind='int'))
     # "Yaw angle of apparatus relative to north"
@@ -87,11 +105,26 @@ def north_angle(conf):
 #
 def mask_diag(conf, dat):
     """
-    remove flagged values
+    Remove flagged values based on instrument diagnostic flags.
 
-    csatmask=b'1111000000000000' ! bits that must me lo
-    irgamask=b'11110000'         ! bits that must be hi
-    agclimit=70.
+    Applies quality masks for sonic anemometer and gas analyzer diagnostics.
+    Sets values to NaN when instrument flags indicate problems.
+
+    :param conf: Configuration object with diagnostic thresholds
+    :type conf: object
+    :param dat: DataFrame containing raw measurement data
+    :type dat: pandas.DataFrame
+    :return: DataFrame with flagged values masked as NaN
+    :rtype: pandas.DataFrame
+
+    :note: CSAT diagnostic uses bitmask; IRGA uses AGC threshold
+           and flag bits:
+
+           ```csatmask = b'1111000000000000'``` ! bits that must me lo
+           ```irgamask = b'11110000': bits that must be hi
+           ```agclimit = 70```
+
+
     """
     # get actual settings frpm config
     csatmask = getconf(conf, 'csatmask', kind='int')
@@ -146,6 +179,24 @@ def mask_diag(conf, dat):
 
 # noinspection GrazieInspection
 def vmspike(conf, dat, dt):
+    """
+    Spike detection and removal following  Vickers & Mahrt.
+
+    Quality check (a) from :cite:`vim_jaot97`. Iteratively identifies and
+    removes spikes based on rolling standard deviation thresholds.
+
+    :param conf: Configuration object with spike detection parameters
+    :type conf: object
+    :param dat: DataFrame containing measurement data
+    :type dat: pandas.DataFrame
+    :param dt: Time step between measurements [s]
+    :type dt: float
+    :return: Tuple of (flags, quality_measures, despiked_data)
+    :rtype: tuple(dict, dict, pandas.DataFrame)
+
+    :note: Uses iterative approach with increasing thresholds over up to 10 iterations.
+           Only removes short sequences of consecutive outliers as spikes.
+    """
     logger.insane('vmspike')
 
     flags = {'_'.join([ec.val[x], 'spk']): 0 for x in ec.metvar}
@@ -235,11 +286,26 @@ def vmspike(conf, dat, dt):
 
 # ----------------------------------------------------------------
 #
-# quality check (b) in Vickers & Mahrt (1997)
-#
-# Resolution of data sufficient for flux calculations
-#
 def ampres(conf, dat):
+    """
+    Amplitude resolution test following Vickers & Mahrt.
+
+    Quality check (b) from :cite:`vim_jaot97`. Tests if data resolution
+    is sufficient for flux calculations by examining distribution of values
+    in bins.
+
+    :param conf: Configuration object with resolution test parameters
+    :type conf: object
+    :param dat: DataFrame containing measurement data
+    :type dat: pandas.DataFrame
+    :return: Tuple of (flags, quality_measures)
+    :rtype: tuple(dict, dict)
+
+    :note: Uses half-overlapping windows to test for empty bins in
+           histogram.
+           Pressure variables are typically skipped as they often
+           fail without consequence.
+    """
     wid = getconf(conf, 'widampres')
     maxempty = getconf(conf, 'mxem')
     nbin = 100
@@ -318,13 +384,23 @@ def ampres(conf, dat):
 
 # ----------------------------------------------------------------
 #
-# quality check (c) in Vickers & Mahrt (1997)
-#
-# Data do not "stick" to certain values
-#
-
-
 def dropout(conf, dat):
+    """
+    Dropout test for values "sticking" to certain values by Vickers & Mahrt.
+
+    Quality check (c) from V:cite:`vim_jaot97`. Detects when data values
+    remain constant for too long, indicating sensor problems.
+
+    :param conf: Configuration object with dropout test parameters
+    :type conf: object
+    :param dat: DataFrame containing measurement data
+    :type dat: pandas.DataFrame
+    :return: Tuple of (flags, quality_measures)
+    :rtype: tuple(dict, dict)
+
+    :note: Examines consecutive identical values in histogram bins across half-overlapping windows.
+           Different thresholds applied for center bins vs. edge bins.
+    """
     wid = getconf(conf, 'widdropout')
     con1 = getconf(conf, 'maxcon1')
     con2 = getconf(conf, 'maxcon2')
@@ -415,12 +491,23 @@ def dropout(conf, dat):
 
 # ----------------------------------------------------------------
 #
-# quality check (d) in Vickers & Mahrt (1997)
-# check absolute limits of wind, temperature and gas composition
-#
-
-
 def limit(conf, dat):
+    """
+    Absolute limits test following Vickers & Mahrt.
+
+    Quality check (d) from vim_jaot97`. Checks if wind, temperature,
+    and gas concentrations fall within physically reasonable ranges.
+
+    :param conf: Configuration object with limit parameters
+    :type conf: object
+    :param dat: DataFrame containing measurement data with derived variables
+    :type dat: pandas.DataFrame
+    :return: Dictionary of quality flags by variable
+    :rtype: dict
+
+    :note: Tests horizontal wind speed, vertical wind speed, temperatures,
+           specific humidity, and CO2 mixing ratio against configured limits.
+    """
     logger.insane('limit')
 
     flags = {}
@@ -465,11 +552,23 @@ def limit(conf, dat):
 
 # ----------------------------------------------------------------
 #
-# quality check (e) in Vickers & Mahrt (1997)
-#
-# Detect strange higher moments in data
-#
 def himom(conf, dat):
+    """
+    Higher moments test following Vickers & Mahrt (1997).
+
+    Quality check (e) from :cite:`vim_jaot97`. Examines skewness and
+    kurtosis of detrended data to detect unusual statistical distributions.
+
+    :param conf: Configuration object with moment test parameters
+    :type conf: object
+    :param dat: DataFrame containing measurement data
+    :type dat: pandas.DataFrame
+    :return: Tuple of (flags, quality_measures)
+    :rtype: tuple(dict, dict)
+
+    :note: Uses scipy's biased moments following Vickers & Mahrt methodology.
+           Data is linearly detrended before moment calculation.
+    """
     logger.insane('himom')
 
     flv = [1, 2]
@@ -504,11 +603,11 @@ def himom(conf, dat):
 
             # use scipy functions because pandas only gives unbiased
             # skew/kurtosis whereas Vickers & Mahrt do not use
-            # a bias correction and Pearson’s kurtosis definition
+            # a bias correction and Pearson's kurtosis definition
             #
             # bias=True -> disables bias correction
-            # fisher=True -> Fisher’s definition (normal ==> 0.0)
-            # fisher=False -> Pearson’s definition is used (normal ==> 3.0).
+            # fisher=True -> Fisher's definition (normal ==> 0.0)
+            # fisher=False -> Pearson's definition is used (normal ==> 3.0).
 
             # nan_policy='omit'  only scipy >0.17
 
@@ -562,11 +661,25 @@ def himom(conf, dat):
 
 # ----------------------------------------------------------------
 #
-# quality check (f) in Vickers & Mahrt (1997)
-#
-# Detect Discontinuities in data (using Haar transformation)
-#
 def disco(conf, dat, dt):
+    """
+    Discontinuity detection using Haar wavelets after Vickers & Mahrt.
+
+    Quality check (f) from :cite:`vim_jaot97`. Uses Haar transformation
+    to detect sudden jumps or discontinuities in the data.
+
+    :param conf: Configuration object with discontinuity test parameters
+    :type conf: object
+    :param dat: DataFrame containing measurement data
+    :type dat: pandas.DataFrame
+    :param dt: Time step between measurements [s]
+    :type dt: float
+    :return: Tuple of (flags, quality_measures)
+    :rtype: tuple(dict, dict)
+
+    :note: Applies Haar wavelets and examines variance changes in sliding windows.
+           Uses data standard deviation for normalization.
+    """
     logger.insane('disco')
 
     l1 = getconf(conf, 'L1')
@@ -646,14 +759,24 @@ def disco(conf, dat, dt):
 
 
 # ----------------------------------------------------------------
-#
-# quality check (g) in Vickers & Mahrt (1997)
-#
-# Check stationarity of Wind
-#
-
 
 def nonstat(conf, dat):
+    """
+    Stationarity test for wind following Vickers & Mahrt.
+
+    Quality check (g) from :cite:`vim_jaot97`. Tests stationarity by
+    examining wind speed reduction and relative nonstationarity parameters.
+
+    :param conf: Configuration object with stationarity test parameters
+    :type conf: object
+    :param dat: DataFrame containing wind measurement data
+    :type dat: pandas.DataFrame
+    :return: Tuple of (flags, quality_measures)
+    :rtype: tuple(dict, dict)
+
+    :note: Calculates mean wind vector, rotates to alongwind/crosswind coordinates,
+           and examines linear trends as indicators of nonstationarity.
+    """
     logger.insane('nonstat')
 
     n = ec.safe_len(dat)
@@ -745,32 +868,48 @@ def nonstat(conf, dat):
 
     return flags, qms
 
-
 # ----------------------------------------------------------------
-#
-# quality check (h) in Vickers & Mahrt (1997)
-#
-# Check if hidden lag between w-WInd and data
-#
-
 
 def crosscorr(datax, datay, lag=0):
-    """ Lag-N cross correlation.
-    Parameters
-    ----------
-    lag : int, default 0
-    datax, datay : pandas.Series objects of equal length
-
-    Returns
-    ----------
-    crosscorr : float
-
-    https://stackoverflow.com/a/37215839
     """
+     Calculate lag-N cross correlation between two time series.
+
+     Quality check (h) from :cite:`vim_jaot97`. Tests if there is a hidden
+     crosstalk between vertical wind and the other values.
+
+     :param datax: First time series
+     :type datax: pandas.Series
+     :param datay: Second time series
+     :type datay: pandas.Series
+     :param lag: Lag in samples, defaults to 0
+     :type lag: int
+     :return: Cross correlation coefficient
+     :rtype: float
+
+     :note: Based on https://stackoverflow.com/a/37215839
+     """
     return datax.corr(datay.shift(lag))
 
 
 def lagcor(conf, dat, dt):
+    """
+    Lag correlation test following Vickers & Mahrt.
+
+    Quality check (h) from :cite:`vim_jaot97`. Detects hidden lag
+    between vertical wind and scalar measurements by examining cross-correlations.
+
+    :param conf: Configuration object with lag test parameters
+    :type conf: object
+    :param dat: DataFrame containing measurement data
+    :type dat: pandas.DataFrame
+    :param dt: Time step between measurements [s]
+    :type dt: float
+    :return: Tuple of (flags, quality_measures)
+    :rtype: tuple(dict, dict)
+
+    :note: Searches for maximum correlation at different lags to detect
+           sensor synchronization problems or physical transport delays.
+    """
     logger.insane('lagcor')
 
     n = ec.safe_len(dat)
@@ -842,11 +981,25 @@ def lagcor(conf, dat, dt):
 
 # ----------------------------------------------------------------
 #
-# quality check 9
-# Spike detection based on change rate
-#       returns despiked data
-#
 def ratespike(conf, dat):
+    """
+    Spike detection based on change rate (Quality check 9).
+
+    Extended quality test detecting spikes by examining rate of change
+    between consecutive measurements.
+    Inspired by :cite:`rgf_taac01`.
+
+    :param conf: Configuration object with rate spike parameters
+    :type conf: object
+    :param dat: DataFrame containing measurement data
+    :type dat: pandas.DataFrame
+    :return: Tuple of (flags, quality_measures, despiked_data)
+    :rtype: tuple(dict, dict, pandas.DataFrame)
+
+    :note: Uses forward differences to detect excessive change rates.
+           Different thresholds applied per variable type.
+    """
+
     logger.insane('ratepike')
 
     flags = {}
@@ -942,6 +1095,18 @@ def ratespike(conf, dat):
 
 
 def derive(v, o):
+    """
+    Untility function to calculate derivative of time series if desired.
+
+    :param v: Time series data
+    :type v: pandas.Series
+    :param o: Derivative order (0=none, 1=first, 2=second)
+    :type o: int
+    :return: Derivative time series or original data
+    :rtype: pandas.Series
+
+    :note: Uses centered differences for derivative calculation
+    """
     # calculate derivative if desired
     if o == 0:
         # no derivative
@@ -960,6 +1125,22 @@ def derive(v, o):
 
 
 def madspike(conf, dat):
+    """
+    Spike detection using Median Absolute Deviation (Quality check 10).
+
+    Extended quality test using MAD for robust spike detection across
+    the entire record :cite:`mcd_aafm13`.
+
+    :param conf: Configuration object with MAD spike parameters
+    :type conf: object
+    :param dat: DataFrame containing measurement data
+    :type dat: pandas.DataFrame
+    :return: Tuple of (flags, quality_measures, despiked_data)
+    :rtype: tuple(dict, dict, pandas.DataFrame)
+
+    :note: Uses MAD (≈ 1.48 × standard deviation for normal data) as robust
+           measure of variability. Can operate on derivatives of the data.
+    """
     logger.insane('madspike')
 
     flags = {}
@@ -1035,13 +1216,25 @@ def madspike(conf, dat):
 
 
 # ----------------------------------------------------------------
-#
-# quality check 11
-# Stationarity Test after Foken & Wichura 1996
-#
-
 
 def fwstat(conf, dat):
+    """
+    Stationarity test following Foken & Wichura (Quality check 11).
+
+    Extended stationarity test from cite:`fow_aafm96a`
+    comparing covariances from subrecords
+    with full record covariances.
+
+    :param conf: Configuration object with F&W stationarity parameters
+    :type conf: object
+    :param dat: DataFrame containing measurement data
+    :type dat: pandas.DataFrame
+    :return: Tuple of (flags, quality_measures)
+    :rtype: tuple(dict, dict)
+
+    :note: Divides record into subrecords and compares their mean covariance
+           with the full-record covariance following Foken & Wichura methodology.
+    """
     logger.insane('fwstat')
 
     flags = {}
@@ -1099,30 +1292,66 @@ def fwstat(conf, dat):
     return flags, qms
 
 
-# ----------------------------------------------------------------
-#
-# quality check 12
-# Stationarity Test for influence of trends
-#
-#     param can be used to estimate the pdf of data:
-#     pdf(x)=G(p)*G(q)/G(p+q)*(x-min)**(p-1)*(max-x)**(q-1)
-#     where
-#     G = the Gamma function,
-#     p = param(1), q = param(2),
-#     min = param(3), max = param(4).
-#     min and max can also be used for comparison with the actual
-#     sample min and max of x, or boundary-layer min & max
-#     Note:
-#     pdf                           r       rootterm
-#     the lowest possible kurt      0       >0
-#     beta                          >0      >0
-#     gaussian, beta/leptokursis   1/0     1/0
-#     more leptokurtic than beta    <0      nan
 # ----------------------------------------------------------------------
 #
 
 
 def cotrend(conf, dat):
+    """
+    Stationarity test for trend influence (Quality check 12).
+
+    Extended stationarity test comparing covariances of raw vs.
+    detrended data to detect the influence of linear trends.
+    Inspired by :cite:`gsg_bm10`
+
+    :param conf: Configuration object with cotrend parameters
+    :type conf: object
+    :param dat: DataFrame containing measurement data
+    :type dat: pandas.DataFrame
+    :return: Tuple of (flags, quality_measures)
+    :rtype: tuple(dict, dict)
+
+    Removes linear trends and compares covariances to assess
+    whether trends significantly affect flux calculations.
+
+    Parameters 1-4 can be used to estimate the pdf of data:
+
+    .. math::
+
+       p_\\mathrm{df}(x) =
+       \\frac{\\Gamma(p) \\Gamma(q)}{\\Gamma(p+q)}
+       \\frac{(x-x_\\mathrm{min})^{p-1} (x_\\mathrm{max}-x)^{q-1}}
+       {(x_\\mathrm{max}-x_\\mathrm{min})^{p+q-1}}
+
+    where:
+
+    - :math:`\\Gamma` = the Gamma function
+    - :math:`p` = param(1), :math:`q` = param(2)
+    - :math:`x_\\mathrm{min}` = param(3), :math:`x_\\mathrm{max}` = param(4)
+
+    :math:`x_\\mathrm{min}` and :math:`x_\\mathrm{max}` can also be used for
+    comparison with the actual sample min and max of :math:`x`,
+    or boundary-layer min & max.
+
+    .. list-table:: Distribution Properties
+       :header-rows: 1
+
+       * - Distribution Type
+         - r value
+         - rootterm
+       * - The lowest possible kurtosis
+         - 0
+         - >0
+       * - Beta distribution
+         - >0
+         - >0
+       * - Gaussian, beta/leptokurtic
+         - 1/0
+         - 1/0
+       * - More leptokurtic than beta
+         - <0
+         - NaN
+    """
     logger.insane('cotrend')
 
     flags = {}
@@ -1193,6 +1422,23 @@ def cotrend(conf, dat):
 # Stationarity Test after Foken & Wichura 1996
 #
 def beta(conf, dat):
+    """
+    Beta distribution analysis (Quality check 13).
+
+    Extended statistical test comparing data distribution to beta distribution
+    to assess departure from Gaussian behavior .
+    Inspired by :cite:`gsg_bm10`
+
+    :param conf: Configuration object with beta distribution parameters
+    :type conf: object
+    :param dat: DataFrame containing measurement data
+    :type dat: pandas.DataFrame
+    :return: Tuple of (flags, quality_measures)
+    :rtype: tuple(dict, dict)
+
+    :note: Calculates beta distribution parameters from moments and flags
+           data that is too leptokurtic or shows bimodal characteristics.
+    """
     logger.insane('beta')
 
     flags = {}
@@ -1328,11 +1574,27 @@ def beta(conf, dat):
 
 
 # ----------------------------------------------------------------
-#
-# quality check 14
-# Detect Discontinuities in variance
-#
+
 def varstat(conf, dat, dt):
+    """
+    Variance stationarity test (Quality check 14).
+
+    Extended test detecting discontinuities in variance using
+    sliding windows.
+    Inspired by :cite:`drh_bm07`
+
+    :param conf: Configuration object with variance stationarity parameters
+    :type conf: object
+    :param dat: DataFrame containing measurement data
+    :type dat: pandas.DataFrame
+    :param dt: Time step between measurements [s]
+    :type dt: float
+    :return: Tuple of (flags, quality_measures)
+    :rtype: tuple(dict, dict)
+
+    :note: Compares variances in adjacent windows to detect sudden changes
+           in data variability that might indicate instrument problems.
+    """
     logger.insane('varstat')
 
     flags = {}
@@ -1381,11 +1643,27 @@ def varstat(conf, dat, dt):
 
 
 # ----------------------------------------------------------------
-#
-# quality check 15
-# Detect turbulent fraction of intermittency
-#
+
 def fturb(conf, dat, dt):
+    """
+    Turbulent fraction test (Quality check 15).
+
+    Extended test detecting intermittent turbulence by analyzing what fraction
+    of the record contributes to most of the flux.
+    Inspired by :cite:`drh_bm07`
+
+    :param conf: Configuration object with turbulent fraction parameters
+    :type conf: object
+    :param dat: DataFrame containing measurement data
+    :type dat: pandas.DataFrame
+    :param dt: Time step between measurements [s]
+    :type dt: float
+    :return: Tuple of (flags, quality_measures)
+    :rtype: tuple(dict, dict)
+
+    :note: Divides record into subrecords, sorts covariances by magnitude,
+           and determines what fraction of subrecords contains 90% of total flux.
+    """
     logger.insane('fturb')
 
     flags = {}
@@ -1469,11 +1747,27 @@ def fturb(conf, dat, dt):
 
 
 # ----------------------------------------------------------------
-#
-# quality check 16
-# Fraction of surviving data
-#
+
 def survive(conf, dat, ch):
+    """
+    Data survival fraction test (Quality check 16).
+
+    Extended test examining what fraction of data survives all quality checks
+    and corrections.
+
+    :param conf: Configuration object with survival parameters
+    :type conf: object
+    :param dat: DataFrame containing measurement data
+    :type dat: pandas.DataFrame
+    :param ch: DataFrame tracking which values were changed/removed
+    :type ch: pandas.DataFrame
+    :return: Tuple of (flags, quality_measures)
+    :rtype: tuple(dict, dict)
+
+    :note: Low survival rates indicate severe data quality problems or
+           overly aggressive quality control settings.
+
+    """
     logger.insane('survive')
 
     flags = {}
@@ -1514,14 +1808,27 @@ def survive(conf, dat, ch):
 # ----------------------------------------------------------------
 #
 # quality check 17
-#     Do lag correction: (used to be called dolagcor)
-#     find shift for maximum correlation and then
-#     shift data to a lag that corresponds to the eddy-travel time
-#     between anemometer and scalar sensor
-#
-
 
 def docovmax(conf, dat, dt):
+    """
+    Lag correction by covariance maximization (Quality check 17).
+
+    Extended lag correction finding optimal shift for maximum correlation,
+    then correcting based on expected physical transport time.
+    Inspired by :cite:`fow_aafm96a`
+
+    :param conf: Configuration object with lag correction parameters
+    :type conf: object
+    :param dat: DataFrame containing measurement data
+    :type dat: pandas.DataFrame
+    :param dt: Time step between measurements [s]
+    :type dt: float
+    :return: Tuple of (quality_measures, corrected_data)
+    :rtype: tuple(dict, pandas.DataFrame)
+
+    :note: Calculates expected lag from sensor separation and wind speed,
+           compares to correlation-based lag, and applies correction.
+    """
     logger.insane('docovmax')
 
     qms = {}
@@ -1670,10 +1977,21 @@ def docovmax(conf, dat, dt):
 
 # ----------------------------------------------------------------
 #
-#  expand start date definitions to interval times
-#  return dataframe
-#
 def init_intervals(conf):
+    """
+    Initialize processing intervals from configuration dates.
+
+    Expands start/end date definitions into individual averaging intervals
+    based on the specified averaging period.
+
+    :param conf: Configuration object with date and interval settings
+    :type conf: object
+    :return: DataFrame with interval start/end times
+    :rtype: pandas.DataFrame
+
+    :note: Creates intervals with right-closed boundaries for compatibility
+           with standard eddy-covariance processing conventions.
+    """
     db = conf.get('DateBegin', kind="str")
     de = conf.get('DateEnd', kind="str")
     date_begin = pd.to_datetime(db, utc=True)
@@ -1698,14 +2016,22 @@ def init_intervals(conf):
     r = pd.DataFrame(data={'begin': begins, 'end': ends}, index=ends)
     return r
 
-
 # ----------------------------------------------------------------
-#
-#  write interval file
-#
-
 
 def intervals_to_file(conf, intervals):
+    """
+    Write interval information to output file.
+
+    Creates formatted output file with interval boundaries and metadata
+    for subsequent processing steps.
+
+    :param conf: Configuration object with output settings
+    :type conf: object
+    :param intervals: DataFrame containing interval data and results
+    :type intervals: pandas.DataFrame
+
+    :note: Output format compatible with EC-PACK interval file conventions.
+    """
     #
     # get file name from config
     #
@@ -1749,6 +2075,26 @@ def intervals_to_file(conf, intervals):
 
 # noinspection GrazieInspection
 def process_slow(conf, intervals, progress=100):
+    """
+    Process slow-response meteorological data.
+
+    Retrieves and processes "slowe data", i.e.
+    slowly-varying reference measurements
+    (pressure, temperature, humidity) for use in quality control
+    and flux calculations.
+
+    :param conf: Configuration object with slow data settings
+    :type conf: object
+    :param intervals: DataFrame with processing intervals
+    :type intervals: pandas.DataFrame
+    :param progress: Progress reporting weight, defaults to 100
+    :type progress: float
+    :return: Updated intervals DataFrame with slow data
+    :rtype: pandas.DataFrame
+
+    :note: Resamples slow data to interval averages and calculates
+           derived quantities like water vapor density from relative humidity.
+    """
     #
     # construct names
     #
@@ -1813,6 +2159,24 @@ def process_slow(conf, intervals, progress=100):
 #
 #
 def qc_raw_init(conf, interval, dat):
+    """
+    Initialize quality control by calculating derived variables.
+
+    Converts raw measurements to derived quantities needed for quality
+    control tests (specific humidity, CO2 mixing ratio, etc.).
+
+    :param conf: Configuration object
+    :type conf: object
+    :param interval: Single interval data record
+    :type interval: dict
+    :param dat: DataFrame with raw measurement data
+    :type dat: pandas.DataFrame
+    :return: Updated interval record
+    :rtype: dict
+
+    :note: Handles missing pressure/temperature by interpolation or
+           using reference values from slow measurements.
+    """
     #
     # conversions
     #
@@ -1884,6 +2248,24 @@ def qc_raw_init(conf, interval, dat):
 
 
 def qc_raw_run(conf, interval, dat):
+    """
+    Execute comprehensive quality control test suite.
+
+    Runs the complete set of quality control tests following :cite:`vim_jaot97`
+    and extended tests, storing flags and quality measures.
+
+    :param conf: Configuration object with QC parameters
+    :type conf: object
+    :param interval: Single interval data record
+    :type interval: dict
+    :param dat: DataFrame with measurement data
+    :type dat: pandas.DataFrame
+    :return: Tuple of (updated_interval, processed_data)
+    :rtype: tuple(dict, pandas.DataFrame)
+
+    :note: Tests are conditionally executed based on configuration settings.
+           Data can be despiked using various methods (spk, chr, mad).
+    """
     #
     # get config values
     #
@@ -2063,6 +2445,18 @@ def qc_raw_run(conf, interval, dat):
 
 
 def dat_to_netcdf(conf, dat):
+    """
+    Write processed measurement data to NetCDF file.
+
+    :param conf: Configuration object with output settings
+    :type conf: object
+    :param dat: DataFrame containing processed measurement data
+    :type dat: pandas.DataFrame
+    :return: Generated NetCDF filename or empty string if no data
+    :rtype: str
+
+    :note: Creates time variables and applies NaN replacement if configured
+    """
     logger.insane('start writing to netcdf file')
     if len(dat.index) == 0:
         return ''  # i.e. no filename
@@ -2138,6 +2532,18 @@ def dat_to_netcdf(conf, dat):
 
 
 def dat_to_toa5(conf, dat):
+    """
+    Write processed measurement data to TOA5 format file.
+
+    :param conf: Configuration object with output settings
+    :type conf: object
+    :param dat: DataFrame containing processed measurement data
+    :type dat: pandas.DataFrame
+    :return: Generated TOA5 filename
+    :rtype: str
+
+    :note: TOA5 is Campbell Scientific's table-oriented ASCII format
+    """
     logger.insane('start writing to toa5 file')
     # read variable names from config
     varnamf = {x: conf.get(y, kind='str') for x, y in ec.intnamkey.items()}
@@ -2202,14 +2608,19 @@ def dat_to_toa5(conf, dat):
     logger.insane('done writing to toa5 file')
     return toa5name
 
-
 # ----------------------------------------------------------------
-#
-#  write flags1 file
-#
-
 
 def flags1_to_file(conf, intervals):
+    """
+    Write quality control flags and measures to output file.
+
+    :param conf: Configuration object with output directory settings
+    :type conf: object
+    :param intervals: DataFrame containing interval results with flags
+    :type intervals: pandas.DataFrame
+
+    :note: Creates flags1.dat file with test flags and quality measures
+    """
     #
     # get file name from config
     #
@@ -2257,12 +2668,20 @@ def flags1_to_file(conf, intervals):
 
     flag1file.close()
 
-
 # ----------------------------------------------------------------
-#
-
 
 def process_fast_interval(args):
+    """
+    Process single interval of high-frequency measurement data.
+
+    :param args: Tuple of (conf, interval, lock) for multiprocessing
+    :type args: tuple
+    :return: Updated interval record with QC results
+    :rtype: dict
+
+    :note: Retrieves raw data, applies QC tests, calibrates, and stores results.
+           Designed for parallel execution with multiprocessing.
+    """
     #
     # unpack arguments
     conf, interval, lock = args
@@ -2346,10 +2765,24 @@ def process_fast_interval(args):
         str(interval['begin']), str(interval['end'])))
     return interval
 
-
 # ----------------------------------------------------------------
-#
+
 def process_fast(conf, intervals, progress=100.):
+    """
+    Process all high-frequency measurement intervals with quality control.
+
+    :param conf: Configuration object with processing parameters
+    :type conf: object
+    :param intervals: DataFrame with processing intervals
+    :type intervals: pandas.DataFrame
+    :param progress: Progress reporting weight, defaults to 100
+    :type progress: float
+    :return: Updated intervals DataFrame with QC results
+    :rtype: pandas.DataFrame
+
+    :note: Supports parallel processing using multiprocessing Pool.
+           Number of processes controlled by conf['nproc'].
+    """
     logger.debug('start processing "fast" data')
     with warnings.catch_warnings():
         warnings.filterwarnings(
@@ -2428,7 +2861,20 @@ def process_fast(conf, intervals, progress=100.):
 
 
 def preprocessor(conf):
+    """
+    Main preprocessing routine for eddy-covariance data.
 
+    :param conf: Configuration object with all processing parameters
+    :type conf: object
+    :return: DataFrame with processed intervals and QC results
+    :rtype: pandas.DataFrame
+
+    :note: Orchestrates complete preprocessing workflow:
+           - Initialize processing intervals
+           - Process slow reference data
+           - Process fast measurement data with QC
+           - Generate output files
+    """
     ec.progress_reset()
     logger.debug('start initializing interval data')
     intervals = init_intervals(conf)

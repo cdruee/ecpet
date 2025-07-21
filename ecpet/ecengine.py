@@ -1,5 +1,58 @@
 #!/usr/bin/python
 # -*- coding: utf-8 -*-
+"""
+EC-PeT Processing Engine
+========================
+
+Main orchestration module for complete eddy-covariance data processing workflows.
+Coordinates the entire processing pipeline from raw data ingestion through final
+flux calculations and quality-controlled output generation. Provides command-line
+interface and stage-based processing with resumption capabilities.
+
+Processing Pipeline:
+    0. Data Collection: Raw file ingestion and database storage
+    1. Preprocessing: Quality control and despiking of high-frequency data
+    2. Planar Fit: Coordinate system correction for instrument tilt
+    3. Flux Calculation: Covariance analysis and atmospheric corrections
+    4. Postprocessing: Mean-value quality control and flux validation
+    5. Output Generation: Standardized file creation for flux networks
+
+Key Features:
+    - Stage-based processing with checkpoint/resume functionality
+    - Parallel processing support for large datasets
+    - Automatic time range detection from raw data files
+    - Column mapping for TOA5 datalogger formats
+    - SQLite database for intermediate data management
+    - Comprehensive progress reporting and logging
+    - Command-line interface with configurable verbosity
+
+Data Flow:
+    Raw Files → Database → Preprocessed → Planar Fit → Fluxes → QC → Output
+
+    Each stage saves results to database, enabling restart at any point
+    without reprocessing earlier stages. Supports both column names and
+    numbers for flexible TOA5 file handling.
+
+Configuration Management:
+    - Text-based configuration files
+    - Automatic parameter completion with defaults
+    - Column name/number resolution for datalogger files
+    - File pattern expansion and time range detection
+    - Database persistence of processing parameters
+
+Output Products:
+    - Quality-controlled flux time series
+    - Comprehensive flag files for data filtering
+    - Meteorological summary statistics
+    - Processing logs and diagnostic information
+    - Multiple output formats for flux network submission
+
+Command Line Interface:
+    Supports processing control, parallel execution settings,
+    logging verbosity adjustment, and stage-specific restart
+    capabilities for efficient workflow management.
+
+"""
 
 import argparse
 import logging
@@ -16,11 +69,22 @@ from . import ecutils as ec
 
 logger = logging.getLogger(__name__)
 
+
 # ----------------------------------------------------------------
-#
-#  convert column numbers into column names
-#
+
 def check_raw_columns(conf):
+    """
+    Resolve TOA5 column specifications from numbers to database names.
+
+    :param conf: Configuration object with column specifications
+    :type conf: object
+    :return: Updated configuration with resolved column names
+    :rtype: object
+
+    Converts column numbers to standardized database column names by scanning
+    TOA5 file headers. Handles both slow and fast data channels, validates
+    consistency across multiple files, and updates configuration accordingly.
+    """
     rawformat = conf.get('RawFormat', kind='str')
     #
     # default -- toa5
@@ -122,13 +186,20 @@ def check_raw_columns(conf):
 
     return conf
 
-# ----------------------------------------------------------------
-#
-#  read the raw data into sqlite database
-#
 
+# ----------------------------------------------------------------
 
 def read_raw_data(conf):
+    """
+    Ingest raw data files into SQLite database for processing.
+
+    :param conf: Configuration object with file paths and format settings
+    :type conf: object
+
+    Reads TOA5 files specified in configuration into database tables.
+    Separates fast (high-frequency) and slow (reference) measurements
+    into different tables with parallel processing support.
+    """
     nproc = conf.get('nproc', kind='int')
     # default -- toa5
     if conf.get('RawFormat', kind='str') == 'toa5':
@@ -152,10 +223,19 @@ def read_raw_data(conf):
 
 
 # ----------------------------------------------------------------
-#
-# get time processing interval
-#
+
 def get_start_end(conf):
+    """
+    Determine processing time range from configuration or auto-detect from data.
+
+    :param conf: Configuration object with date settings
+    :type conf: object
+    :return: Updated configuration with resolved time range
+    :rtype: object
+
+    Auto-detects time range from database if not specified in configuration.
+    Updates DateBegin and DateEnd parameters for subsequent processing stages.
+    """
     # if time interval is undefined by config:
     db = conf.get('DateBegin', kind="str")
     de = conf.get('DateEnd', kind="str")
@@ -174,16 +254,23 @@ def get_start_end(conf):
             conf.get('DateBegin'), conf.get('DateEnd')))
     return conf
 
+
 # ----------------------------------------------------------------
 #   stage-driver routines
 # ----------------------------------------------------------------
 
 def collectdata(conf):
-    '''
-    read all data files given in config into database file
-    this makes finding, sorting and deduplicating of the
-    data obsolete (done by the database)
-    '''
+    """
+    Stage 0: Collect and ingest raw data files into processing database.
+
+    :param conf: Configuration object with file specifications
+    :type conf: object
+    :return: Updated configuration with resolved parameters
+    :rtype: object
+
+    Expands file patterns, auto-detects time ranges, resolves column
+    mappings, and ingests all specified data files into SQLite database.
+    """
 
     # expand filenam globbing patterns (e.g. "*ts*")
     conf1 = ecconfig.unglob(conf)
@@ -222,14 +309,23 @@ def collectdata(conf):
 
     return conf2
 
+
 # ----------------------------------------------------------------
 #
 
 
 def write_output(conf, intervals):
-    '''
-    write output to separate text files
-    '''
+    """
+    Stage 5: Generate final output files from processed intervals.
+
+    :param conf: Configuration object with output settings
+    :type conf: object
+    :param intervals: DataFrame with processed interval results
+    :type intervals: pandas.DataFrame
+
+    Creates standardized output files including quality flags,
+    flux data, and comprehensive results in multiple formats.
+    """
     ecpre.flags1_to_file(conf, intervals)
     ec.progress_percent(25)
     ecpack.flux_to_file(conf, intervals)
@@ -239,14 +335,24 @@ def write_output(conf, intervals):
     ecpost.output_to_file(conf, intervals)
     ec.progress_percent(99)
 
+
 # ----------------------------------------------------------------
 #
 
 
 def process(conf, startat):
-    '''
-    main driver routine for data processing
-    '''
+    """
+    Main processing pipeline coordinator with stage-based execution.
+
+    :param conf: Configuration object with all processing parameters
+    :type conf: object
+    :param startat: Stage number to begin processing (0-5)
+    :type startat: int
+
+    Orchestrates complete processing workflow with checkpoint capabilities.
+    Each stage saves results to database, enabling restart at any point
+    without reprocessing earlier stages.
+    """
 
     intervals = None
     # get the number of processes to run
@@ -258,7 +364,7 @@ def process(conf, startat):
         logger.info('calling collectdata')
         ec.progress_stage('start')
         conf = collectdata(conf)
-#        ecdb.conf_to_db(conf)
+        #        ecdb.conf_to_db(conf)
         logger.info('finished collectdata')
 
     if startat <= 1:
@@ -321,6 +427,14 @@ def process(conf, startat):
 # user interface
 #
 def cli():
+    """
+    Command-line interface for EC-PeT processing engine.
+
+    Provides argument parsing for processing control, parallel execution
+    settings, verbosity levels, and stage-specific restart capabilities.
+    Initializes logging, configuration, and database before starting
+    the main processing pipeline.
+    """
 
     parser = argparse.ArgumentParser(
         description='EC-PeT Engine')

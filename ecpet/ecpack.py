@@ -1,10 +1,42 @@
 # -*- coding: utf-8 -*-
 """
-Created on Thu Apr 12 16:57:17 2018
+EC-PeT Core Processing Module
+=============================
 
-@author: druee
+Comprehensive eddy-covariance flux calculation engine implementing the complete
+processing chain from raw measurements to final surface exchange fluxes.
+Provides instrument calibration, coordinate transformations, atmospheric corrections,
+and flux calculations following established micrometeorological principles and
+best practices for eddy-covariance methodology.
+
+The module performs:
+    - Multi-sensor calibration (sonic anemometers, gas analyzers, thermocouples)
+    - Statistical analysis with uncertainty quantification
+    - Coordinate system transformations and tilt corrections
+    - Atmospheric density and frequency response corrections
+    - Surface flux calculations with error propagation
+    - Quality assessment and data validation
+
+Physical Corrections:
+    - Webb correction for air density fluctuations
+    - Schotanus correction for humidity effects on sonic temperature
+    - Oxygen absorption correction for hygrometers
+    - Frequency response correction for high-frequency flux loss
+    - Cross-wind correction for sonic anemometer flow distortion
+
+Theoretical Framework:
+    This module follows EC-PACK legacy algorithms described in detail in
+    cite:`vmd_04` with modern Python implementation.
+
+Output Products:
+    - Friction velocity (u*) and momentum flux
+    - Sensible heat flux with temperature-specific corrections
+    - Latent heat flux with Webb correction components
+    - CO2 flux with density corrections
+    - Supporting meteorological variables and uncertainties
+    - Comprehensive quality measures and diagnostic information
+
 """
-
 import datetime
 import io
 import logging
@@ -25,33 +57,23 @@ logger = logging.getLogger(__name__)
 
 
 def averag(df):
-    '''
+    """
+    Calculate mean values, covariances, and their tolerances from
+    calibrated time series.
 
-    From large time-series we extract mean quantities and co-variances.
-    For both mean values and for covariances the tolerances are estimated.
-    NAME ECPACk
-        EC_M_Averag
-    INPUTS
-        x      : Array with calibrated samples.
-                  First index counts quantities; second counter
-                  counts samples. Only the first N quantities
-                  and the first M samples are used.
-    OUTPUTS
-        Mean   : The average value array x. Only samples with Flag = 0
-                 are used.
-        TolMean: tolerance of Mean, defined as 2 * sigma / sqrt(NIndep)
-                 where sigma is the standarddeviation of the quantities
-                 and where the number of independent samples is estimated
-                 as twice the number of sign-changes of the fluctuations
-                 of the respective quantities around their means.
-        Cov    : covariances
-        TolCov : tolerances of Cov, estimated in same way as tolerances
-                 of mean.
-        MIndep : Number of independent samples in time series from
-                 which means are calculated
-        CIndep : Number of independent samples in time series from
-                 which covariances are calculated
-    '''
+    :param df: DataFrame containing calibrated measurement samples
+    :type df: pandas.DataFrame
+    :return: Tuple of (means, tolerance_means, covariances,
+      tolerance_covariances, independent_samples_means,
+      independent_samples_covariances)
+    :rtype: tuple
+
+    Estimates tolerances as 2 * sigma / sqrt(N_independent) where
+    N_independent is estimated from sign changes in fluctuations.
+    Only uses samples with valid data.
+
+    Name in ECPACK: EC_M_Averag
+    """
 
     if ec.safe_len(df) == 0:
         means = tolmean = mindep = pd.Series({x: np.nan for x in ec.ecvar})
@@ -291,22 +313,31 @@ def averag(df):
 
 
 def calibrat(conf, dat, pres, cormean=None, badtc=False, tref=np.nan):
-    '''
-    #C Input : raw : Raw, uncalibrated sample from file
-    #C         pres        : Atmospheric pressure [Pa]
-    #C         cormean  : REAL*8(N) : Correction terms for calibrated quantities
-    #C                    especially implemented to allow for correction of
-    #C                    signal of dirty krypton hygrometer with psychrometer
-    #C         CalSonic : Calibration array REAL*8(NQQ) of the anemometer
-    #C         CalTherm : Calibration array REAL*8(NQQ) of the thermometer
-    #C         CalHyg   : Calibration array REAL*8(NQQ) of the hygrometer
-    #C         CalCO2   : Calibration array REAL*8(NQQ) of the CO2-sensor
-    #C         badtc    : Flag for bad thermocouple
-    #C         N        : number of uncalibrated variables in sample
-    #C         Have_Uncal: flag whether we have a certain uncalibrated variable
-    #C         SampNum  : Sample number (needed to make fake time column)
-    #C OutPut: Sample: Calibrated sample
-    '''
+    """
+    Apply instrument-specific calibrations to raw measurement data.
+
+    :param conf: Configuration object with calibration parameters
+    :type conf: object
+    :param dat: DataFrame containing raw measurement data
+    :type dat: pandas.DataFrame
+    :param pres: Atmospheric pressure [Pa]
+    :type pres: float
+    :param cormean: Correction terms for calibrated quantities, defaults to None
+    :type cormean: dict, optional
+    :param badtc: Flag indicating bad thermocouple, defaults to False
+    :type badtc: bool, optional
+    :param tref: Reference temperature [K], defaults to np.nan
+    :type tref: float, optional
+    :return: DataFrame with calibrated measurement data
+    :rtype: pandas.DataFrame
+
+    Applies sonic anemometer calibration, coordinate rotations,
+       Schotanus corrections, and sensor-specific polynomial calibrations.
+       Calculates derived quantities like specific humidity and CO2 mixing
+       ratios.
+
+    Name in ECPACK: Calibrat
+    """
     # create copy so we can modify it without altering the
     # function parameter value (dat)
     # in EC-Pack a second field (error) contains a mask
@@ -756,11 +787,21 @@ def calibrat(conf, dat, pres, cormean=None, badtc=False, tref=np.nan):
 # ----------------------------------------------------------------
 #
 def convert(conf, dat):
-    '''
-    apply gain and offset given in device calibration (e.g. for unit conversion)
-    At reading time all channels are corrected by mapping:
-                   x --> (x/Gain) + Offset
-    '''
+    """
+    Apply gain and offset corrections for unit conversion.
+
+    :param conf: Configuration object with gain/offset parameters
+    :type conf: object
+    :param dat: DataFrame containing measurement data
+    :type dat: pandas.DataFrame
+    :return: DataFrame with converted data including time delays
+    :rtype: pandas.DataFrame
+
+    Applies mapping x → (x/Gain) + Offset and
+    time delays specified
+    in configuration. Delays converted from milliseconds to sample counts.
+
+    """
     if ec.safe_len(dat) == 0:
         return dat
 
@@ -835,14 +876,17 @@ def convert(conf, dat):
 
 
 def detrend(x):
-    '''
-    Construct a linearly detrended dataset from a given dataset
-    but do NOT remove mean (!)
-    Inputs
-         x    : pandas DataFrame or Series with samples
-    Returns
-         o    : pandas DataFrame or Series with detrended columns
-    '''
+    """
+    Construct linearly detrended dataset while preserving mean values.
+
+    :param x: DataFrame or Series with measurement samples
+    :type x: pandas.DataFrame or pandas.Series
+    :return: Detrended data with original mean added back
+    :rtype: pandas.DataFrame or pandas.Series
+
+    Uses linear regression to remove trends while handling NaN values.
+           Preserves data structure (DataFrame vs Series) of input.
+    """
     logger.insane('detrending')
     if isinstance(x, pd.DataFrame):
         # normal input
@@ -884,17 +928,21 @@ def detrend(x):
 
 
 def crosscorr(datax, datay, lag=0):
-    '''
-    FUNCTION
-        Calculate cross correlation at lag.
-    NAME ECPACK
-        N/A
-    INPUTS
-        lag    : int, default 0
-        datax, datay : pandas.Series objects of equal length
-    OUTPUTS
-        crosscorr : float
-    '''
+    """
+    Calculate lag-N cross correlation between two time series.
+
+    :param datax: First time series
+    :type datax: pandas.Series
+    :param datay: Second time series
+    :type datay: pandas.Series
+    :param lag: Time lag in samples, defaults to 0
+    :type lag: int, optional
+    :return: Cross correlation coefficient
+    :rtype: float
+
+    Based on pandas correlation with lag shifting.
+           Used for sensor synchronization analysis.
+    """
     return datax.corr(datay.shift(lag))
 
 # -----------------------------------------------------------------------
@@ -902,17 +950,18 @@ def crosscorr(datax, datay, lag=0):
 
 
 def errfisi(val):
-    '''
-    FUNCTION
-        From the given set of calibrated samples, calculate the averages,
-        variances, covariances and their tolerances.
-    NAME ECPACK
-        EC_Ph_ErrFiSi
-    INPUTS
-        Val    : Array with calibrated samples.
-    OUTPUTS
-        sigma  : covariance error matrix
-    '''
+    """
+    Calculate covariance error matrix using Finkelstein-Sims method.
+
+    :param val: DataFrame with calibrated measurement samples
+    :type val: pandas.DataFrame
+    :return: Covariance error matrix
+    :rtype: pandas.DataFrame
+
+    Uses FFT-based high-pass filtering and correlation analysis.
+           Provides alternative error estimation to traditional methods.
+           Returns NaN matrix if insufficient data (< 8 samples).
+    """
     if ec.safe_len(val) < 8:
         sigma = pd.DataFrame(np.nan, index=ec.ecvar, columns=ec.ecvar)
         logger.debug('skipped, too few data')
@@ -1004,39 +1053,31 @@ def errfisi(val):
 
 
 def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
-    '''
-        Calculate frequency response corrections for sensor response, path
-        length averaging, sensor separation, signal processing and dampening
-        of fluctuations in a tube. Based on publications in SEE ALSO.
-    NAME ECPACK
-        EC_C_F01
-        EC_C_F02
-    INPUTS
-        Conf    : Configuration dict
-        Means   :Array of mean values of the quantities in
-                 this experiment (only the first N quantities are used).
-        Covs    : covariances of the fluctuations.
-        TolCov  : Tolerances in covariances of all calibrated signals
-        WhichTemp: Which temperature to use: thermocouple (Tcouple)
-                 or sonic (TSOnic)
-    OUTPUT
-        OCovs    : covariances of the fluctuations.
-        OTolCov  : Tolerances in covariances of all calibrated signals
-    BUGS
-        In the present configuration, only correction factors are computed
-        for the variances and for the covariances involving the vertical
-        velocity. Other covariances get a factor of 1.
-    SEE ALSO
-    Moore, C.J. (1986): 'Frequency Response Corrections for Eddy
-    Correlation Systems'. Boundary Layer Met. 37: 17-35.
+    """
+    Calculate frequency response corrections for sensor and path effects.
 
-    Philip, J.R. (1963): 'The Damping of Fluctuating Concentration
-    by Continuous Sampling Through a tube' Aust. J. Phys. 16: 454-463.
+    :param conf: Configuration object with sensor parameters
+    :type conf: object
+    :param Means: Mean values of measured quantities
+    :type Means: pandas.Series
+    :param Covs: Covariance matrix of fluctuations
+    :type Covs: pandas.DataFrame
+    :param TolCov: Tolerance matrix for covariances
+    :type TolCov: pandas.DataFrame
+    :param WhichTemp: Temperature variable to use ('ts' or 'tcoup')
+    :type WhichTemp: str
+    :return: Tuple of (corrected_covariances, corrected_tolerances)
+    :rtype: tuple
 
-    Leuning, R. and K.M. King (1991): 'Comparison of Eddy-Covariance
-    Measurements of CO2 Fluxes by open- and closed-path CO2 analysers'
-    (unpublished)
-    '''
+    Corrects for sensor response, path averaging, separation effects,
+    and signal processing. Based on :cite:`moo_bm86` and others.
+    Only corrects variances and covariances involving vertical velocity.
+
+    See also
+      - :cite:`phi_ajop63`
+      - :cite:`lek_bm92`
+
+    """
     WXT = None
     #
     # C
@@ -1820,41 +1861,55 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
 
 
 def mapmtx(a, b):
-    '''
-        Calculates the image of "b" under the map "a"; y(i) = a(ij)b(j)
-    NAME ECPACK
-        EC_M_MapMtx
-    INPUTS
-        a      : the mapping matrix
-        b      : the vector to be mapped
-    OUTPUT
-        y      : the image of the map
-    '''
+    """
+    Calculate matrix-vector product y = A·b for coordinate transformations.
+
+    :param a: Transformation matrix
+    :type a: pandas.DataFrame
+    :param b: Vector or matrix to be transformed
+    :type b: pandas.DataFrame
+    :return: Transformed vector/matrix
+    :rtype: pandas.DataFrame
+
+    Applies transformation to each row using matrix multiplication.
+           Used extensively in coordinate system rotations.
+
+    Name in ECPACK: EC_M_MapMtx
+    """
     return b.apply(lambda x: np.array(a).dot(x), axis=1, raw=True)
 
 
 # ----------------------------------------------------------------
 #
 def flux(means, tolmean, covs, tolcov, badtc, p, webvel, diryaw):
-    '''
-    FUNCTION
-        Construct estimates for surface fluxes from mean values and covariances
-    NAME ECPACK
-        EC_Ph_Flux
-    INPUTS
-        Means  : Means of all variables
-        TolMean: Tolerances in means of all variables
-        Covs   : Covariances of all variables
-        TolCov : Tolerances in covariances of all variables
-        p      : atmosperic pressure (Pa)
-    #     BadTc  : indicator whether thermocouple temperature is corrupt
-        WebVel : Webb velocity (m/s)
-        DirYaw : Yaw rotation angle (degrees)
-    OUTPUT
-        QPhys  : array with physical quantities
-        dQPhys : array with tolerances in physical quantities
-                 tolerance in sensible heat flux with sonic temperature (W/m^2)
-    '''
+    """
+    Calculate surface fluxes from mean values and covariances.
+
+    :param means: Mean values of all variables
+    :type means: pandas.Series
+    :param tolmean: Tolerances in mean values
+    :type tolmean: pandas.Series
+    :param covs: Covariance matrix of all variables
+    :type covs: pandas.DataFrame
+    :param tolcov: Tolerances in covariances
+    :type tolcov: pandas.DataFrame
+    :param badtc: Flag for corrupt thermocouple temperature
+    :type badtc: bool
+    :param p: Atmospheric pressure [Pa]
+    :type p: float
+    :param webvel: Webb correction velocity [m/s]
+    :type webvel: float
+    :param diryaw: Yaw rotation angle [degrees]
+    :type diryaw: float
+    :return: Tuple of (physical_quantities, uncertainties)
+    :rtype: tuple
+
+    Calculates friction velocity, sensible/latent heat fluxes,
+           CO2 fluxes, wind statistics, and their uncertainties.
+           Handles both sonic and thermocouple temperature options.
+
+    Name in ECPACK: EC_Ph_Flux
+    """
     # C
     # C Air density (sonic T)
     # C
@@ -2225,21 +2280,25 @@ def flux(means, tolmean, covs, tolcov, badtc, p, webvel, diryaw):
 
 
 def obukhov(Ustar, Tstar, Qstar, MeanT):
-    '''
-    FUNCTION
-        Calculate Obukhov length (taking into account buoyancy effect of
-        water vapour)
-    NAME ECPACK
-        EC_Ph_Obukhov
-    INPUTS
-        Ustar   :  u* (m/s)
-        Tstar   :  T* (K)
-        Qstar   :  q* (kg/kg)
-        MeanT   :  mean temperature (K)
-                   actual number of meaningful samples in array Sample.
-    RETURNS
-        obukhov length (m)
-    '''
+    """
+    Calculate Obukhov length including water vapor buoyancy effects.
+
+    :param Ustar: Friction velocity [m/s]
+    :type Ustar: float
+    :param Tstar: Temperature scale [K]
+    :type Tstar: float
+    :param Qstar: Humidity scale [kg/kg]
+    :type Qstar: float
+    :param MeanT: Mean temperature [K]
+    :type MeanT: float
+    :return: Obukhov length [m]
+    :rtype: float
+
+    Uses standard Monin-Obukhov similarity theory formulation
+           with humidity correction for buoyancy effects.
+
+    name in ECPACK: EC_Ph_Obukhov
+    """
     L = (MeanT/(ec.kappa*ec.g)) * Ustar**2/(Tstar + 0.61*MeanT*Qstar)
     return L
 
@@ -2247,30 +2306,27 @@ def obukhov(Ustar, Tstar, Qstar, MeanT):
 # ----------------------------------------------------------------
 #
 def oxygen(MeanT, Covin, P, HygType, WhichTemp):
-    '''
-    FUNCTION
-    Contribution of other gases especially oxygen absorb
-    some of the radiation at the wavelengths at which the
-    hygrometer works.
-    NAME ECPACK
-        EC_C_Oxygen1
-        EC_C_Oxygen2
-    INPUTS
-        MeanT     : Mean temperature (Kelvin)
-        Covs      : Covariances
-        P         : Atmospheric pressure (Pa)
-        HygType   : Type of hygrometer (see parcnst.inc for codes)
-        WhichTemp : Use thermocouple temperature or sonic temperature ?
-                    ('tcoup' or TSonic, codes in parcnst.inc)
-    OUTPUT
-        Cov       : [REAL*8(Nmax,Nmax)] (in/out)
-                    Covariances
-    NOTES
-        Currently this routine knows about three types of hygrometer:
-           ApCampKrypton : the KH20 krypton hygrometer from Campbell Sci.
-           ApMierijLyma  : the Lymann-alpha hygrometer from Mierij Meteo
-           ApLiCor7500   : the LiCor IR  hygrometer (not sensitive to O2)
-    '''
+    """
+    Correct hygrometer measurements for oxygen absorption effects.
+
+    :param MeanT: Mean temperature [K]
+    :type MeanT: float
+    :param Covin: Input covariance matrix
+    :type Covin: pandas.DataFrame
+    :param P: Atmospheric pressure [Pa]
+    :type P: float
+    :param HygType: Hygrometer type code
+    :type HygType: str
+    :param WhichTemp: Temperature variable used
+    :type WhichTemp: str
+    :return: Corrected covariance matrix
+    :rtype: pandas.DataFrame
+
+    Applies corrections for KH20, Lyman-alpha, and LiCor hygrometers.
+           LiCor IR hygrometers are not sensitive to oxygen.
+
+    Names in ECPACK: EC_C_Oxygen1 and EC_C_Oxygen2
+    """
 
     # C Intialize GenKo eand GenKw
     #      GenKo = 0.0D0
@@ -2338,34 +2394,49 @@ def oxygen(MeanT, Covin, P, HygType, WhichTemp):
 
 
 def scal(conf, raw):
-    '''
-    FUNCTION
-       To calibrate a sonic signal according to wind tunnel
-      calibration (for the moment this works for apparatus 6,
-      i.e. a wind tunnel calibrated sonic)
-    NOTES
-        The method is based on a wind tunnel calibration of the sonic
-        The real velocity components can be derived from the
-        measured components and the real azimuth and elevation angle.
-        But the latter are not known and have to be determined
-        iteratively from the measured components. The relationship
-        between the real components and the measured components is:
+    """
+    Apply wind tunnel calibration to sonic anemometer data.
 
-        Ureal =  Umeas/(UC1*(1 - 0.5*
-                      ((Azi + (Elev/0.5236)*UC2)*
-                       (1 - UC3*Abs(Elev/0.5236)))**2 ))
-        Vreal =  Vmeas*(1 - VC1*Abs(Elev/0.5236))
-        Wreal =  Wmeas/(WC1*(1 - 0.5*(Azi*WC2)**2))
-        and
-        Azi = arctan(V/U)
-        Elev = arctan(W/sqrt(U**2 + V**2))
+    :param conf: Configuration object with calibration coefficients
+    :type conf: object
+    :param raw: DataFrame with raw sonic measurements
+    :type raw: pandas.DataFrame
+    :return: DataFrame with calibrated sonic data
+    :rtype: pandas.DataFrame
 
-        where UC1, UC2, UC3, VC1, WC1, WC2 are fitting coefficients.
-        An azimuth angle of zero is supposed to refer to a wind
-        direction from the most optimal direction (i.e. the 'open'
-        side of a sonic). Samples with an absolute azimuth angle of
-        more than 40 degrees are rejected.
-    '''
+    The method is based on a wind tunnel calibration of the sonic
+    The real velocity components can be derived from the
+    measured components and the real azimuth (:math:`\\varphi`)
+    and elevation angle (:math:`\\theta`).
+    But the latter are not known and have to be determined
+    iteratively from the measured components. The relationship
+    between the real components and the measured components is:
+
+    .. math::
+
+        \\begin{align}
+        U_\\mathrm{real} &= \\frac{U_\\mathrm{meas}}
+                               {U_{C1}\\left(1 - 0.5 \\left(
+                               (\\varphi + (\\theta/0.5236) \\cdot U_{C2})
+                               \\cdot
+                               (1 - U_{C3} \\cdot |\\theta/0.5236|)\\right)^2
+                               \\right)} \\\\
+        V_\\mathrm{real} &= V_\\mathrm{meas} \\cdot
+                            (1 - V_{C1} \\cdot |\\theta/0.5236|) \\\\
+        W_\\mathrm{real} &= \\frac{W_\\mathrm{meas}}
+              {W_{C1} \\left(1 - 0.5 (\\varphi \\cdot W_{C2})^2\\right)} \\\\
+        \\varphi &= \\arctan\\left(\\frac{V}{U}\\right) \\\\
+        \\theta &= \\arctan\\left(\\frac{W}{\\sqrt{U^2 + V^2}}\\right)
+        \\end{align}
+
+    where :math:`U_{C1}`, :math:`U_{C2}`, :math:`U_{C3}`,
+    :math:`V_{C1}`, :math:`W_{C1}`, :math:`W_{C2}`
+    are fitting coefficients.
+    An azimuth angle of zero is supposed to refer to a wind
+    direction from the most optimal direction (i.e. the 'open'
+    side of a sonic). Samples with an absolute azimuth angle of
+    more than 40 degrees are rejected.
+    """
     #
     #
     #      UC1 = Cal(QQExt6)
@@ -2479,24 +2550,24 @@ def scal(conf, raw):
 # -----------------------------------------------------------------------
 #
 def schotanus1(MeanQ, MeanTSon, Covin):
-    '''
-    FUNCTION
-        Compute correction factor for partial Schotanus et al. correction.
-        for humidity of sonic temperature, and of all covariances with
-        sonic temperature.
-        Sidewind-correction has already been applied in the
-        routine where the sonic signal is calibrated.
-    NAME ECPACK
-        EC_C_Schot1
-    INPUTS
-        MeanQ    : mean specific humidity  (kg/kg)
-        MeanTSon : mean sonic temperature (Kelvin)
-        Cov      : covariance matrix of calibrated signals
-    OUTPUT
-        Factor   : correction factor for the covariances with specific
-                   humidity
-        TSonFact : correction factor for sonic temperature
-    '''
+    """
+    Compute Schotanus correction factors for sonic temperature and humidity effects.
+
+    :param MeanQ: Mean specific humidity [kg/kg]
+    :type MeanQ: float
+    :param MeanTSon: Mean sonic temperature [K]
+    :type MeanTSon: float
+    :param Covin: Input covariance matrix
+    :type Covin: pandas.DataFrame
+    :return: Tuple of (correction_factors, temperature_factor)
+    :rtype: tuple
+
+    First step of Schotanus correction accounting for humidity effects
+    on sonic temperature measurements. Sidewind correction applied separately.
+
+    Name in ECPACK: EC_C_Schot1
+
+    """
 
     #      DO i = 1,N
     #        Factor(i) = 1.D0 - 0.51D0*MeanQ
@@ -2524,26 +2595,25 @@ def schotanus1(MeanQ, MeanTSon, Covin):
 
 
 def schotanus2(factor, TSonFact, MeanTSon, Covin):
-    '''
-    FUNCTION
-        Apply correction factor for partial Schotanus et al. correction
-        as computed in shotanus1
-        for humidity of sonic temperature, and of all covariances with
-        sonic temperature.
-        Sidewind-correction has already been applied in the
-        routine where the sonic signal is calibrated.
-    NAME ECPACK
-        EC_C_Schot2
-    INPUTS
-        Factor   : correction factor for the covariances with specific
-                   humidity
-        TSonFact : correction factor for sonic temperature
-        MeanTSon : mean sonic temperature (Kelvin)
-        Cov      : covariance matrix of calibrated signals
-    OUTPUT
-        Cov      : [REAL*8(NMax,NMax)] (in/out)
-                   covariance matrix of calibrated signals
-    '''
+    """
+    Apply Schotanus correction factors to covariances and temperature.
+
+    :param factor: Correction factors from schotanus1
+    :type factor: dict
+    :param TSonFact: Temperature correction factor
+    :type TSonFact: float
+    :param MeanTSon: Mean sonic temperature [K]
+    :type MeanTSon: float
+    :param Covin: Input covariance matrix
+    :type Covin: pandas.DataFrame
+    :return: Tuple of (corrected_covariances, corrected_temperature)
+    :rtype: tuple
+
+    Second step of Schotanus correction applying factors computed
+    in schotanus1 to covariance matrix and mean temperature.
+
+    Name in ECPACK: EC_C_Schot2
+    """
     #      DO i = 1,N
     #         Cov(i,TSonic) = Factor(i)*Cov(i,TSonic)
     #         Cov(TSonic,i) = Cov(i,TSonic)
@@ -2563,25 +2633,21 @@ def schotanus2(factor, TSonFact, MeanTSon, Covin):
 # ----------------------------------------------------------------
 #
 def schotanus3(temp, rhov, press):
-    '''
-    FUNCTION
-      To do humidity part of Schotanus et al. correction on a
-      raw sample of sonic temperature, while specific humidity is not
-      yet known: to get specific humidity from the measured
-      Rhov one needs a temperature: if no thermocouple available
-      the only temperature is the sonic temperature.
-      (TSonic depends on specific humidity, to compute specific
-      humidity, one needs a temperature, Tsonics depends on
-      specific humidity ....etc.)
-      Sidewind-correction has already been applied in the
-      routine where the sonic signal is calibrated.
+    """
+    Apply humidity correction to sonic temperature iteratively.
 
-    Input
-          temp    : Sonic temperature (without hyumidity correction) (Kelvin)
-          rhov    : absolute humidity (kg/m^3)
-          press   : atmospheric pressure (Pa)
-    Returns:      corrected sonic temperature (Kelvin)
-    '''
+    :param temp: Uncorrected sonic temperature [K]
+    :type temp: float
+    :param rhov: Absolute humidity [kg/m³]
+    :type rhov: float
+    :param press: Atmospheric pressure [Pa]
+    :type press: float
+    :return: Humidity-corrected sonic temperature [K]
+    :rtype: float
+
+    Iterative solution for humidity-corrected temperature when
+    thermocouple unavailable. Convergence criterion: 0.01% change.
+    """
     #      IF (TEMP.NE.DUMMY) THEN
     #        IF (RHOV.NE.DUMMY.AND.Press.NE.DUMMY) THEN
     #          SPHUM = EC_Ph_Q(Temp, Rhov, Press)
@@ -2620,17 +2686,19 @@ def schotanus3(temp, rhov, press):
 
 
 def tilt_matrix_pitch(Direction):
-    '''
-    FUNCTION
-    Give matrix for rotation about a KNOWN pitch-angle
-    around vector (0,1,0).
-    ECPACK NAME
-        EC_C_T08
-    INPUTS
-        Direction : pitch angle
-    OUTPUT
-        Pitch     : rotation tensor
-    '''
+    """
+    Generate rotation matrix for pitch angle correction.
+
+    :param Direction: Pitch angle in degrees
+    :type Direction: float
+    :return: 3x3 pitch rotation matrix
+    :rtype: pandas.DataFrame
+
+    Rotation about y-axis (0,1,0). Positive angles rotate
+    x-axis toward z-axis.
+
+    Name in ECPACK: EC_C_T08
+    """
     #
     #      SinTheta = SIN(PI*Direction/180.D0)
     #      CosTheta = COS(PI*Direction/180.D0)
@@ -2657,17 +2725,19 @@ def tilt_matrix_pitch(Direction):
 
 
 def tilt_matrix_roll(Direction):
-    '''
-    FUNCTION
-        Give matrix for rotation about a KNOWN pitch-angle
-        around vector (0,1,0).
-    ECPACK NAME
-        EC_C_T10
-    INPUTS
-        Direction : pitch angle
-    OUTPUT
-        Roll      : rotation tensor
-    '''
+    """
+    Generate rotation matrix for roll angle correction.
+
+    :param Direction: Roll angle in degrees
+    :type Direction: float
+    :return: 3x3 roll rotation matrix
+    :rtype: pandas.DataFrame
+
+    Rotation about x-axis (1,0,0). Positive angles rotate
+    y-axis toward z-axis.
+
+    Name in ECPACK: EC_C_T10
+    """
 
     #      SinRoll = SIN(PI*Direction/180.D0)
     #      CosRoll = COS(PI*Direction/180.D0)
@@ -2693,17 +2763,19 @@ def tilt_matrix_roll(Direction):
 # ----------------------------------------------------------------
 #
 def tilt_matrix_yaw(Direction):
-    '''
-    FUNCTION
-    Give matrix for rotation about a KNOWN pitch-angle
-    around vector (0,1,0).
-    ECPACK NAME
-        EC_C_T06
-    INPUTS
-        Direction : yaw angle
-    OUTPUT
-        Pitch     : rotation tensor
-    '''
+    """
+    Generate rotation matrix for yaw angle correction.
+
+    :param Direction: Yaw angle in degrees
+    :type Direction: float
+    :return: 3x3 yaw rotation matrix
+    :rtype: pandas.DataFrame
+
+    Rotation about z-axis (0,0,1). Positive angles rotate
+    x-axis toward y-axis.
+
+    Name in ECPACK: EC_C_T06
+    """
 
     #      SinPhi = SIN(PI*Direction/180.D0)
     #      CosPhi = COS(PI*Direction/180.D0)
@@ -2730,18 +2802,21 @@ def tilt_matrix_yaw(Direction):
 
 
 def tilt_mean_dir(MeanU, MeanV):
-    '''
-    FUNCTION
-        Give yaw-angle to transform coordinate system such that
-        v_mean = 0 (no mean lateral horizontal velocity component)
-    NAME ECPACK
-        EC_C_T07
-    INPUTS
-        MeanU     : mean u-velocity
-        MeanV     : mean v-velocity
-    OUTPUT
-        Direction : yaw angle (degree)
-    '''
+    """
+    Calculate yaw angle to eliminate mean lateral wind component.
+
+    :param MeanU: Mean u-velocity [m/s]
+    :type MeanU: float
+    :param MeanV: Mean v-velocity [m/s]
+    :type MeanV: float
+    :return: Yaw angle in degrees
+    :rtype: float
+
+    Rotates coordinate system so mean v-velocity = 0.
+    Aligns x-axis with mean horizontal wind direction.
+
+    Name in ECPACK: EC_C_T07
+    """
 
     #      UHor = (MeanU**2+MeanV**2)**0.5D0
     #      SinPhi = MeanV/UHor
@@ -2761,20 +2836,23 @@ def tilt_mean_dir(MeanU, MeanV):
 
 
 def tilt_mean_roll(CovVV, CovVW, CovWW):
-    '''
-    FUNCTION
-      Give roll angle to transform coordinate system such
-      that Cov(V,W) = 0  (vertical velocity fluctuations are
-      independent from horizontal fluctuations)
-    NAME ECPACK
-        EC_C_T11
-    INPUTS
-        CovVV     : vv-covariance
-        CovVW     : vw-covariance
-        CovWW     : ww-covariance
-    OUTPUT
-        Direction : roll angle (degree)
-    '''
+    """
+    Calculate roll angle to eliminate v-w covariance.
+
+    :param CovVV: v-velocity variance
+    :type CovVV: float
+    :param CovVW: v-w covariance
+    :type CovVW: float
+    :param CovWW: w-velocity variance
+    :type CovWW: float
+    :return: Roll angle in degrees
+    :rtype: float
+
+    Rotates coordinate system so Cov(v,w) = 0.
+    Makes vertical and lateral wind fluctuations independent.
+
+    Name in ECPACK: EC_C_T11
+    """
 
     #
     #      Arg1 = 2*CovVW
@@ -2799,18 +2877,21 @@ def tilt_mean_roll(CovVV, CovVW, CovWW):
 # ----------------------------------------------------------------
 #
 def tilt_mean_vert(MeanU, MeanW):
-    '''
-    FUNCTION
-        Give pitch angle to transform coordinate system such
-        that w_mean = 0 (no mean vertical velocity component)
-    NAME ECPACK
-        EC_C_T09
-    INPUTS
-        MeanU     : mean u-velocity
-        MeanV     : mean W-velocity
-    OUTPUT
-        Direction : pitch angle (degree)
-    '''
+    """
+    Calculate pitch angle to eliminate mean vertical wind component.
+
+    :param MeanU: Mean u-velocity [m/s]
+    :type MeanU: float
+    :param MeanW: Mean w-velocity [m/s]
+    :type MeanW: float
+    :return: Pitch angle in degrees
+    :rtype: float
+
+    Rotates coordinate system so mean w-velocity = 0.
+    Aligns measurement plane with mean streamline.
+
+    Name in ECPACK:  EC_C_T09
+    """
 
     #      UTot = (MeanU**2+MeanW**2)**0.5D0
     #      SinTheta = MeanW/UTot
@@ -2826,25 +2907,23 @@ def tilt_mean_vert(MeanU, MeanW):
 
 
 def tilt_rot_mean(Meani, Covi, Map):
-    '''
-    FUNCTION
-        Routine to change coordinate system according to tensor "Map".
-        This routine is called by all tilt-correction procedures.
-        Both the mean velocity and the Reynoldsstresses and the
-        covariances of all velocity components with other quantities
-        are rotated.
-    NAME ECPACK
-        EC_C_T05
-        EC_C_T03
-        EC_C_T04
-    INPUTS
-        Meani   : means of all variables
-        Covi    : covariances of all variables
-        Map     : rotation tensor
-    OUTPUT
-        Meano   : means of all variables
-        Covo    : covariances of all variables
-    '''
+    """
+    Apply coordinate transformation to mean values and covariances.
+
+    :param Meani: Input mean values
+    :type Meani: pandas.Series
+    :param Covi: Input covariance matrix
+    :type Covi: pandas.DataFrame
+    :param Map: 3x3 rotation matrix
+    :type Map: pandas.DataFrame
+    :return: Tuple of (rotated_means, rotated_covariances)
+    :rtype: tuple
+
+    Rotates velocity components and all covariances involving
+    velocity. Used by all tilt correction procedures.
+
+    Names in ECPACK: EC_C_T05, EC_C_T03, and EC_C_T04
+    """
 
     #      CALL EC_C_T03(Mean,NMax,N,Cov,Speed,Stress,DumVecs,NNMax)
     #      DO i = U,W
@@ -2899,21 +2978,21 @@ def tilt_rot_mean(Meani, Covi, Map):
     return Meano, Covo
 
 # ----------------------------------------------------------------
-#
-
 
 def tilt_rot_speed(Sample, Map):
-    '''
-    FUNCTION
-        Routine to change coordinate system according to tensor "Map".
-        This routine is called by all tilt-correction procedures.
-        Only the raw velocity is rotated.
-    INPUTS
-        Sample   : samples of all variables
-        Map     : rotation tensor
-    OUTPUT
-        Rotated : samples of all variables
-    '''
+    """
+    Apply coordinate transformation to raw velocity samples.
+
+    :param Sample: DataFrame with velocity measurements
+    :type Sample: pandas.DataFrame
+    :param Map: 3x3 rotation matrix
+    :type Map: pandas.DataFrame
+    :return: DataFrame with rotated velocities
+    :rtype: pandas.DataFrame
+
+    Applies rotation only to velocity components (ux, uy, uz).
+    Other variables remain unchanged.
+    """
 
     xyz = ['ux', 'uy', 'uz']
     Speed = Sample[xyz]
@@ -2928,20 +3007,26 @@ def tilt_rot_speed(Sample, Map):
 
 
 def webb(Means, Covs, P, WhichTemp):
-    '''
-    FUNCTION
-        Mean vertical velocity according to Webb, Pearman and Leuning
-    NAME ECPACK
-        EC_C_Webb
-    INPUTS
-        Means    : mean of all variables
-        Covs     : covariance of all variables
-        P        : atmospheric pressure
-        WhichTemp: Use thermocouple temperature or sonic temperature ?
-                   (Tcouple or TSonic, codes in parcnst.inc)
-    OUTPUT
-        WebVel   : Webb velocity (m/s)
-    '''
+    """
+    Calculate Webb correction velocity for density effects.
+
+    :param Means: Mean values of all variables
+    :type Means: pandas.Series
+    :param Covs: Covariance matrix
+    :type Covs: pandas.DataFrame
+    :param P: Atmospheric pressure [Pa]
+    :type P: float
+    :param WhichTemp: Temperature variable to use
+    :type WhichTemp: str
+    :return: Webb correction velocity [m/s]
+    :rtype: float
+
+    Corrects scalar fluxes for air density fluctuations following
+    :cite:`wpl_qjotrms80`. Accounts for temperature and
+    humidity effects on air density.
+
+    Name in ECPACK: EC_C_Webb
+    """
 
     # C
     # C Ratio of mean densities of water vapour and dry air
@@ -2963,17 +3048,18 @@ def webb(Means, Covs, P, WhichTemp):
 
 
 def flux_to_file(conf, intervals):
-    '''
-    FUNCTION
-        Routine to write results
-    NAME EC-PACK
-        EC_F_WFlux
-    INPUTS
-        conf: dict
-            configuration
-        intervals: dp.DataFrame
-            mean valeus per averaging interval
-    '''
+    """
+    Write flux calculation results to formatted output file.
+
+    :param conf: Configuration object with output settings
+    :type conf: object
+    :param intervals: DataFrame containing flux results
+    :type intervals: pandas.DataFrame
+
+    Creates comprehensive output file with fluxes, meteorology,
+    quality measures, and covariances in EC-PACK format.
+    Handles NaN values and unit conversions for output.
+    """
     nanint = -99999
 
     def nanround(val):
@@ -3214,35 +3300,30 @@ def flux_to_file(conf, intervals):
 # ----------------------------------------------------------------
 #
 def cmain(conf, interval, Means, TolMean, Covs, TolCov):
-    #
-    # C     Integrated correction routine applying ALL (user-selected)
-    # C     corrections in this library on mean values and covariances.
-    # C     All intermediate results can be output to a file.
-    # C     Moreover they are returned to the calling routine in
-    # C     respective variables.
-    #
-    # C NAME ECPACK
-    # C     EC_C_MAIN
-    # C INPUTS
-    #      conf    : Configuration dict
-    #      interval: Interval data
-    # C     Mean    : Mean values of all calibrated signals
-    # C     TolMean : Tolerances in mean values of all calibrated signals
-    # C     Cov     : Covariances of all calibrated signals
-    # C     TolCov  : Tolerances in covariances of all calibrated signals
-    # C OUTPUT
-    # C     Mean    : Mean values of all calibrated signals
-    # C     TolMean : Tolerances in mean values of all calibrated signals
-    # C     Cov     : Covariances of all calibrated signals
-    # C     TolCov  : Tolerances in covariances of all calibrated signals
-    # C     SonFactr: Correction factor due to Schotanus correction for
-    # C               covariance of sonic temperature with each calibrated
-    # C               signal.
-    # C     O2Factor: Correction factor due to oxygen correction for
-    # C               covariance of humidity with each calibrated
-    # C     FrCor   : Correction factors for covariances for frequency
-    # C               response
-    # C     WebVel  : Webb velocity
+    """
+    Apply all flux corrections with optional iteration for interdependence.
+
+    :param conf: Configuration object with correction settings
+    :type conf: object
+    :param interval: Single interval data record
+    :type interval: dict
+    :param Means: Mean values of calibrated signals
+    :type Means: pandas.Series
+    :param TolMean: Tolerances in mean values
+    :type TolMean: pandas.Series
+    :param Covs: Covariance matrix
+    :type Covs: pandas.DataFrame
+    :param TolCov: Covariance tolerances
+    :type TolCov: pandas.DataFrame
+    :return: Tuple of corrected means, tolerances, covariances, and Webb velocity
+    :rtype: tuple
+
+    Orchestrates Schotanus, oxygen, frequency response, and Webb corrections.
+    Supports iteration to account for interdependence following
+    :cite`ofv_bm07`
+
+    Name in ECPACK: EC_C_MAIN
+    """
 
     logger.debug('doing corrections')
 
@@ -3477,6 +3558,19 @@ def cmain(conf, interval, Means, TolMean, Covs, TolCov):
 # ----------------------------------------------------------------
 #
 def process_flux_interval(args):
+    """
+    Process single averaging interval for flux calculations.
+
+    :param args: Tuple of (configuration, interval_data) for multiprocessing
+    :type args: tuple
+    :return: Dictionary with processed interval results
+    :rtype: dict
+
+    Complete flux processing workflow including data retrieval,
+    calibration, corrections, tilt correction, and flux calculation.
+    Designed for parallel execution.
+
+    """
     Apf = None
     PreYaw = PrePitch = None
     DirPitch = DirRoll = None
@@ -4194,6 +4288,19 @@ def process_flux_interval(args):
 # ----------------------------------------------------------------
 #
 def process_flux(conf, intervals):
+    """
+    Process all flux intervals with optional parallel execution.
+
+    :param conf: Configuration object with processing parameters
+    :type conf: object
+    :param intervals: DataFrame with processing intervals
+    :type intervals: pandas.DataFrame
+    :return: DataFrame with flux calculation results
+    :rtype: pandas.DataFrame
+
+    Coordinates parallel processing of flux intervals using
+    multiprocessing Pool. Number of processes controlled by conf['nproc'].
+    """
     logger.debug('start processing fluxes')
     #
     # define number of threads

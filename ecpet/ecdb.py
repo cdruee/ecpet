@@ -1,6 +1,49 @@
 # -*- coding: utf-8 -*-
 """
-Created on Fri Feb 23 19:10:08 2018
+EC-PeT Database Module
+======================
+
+SQLite database operations for eddy-covariance data processing workflows.
+Provides comprehensive data ingestion, storage, and retrieval capabilities
+for TOA5 datalogger files and processed results. Manages metadata, file
+tracking, and temporal data organization with multiprocessing support.
+
+Key Features:
+    - TOA5 file ingestion with parallel processing
+    - Automatic schema creation and column management
+    - File deduplication using MD5 checksums
+    - Temporal data retrieval with flexible filtering
+    - Configuration persistence and retrieval
+    - Processing stage checkpoint management
+
+Database Structure:
+    - Raw data tables (station:table naming)
+    - Metadata tables (headers, files, config)
+    - Processing stage results (pre, plan, flux, post)
+    - Automatic column type detection and conversion
+    - Timestamp standardization and indexing
+
+Data Organization:
+    Tables organized by station and measurement type with standardized
+    column naming including units and sampling information. Supports
+    both high-frequency (fast) and reference (slow) measurements with
+    appropriate indexing for efficient temporal queries.
+
+Multiprocessing Support:
+    Parallel file ingestion with process-safe database operations,
+    automatic ID reservation, and progress tracking for large datasets.
+    Handles file locking and concurrent access appropriately.
+
+Temporal Management:
+    Standardized timestamp handling with microsecond precision,
+    automatic time range detection, and efficient queries for
+    specific intervals. Supports multiple timestamp formats with
+    automatic completion and validation.
+
+Quality Assurance:
+    File integrity checking via MD5 hashes, duplicate detection,
+    schema validation, and automatic error recovery. Maintains
+    processing provenance through file and header tracking.
 
 @author: clemens
 """
@@ -66,6 +109,17 @@ tab_conf_types = {'token': 'text primary key', 'value': 'text'}
 
 
 def timestamp_fill(stamp):
+    """
+    Complete partial timestamp strings to standard format.
+
+    :param stamp: Timestamp string to standardize
+    :type stamp: str
+    :return: Standardized timestamp string
+    :rtype: str
+
+    Ensures timestamps match '%Y-%m-%d %H:%M:%S.%f' format by padding
+    incomplete strings with appropriate defaults.
+    """
     #
     # fill incomplete timestamp to match format  %Y-%m-%d %H:%M:%S.%f
     #
@@ -87,6 +141,18 @@ def timestamp_fill(stamp):
 
 
 def exe_sql(cur, sql):
+    """
+    Execute SQL statement and return results with logging.
+
+    :param cur: Database cursor
+    :type cur: sqlite3.Cursor
+    :param sql: SQL statement to execute
+    :type sql: str
+    :return: Query results
+    :rtype: list
+
+    Provides debug logging and error checking for database operations.
+    """
     #
     # execute SQL statement and check if we got any answer
     #
@@ -103,11 +169,24 @@ def exe_sql(cur, sql):
     return response
 
 
-#
-#
-
-
 def get_free_index(cur, tab_name, id_name, reserv=None):
+    """
+    Find next available index number in database table.
+
+    :param cur: Database cursor
+    :type cur: sqlite3.Cursor
+    :param tab_name: Table name to search
+    :type tab_name: str
+    :param id_name: ID column name
+    :type id_name: str
+    :param reserv: Reserved IDs to avoid, defaults to None
+    :type reserv: list, optional
+    :return: Next available index
+    :rtype: int
+
+    Finds lowest available ID number, accounting for reserved values
+    and existing database entries.
+    """
     #
     # get a free index number in table tab_name
     #
@@ -140,11 +219,23 @@ def get_free_index(cur, tab_name, id_name, reserv=None):
     return head_id
 
 
-#
-#
-
-
 def column_prepare(cur, tab_name, col_name, col_type):
+    """
+    Ensure column exists in table, creating if necessary.
+
+    :param cur: Database cursor
+    :type cur: sqlite3.Cursor
+    :param tab_name: Table name
+    :type tab_name: str
+    :param col_name: Column name to check/create
+    :type col_name: str
+    :param col_type: Column data type
+    :type col_type: str
+    :return: SQL query response
+    :rtype: list
+
+    Adds missing columns to existing tables with specified data type.
+    """
     #
     # test if column col_name exists in table tab_name, create it if not
     #
@@ -167,11 +258,23 @@ def column_prepare(cur, tab_name, col_name, col_type):
     return response
 
 
-#
-#
-
-
 def table_prepare(cur, tab_name, tab_cols, tab_types):
+    """
+    Ensure table exists with required columns, creating if necessary.
+
+    :param cur: Database cursor
+    :type cur: sqlite3.Cursor
+    :param tab_name: Table name
+    :type tab_name: str
+    :param tab_cols: Required column names
+    :type tab_cols: list
+    :param tab_types: Column type specifications
+    :type tab_types: dict
+    :return: SQL query response
+    :rtype: list
+
+    Creates tables and adds missing columns according to specifications.
+    """
     #
     # test if table already exists, create it if not
     #
@@ -211,6 +314,14 @@ def table_prepare(cur, tab_name, tab_cols, tab_types):
 
 
 def db_prepare(cur):
+    """
+    Initialize database with required metadata tables.
+
+    :param cur: Database cursor
+    :type cur: sqlite3.Cursor
+
+    Creates headers and files metadata tables if they don't exist.
+    """
     #
     # test if database contains the metadata-tables, create if not
     #
@@ -219,12 +330,33 @@ def db_prepare(cur):
 
 
 def dbtable_name(station, table):
+    """
+    Generate standardized database table name.
+
+    :param station: Station identifier
+    :type station: str
+    :param table: Table identifier
+    :type table: str
+    :return: Combined table name
+    :rtype: str
+
+    Creates table names using station:table format.
+    """
     dbtable = dbsep.join([station, table])
     logger.insane('dbtable: %s' % dbtable)
     return dbtable
 
 
 def ingest_toa5(params):
+    """
+    Ingest single TOA5 file into database with multiprocessing support.
+
+    :param params: Tuple of (filename, station_name, table_name, free_id)
+    :type params: tuple
+
+    Process designed for multiprocessing that handles complete TOA5 file
+    ingestion including header parsing, hash checking, and data insertion.
+    """
     # unpack params
     infile, station_name, table_name, free_id = params
 
@@ -435,6 +567,21 @@ def ingest_toa5(params):
 
 
 def ingest_df(df, station_name=None, table_name=None, time_column=None):
+    """
+    Ingest pandas DataFrame into database.
+
+    :param df: DataFrame containing data to store
+    :type df: pandas.DataFrame
+    :param station_name: Station identifier, defaults to None
+    :type station_name: str, optional
+    :param table_name: Table identifier, defaults to None
+    :type table_name: str, optional
+    :param time_column: Column to use for timestamps, defaults to None
+    :type time_column: str, optional
+
+    Stores processed results and intermediate data with automatic
+    type conversion and missing column handling.
+    """
     conn = sqlite3.connect(dbfile, timeout=900)
     cur = conn.cursor()
     # create columns in db table if then don't exist
@@ -534,6 +681,24 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
 
 
 def ingest(infiles, force=False, nproc=0, station_name=None, table_name=None, progress=100):
+    """
+    Ingest multiple TOA5 files with parallel processing support.
+
+    :param infiles: List of file paths to process
+    :type infiles: list
+    :param force: Force reprocessing of existing files, defaults to False
+    :type force: bool, optional
+    :param nproc: Number of parallel processes (0=auto), defaults to 0
+    :type nproc: int, optional
+    :param station_name: Override station name, defaults to None
+    :type station_name: str, optional
+    :param table_name: Override table name, defaults to None
+    :type table_name: str, optional
+    :param progress: Progress reporting weight, defaults to 100
+    :type progress: int, optional
+
+    Coordinates parallel ingestion with ID reservation and progress tracking.
+    """
     # number of processes
     logger.normal('start ingesting data ino database {:s}'.format(dbfile))
     # verbose info
@@ -589,11 +754,37 @@ def ingest(infiles, force=False, nproc=0, station_name=None, table_name=None, pr
 
 
 def dbcolumn_name(n, u, s):
+    """
+    Generate database column name with metadata.
+
+    :param n: Column name
+    :type n: str
+    :param u: Units
+    :type u: str
+    :param s: Sampling information
+    :type s: str
+    :return: Combined column identifier
+    :rtype: str
+
+    Creates column names including measurement units and sampling metadata.
+    """
     dbc = dbsep.join([n, u, s])
     return dbc
 
 
 def dbcolumn_split(dbcolumn, check=True):
+    """
+    Parse database column name into components.
+
+    :param dbcolumn: Database column identifier
+    :type dbcolumn: str
+    :param check: Whether to validate skeleton columns, defaults to True
+    :type check: bool, optional
+    :return: Tuple of (name, units, sampling)
+    :rtype: tuple
+
+    Extracts measurement metadata from standardized column names.
+    """
     dbcolumn = dbcolumn + '::'
     (name, unit, sampling) = dbcolumn.split(':')[0:3]
     # skip the metadata columns
@@ -608,6 +799,20 @@ def dbcolumn_split(dbcolumn, check=True):
 
 
 def db_get_columns(cur, dbtable, check=True):
+    """
+    Retrieve column names from database table.
+
+    :param cur: Database cursor
+    :type cur: sqlite3.Cursor
+    :param dbtable: Table name
+    :type dbtable: str
+    :param check: Whether to validate metadata fields, defaults to True
+    :type check: bool, optional
+    :return: List of column names
+    :rtype: list
+
+    Gets data columns excluding metadata fields.
+    """
     #
     # get the column names of db table
     #
@@ -630,6 +835,22 @@ def db_get_columns(cur, dbtable, check=True):
 
 
 def db_get_header(cur, opt, dbtable, time_condition):
+    """
+    Retrieve header information for specified table and time period.
+
+    :param cur: Database cursor
+    :type cur: sqlite3.Cursor
+    :param opt: Header selection option ('f'=first, 'l'=last, 'u'=unique, 'm'=majority)
+    :type opt: str
+    :param dbtable: Table name
+    :type dbtable: str
+    :param time_condition: SQL time condition clause
+    :type time_condition: str
+    :return: Dictionary with header information
+    :rtype: dict
+
+    Selects appropriate header metadata based on temporal constraints.
+    """
     #
     # get one of the header(s)
     #     associated with table dbtable
@@ -687,6 +908,24 @@ def db_get_header(cur, opt, dbtable, time_condition):
 
 
 def db_get_values(cur, dbtable, columns, time_condition, check=True):
+    """
+    Retrieve data values from database table with time filtering.
+
+    :param cur: Database cursor
+    :type cur: sqlite3.Cursor
+    :param dbtable: Table name
+    :type dbtable: str
+    :param columns: Columns to retrieve (None for all)
+    :type columns: list or None
+    :param time_condition: SQL time condition clause
+    :type time_condition: str
+    :param check: Whether to validate columns, defaults to True
+    :type check: bool, optional
+    :return: Tuple of (column_names, data_rows)
+    :rtype: tuple
+
+    Retrieves measurement data with temporal filtering and column validation.
+    """
     #  get_header=db_get_header(cur,'l',dbtable,time_condition)
     dbcolumns = db_get_columns(cur, dbtable, check=check)
     if columns is None:
@@ -710,6 +949,14 @@ def db_get_values(cur, dbtable, columns, time_condition, check=True):
 
 
 def conf_to_db(conf):
+    """
+    Store configuration parameters in database.
+
+    :param conf: Configuration object to store
+    :type conf: object
+
+    Persists processing configuration for reproducibility and checkpointing.
+    """
     #
     try:
         conn = sqlite3.connect(dbfile)
@@ -746,6 +993,14 @@ def conf_to_db(conf):
 
 
 def conf_from_db():
+    """
+    Retrieve configuration parameters from database.
+
+    :return: Configuration object with stored parameters
+    :rtype: Config
+
+    Restores processing configuration for workflow continuation.
+    """
     #
     conn = sqlite3.connect(dbfile)
     cur = conn.cursor()
@@ -769,6 +1024,14 @@ def conf_from_db():
 
 
 def list_tables():
+    """
+    List all tables in database.
+
+    :return: List of table names
+    :rtype: list
+
+    Provides inventory of available data tables.
+    """
     #
     conn = sqlite3.connect(dbfile)
     cur = conn.cursor()
@@ -792,6 +1055,18 @@ def list_tables():
 
 
 def retrieve_columns(station_name, table_name):
+    """
+    Get available columns for specified station and table.
+
+    :param station_name: Station identifier
+    :type station_name: str
+    :param table_name: Table identifier
+    :type table_name: str
+    :return: List of column names
+    :rtype: list
+
+    Returns measurement variables available in specified dataset.
+    """
     #
     conn = sqlite3.connect(dbfile)
     cur = conn.cursor()
@@ -808,6 +1083,11 @@ def retrieve_columns(station_name, table_name):
 
 
 def mark_finished():
+    """
+    Mark processing as completed in database.
+
+    Creates completion marker for workflow status tracking.
+    """
     #
     conn = sqlite3.connect(dbfile)
     cur = conn.cursor()
@@ -821,6 +1101,24 @@ def mark_finished():
 
 
 def retrieve_df(station_name, table_name, columns=None, tbegin=None, tend=None):
+    """
+    Retrieve data as pandas DataFrame with temporal filtering.
+
+    :param station_name: Station identifier
+    :type station_name: str
+    :param table_name: Table identifier
+    :type table_name: str
+    :param columns: Columns to retrieve (None for all), defaults to None
+    :type columns: list, optional
+    :param tbegin: Start time for filtering, defaults to None
+    :type tbegin: datetime, pd.Timestamp, or str, optional
+    :param tend: End time for filtering, defaults to None
+    :type tend: datetime, pd.Timestamp, or str, optional
+    :return: DataFrame with requested data
+    :rtype: pandas.DataFrame
+
+    Main data retrieval interface with automatic type conversion and indexing.
+    """
     logger.debug('retrieving dataframe {:s} {:s}'.format(
         station_name, table_name))
     conn = sqlite3.connect(dbfile)
@@ -881,6 +1179,18 @@ def retrieve_df(station_name, table_name, columns=None, tbegin=None, tend=None):
     return df
 
 def retrieve_time_range(station_name, table_name):
+    """
+    Get temporal extent of data in specified table.
+
+    :param station_name: Station identifier
+    :type station_name: str
+    :param table_name: Table identifier
+    :type table_name: str
+    :return: Tuple of (earliest_time, latest_time)
+    :rtype: tuple
+
+    Efficiently determines data coverage for time range planning.
+    """
     logger.debug('retrieving from dataframe {:s} {:s}'.format(
         station_name, table_name))
     conn = sqlite3.connect(dbfile)

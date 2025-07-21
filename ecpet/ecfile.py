@@ -1,8 +1,34 @@
 # -*- coding: utf-8 -*-
 """
-Created on Thu Feb 22 21:55:19 2018
+EC-PeT File Operations Module
+=============================
 
-@author: clemens
+File handling utilities for Campbell Scientific TOA5 data logger files and
+eddy-covariance data processing workflows. Provides efficient reading, writing,
+and validation of TOA5 format files commonly used in meteorological and
+flux tower measurements.
+
+The module handles:
+    - File discovery with pattern matching and glob support
+    - TOA5 format validation and header parsing
+    - Efficient timestamp extraction from large files
+    - File integrity verification with MD5 checksums
+    - Campbell Scientific formatting conventions
+    - Time range analysis across multiple files
+
+TOA5 Format Structure:
+    Line 1: Logger metadata (station, logger type, program info)
+    Line 2: Column names
+    Line 3: Measurement units
+    Line 4: Sampling information
+    Line 5+: Data records with timestamps
+
+Key Features:
+    - Memory-efficient processing of large datasets
+    - Robust error handling for corrupted files
+    - Unicode support with Latin-1 encoding fallback
+    - Optimized file seeking for timestamp extraction
+
 """
 import csv
 import glob
@@ -24,6 +50,19 @@ logger = logging.getLogger(__name__)
 # find files from pattern list
 #
 def find(path, names):
+    """
+    Find files matching patterns in specified directory.
+
+    :param path: Directory path to search in
+    :type path: str
+    :param names: File patterns or names to search for
+    :type names: str, list, or None
+    :return: List of filenames in TOA5 format
+    :rtype: list
+
+    Supports direct filenames, glob patterns, and directory listings.
+    Returns only files that pass TOA5 format validation.
+    """
     # make names a non-empty list
     if names is None:
         names = ['']
@@ -94,7 +133,12 @@ def find(path, names):
 
 def toa5_check(filename):
     """
-    Optimized version that only reads the first 5 characters instead of the entire file.
+    Check if file is in Campbell Scientific TOA5 format.
+
+    :param filename: Path to file to check
+    :type filename: str
+    :return: True if file is TOA5 format
+    :rtype: bool
     """
     try:
         with io.open(filename, 'r', encoding='latin1') as fid:
@@ -122,6 +166,17 @@ def toa5_check(filename):
 
 
 def toa5_get_header(filename):
+    """
+    Extract header information from TOA5 file.
+
+    :param filename: Path to TOA5 file
+    :type filename: str
+    :return: Dictionary containing header information
+    :rtype: dict
+
+    Returns station name, logger info, column names, units, and sampling info.
+    Column names have parentheses replaced with underscores.
+    """
     header = {}
     with io.open(filename, 'r') as fid:
         # read header line 1
@@ -153,6 +208,14 @@ def toa5_get_header(filename):
 
 
 def toa5_get_hash(filename):
+    """
+    Calculate MD5 hash of TOA5 file.
+
+    :param filename: Path to TOA5 file
+    :type filename: str
+    :return: MD5 hash as hexadecimal string
+    :rtype: str
+    """
     blocksise = 128
     hasher = hashlib.md5()
     with open(filename, 'rb') as afile:
@@ -169,6 +232,18 @@ def toa5_get_hash(filename):
 
 
 def toa5_get_times(filename, count=False):
+    """
+    Extract first and last timestamps from TOA5 file.
+
+    :param filename: Path to TOA5 file
+    :type filename: str
+    :param count: Whether to count total records, defaults to False
+    :type count: bool, optional
+    :return: List with [first_time, last_time] or [first_time, last_time, count]
+    :rtype: list
+
+    Uses efficient file seeking to find last timestamp without reading entire file.
+    """
     with io.open(filename, 'rb') as fid:
         # skip header
         for i in range(4):
@@ -205,6 +280,16 @@ def toa5_get_times(filename, count=False):
 
 
 def get_time_range(d, fl):
+    """
+    Determine overall time range from list of TOA5 files.
+
+    :param d: Directory containing files
+    :type d: str
+    :param fl: List of filenames
+    :type fl: list
+    :return: List with [earliest_time, latest_time] as pandas Timestamps
+    :rtype: list
+    """
     time_range = [pd.Timestamp.now(tz='UTC'), pd.to_datetime(
         '1970-01-01 00:00:00', utc=True)]
     files = [os.path.join(d, x) for x in fl]
@@ -222,6 +307,16 @@ def get_time_range(d, fl):
 
 
 def toa5_put_header(file, header):
+    """
+    Write TOA5 header information to file.
+
+    :param file: Path to output file
+    :type file: str
+    :param header: Dictionary containing header information
+    :type header: dict
+
+    Creates 4-line TOA5 header with station info, column names, units, and sampling.
+    """
     with io.open(file, 'wb') as fid:
         csvwriter = csv.writer(fid, delimiter=',', quotechar='"',
                                quoting=csv.QUOTE_ALL)
@@ -249,6 +344,16 @@ def toa5_put_header(file, header):
 #
 
 def cs_style(v):
+    """
+    Format values in Campbell Scientific TOA5 style.
+
+    :param v: Value to format
+    :type v: int, float, str, bytes, or None
+    :return: Formatted string representation
+    :rtype: str
+
+    Applies precision rules based on magnitude and strips trailing zeros.
+    """
     if type(v) == bytes:
         s = '"'+str(v).rstrip('0').rstrip('.')+'"'
     elif type(v) == str:

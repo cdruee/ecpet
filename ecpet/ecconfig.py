@@ -1,6 +1,46 @@
 # -*- coding: utf-8 -*-
 """
-Created on Thu Feb 22 21:28:40 2018
+EC-PeT Configuration Management Module
+======================================
+
+Comprehensive configuration system for eddy-covariance processing workflows.
+Provides hierarchical parameter management with validation, defaults handling,
+file I/O operations, and type-safe parameter access. Supports both full and
+reduced configuration formats for workflow flexibility.
+
+Key Features:
+    - Hierarchical parameter organization (group.parameter structure)
+    - Type-safe parameter access with automatic conversion
+    - Default configuration with user overrides
+    - File pattern expansion for data discovery
+    - Configuration validation and error correction
+    - Minimized configuration export (non-default values only)
+
+Parameter Organization:
+    Configuration parameters use dot notation (e.g., 'Par.DoTilt', 'SonCal.QQType')
+    with automatic case-insensitive matching. Supports both quoted and unquoted
+    values with automatic quote handling for complex strings.
+
+File Management:
+    - Default configuration from package resources
+    - User configuration files with override capability
+    - Automatic file pattern expansion for data files
+    - Configuration persistence and restoration
+
+Type System:
+    Supports automatic type conversion (str, int, float, bool) with
+    validation and error handling. List parameters handled automatically
+    with proper quoting and unquoting.
+
+Validation Framework:
+    Comprehensive parameter validation including required variables,
+    sensor configuration consistency, and logical constraint checking.
+    Automatic correction of common configuration errors.
+
+Integration:
+    Seamless integration with file discovery, database operations,
+    and processing workflows. Provides foundation for reproducible
+    processing configurations.
 
 @author: clemens
 """
@@ -12,10 +52,10 @@ import sys
 
 try:
     import importlib.resources as resources
+
     __haveimp__ = True
 except:
     __haveimp__ = False
-
 
 from ._version import __title__
 from . import ecfile
@@ -29,13 +69,24 @@ cwd = os.getcwd()
 
 
 class Config(object):
-    '''
-    Object class to hold a configuration with methods to store and retrieve
-    config values in an orderly way.
-    '''
+    """
+    Configuration management class with hierarchical parameter organization.
+
+    Provides type-safe parameter access, validation, and comparison with
+    default values. Supports both full and reduced configuration modes
+    for different workflow requirements.
+    """
     _dict = {}
 
     def __init__(self, values=None, reduced=False):
+        """
+        Initialize configuration object with optional parameter values.
+
+        :param values: Initial parameter values, defaults to None
+        :type values: dict, optional
+        :param reduced: Whether to use reduced mode (overrides only), defaults to False
+        :type reduced: bool, optional
+        """
         self._dict = {}
         if values is None:
             logger.debug('Config init from defaults')
@@ -51,12 +102,42 @@ class Config(object):
         self.changed = False
 
     def put(self, k, v):
+        """
+        Set parameter value with automatic formatting.
+
+        :param k: Parameter key
+        :type k: str
+        :param v: Parameter value
+        :type v: any
+        """
         self._dict = _put(self._dict, k, v)
 
     def get(self, name, group='', kind=None, unlist=True, na=''):
+        """
+        Retrieve parameter value with type conversion and validation.
+
+        :param name: Parameter name
+        :type name: str
+        :param group: Parameter group, defaults to ''
+        :type group: str, optional
+        :param kind: Type conversion ('str', 'int', 'float', 'bool'), defaults to None
+        :type kind: str, optional
+        :param unlist: Return scalar for single values, defaults to True
+        :type unlist: bool, optional
+        :param na: Value for missing parameters, defaults to ''
+        :type na: any, optional
+        :return: Parameter value with requested type conversion
+        :rtype: any
+        """
         return _get(self._dict, name, group, kind, unlist, na)
 
     def check(self):
+        """
+        Validate configuration parameters for completeness and consistency.
+
+        :return: True if configuration is valid
+        :rtype: bool
+        """
         try:
             check_basic(self._dict)
         except ValueError:
@@ -67,6 +148,16 @@ class Config(object):
             return True
 
     def is_default(self, name, group=''):
+        """
+        Check if parameter has default value.
+
+        :param name: Parameter name
+        :type name: str
+        :param group: Parameter group, defaults to ''
+        :type group: str, optional
+        :return: True if parameter has default value
+        :rtype: bool
+        """
         k = tokenize(name, group)
         if self.get(k) == _get(defaults, k):
             return True
@@ -74,17 +165,22 @@ class Config(object):
             return False
 
     def items(self):
+        """Return iterator over configuration items."""
         return self._dict.items()
 
     def keys(self):
+        """Return iterator over configuration keys."""
         return self._dict.keys()
 
     def to_dict(self):
+        """Return configuration as dictionary."""
         return self._dict
 
 
 class ConfigError(Exception):
+    """Exception raised for configuration validation errors."""
     pass
+
 
 # ----------------------------------------------------------------
 #
@@ -94,13 +190,17 @@ class ConfigError(Exception):
 
 
 def read_file(filename):
-    '''
-    read config files with keys of the form group.key = value
+    """
+    Read configuration file with group.key = value format.
 
-    :param filename: name of file to parse, including path
+    :param filename: Path to configuration file
+    :type filename: str
+    :return: Dictionary with configuration parameters
+    :rtype: dict
 
-    :returns: dictionary containg configurtion (quoted values as in Conf._dict)
-    '''
+    Parses configuration files using simple key=value syntax with
+    dot notation for parameter groups and automatic comment removal.
+    """
     logger.debug('parsing config file %s' % filename)
     if not os.path.exists(filename):
         logger.error('file not found: %s' % filename)
@@ -119,18 +219,24 @@ def read_file(filename):
             cd[k.strip()] = v.strip()
     return cd
 
+
 # ----------------------------------------------------------------
 
 
 def write_file(filename, cd):
-    '''
-    write config file that contains no sections
+    """
+    Write configuration parameters to file.
 
-    :param filename: name of file to parse, including path
-    :param cd: configuration dictionary (quoted values as in Conf._dict)
+    :param filename: Output file path
+    :type filename: str
+    :param cd: Configuration dictionary to write
+    :type cd: dict
+    :return: Success flag
+    :rtype: bool
 
-    :returns `True`:
-    '''
+    Creates configuration files with key=value format suitable for
+    reading by read_file function.
+    """
     logger.debug('writing config file %s' % filename)
     # write all values
     # with quotes, as in _dict
@@ -143,13 +249,21 @@ def write_file(filename, cd):
             fid.write('%s = %s\n' % (k, x))
     return True
 
+
 # ----------------------------------------------------------------
 
 
 def find_imagepath():
-    '''
-    find GUI images
-    '''
+    """
+    Locate GUI image resources in installation.
+
+    :return: Path to image directory
+    :rtype: str
+    :raises EnvironmentError: If image directory not found
+
+    Searches standard installation paths for GUI image resources
+    using both modern and legacy package management approaches.
+    """
     if __haveimp__:
         ref = resources.files(__title__) / 'images'
         with resources.as_file(ref) as p:
@@ -177,9 +291,16 @@ def find_imagepath():
 # ----------------------------------------------------------------
 
 def default():
-    '''
-    find default settings file
-    '''
+    """
+    Locate default configuration file in installation.
+
+    :return: Path to default configuration file
+    :rtype: str
+    :raises EnvironmentError: If default configuration not found
+
+    Searches standard installation paths for default.conf using
+    both modern package resources and legacy file system approaches.
+    """
     if __haveimp__:
         ref = resources.files(__title__) / 'default.conf'
         with resources.as_file(ref) as p:
@@ -207,16 +328,20 @@ def default():
 # ----------------------------------------------------------------
 
 def check_basic(conf, correct=True):
-    '''
-    check some basic configuration errors
+    """
+    Validate essential configuration parameters with optional correction.
 
-    :param conf: configuration to check
-    :type correct: `Conf` object
-    :param correct: perform corrections if possible [`True`]
-    :type correct: bool
-    :return: corrected configuration
-    :rtype: `Conf` object
-    '''
+    :param conf: Configuration dictionary to validate
+    :type conf: dict
+    :param correct: Whether to apply automatic corrections, defaults to True
+    :type correct: bool, optional
+    :return: Validated and optionally corrected configuration
+    :rtype: dict
+    :raises ConfigError: For invalid required parameters
+
+    Validates required parameters for eddy-covariance processing including
+    wind components, temperature sensors, and pressure measurements.
+    """
     #
     # read column numbers into dict
     col_f = {}
@@ -310,15 +435,22 @@ def check_basic(conf, correct=True):
 
     return conf
 
+
 # ----------------------------------------------------------------
 
 
 def complete(arglist):
-    '''
-    return a complete parameter list
-    i.e. contains all params from default with all changes from arglist applied
-    note: params in arglist that do not occur in defaults are DISCARDED
-    '''
+    """
+    Create complete configuration from user parameters and defaults.
+
+    :param arglist: User-provided configuration parameters
+    :type arglist: dict or Config
+    :return: Complete configuration with defaults applied
+    :rtype: Config
+
+    Merges user parameters with default values, discarding parameters
+    not present in default configuration.
+    """
     # convert arglist do Config Object:
     if isinstance(arglist, dict):
         conf = Config(arglist, reduced=True)
@@ -334,10 +466,11 @@ def complete(arglist):
             if not conf.is_default(k):
                 res.put(k, conf.get(k))
                 logger.debug('copying option value: %s: %s' %
-                              (k, conf.get(k)))
+                             (k, conf.get(k)))
             else:
                 logger.debug('filling with default: %s' % k)
     return res
+
 
 # ----------------------------------------------------------------
 #
@@ -347,6 +480,19 @@ def complete(arglist):
 
 
 def apply(old, arglist):
+    """
+    Apply parameter changes to existing configuration.
+
+    :param old: Original configuration dictionary
+    :type old: dict
+    :param arglist: Parameter updates to apply
+    :type arglist: dict
+    :return: Updated configuration
+    :rtype: dict
+
+    Updates existing configuration with new values, appending
+    parameters not present in original configuration.
+    """
     conf = old.copy()
     for i in arglist:
         if arglist[i] is not None:
@@ -354,21 +500,22 @@ def apply(old, arglist):
             conf[i] = arglist[i]
     return conf
 
+
 # ----------------------------------------------------------------
 
 
 def reduce(conf):
-    '''
-    return a reduced parameter list
-    i.e. contains only params that have values different from their
-    default values
-    :param conf: Configuration to reduce (type Config())
+    """
+    Create reduced configuration containing only non-default parameters.
 
-    note: params in arglist that do not occur in defaults are DISCARDED
+    :param conf: Complete configuration to reduce
+    :type conf: Config
+    :return: Reduced configuration with non-default values only
+    :rtype: Config
 
-    :returns: reduced argument list
-    :rtype Config():
-    '''
+    Extracts only parameters that differ from default values,
+    useful for creating minimal configuration files.
+    """
     #
     # find parameters with non-default values
     #
@@ -383,6 +530,7 @@ def reduce(conf):
     changed = Config(values, reduced=True)
     return changed
 
+
 # ----------------------------------------------------------------
 #
 # replaces glob patterns in configuration by list of filenames
@@ -390,6 +538,17 @@ def reduce(conf):
 
 
 def unglob(conf):
+    """
+    Expand file patterns in configuration to actual file lists.
+
+    :param conf: Configuration with file patterns
+    :type conf: Config
+    :return: Configuration with expanded file lists
+    :rtype: Config
+
+    Resolves glob patterns in RawFastData and RawSlowData parameters
+    to actual file lists, validating directory existence.
+    """
     #
     # shorthands:
     RawDir = conf.get('RawDir')
@@ -445,20 +604,21 @@ def unglob(conf):
 # ----------------------------------------------------------------
 
 def write(conf, filename=None, full=False):
-    '''
-    write (minimized) config file
+    """
+    Write configuration to file with optional minimization.
 
-    if filename is None the file is name named after parameter ConfName
-        and is written to the current directory
-    if full=True all parameters are written
-    if full=False(default) only parameters that are changed
-        from their default values are written
+    :param conf: Configuration to write
+    :type conf: Config
+    :param filename: Output file path (auto-generated if None), defaults to None
+    :type filename: str, optional
+    :param full: Write complete configuration vs. changes only, defaults to False
+    :type full: bool, optional
+    :return: Success flag
+    :rtype: bool
 
-    file name priority:
-      1) function argument
-      2) setting in conf
-      3) setting in defaults
-    '''
+    Creates configuration files with either complete parameters (full=True)
+    or only non-default values (full=False) for workflow documentation.
+    """
     if filename is None:
         try:
             x = conf.get('ConfName')
@@ -484,25 +644,20 @@ def write(conf, filename=None, full=False):
 
 
 def tokenize(name, group=''):
-    '''
-    join name and group to dict key.
+    """
+    Generate configuration token from parameter name and group.
 
-    :param name: Parameter name string or key
-    :param group: Group name string []
+    :param name: Parameter name
+    :type name: str
+    :param group: Parameter group (optional trailing dot allowed), defaults to ''
+    :type group: str, optional
+    :return: Configuration token
+    :rtype: str
+    :raises KeyError: If token not found in default configuration
 
-    :returns token: dict key og the form [group.]name
-    :rtype string:
-
-    If no group is given or group is an empty string.
-    `group` may contain an optional trailing point.
-    Thus: \
-    name='NAME.GROUP' yields: 'NAME.GROUP' \
-    name='NAME', group='GROUP' yields: 'NAME.GROUP' \
-    name='NAME', group='GROUP.' yields: 'NAME.GROUP' \
-
-    Resulting keys not contained in the default config raise `KeyError`
-
-    '''
+    Creates dot-notation tokens (e.g., 'Par.DoTilt') with case-insensitive
+    matching against default configuration parameters.
+    """
     if not isinstance(group, str):
         logger.error(
             'group name must be type str but is {:s}'.format(type(group)))
@@ -526,15 +681,35 @@ def tokenize(name, group=''):
         logger.error('not in configuration: {:s}'.format(token))
         raise KeyError
     return token
+
+
 #
 # get a configuration value by group + name
 #
 
 
 def _get(conf, name, group='', kind=None, unlist=True, na=''):
-    '''
-    get a configuration value by group + name
-    '''
+    """
+    Retrieve configuration value with type conversion and validation.
+
+    :param conf: Configuration dictionary
+    :type conf: dict
+    :param name: Parameter name
+    :type name: str
+    :param group: Parameter group, defaults to ''
+    :type group: str, optional
+    :param kind: Type conversion ('str', 'int', 'float', 'bool'), defaults to None
+    :type kind: str, optional
+    :param unlist: Return scalar for single values, defaults to True
+    :type unlist: bool, optional
+    :param na: Value for empty parameters, defaults to ''
+    :type na: any, optional
+    :return: Configuration value with type conversion
+    :rtype: any
+
+    Internal function providing type-safe parameter access with automatic
+    list handling and quote processing.
+    """
     if not isinstance(conf, dict):
         logger.error('conf name must be type dict but is %s' %
                       format(type(group)))
@@ -610,8 +785,27 @@ def _get(conf, name, group='', kind=None, unlist=True, na=''):
 
 
 def _put(conf, name, value, group='', kind=None, unlist=True):
-    '''
-    '''
+    """
+    Store configuration value with proper formatting and quoting.
+
+    :param conf: Configuration dictionary
+    :type conf: dict
+    :param name: Parameter name
+    :type name: str
+    :param value: Parameter value to store
+    :type value: any
+    :param group: Parameter group, defaults to ''
+    :type group: str, optional
+    :param kind: Type specification (unused), defaults to None
+    :type kind: str, optional
+    :param unlist: List handling flag (unused), defaults to True
+    :type unlist: bool, optional
+    :return: Updated configuration dictionary
+    :rtype: dict
+
+    Internal function for storing parameters with automatic quote handling
+    for complex values and list serialization.
+    """
     if not isinstance(conf, dict):
         logger.error(
             'conf name must be type dict but is {:s}'.format(type(group)))

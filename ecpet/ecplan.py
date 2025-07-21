@@ -1,9 +1,52 @@
 # -*- coding: utf-8 -*-
 """
-Created on Sat May 26 18:43:35 2018
+EC-PeT Planar Fit Module
+========================
 
-@author: clemens
+Planar fit tilt correction implementation for sonic anemometer data following
+the methodology of Wilczak et al. (2001). Provides comprehensive coordinate
+system correction to account for non-level instrument mounting and ensure
+accurate flux measurements in eddy-covariance systems.
+
+The module performs:
+    - Planar fit angle calculation (alpha, beta, gamma)
+    - 3×3 rotation matrix generation for coordinate transformation
+    - Optional yaw correction for mean wind alignment
+    - Temporal interval management for planar fit periods
+    - Single-run vs. multi-run processing options
+    - Vertical wind bias estimation and correction
+
+Coordinate System Corrections:
+    Alpha (pitch): Rotation about y-axis to minimize mean vertical wind
+    Beta (roll): Rotation about x-axis for terrain slope correction
+    Gamma (yaw): Rotation about z-axis for geographic alignment
+
+    Applied transformation sequence: Pitch → Roll → Yaw
+
+Theoretical Foundation:
+    Based on :cite:`wos_bm01`. The planar fit method assumes
+    that over longer time periods, the average vertical wind should be zero,
+    defining an optimal coordinate system through least-squares regression.
+
+Processing Options:
+    - Classic method: Uses mean velocities from multiple averaging periods
+    - Single-run method: Uses individual samples within one period
+    - Bias correction: Accounts for systematic vertical wind offsets
+    - Geographic alignment: Additional yaw correction for consistent orientation
+
+Time Management:
+    - Configurable planar fit intervals (hours to weeks)
+    - Automatic interval boundary adjustment
+    - Results distribution to individual measurement periods
+    - Output in EC-PACK compatible format
+
+Applications:
+    Essential for flux measurements over complex terrain, tilted towers,
+    or when precise leveling is not possible. Particularly important for
+    CO2 and energy flux accuracy in forest and urban environments.
+
 """
+
 import io
 import logging
 import os
@@ -60,7 +103,32 @@ logger = logging.getLogger(__name__)
 
 
 def planarfit_interval(dowbias, singlerun, interval, progress=100):
-    # -----------------------------------------------------------------------
+    """
+    Calculate planar fit tilt correction angles for sonic anemometer data.
+
+    Computes tilt correction matrix using the Planar Fit Method following
+    Wilczak et al. (2001). Includes optional yaw correction to align
+    coordinate system with mean wind direction.
+
+    :param dowbias: Whether to compute bias in mean vertical wind
+    :type dowbias: bool
+    :param singlerun: Use single run method (individual samples) vs classic method (run means)
+    :type singlerun: bool
+    :param interval: DataFrame containing wind velocity measurements
+    :type interval: pandas.DataFrame
+    :param progress: Progress reporting weight, defaults to 100
+    :type progress: int
+    :return: Dictionary with rotation matrix and angles
+    :rtype: dict
+
+    :note: Returns dict containing:
+           - alpha, beta, gamma: tilt angles in degrees
+           - wbias: vertical wind bias
+           - apf_ij: 3x3 rotation matrix elements
+
+    :raises numpy.linalg.LinAlgError: When planar fit matrix inversion fails
+    """
+
     logger.insane('planarfit calculation started')
 #  print interval[['f_ux', 'f_uy', 'f_uz']]
     #
@@ -309,15 +377,24 @@ def planarfit_interval(dowbias, singlerun, interval, progress=100):
     return res
 
 # ----------------------------------------------------------------
-#
-#  group averaging intervals into planar fit intervals
-#
-
 
 def planarfit_times(conf):
-    #
-    # get planar fit intervalboundaries
-    #
+    """
+    Generate time boundaries for planar fit calculation intervals.
+
+    Creates interval boundaries based on configuration settings, handling
+    various time units and edge cases for data period coverage.
+
+    :param conf: Configuration object with planar fit interval settings
+    :type conf: object
+    :return: DataFrame with interval start and end times
+    :rtype: pandas.DataFrame
+
+    :note: Supports time units: S(econds), M(inutes), H(ours), D(ays), W(eeks).
+           Automatically adjusts interval boundaries to ensure complete
+           coverage of the data period.
+    """
+   #
     # processing interval
     #  date_begin=dateutil.parser.parse(conf.get('DateBegin',kind='str')+':00 UTC')
     #  date_end=dateutil.parser.parse(conf.get('DateEnd',kind='str')+':00 UTC')
@@ -415,10 +492,6 @@ def planarfit_times(conf):
     return pint
 
 # ----------------------------------------------------------------
-#
-#  write planar fit file
-#
-
 
 def planarfit_to_file(conf, intervals):
     #
@@ -454,12 +527,32 @@ def planarfit_to_file(conf, intervals):
     plfitfile.close()
 
 # ----------------------------------------------------------------
-#
-#  perform planar fit for the whole period
-#
-
 
 def planarfit(conf, intervals):
+    """
+    Main planar fit processing routine for eddy-covariance data.
+
+    Orchestrates complete planar fit workflow including interval generation,
+    angle calculation, and result distribution back to measurement intervals.
+
+    :param conf: Configuration object with planar fit parameters
+    :type conf: object
+    :param intervals: DataFrame with averaged wind velocity measurements
+    :type intervals: pandas.DataFrame
+    :return: Updated DataFrame with planar fit angles and rotation matrices
+    :rtype: pandas.DataFrame
+
+    :note: Applies planar fit method following Wilczak et al. (2001) to
+           correct for sonic anemometer tilt. Results are grouped by
+           planar fit intervals and distributed to individual measurement periods.
+
+           Workflow:
+           - Generate planar fit time intervals
+           - Group measurement intervals by planar fit periods
+           - Calculate tilt angles for each planar fit interval
+           - Distribute results back to measurement intervals
+           - Write output files if configured
+    """
     logger.insane('starting planarfit')
     ec.progress_reset()
     #

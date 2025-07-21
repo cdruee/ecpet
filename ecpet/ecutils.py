@@ -1,8 +1,12 @@
 # -*- coding: utf-8 -*-
 """
-Created on Thu Feb 22 21:31:22 2018
+EC-PeT Utility Functions
+========================
 
-@author: clemens
+Core utility functions and constants for eddy-covariance data processing.
+Provides physical constants, variable definitions, string manipulation,
+atmospheric calculations, and progress reporting functionality.
+
 """
 
 
@@ -152,6 +156,14 @@ Epsilon = 1.E-30   # Infinitesimal small number
 
 
 def code_ap(i):
+    """
+    Convert apparatus code to descriptive string.
+
+    :param i: Apparatus code number
+    :type i: int
+    :return: Descriptive string for the apparatus type
+    :rtype: str
+    """
     ap = ['Undefined',       #  0
           'ApCSATSonic',     #  1
           'ApTCouple',       #  2
@@ -186,14 +198,27 @@ global progress_state
 progress_state = 0.
 
 def progress_stage(stage):
+    """
+    Announce processing stage to GUI progress dialog.
+
+    :param stage: Processing stage identifier
+    :type stage: str
+    """
     if have_com:
         pub.sendMessage('stage', msg=stage)
     logger.normal('[==== Entering stage: {:6s} ====]'.format(stage))
 
 def progress_reset():
+    """Reset progress to zero percent."""
     progress_percent(0.)
 
 def progress_percent(perc):
+    """
+    Set absolute progress percentage.
+
+    :param perc: Progress percentage (0-100)
+    :type perc: float
+    """
     global progress_state
     progress_state = perc
     if have_com:
@@ -204,11 +229,18 @@ def progress_percent(perc):
 
 
 def progress_pulse():
+    """Send a pulse to indicate activity without specific progress."""
     if have_com:
         pub.sendMessage('pulse')
 
 
 def progress_increment(perc):
+    """
+    Increment progress by specified percentage.
+
+    :param perc: Percentage increment
+    :type perc: float
+    """
     global progress_state
     progress_state += perc
     if have_com:
@@ -219,12 +251,19 @@ def progress_increment(perc):
 
 
 def progress_info(txt):
+    """
+    Send informational message to progress dialog.
+
+    :param txt: Information text
+    :type txt: str
+    """
     if have_com:
         pub.sendMessage('info', msg=txt)
     logger.normal('[---- progress info : {:6s} ----]'.format(txt))
 
 
 def progress_done():
+    """Mark current stage as completed."""
     global progress_state
     progress_state = 100.
     if have_com:
@@ -233,10 +272,17 @@ def progress_done():
     logger.normal('[==== Stage finished. ====]')
 
 
-#
-# conditionally quote a string
-#
 def escape(string, chars=' ,'):
+    """
+    Escape special characters in string.
+
+    :param string: String to escape
+    :type string: str
+    :param chars: Characters to escape, defaults to ' ,'
+    :type chars: str
+    :return: Escaped string
+    :rtype: str
+    """
     #    res = re.escape(string)
     res = ''
     for x in string:
@@ -245,10 +291,19 @@ def escape(string, chars=' ,'):
         else:
             res += x
     return res
-#
 
 
 def unescape(string, chars=' ,'):
+    """
+    Remove escape characters from string.
+
+    :param string: String to unescape
+    :type string: str
+    :param chars: Characters to unescape, defaults to ' ,'
+    :type chars: str
+    :return: Unescaped string
+    :rtype: str
+    """
     #    res = re.escape(string)
     inp = string
     res = ''
@@ -266,6 +321,14 @@ def unescape(string, chars=' ,'):
 
 
 def str_to_bool(string):
+    """
+    Convert string representation to boolean.
+
+    :param string: String to convert
+    :type string: str
+    :return: Boolean value
+    :rtype: bool
+    """
     if (isinstance(string, (str, bytes)) and
             str(string).upper() in ['Y', 'YES', 'T', 'TRUE', '.TRUE.']):
         res = True
@@ -278,6 +341,15 @@ def str_to_bool(string):
 
 
 def bool_to_str(x):
+    """
+    Convert boolean to string representation.
+
+    :param x: Boolean value
+    :type x: bool
+    :return: String representation ('T' or 'F')
+    :rtype: str
+    :raises TypeError: If x is not boolean
+    """
     if not isinstance(x, bool):
         logger.error('val %s is not bool' % x)
         raise TypeError
@@ -289,18 +361,19 @@ def bool_to_str(x):
 
 
 def quote(string, always=False, required=False):
-    '''
-    conditionally quote string
+    """
+    Conditionally quote string for safe output.
 
-    :param string: string to quote
-    :param always: always quote, regeardless of content [False]
-    :param required: only quote if quoting protects characters that nedd escaoing [False]
-
-    :returns: quoted string
+    :param string: String to quote
+    :type string: str
+    :param always: Always quote regardless of content, defaults to False
+    :type always: bool
+    :param required: Only quote if necessary for protection, defaults to False
+    :type required: bool
+    :return: Quoted or unquoted string
     :rtype: str
-
-    By default, numbers are not quoted, non-numeric strings are quoted
-    '''
+    :note: By default, numbers are not quoted, non-numeric strings are quoted
+    """
     # convert None to empty string
     if string is None:
         string = ''
@@ -329,72 +402,112 @@ def quote(string, always=False, required=False):
         return '"'+string+'"'
     else:
         return string
-#
-# remove quotes around a string
-#
 
 
 def unquote(string):
+    """
+    Remove quotes around a string.
+
+    :param string: String to unquote
+    :type string: str
+    :return: String without surrounding quotes
+    :rtype: str
+    """
     if string.startswith('"') and string.endswith('"'):
         string = string[1:-1]
     elif string.startswith('\'') and string.endswith('\''):
         string = string[1:-1]
     return string
-# ----------------------------------------------------------------
-#
-# remove quotes around a string
-#
 
 
 def uncomment(string):
+    """
+    Remove comments from string (everything after # or //).
+
+    :param string: String to process
+    :type string: str
+    :return: String without comments
+    :rtype: str
+    """
     for sep in ['#', '//']:
         if sep in string:
             string = string.split(sep, 1)[0]
     return string
-# ----------------------------------------------------------------
-#
-# remove quotes around a string
-#
 
 
 def isglob(string):
+    """
+    Check if string contains glob pattern characters.
+
+    :param string: String to check
+    :type string: str
+    :return: True if string contains glob patterns
+    :rtype: bool
+    """
     if ('*' in string or
         '?' in string or
             ('[' in string and ']' in string)):
         return True
     else:
         return False
-# ----------------------------------------------------------------
-#
-# get subset of a dict
-# (https://www.safaribooksonline.com/library/view/python-cookbook-2nd/0596007973/ch04s14.html)
-#
 
 
 def sub_dict(somedict, somekeys, default=None):
+    """
+    Extract subset of dictionary with specified keys.
+
+    :param somedict: Source dictionary
+    :type somedict: dict
+    :param somekeys: Keys to extract
+    :type somekeys: list
+    :param default: Default value for missing keys, defaults to None
+    :type default: any
+    :return: Dictionary with specified keys
+    :rtype: dict
+    """
     return dict([(k, somedict.get(k, default)) for k in somekeys])
-# ----------------------------------------------------------------
-#
-# convert between degrees (float) into degree/minutes/seconds
-#
 
 
 def deg2dms(deg):
+    """
+    Convert degrees to degrees, minutes, seconds.
+
+    :param deg: Decimal degrees
+    :type deg: float
+    :return: Tuple of (degrees, minutes, seconds)
+    :rtype: tuple
+    """
     m, s = divmod(deg*3600, 60)
     d, m = divmod(m, 60)
     return d, m, s
 
 
 def dms2deg(d, m, s):
+    """
+    Convert degrees, minutes, seconds to decimal degrees.
+
+    :param d: Degrees
+    :type d: float
+    :param m: Minutes
+    :type m: float
+    :param s: Seconds
+    :type s: float
+    :return: Decimal degrees
+    :rtype: float
+    """
     deg = float(d) + float(m)/60. + float(s)/3600.
     return deg
-# ----------------------------------------------------------------
-#
-# break cvs(TOA5) line into fields
-#
 
 
 def getfields(line):
+    """
+    Split CSV (TOA5) line into fields.
+
+    :param line: CSV line to split
+    :type line: str
+    :return: List of field values
+    :rtype: list
+    """
     #
     #  split line read from file into fields
     #
@@ -403,13 +516,19 @@ def getfields(line):
     for i in range(0, len(fields)):
         fields[i] = fields[i].replace('"', '')
     return fields
-# ----------------------------------------------------------------
-#
-# convert string to time interval
-#
 
 
 def string_to_interval(string):
+    """
+    Convert string to time interval in seconds.
+
+    :param string: Time interval string (e.g., '30m', '1h', '86400')
+    :type string: str
+    :return: Time interval in seconds
+    :rtype: float
+    :raises ValueError: If string format is invalid
+    :note: Supported suffixes: s (seconds), m (minutes), h (hours), d (days), w (weeks)
+    """
     suffix = ''
     try:
         interval = float(string)
@@ -449,17 +568,17 @@ def string_to_interval(string):
             'unkown time unit "%s" in time interval string: %s' % (suffix, string))
     return factor*interval
 
-# -----------------------------------------------------------------------
-#
-# calculate amount (length) of a vector
-# input:
-#   x: 1-dimensional vector (list, tuple, np.array or DataFrame)
-# returns:
-#   amount (float)
-#
-
 
 def amount(x):
+    """
+    Calculate magnitude (length) of a vector.
+
+    :param x: 1-dimensional vector (list, tuple, np.array or DataFrame)
+    :type x: array-like
+    :return: Vector magnitude
+    :rtype: float
+    :raises TypeError: If argument doesn't coerce to vector
+    """
     # concert argument to array
     try:
         x = np.array(x)
@@ -473,28 +592,35 @@ def amount(x):
     # calculate amount
     return np.sqrt((x*x).sum())
 
-# -----------------------------------------------------------------------
-#
-# Find nearest value in numpy array
-# https://stackoverflow.com/a/2566508
-#
-
 
 def find_nearest(array, value):
+    """
+    Find nearest value in numpy array.
+
+    :param array: Array to search
+    :type array: numpy.ndarray
+    :param value: Target value
+    :type value: float
+    :return: Nearest value in array
+    :rtype: float
+    """
     idx = (np.abs(array-value)).argmin()
     return array[idx]
 
 
-# -----------------------------------------------------------------------
-#
-# Calculate the specific humidity of wet air
-# Inputs
-#      Rhov : Density of air (kg/m^3)
-#      T    : Temperature (K)
-#      P    : Pressure (Pa)
-# Returns
-#      Specific humidity (kg/kg)
 def spechum(RhoV, T, P):
+    """
+    Calculate specific humidity of wet air.
+
+    :param RhoV: Water vapor density [kg/m³]
+    :type RhoV: float
+    :param T: Temperature [K]
+    :type T: float
+    :param P: Pressure [Pa]
+    :type P: float
+    :return: Specific humidity [kg/kg]
+    :rtype: float
+    """
     if not (np.isnan(RhoV) or np.isnan(T) or np.isnan(P)):
         RhoWet = rhowet(RhoV, T, P)  # [kg/m^3]
         q = RhoV/RhoWet            # [kg/kg]
@@ -503,17 +629,21 @@ def spechum(RhoV, T, P):
     return q
 
 
-# -----------------------------------------------------------------------
-#
-# Calculate the specific CO2 concentration of wet air
-# INPUTS
-#      RhoCO2 : Density of CO2 (kg/m^3)
-#      Rhov : Density of air (kg/m^3)
-#      T    : Temperature (K)
-#      P    : Pressure (Pa)
-# Returns
-#      Specific CO2 (kg/kg)
 def specco2(RhoCO2, RhoV, T, P):
+    """
+    Calculate specific CO2 concentration of wet air.
+
+    :param RhoCO2: CO2 density [kg/m³]
+    :type RhoCO2: float
+    :param RhoV: Water vapor density [kg/m³]
+    :type RhoV: float
+    :param T: Temperature [K]
+    :type T: float
+    :param P: Pressure [Pa]
+    :type P: float
+    :return: Specific CO2 concentration [kg/kg]
+    :rtype: float
+    """
     if not (np.isnan(RhoV) or np.isnan(RhoCO2) or np.isnan(T) or np.isnan(P)):
         RhoWet = rhowet(RhoV, T, P)       # [kg/m^3]
         qc = RhoCO2/RhoWet              # [kg/kg]
@@ -521,21 +651,21 @@ def specco2(RhoCO2, RhoV, T, P):
         qc = np.nan
     return qc
 
-# -----------------------------------------------------------------------
-#
-
 
 def rhodry(RhoV, T, P):
-    #
-    # Calculate the density of dry air component in wet air
-    # Via Dalton's law : Pressure is sum of partial pressures :
-    # P = RhoV*Rv*T + RhoD*Rd*T
-    # Inputs
-    #      Rhov : Density of air (kg/m^3)
-    #      T    : Temperature (K)
-    #      P    : Pressure (Pa)
-    # Returns
-    #      Density of dry part of air (kg/m^3)
+    """
+    Calculate density of dry air component in wet air using Dalton's law.
+
+    :param RhoV: Water vapor density [kg/m³]
+    :type RhoV: float
+    :param T: Temperature [K]
+    :type T: float
+    :param P: Pressure [Pa]
+    :type P: float
+    :return: Dry air density [kg/m³]
+    :rtype: float
+    :raises ValueError: If pressure or temperature units appear incorrect
+    """
     if not (np.isnan(RhoV) or np.isnan(T) or np.isnan(P)):
         if P < 10000.:
             logger.error('P = {:f} seems to be not given in Pa'.format(P))
@@ -548,30 +678,37 @@ def rhodry(RhoV, T, P):
         r = np.nan
     return r
 
-# -----------------------------------------------------------------------
-#
-
 
 def rhowet(RhoV, T, P):
-    #
-    # Calculate the density of wet air
-    # Inputs
-    #      Rhov : Density of air (kg/m^3)
-    #      T    : Temperature (K)
-    #      P    : Pressure (Pa)
-    # Returns
-    #      Density of wet air (kg/m^3)
+    """
+    Calculate density of humid air.
+
+    :param RhoV: Water vapor density [kg/m³]
+    :type RhoV: float
+    :param T: Temperature [K]
+    :type T: float
+    :param P: Pressure [Pa]
+    :type P: float
+    :return: Wet air density [kg/m³]
+    :rtype: float
+    """
     if not (np.isnan(RhoV) or np.isnan(T) or np.isnan(P)):
         r = rhodry(RhoV, T, P) + RhoV  # [kg m^{-3}]
     else:
         r = np.nan
     return r
 
-# -----------------------------------------------------------------------
-#
-
 
 def lvt(T):
+    """
+    Calculate latent heat of vaporization as function of temperature.
+
+    :param T: Temperature [K]
+    :type T: float
+    :return: Latent heat of vaporization [J/kg]
+    :rtype: float
+    :note: Uses Henderson‐Sellers (1984) equation
+    """
     #
     # Calculate the latent heat of vaporization
     # Inputs
@@ -589,9 +726,16 @@ def lvt(T):
     return lv
 
 
-# -----------------------------------------------------------------------
-#
 def cpt(T):
+    """
+    Calculate specific heat of dry air as function of temperature.
+
+    :param T: Temperature [K]
+    :type T: float
+    :return: Specific heat of dry air [J/(kg·K)]
+    :rtype: float
+    :note: Uses :cite:`gar_92` equation A20
+    """
     #
     # Calculate the specific heat of dry air
     # Inputs
@@ -604,46 +748,40 @@ def cpt(T):
     c_p = 1005 + ((T - 250) ** 2.0) / 3364
 
     return c_p
-#
-# -----------------------------------------------------------------------
 
 
 def fint(x):
-    #
-    # convert flag value to int respecting nan
-    # Inputs
-    #     x  : flag value as float
-    # Returns
-    #     flag value as int
-    # Remarks:
-    #     np.nan is converted to -1
+    """
+    Convert flag value to integer, handling NaN values.
+
+    :param x: Flag value as float
+    :type x: float
+    :return: Flag value as integer (-1 for NaN)
+    :rtype: int
+    :note: np.nan is converted to -1
+    """
     if np.isfinite(x):
         i = int(x)
     else:
         i = -1
     return i
-#
-# -----------------------------------------------------------------------
 
 
 def allnanok(fun, arg):
-    '''
-    Suppresses the warning "RuntimeWarning: All-NaN axis encountered"
-    if all values are NaN in the argument to a numpy nan* function.
-    The result np.nan is accepted silently
+    """
+    Suppress numpy warnings for all-NaN operations.
 
-    Parameters
-    ----------
-    fun : FUNCTION
-        a function call to np.nan(min|max|median|mean|...)
-    arg : ARRAY-LIKE
-        argument to `fun`
+    Suppresses RuntimeWarning "All-NaN axis encountered" when all values
+    are NaN in numpy nan* function arguments.
 
-    Returns
-    -------
-    res : FLOAT
-        result of the function call
-    '''
+    :param fun: numpy nan function (nanmin, nanmax, nanmean, etc.)
+    :type fun: function
+    :param arg: Array-like argument for the function
+    :type arg: array-like
+    :return: Function result
+    :rtype: float
+    :note: Returns np.nan silently for all-NaN arrays
+    """
     with warnings.catch_warnings():
         for x in ['All-NaN slice encountered',
                   'All-NaN axis encountered',
@@ -663,20 +801,16 @@ def allnanok(fun, arg):
             print(arg)
             raise e
     return res
-#
-# -----------------------------------------------------------------------
 
 
 def safe_len(arg):
     """
-    safely get number of lines in Dataframe or array,
-    returning zero if `arg` does not have an attribute `len`
+    Safely get length of DataFrame or array.
 
-    :param arg: object to inspect
-
-    :return: integer
-        number of lines in DataFrame,
-        if `arg` has attribute `len`, else 0
+    :param arg: Object to inspect
+    :type arg: any
+    :return: Length if object has len attribute, otherwise 0
+    :rtype: int
     """
     try:
         n = len(arg)
@@ -684,17 +818,18 @@ def safe_len(arg):
         logger.error('argument is has no len attribute')
         n = 0
     return n
-#
-# -----------------------------------------------------------------------
 
 
 def intersect_lists(list1: list, list2: list):
     """
-    intersect elements of two lists,
-    maintaining the order of elements as in the first list
-    :param list1: list-like
-    :param list2: list like
-    :return: list of elements contained both in `list1` and `list2`
+    Find intersection of two lists preserving order from first list.
+
+    :param list1: First list
+    :type list1: list
+    :param list2: Second list
+    :type list2: list
+    :return: Elements present in both lists, ordered as in list1
+    :rtype: list
     """
     re = sorted(set(list1).intersection(set(list2)),
                 key=lambda x: list1.index(x))
