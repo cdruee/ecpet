@@ -22,10 +22,12 @@ def setup_custom_logging():
     Setup custom logging levels that work with multiprocessing.
 
     Additional logging levels are:
+    
     - logging.NORMAL: for normal output usually shown by ``print``
       but routed to the log instead
     - logging.INSANE: for debugging messages that are produced
       in loops that are executed really often.
+
     """
 
     # Add custom levels

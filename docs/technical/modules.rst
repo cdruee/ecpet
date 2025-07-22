@@ -10,6 +10,7 @@ This section provides detailed technical documentation for all EC-PeT modules, a
   ecdb
   ecengine
   ecfile
+  eclogger
   ecmain
   ecpack
   ecplan

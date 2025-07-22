@@ -542,7 +542,7 @@ def unglob(conf):
     #
     # create fast-data file list (expand patterns)
     list_fast = []
-    for x in RawFastData.split():
+    for x in RawFastData:
         list_fast += ecfile.find(RawDir, x)
     # quit if nothing is found
     if len(list_fast) == 0:
@@ -560,7 +560,7 @@ def unglob(conf):
         logger.info('using fast-data files as slow-data files)')
     else:
         list_slow = []
-        for x in RawSlowData.split():
+        for x in RawSlowData:
             list_slow += ecfile.find(RawDir, x)
     # quit if nothing is found
     if len(list_slow) == 0:
