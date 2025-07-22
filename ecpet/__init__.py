@@ -27,9 +27,6 @@ License:
     See LICENSE.txt file for terms and conditions.
 """
 
-from ._version import __title__, __release__
-
-
 def main():
     """
     Entry point for command-line interface.
@@ -41,5 +38,5 @@ def main():
     ecmain.user_interface()
 
 
-if __name__ == '__main':
+if __name__ == '__main__':
     main()
