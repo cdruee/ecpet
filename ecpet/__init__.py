@@ -27,16 +27,5 @@ License:
     See LICENSE.txt file for terms and conditions.
 """
 
-def main():
-    """
-    Entry point for command-line interface.
-
-    Launches the main EC-PeT user interface for interactive
-    processing workflow management.
-    """
-    from . import ecmain
-    ecmain.user_interface()
-
-
-if __name__ == '__main__':
-    main()
+from ._version import __title__
+from ._version import __release__ as __version__
