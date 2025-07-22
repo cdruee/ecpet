@@ -782,26 +782,25 @@ def allnanok(fun, arg):
     :rtype: float
     :note: Returns np.nan silently for all-NaN arrays
     """
+    # Convert to numpy array if needed
+    arr = np.asarray(arg)
+
+    # Pre-check for empty or all-NaN cases
+    if arr.size == 0 or np.isnan(arr).all():
+        return np.nan
+
+    # If we get here, there's at least one valid value
     with warnings.catch_warnings():
-        for x in ['All-NaN slice encountered',
-                  'All-NaN axis encountered',
-                  'Degrees of freedom .. 0 for slice',
-                  'Mean of empty slice',
-                  ]:
-            warnings.filterwarnings(action='ignore', message=x)
+        warnings.filterwarnings("ignore", category=RuntimeWarning)
         try:
-            # if type(arg) is pd.DataFrame:
-            res = fun(arg)
-            # else:
-            #     res = fun(pd.to_numeric(arg, ))
-        except ValueError:  # raises if arg is empty array
+            res = fun(arr)
+        except ValueError:
             res = np.nan
         except Exception as e:
-            print(type(arg))
-            print(arg)
+            print(f"Error in allnanok: {type(arg)}")
+            print(f"Argument: {arg}")
             raise e
     return res
-
 
 def safe_len(arg):
     """

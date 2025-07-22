@@ -3554,6 +3554,10 @@ def process_flux_interval(args):
     Designed for parallel execution.
 
     """
+    # Ensure custom logging is available in worker process
+    from . import eclogger
+    eclogger.ensure_logging_setup()
+
     Apf = None
     PreYaw = PrePitch = None
     DirPitch = DirRoll = None

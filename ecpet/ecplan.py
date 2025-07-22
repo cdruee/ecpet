@@ -552,7 +552,7 @@ def planarfit(conf, intervals):
             i['plfitint']))
     #
     # calculate planar fit for each planarfit interval
-    plcalc = intervals.groupby(['plfitint']).apply(
+    plcalc = intervals.groupby(['plfitint'], include_groups=False).apply(
         lambda x: planarfit_interval(False, False, x, 85))
     # covert multi-index single column to multiple columns
     planang = pd.DataFrame.from_records(plcalc.values)

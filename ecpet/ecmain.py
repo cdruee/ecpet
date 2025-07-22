@@ -10,8 +10,19 @@
 #
 # ##############################################################
 
-import argparse
 import logging
+from . import eclogger
+
+# improved logging # ------------------------------------------------------
+eclogger.setup_custom_logging()
+
+logging.basicConfig(
+    level=logging.NORMAL,
+    format="%(levelname)7s: %(module)8s: %(message)s",
+#    datefmt="%Y-%m-%d %H:%M:%S"
+)
+
+import argparse
 import os
 import re
 import sys
@@ -22,30 +33,6 @@ from numpy import version as ver_np
 from pandas import __version__ as ver_pd
 from pandas import to_datetime as pd_to_datetime
 from scipy import __version__ as ver_scipy
-
-# improved logging # ------------------------------------------------------
-
-logging.INSANE = 5
-logging.addLevelName(logging.INSANE, 'INSANE')
-
-def INSANE(self, message, *args, **kws):
-    self.log(logging.INSANE, message, *args, **kws)
-
-logging.Logger.insane = INSANE
-#
-logging.NORMAL = 25
-logging.addLevelName(logging.NORMAL, 'NORMAL')
-
-def NORMAL(self, message, *args, **kws):
-    self.log(logging.NORMAL, message, *args, **kws)
-
-logging.Logger.normal = NORMAL
-
-logging.basicConfig(
-    level=logging.NORMAL,
-    format="%(levelname)7s: %(module)8s: %(message)s",
-#    datefmt="%Y-%m-%d %H:%M:%S"
-)
 
 #
 # import modules using improved logging # ---------------------------------
@@ -65,18 +52,20 @@ try:
     from wx.lib.masked import TimeCtrl
     import wx.lib.agw.pygauge
     import wx.lib.mixins.listctrl as listmix
+
     have_wx = True
     global imagepath
 except ImportError:
     have_wx = False
 #
-#  optional : inter-tread communication
+#  optional : inter-thread communication
 #
 try:
     # from wx.lib.pubsub import pub
     from pubsub import pub
     from pubsub import __version__ as ver_pub
     from threading import Thread, Event
+
     have_com = True
 except ImportError:
     ver_pub = None
@@ -86,13 +75,16 @@ except ImportError:
 #
 try:
     import matplotlib as mpl
+
     mpl.use('WXAgg')
-    from matplotlib.backends.backend_wxagg import FigureCanvasWxAgg as FigureCanvas
+    from matplotlib.backends.backend_wxagg import \
+        FigureCanvasWxAgg as FigureCanvas
     from matplotlib.pyplot import Figure
     from matplotlib import __version__ as ver_mpl
     import requests
     from io import BytesIO
     from PIL import Image
+
     have_mpl = True
 except ImportError:
     ver_pub = None
@@ -101,6 +93,7 @@ except ImportError:
 # Try to import basemap for fallback
 try:
     from mpl_toolkits.basemap import Basemap
+
     HAVE_BASEMAP = True
 except ImportError:
     HAVE_BASEMAP = False
@@ -108,8 +101,6 @@ except ImportError:
 # setup logger
 #
 logger = logging.getLogger(__name__)
-
-
 # suppress annoying findfont debug messages
 # https://stackoverflow.com/a/58393562
 logging.getLogger('matplotlib.font_manager').setLevel(logging.WARNING)

@@ -143,7 +143,9 @@ def mask_diag(conf, dat):
                 (int(dat['diag_csat'][i]) & csatmask) > 0):
             mask[i] = True
     for k in ['ux', 'uy', 'uz', 'ts']:
-        dat[k].mask(mask, np.nan, inplace=True)
+        # OLD: dat[k].mask(mask, np.nan, inplace=True)
+        # NEW: Use loc to avoid chained assignment
+        dat.loc[mask, k] = np.nan
     #
     # LiCor Li-7xxx
     mask = pd.Series(False, index=dat.index)
@@ -160,7 +162,9 @@ def mask_diag(conf, dat):
                 agc > agclimit):
             mask[i] = True
     for k in ['h2o', 'co2', 'pres']:
-        dat[k].mask(mask, np.nan, inplace=True)
+        # OLD: dat[k].mask(mask, np.nan, inplace=True)
+        # NEW: Use loc to avoid chained assignment
+        dat.loc[mask, k] = np.nan
 
     return dat
 
@@ -2683,6 +2687,9 @@ def process_fast_interval(args):
     :note: Retrieves raw data, applies QC tests, calibrates, and stores results.
            Designed for parallel execution with multiprocessing.
     """
+    # Ensure custom logging is available in worker process
+    from . import eclogger
+    eclogger.ensure_logging_setup()
     #
     # unpack arguments
     conf, interval, lock = args

@@ -8,5 +8,5 @@ It is read by multiple build scripts, too.
 """
 
 __title__ = 'ecpet'
-__release__ = '2.0.0-beta14'
+__release__ = '2.0.0-beta15'
 

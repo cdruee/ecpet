@@ -27,5 +27,16 @@ License:
     See LICENSE.txt file for terms and conditions.
 """
 
-from ._version import __title__
+# make version number public
 from ._version import __release__ as __version__
+
+def main():
+    """
+    Entry point for command-line interface.
+
+    Launches the main EC-PeT user interface for interactive
+    processing workflow management.
+    """
+    from . import ecmain
+    ecmain.user_interface()
+
