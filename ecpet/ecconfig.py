@@ -16,33 +16,6 @@ Key Features:
     - Configuration validation and error correction
     - Minimized configuration export (non-default values only)
 
-Parameter Organization:
-    Configuration parameters use dot notation (e.g., 'Par.DoTilt', 'SonCal.QQType')
-    with automatic case-insensitive matching. Supports both quoted and unquoted
-    values with automatic quote handling for complex strings.
-
-File Management:
-    - Default configuration from package resources
-    - User configuration files with override capability
-    - Automatic file pattern expansion for data files
-    - Configuration persistence and restoration
-
-Type System:
-    Supports automatic type conversion (str, int, float, bool) with
-    validation and error handling. List parameters handled automatically
-    with proper quoting and unquoting.
-
-Validation Framework:
-    Comprehensive parameter validation including required variables,
-    sensor configuration consistency, and logical constraint checking.
-    Automatic correction of common configuration errors.
-
-Integration:
-    Seamless integration with file discovery, database operations,
-    and processing workflows. Provides foundation for reproducible
-    processing configurations.
-
-@author: clemens
 """
 import logging
 import os

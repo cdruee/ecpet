@@ -9,14 +9,6 @@ Coordinates the entire processing pipeline from raw data ingestion through final
 flux calculations and quality-controlled output generation. Provides command-line
 interface and stage-based processing with resumption capabilities.
 
-Processing Pipeline:
-    0. Data Collection: Raw file ingestion and database storage
-    1. Preprocessing: Quality control and despiking of high-frequency data
-    2. Planar Fit: Coordinate system correction for instrument tilt
-    3. Flux Calculation: Covariance analysis and atmospheric corrections
-    4. Postprocessing: Mean-value quality control and flux validation
-    5. Output Generation: Standardized file creation for flux networks
-
 Key Features:
     - Stage-based processing with checkpoint/resume functionality
     - Parallel processing support for large datasets
@@ -25,27 +17,6 @@ Key Features:
     - SQLite database for intermediate data management
     - Comprehensive progress reporting and logging
     - Command-line interface with configurable verbosity
-
-Data Flow:
-    Raw Files → Database → Preprocessed → Planar Fit → Fluxes → QC → Output
-
-    Each stage saves results to database, enabling restart at any point
-    without reprocessing earlier stages. Supports both column names and
-    numbers for flexible TOA5 file handling.
-
-Configuration Management:
-    - Text-based configuration files
-    - Automatic parameter completion with defaults
-    - Column name/number resolution for datalogger files
-    - File pattern expansion and time range detection
-    - Database persistence of processing parameters
-
-Output Products:
-    - Quality-controlled flux time series
-    - Comprehensive flag files for data filtering
-    - Meteorological summary statistics
-    - Processing logs and diagnostic information
-    - Multiple output formats for flux network submission
 
 Command Line Interface:
     Supports processing control, parallel execution settings,

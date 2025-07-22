@@ -19,26 +19,6 @@ The module performs:
     - Quality flag application with configurable rules
     - Flux interdependency assessment
 
-Quality Control Framework:
-    - Mean vertical wind validation
-    - Integral turbulence characteristics vs. theoretical expectations
-    - Excluded wind sector filtering
-    - Footprint representativeness (Kormann & Meixner model)
-    - Excessive flux error detection
-    - Multi-level flagging system (0=good, 1=questionable, 2=bad)
-
-Theoretical Background:
-    Implements quality tests from literature
-    and extends with additional stationarity and representativeness criteria.
-    Uses Monin-Obukhov similarity theory for turbulence characteristic validation
-    and atmospheric stability corrections.
-
-Output Products:
-    - Quality-controlled flux time series
-    - Comprehensive quality flags and measures
-    - Supporting meteorological variables
-    - Standardized file formats for flux networks
-
 """
 
 import datetime

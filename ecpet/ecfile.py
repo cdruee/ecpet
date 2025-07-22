@@ -16,19 +16,6 @@ The module handles:
     - Campbell Scientific formatting conventions
     - Time range analysis across multiple files
 
-TOA5 Format Structure:
-    Line 1: Logger metadata (station, logger type, program info)
-    Line 2: Column names
-    Line 3: Measurement units
-    Line 4: Sampling information
-    Line 5+: Data records with timestamps
-
-Key Features:
-    - Memory-efficient processing of large datasets
-    - Robust error handling for corrupted files
-    - Unicode support with Latin-1 encoding fallback
-    - Optimized file seeking for timestamp extraction
-
 """
 import csv
 import glob

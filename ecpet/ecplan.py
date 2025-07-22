@@ -16,35 +16,6 @@ The module performs:
     - Single-run vs. multi-run processing options
     - Vertical wind bias estimation and correction
 
-Coordinate System Corrections:
-    Alpha (pitch): Rotation about y-axis to minimize mean vertical wind
-    Beta (roll): Rotation about x-axis for terrain slope correction
-    Gamma (yaw): Rotation about z-axis for geographic alignment
-
-    Applied transformation sequence: Pitch → Roll → Yaw
-
-Theoretical Foundation:
-    Based on :cite:`wos_bm01`. The planar fit method assumes
-    that over longer time periods, the average vertical wind should be zero,
-    defining an optimal coordinate system through least-squares regression.
-
-Processing Options:
-    - Classic method: Uses mean velocities from multiple averaging periods
-    - Single-run method: Uses individual samples within one period
-    - Bias correction: Accounts for systematic vertical wind offsets
-    - Geographic alignment: Additional yaw correction for consistent orientation
-
-Time Management:
-    - Configurable planar fit intervals (hours to weeks)
-    - Automatic interval boundary adjustment
-    - Results distribution to individual measurement periods
-    - Output in EC-PACK compatible format
-
-Applications:
-    Essential for flux measurements over complex terrain, tilted towers,
-    or when precise leveling is not possible. Particularly important for
-    CO2 and energy flux accuracy in forest and urban environments.
-
 """
 
 import io

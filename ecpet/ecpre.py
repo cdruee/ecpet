@@ -1138,7 +1138,8 @@ def madspike(conf, dat):
     :return: Tuple of (flags, quality_measures, despiked_data)
     :rtype: tuple(dict, dict, pandas.DataFrame)
 
-    :note: Uses MAD (≈ 1.48 × standard deviation for normal data) as robust
+    :note: Uses MAD (:math:`\\approx 1.48 \\times`
+           standard deviation for normal data) as robust
            measure of variability. Can operate on derivatives of the data.
     """
     logger.insane('madspike')

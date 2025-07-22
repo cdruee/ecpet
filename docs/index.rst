@@ -27,7 +27,7 @@ Welcome to the EC-PeT documentation. EC-PeT is a comprehensive software package 
    output
 
 .. toctree::
-   :maxdepth: 4
+   :maxdepth: 3
    :caption: Technical Reference
 
    technical/modules

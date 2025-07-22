@@ -16,36 +16,6 @@ Key Features:
     - Configuration persistence and retrieval
     - Processing stage checkpoint management
 
-Database Structure:
-    - Raw data tables (station:table naming)
-    - Metadata tables (headers, files, config)
-    - Processing stage results (pre, plan, flux, post)
-    - Automatic column type detection and conversion
-    - Timestamp standardization and indexing
-
-Data Organization:
-    Tables organized by station and measurement type with standardized
-    column naming including units and sampling information. Supports
-    both high-frequency (fast) and reference (slow) measurements with
-    appropriate indexing for efficient temporal queries.
-
-Multiprocessing Support:
-    Parallel file ingestion with process-safe database operations,
-    automatic ID reservation, and progress tracking for large datasets.
-    Handles file locking and concurrent access appropriately.
-
-Temporal Management:
-    Standardized timestamp handling with microsecond precision,
-    automatic time range detection, and efficient queries for
-    specific intervals. Supports multiple timestamp formats with
-    automatic completion and validation.
-
-Quality Assurance:
-    File integrity checking via MD5 hashes, duplicate detection,
-    schema validation, and automatic error recovery. Maintains
-    processing provenance through file and header tracking.
-
-@author: clemens
 """
 
 import csv

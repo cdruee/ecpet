@@ -17,25 +17,6 @@ The module performs:
     - Surface flux calculations with error propagation
     - Quality assessment and data validation
 
-Physical Corrections:
-    - Webb correction for air density fluctuations
-    - Schotanus correction for humidity effects on sonic temperature
-    - Oxygen absorption correction for hygrometers
-    - Frequency response correction for high-frequency flux loss
-    - Cross-wind correction for sonic anemometer flow distortion
-
-Theoretical Framework:
-    This module follows EC-PACK legacy algorithms described in detail in
-    cite:`vmd_04` with modern Python implementation.
-
-Output Products:
-    - Friction velocity (u*) and momentum flux
-    - Sensible heat flux with temperature-specific corrections
-    - Latent heat flux with Webb correction components
-    - CO2 flux with density corrections
-    - Supporting meteorological variables and uncertainties
-    - Comprehensive quality measures and diagnostic information
-
 """
 import datetime
 import io
@@ -1064,7 +1045,7 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
     :type Covs: pandas.DataFrame
     :param TolCov: Tolerance matrix for covariances
     :type TolCov: pandas.DataFrame
-    :param WhichTemp: Temperature variable to use ('ts' or 'tcoup')
+    :param WhichTemp: Temperature variable to use (`ts` or `tcoup`)
     :type WhichTemp: str
     :return: Tuple of (corrected_covariances, corrected_tolerances)
     :rtype: tuple
@@ -2414,20 +2395,22 @@ def scal(conf, raw):
 
     .. math::
 
-        \\begin{align}
         U_\\mathrm{real} &= \\frac{U_\\mathrm{meas}}
                                {U_{C1}\\left(1 - 0.5 \\left(
                                (\\varphi + (\\theta/0.5236) \\cdot U_{C2})
                                \\cdot
                                (1 - U_{C3} \\cdot |\\theta/0.5236|)\\right)^2
-                               \\right)} \\\\
+                               \\right)}
+
         V_\\mathrm{real} &= V_\\mathrm{meas} \\cdot
-                            (1 - V_{C1} \\cdot |\\theta/0.5236|) \\\\
+                            (1 - V_{C1} \\cdot |\\theta/0.5236|)
+
         W_\\mathrm{real} &= \\frac{W_\\mathrm{meas}}
-              {W_{C1} \\left(1 - 0.5 (\\varphi \\cdot W_{C2})^2\\right)} \\\\
-        \\varphi &= \\arctan\\left(\\frac{V}{U}\\right) \\\\
+              {W_{C1} \\left(1 - 0.5 (\\varphi \\cdot W_{C2})^2\\right)}
+
+        \\varphi &= \\arctan\\left(\\frac{V}{U}\\right)
+
         \\theta &= \\arctan\\left(\\frac{W}{\\sqrt{U^2 + V^2}}\\right)
-        \\end{align}
 
     where :math:`U_{C1}`, :math:`U_{C2}`, :math:`U_{C3}`,
     :math:`V_{C1}`, :math:`W_{C1}`, :math:`W_{C2}`
