@@ -327,6 +327,10 @@ def ingest_toa5(params):
     Process designed for multiprocessing that handles complete TOA5 file
     ingestion including header parsing, hash checking, and data insertion.
     """
+    # Ensure custom logging is available in worker process
+    from . import eclogger
+    eclogger.ensure_logging_setup()
+
     # unpack params
     infile, station_name, table_name, free_id = params
 
