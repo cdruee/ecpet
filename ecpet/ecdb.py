@@ -909,7 +909,7 @@ def db_get_values(cur, dbtable, columns, time_condition, check=True):
             if col not in dbcolumns:
                 logger.error('no column "%s" data in table "%s"' %
                               (col, dbtable))
-        raise ValueError
+                raise ValueError
     #
     # read the data from db
     #

@@ -1630,7 +1630,7 @@ def varstat(conf, dat, dt):
             varr = varl.shift(-wid)
             # ratio variance, remember max value
             varrat = ec.allnanok(np.abs, varl - varr) / (stdv ** 2)
-            varmax = ec.allnanok(np.nanmax, varrat.values)
+            varmax = ec.allnanok(np.nanmax, varrat)
 
             qms[qkey] = varmax
 
@@ -2655,7 +2655,7 @@ def flags1_to_file(conf, intervals):
                   for q in ec.qmn for v in ec.metvar]
             ).replace('nan', 'NaN')
         except ValueError:
-            if logger.getLevelName() < logger.DEBUG:
+            if logger.getEffectiveLevel() < logger.DEBUG:
                 for t in ec.tst:
                     for v in ec.metvar:
                         key = '_'.join([ec.val[v], t])

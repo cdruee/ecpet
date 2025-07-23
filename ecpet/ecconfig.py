@@ -525,8 +525,8 @@ def unglob(conf):
     #
     # shorthands:
     RawDir = conf.get('RawDir')
-    RawFastData = conf.get('RawFastData')
-    RawSlowData = conf.get('RawSlowData')
+    RawFastData = conf.get('RawFastData', unlist=False)
+    RawSlowData = conf.get('RawSlowData', unlist=False)
 
     #
     # test if RawDir exists
