@@ -22,10 +22,11 @@ import csv
 import datetime as dt
 import io
 import logging
+import platform
 import sqlite3
 import sys
 from collections import Counter
-from multiprocessing import Pool
+from multiprocessing import Pool, set_start_method
 
 import numpy as np
 import pandas as pd
@@ -332,10 +333,20 @@ def ingest_toa5(params):
     eclogger.ensure_logging_setup()
 
     # unpack params
-    infile, station_name, table_name, free_id = params
+    infile, station_name, table_name, free_id, force = params
 
     conn = sqlite3.connect(dbfile, timeout=900)
     cur = conn.cursor()
+
+    # CRITICAL FIX: Ensure database is properly initialized in worker process
+    # This is especially important on Windows where workers start fresh
+    try:
+        db_prepare(cur)
+    except Exception as e:
+        logger.error(f'Failed to prepare database in worker: {e}')
+        conn.close()
+        return
+
     logger.debug('Probing file: %s' % infile)
     if ecfile.toa5_check(infile):
         logger.normal('Ingesting file: %s' % infile)
@@ -682,15 +693,14 @@ def ingest(infiles, force=False, nproc=0, station_name=None, table_name=None, pr
     if table_name is not None:
         logger.debug(
             'overriding table name in files with {:s}'.format(table_name))
-    # open database
-    # check that tab_head and tab_file are present
-    #
+
+    # CRITICAL: Ensure database is initialized BEFORE multiprocessing
     logger.info('preparing database {:s}'.format(dbfile))
     conn = sqlite3.connect(dbfile)
     cur = conn.cursor()
     db_prepare(cur)
     logger.debug('done preparing database')
-    #
+
     # build parameter list
     logger.info('building file-parameter list')
     pro_para = []
@@ -700,7 +710,7 @@ def ingest(infiles, force=False, nproc=0, station_name=None, table_name=None, pr
         free_id = get_free_index(cur, tab_file_name, 'file_id', reserved_ids)
         reserved_ids.append(free_id)
         pro_para.append(
-            (infile, station_name, table_name, free_id))
+            (infile, station_name, table_name, free_id, force))
     #
     # close db for now
     #
@@ -717,12 +727,25 @@ def ingest(infiles, force=False, nproc=0, station_name=None, table_name=None, pr
                 int(float(i + 1) * 100. / float(len(pro_para)))))
     else:
         logger.info('starting {:d} parallel processes'.format(nproc))
+
+        # Windows-specific: Use spawn method for multiprocessing
+        if platform.system() == 'Windows':
+            # Force spawn method on Windows for better isolation
+            try:
+                set_start_method('spawn', force=True)
+            except RuntimeError:
+                pass  # Method already set
+
         if nproc == 0:
             pool = Pool()
         else:
             pool = Pool(nproc)
+        # try:
         for result in pool.imap(ingest_toa5, pro_para):
             ec.progress_increment(file_progress)
+        # finally:
+        #     pool.close()
+        #     pool.join()
 
     logger.info('done ingesting data into database')
 

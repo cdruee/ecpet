@@ -3526,6 +3526,8 @@ def commandline_interface():
     # set command
     if arglist['run_command'] is not None:
         options['command'] = arglist['run_command']
+    else:
+        options['command'] = 'gui'
     # set project file
     if 'project' in arglist and arglist['project'] is not None:
         options['project'] = arglist['project']
@@ -3709,7 +3711,7 @@ def user_interface():
                        'project': None,
                        'stage': None}
 
-    logger.debug('selected command: {:s}'.format(options['command']))
+    logger.debug(f"selected command: {options['command']}")
     # create a complete config with all the user settings
     if options['command'] == 'gui':
         if 'project' in values.keys():
