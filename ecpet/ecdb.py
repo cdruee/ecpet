@@ -866,9 +866,9 @@ def ingest(infiles, force=False, nproc=0, station_name=None,
                 pass  # Method already set
 
         if nproc == 0:
-            pool = Pool(initializer=init_worker_process)
+            pool = Pool(initializer=init_worker_process, initargs=(dbfile,))
         else:
-            pool = Pool(nproc, initializer=init_worker_process)
+            pool = Pool(nproc, initializer=init_worker_process, initargs=(dbfile,))
         # try:
         for result in pool.imap(ingest_toa5, pro_para):
             ec.progress_increment(file_progress)
