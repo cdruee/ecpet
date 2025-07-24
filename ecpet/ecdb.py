@@ -51,8 +51,8 @@ tfmt = '%Y-%m-%d %H:%M:%S.%f'
 #
 tab_head_name = 'headers'
 tab_head_cols = ['header_id', 'station_name', 'table_name', 'column_count',
-                 'logger_name', 'logger_os', 'logger_prog', 'logger_serial',
-                 'logger_sig']
+                 'logger_name', 'logger_os', 'logger_prog',
+                 'logger_serial', 'logger_sig']
 tab_head_types = {'default': 'text', 'header_id': 'integer primary key'}
 #
 # db table for file information
@@ -258,9 +258,9 @@ def table_prepare(cur, tab_name, tab_cols, tab_types):
     # if no such table: create
     #
     if len(response) == 0:
-        logger.info('Create table for file headers: "%s"' % tab_name)
-        # create table
-        sql = 'CREATE TABLE "%s" (' % tab_name
+        logger.info('Create table: "%s"' % tab_name)
+        # create table with CREATE TABLE IF NOT EXISTS for safety
+        sql = 'CREATE TABLE IF NOT EXISTS "%s" (' % tab_name
         cols = []
         for col in tab_cols:
             if col in tab_types:
@@ -269,10 +269,19 @@ def table_prepare(cur, tab_name, tab_cols, tab_types):
                 cols.append('"' + col + '" ' + tab_types['default'])
         sql += ', '.join(cols) + ');'
         logger.debug('SQL=%s' % sql)
-        cur.execute(sql)
-        response = cur.fetchall()
-        logger.insane('response=%s' % response)
+        try:
+            cur.execute(sql)
+            response = cur.fetchall()
+            logger.insane('response=%s' % response)
+        except sqlite3.OperationalError as e:
+            if "already exists" in str(e):
+                logger.debug('Table "%s" already exists (race condition)'
+                             % tab_name)
+                response = []
+            else:
+                raise
     else:
+        logger.debug('Table "%s" already exists' % tab_name)
         #
         # make sure columns are there
         for col in tab_cols:
@@ -358,7 +367,8 @@ def ingest_toa5(params):
         #
         # assemble name of db table and columns
         #
-        dbtable = dbtable_name(header['station_name'], header['table_name'])
+        dbtable = dbtable_name(header['station_name'],
+                               header['table_name'])
         dbcolumns = []
         for i in range(header['column_count']):
             #        dbcolumn  = header['column_names'][i]
@@ -386,7 +396,8 @@ def ingest_toa5(params):
         if len(response) > 1:
             file_new = False
             # error
-            logger.error('duplicate file signatures in database: ' + inhash)
+            logger.error(
+                'duplicate file signatures in database: ' + inhash)
             logger.info('file already known as :')
             for r in response:
                 file_id = str(r[0])
@@ -417,8 +428,11 @@ def ingest_toa5(params):
                 else:
                     values.append('')
             # store data
-            sql = 'INSERT INTO "%s" (%s) VALUES (%s);' % (tab_file_name,
-                                                          ', '.join(tab_file_cols), ', '.join(values))
+            sql = 'INSERT INTO "%s" (%s) VALUES (%s);' % (
+                tab_file_name,
+                ', '.join(tab_file_cols),
+                ', '.join(values)
+            )
             logger.insane('SQL=%s' % sql)
             cur.execute(sql)
             response = cur.fetchall()
@@ -437,7 +451,8 @@ def ingest_toa5(params):
             where = []
             for col in tab_head_cols:
                 if col in header:
-                    where.append('"' + col + '" = "' + str(header[col]) + '"')
+                    where.append(
+                        '"' + col + '" = "' + str(header[col]) + '"')
                 elif col == 'header_id':
                     pass
             sql = 'SELECT header_id FROM "%s" WHERE %s ;' % (
@@ -469,8 +484,11 @@ def ingest_toa5(params):
                     else:
                         values.append('""')
                 # store data
-                sql = 'INSERT INTO "%s" (%s) VALUES (%s);' % (tab_head_name,
-                                                              ', '.join(tab_head_cols), ', '.join(values))
+                sql = 'INSERT INTO "%s" (%s) VALUES (%s);' % (
+                    tab_head_name,
+                    ', '.join(tab_head_cols),
+                    ', '.join(values)
+                )
                 logger.insane('SQL=%s' % sql)
                 cur.execute(sql)
                 response = cur.fetchall()
@@ -564,8 +582,9 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
         if col not in df.columns:
             if col == 'TIMESTAMP':
                 if time_column is not None and time_column in df.columns:
-                    df['TIMESTAMP'] = [timestamp_fill(x.strftime('%Y-%m-%d %H:%M:%S.%f'))
-                                       for x in df[time_column]]
+                    df['TIMESTAMP'] = [
+                        timestamp_fill(x.strftime('%Y-%m-%d %H:%M:%S.%f'))
+                        for x in df[time_column]]
                 else:
                     logger.error(
                         'dataframe to ingest must either have TIMESTAMP or time_column mut be a valid column')
@@ -594,7 +613,8 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
 
     response = table_prepare(cur, dbtable, dbcolumns, dbtypes)
     if len(response) > 1:
-        logger.critical("ERROR: multiple matching tables. Fix the database.")
+        logger.critical(
+            "ERROR: multiple matching tables. Fix the database.")
         quit()
     #
     # write the whole dataframe
@@ -631,11 +651,15 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
                 except TypeError:
                     #                    print(type(row[col]), row[col])
                     if row[col] is not None:
-                        logger.warning('unknown value to ingest into database: {!s:s}={!s:s} ({!s:s})'.format(
-                            str(col), str(row[col]), type(row[col])))
+                        logger.warning(
+                            'unknown value to ingest into database: '
+                            '{!s:s}={!s:s} ({!s:s})'.format(
+                                str(col), str(row[col]), type(row[col])))
                     else:
                         logger.warning(
-                            'unknown value to ingest into database: {!s:s}=None'.format(str(col)))
+                            'unknown value to ingest into database: '
+                            '{!s:s}=None'.format(
+                                str(col)))
                     values.append('null')
 
         to_db.append(tuple(values))
@@ -654,6 +678,7 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
 
     conn.close()
 
+
 def init_worker_process():
     """
     Initialize database in multiprocessing worker process."""
@@ -666,7 +691,9 @@ def init_worker_process():
     db_prepare(cur)
     conn.close()
 
-def ingest(infiles, force=False, nproc=0, station_name=None, table_name=None, progress=100):
+
+def ingest(infiles, force=False, nproc=0, station_name=None,
+           table_name=None, progress=100):
     """
     Ingest multiple TOA5 files with parallel processing support.
 
@@ -690,7 +717,8 @@ def ingest(infiles, force=False, nproc=0, station_name=None, table_name=None, pr
     # verbose info
     if station_name is not None:
         logger.debug(
-            'overriding station name in files with {:s}'.format(station_name))
+            'overriding station name in files with {:s}'.format(
+                station_name))
     if table_name is not None:
         logger.debug(
             'overriding table name in files with {:s}'.format(table_name))
@@ -708,7 +736,8 @@ def ingest(infiles, force=False, nproc=0, station_name=None, table_name=None, pr
     reserved_ids = []
     file_progress = float(progress) / float(len(infiles))
     for infile in sorted(infiles):
-        free_id = get_free_index(cur, tab_file_name, 'file_id', reserved_ids)
+        free_id = get_free_index(cur, tab_file_name, 'file_id',
+                                 reserved_ids)
         reserved_ids.append(free_id)
         pro_para.append(
             (infile, station_name, table_name, free_id, force))
@@ -822,7 +851,7 @@ def db_get_columns(cur, dbtable, check=True):
         if check and len(field) < 6:
             # abort in case of invalid fields
             logger.error('column "%s" does not contain required fields' %
-                          response.index(field))
+                         response.index(field))
         else:
             # column name is in field #1
             dbcolumn = field[1]
@@ -875,7 +904,8 @@ def db_get_header(cur, opt, dbtable, time_condition):
     # print "last  header :"+str(header_ids[-1])
     cols = ', '.join(['"' + col + '"' for col in fields])
     ids = ', '.join([str(i) for i in list(set(header_ids))])
-    response = exe_sql(cur, 'SELECT %s FROM headers WHERE header_id IN ( %s );'
+    response = exe_sql(cur,
+                       'SELECT %s FROM headers WHERE header_id IN ( %s );'
                        % (cols, ids))
     # for i in range(0,len(response[0])):
     #  vals=[tup[i] for tup in response ]
@@ -932,7 +962,7 @@ def db_get_values(cur, dbtable, columns, time_condition, check=True):
         for col in columns:
             if col not in dbcolumns:
                 logger.error('no column "%s" data in table "%s"' %
-                              (col, dbtable))
+                             (col, dbtable))
                 raise ValueError
     #
     # read the data from db
@@ -1098,7 +1128,8 @@ def mark_finished():
     return
 
 
-def retrieve_df(station_name, table_name, columns=None, tbegin=None, tend=None):
+def retrieve_df(station_name, table_name, columns=None, tbegin=None,
+                tend=None):
     """
     Retrieve data as pandas DataFrame with temporal filtering.
 
@@ -1176,6 +1207,7 @@ def retrieve_df(station_name, table_name, columns=None, tbegin=None, tend=None):
     conn.close()
     return df
 
+
 def retrieve_time_range(station_name, table_name):
     """
     Get temporal extent of data in specified table.
@@ -1200,7 +1232,7 @@ def retrieve_time_range(station_name, table_name):
     # read database
     getcols = tab_skeleton_index
     colstr = ', '.join(
-        ['%s(%s)' % (mm,col) for mm in ["MIN","MAX"] for col in getcols])
+        ['%s(%s)' % (mm, col) for mm in ["MIN", "MAX"] for col in getcols])
     response = exe_sql(cur,
                        ('SELECT %s FROM "%s" ;') % (colstr, dbtable))
     #
