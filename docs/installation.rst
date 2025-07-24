@@ -89,6 +89,10 @@ also work with the lighter "Miniconda installer".
 
      conda create -y -n my-ecpet-env
 
+   or for a specifc python version::
+
+     conda create -y -n my-ecpet-env python==3.11
+
 5. Activate the new environment::
 
      conda activate my-ecpet-env

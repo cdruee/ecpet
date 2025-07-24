@@ -337,16 +337,6 @@ def ingest_toa5(params):
 
     conn = sqlite3.connect(dbfile, timeout=900)
     cur = conn.cursor()
-
-    # CRITICAL FIX: Ensure database is properly initialized in worker process
-    # This is especially important on Windows where workers start fresh
-    try:
-        db_prepare(cur)
-    except Exception as e:
-        logger.error(f'Failed to prepare database in worker: {e}')
-        conn.close()
-        return
-
     logger.debug('Probing file: %s' % infile)
     if ecfile.toa5_check(infile):
         logger.normal('Ingesting file: %s' % infile)
@@ -664,6 +654,17 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
 
     conn.close()
 
+def init_worker_process():
+    """
+    Initialize database in multiprocessing worker process."""
+    from . import eclogger
+    eclogger.ensure_logging_setup()
+
+    # Ensure database is initialized in worker
+    conn = sqlite3.connect(dbfile, timeout=900)
+    cur = conn.cursor()
+    db_prepare(cur)
+    conn.close()
 
 def ingest(infiles, force=False, nproc=0, station_name=None, table_name=None, progress=100):
     """
@@ -737,9 +738,9 @@ def ingest(infiles, force=False, nproc=0, station_name=None, table_name=None, pr
                 pass  # Method already set
 
         if nproc == 0:
-            pool = Pool()
+            pool = Pool(initializer=init_worker_process)
         else:
-            pool = Pool(nproc)
+            pool = Pool(nproc, initializer=init_worker_process)
         # try:
         for result in pool.imap(ingest_toa5, pro_para):
             ec.progress_increment(file_progress)

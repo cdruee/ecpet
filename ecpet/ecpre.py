@@ -2820,9 +2820,9 @@ def process_fast(conf, intervals, progress=100.):
 
     logger.info('starting {:d} parallel processes'.format(nproc))
     if nproc == 0:
-        pool = Pool()
+        pool = Pool(initializer=ecdb.init_worker_process)
     elif nproc > 1:
-        pool = Pool(nproc)
+        pool = Pool(nproc, initializer=ecdb.init_worker_process)
     else:
         pool = None
     #

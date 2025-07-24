@@ -4296,13 +4296,13 @@ def process_flux(conf, intervals):
     logger.info('starting {:d} parallel processes'.format(nproc))
     if nproc > 1:
         # execute parallel
-        pool = Pool(nproc)
+        pool = Pool(nproc, initializer=ecdb.init_worker_process)
     elif nproc == 1:
         # execute serial
         pool = None
     else:
         # execute parallel
-        pool = Pool()
+        pool = Pool(initializer=ecdb.init_worker_process)
     #
     # progress per interval:
     progress = 100.
