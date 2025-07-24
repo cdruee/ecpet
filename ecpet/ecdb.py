@@ -22,6 +22,7 @@ import csv
 import datetime as dt
 import io
 import logging
+import os
 import platform
 import sqlite3
 import sys
@@ -756,17 +757,33 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
 
     return False
 
-def init_worker_process():
-    """
-    Initialize database in multiprocessing worker process."""
+def init_worker_process(database_path):
+    """Worker connects to existing database - does NOT create it."""
+    global dbfile
+    dbfile = database_path
+
     from . import eclogger
     eclogger.ensure_logging_setup()
 
-    # Ensure database is initialized in worker
+    # Verify database exists (should be created by main process)
+    if not os.path.exists(dbfile):
+        logger.error(f'Database not found: {dbfile}')
+        raise FileNotFoundError(
+            'Main process should have created database')
+
+    # ONLY verify connection - do NOT call db_prepare()
     conn = sqlite3.connect(dbfile, timeout=900)
     cur = conn.cursor()
-    db_prepare(cur)
+
+    # Just verify tables exist
+    tables = cur.execute(
+        "SELECT name FROM sqlite_master WHERE type='table';").fetchall()
+    if len(tables) == 0:
+        logger.error('Database has no tables!')
+        raise RuntimeError('Database not properly initialized')
+
     conn.close()
+    logger.debug(f'Worker {os.getpid()} connected to existing database')
 
 
 def ingest(infiles, force=False, nproc=0, station_name=None,
@@ -799,6 +816,11 @@ def ingest(infiles, force=False, nproc=0, station_name=None,
     if table_name is not None:
         logger.debug(
             'overriding table name in files with {:s}'.format(table_name))
+
+    # Create database directory if needed
+        db_dir = os.path.dirname(dbfile)
+        if not os.path.exists(db_dir):
+            os.makedirs(db_dir)
 
     # CRITICAL: Ensure database is initialized BEFORE multiprocessing
     logger.info('preparing database {:s}'.format(dbfile))
