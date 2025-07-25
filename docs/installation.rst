@@ -55,6 +55,10 @@ updates for approximately 5 years).
 
     py -m pip install ecpet
 
+(7.) Update to the newest Verion by::
+
+    py -m pip install --upgrade ecpet
+
 **To launch EC-PeT:**
 
 1. Open a Windows terminal (as described above)
@@ -104,6 +108,10 @@ also work with the lighter "Miniconda installer".
 7. Install EC-PeT::
 
      pip install ecpet
+
+(8.) Update to the newest Verion by::
+
+    pip install --upgrade ecpet
 
 **To launch EC-PeT:**
 

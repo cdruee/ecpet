@@ -631,8 +631,8 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
                     elif col in ['head_id', 'file_id']:
                         dw[col] = ""
                 else:
-                    logger.warning(
-                        '{:s} not in df but tab_skeleton_cols and not handled')
+                    logger.warning(f"{col} not in df but in "
+                                   f"tab_skeleton_cols and is not handled")
             #
             # assemble name of db table and columns
             #
@@ -868,7 +868,7 @@ def ingest(infiles, force=False, nproc=0, station_name=None,
         if nproc == 0:
             pool = Pool(initializer=init_worker_process, initargs=(dbfile,))
         else:
-            pool = Pool(nproc, initializer=init_worker_process, initargs=(dbfile,))
+            pool = Pool(nproc, initializer=init_worker_process)
         # try:
         for result in pool.imap(ingest_toa5, pro_para):
             ec.progress_increment(file_progress)
