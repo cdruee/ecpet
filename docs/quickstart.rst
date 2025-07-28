@@ -28,11 +28,11 @@ As a first step create a new project:
 Command-line Interface
 -----------------------
 
-Assuming ec-pet is in your path, you can start EC-PeT by the command ``ec-pet``.
+Assuming ecpet is in your path, you can start EC-PeT by the command ``ecpet``.
 
-Invoking ``ec-pet`` without any argument brings up the graphical user interface. Just type ``ec-pet -h`` to get a simple help::
+Invoking ``ecpet`` without any argument brings up the graphical user interface. Just type ``ecpet -h`` to get a simple help::
 
-    usage: ec-pet [-h] [-v | -q] {gui,run,update,make} ...
+    usage: ecpet [-h] [-v | -q] {gui,run,update,make} ...
 
     EC-PeT -- elaboratio concursuum perturbationum Treverensis *)
 
@@ -53,26 +53,26 @@ Invoking ``ec-pet`` without any argument brings up the graphical user interface.
 
     *)= eddy-covariance software from Trier
 
-To get similar help for the subcommands gui, run, update, and make type for example ``ec-pet run -h``.
+To get similar help for the subcommands gui, run, update, and make type for example ``ecpet run -h``.
 
 Basic Command Examples
 ~~~~~~~~~~~~~~~~~~~~~~
 
 1. **Start the GUI**::
 
-    ec-pet gui
+    ecpet gui
 
 2. **Create a default configuration**::
 
-    ec-pet make -o my_config.conf
+    ecpet make -o my_config.conf
 
 3. **Run processing with existing configuration**::
 
-    ec-pet run -c my_config.conf -p my_project.ecp
+    ecpet run -c my_config.conf -p my_project.ecp
 
 4. **Update configuration and run**::
 
-    ec-pet update -c my_config.conf -p my_project.ecp --start-date 2023-01-01 --end-date 2023-01-31
+    ecpet update -c my_config.conf -p my_project.ecp --start-date 2023-01-01 --end-date 2023-01-31
 
 Verbosity
 ~~~~~~~~~
@@ -88,7 +88,7 @@ Here's a complete example for processing a dataset:
 
 2. **Create configuration**:: Change to your a working directory, e.g. ``cd /home/user/data/`` and run::
 
-    ec-pet make -o processing.conf \
+    ecpet make -o processing.conf \
         --start-date 2023-06-01 \
         --end-date 2023-06-30
 
@@ -96,7 +96,7 @@ Here's a complete example for processing a dataset:
 
 4. **Run processing**::
 
-    ec-pet run -c processing.conf -p my_project.ecp -v
+    ecpet run -c processing.conf -p my_project.ecp -v
 
 5. **Check results**: Output files will be in ``/home/user/data/processed/``
 
@@ -107,7 +107,7 @@ Common Issues
 
 **Memory usage**: Large datasets may require significant RAM. Monitor system resources during processing.
 
-**Configuration errors**: Use ``ec-pet make`` to generate a valid template configuration file.
+**Configuration errors**: Use ``ecpet make`` to generate a valid template configuration file.
 
 **Path issues**: Use absolute paths in configuration files to avoid ambiguity. Use relative paths in configuration files for portability.
 

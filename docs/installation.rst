@@ -15,13 +15,6 @@ As an alternative, it can be instelled using a release tarball
     pip install ecpet-<version>.tar.gz
 
 
-..
-  Or from source::
-
-        git clone https://github.com/your-repo/ec-pet.git
-        cd ec-pet
-        pip install -e .
-
 Windows
 -------
 
@@ -146,10 +139,10 @@ Next, store the password (replace ++++++ with username and ****** with the actua
 
     echo "machine meteo.uni-trier.de login ++++++ password ******" | tee -a /etc/apt/auth.conf
 
-Finally download the repository contents and install ec-pet::
+Finally download the repository contents and install ecpet::
 
     sudo apt-get update
-    sudo apt-get install -y ec-pet
+    sudo apt-get install -y ecpet
 
 Available architectures:
 

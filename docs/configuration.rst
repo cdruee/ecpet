@@ -110,6 +110,8 @@ taken by indiviual devices.
 
 Information about the four fast sensors is provided in separate groups:
 
+.. _calprefix:
+
 .. list-table::
    :header-rows: 1
    :widths: 20 70
@@ -166,7 +168,8 @@ A total of 12 types of sensors is known:
 Calibration Parameters
 ^^^^^^^^^^^^^^^^^^^^^^
 
-Each device group supports the following parameters:
+Each device group supports the following parameters
+(<prefix> is one of the group prefixex listed :ref:`above <calprefix>`):
 
 .. list-table::
    :header-rows: 1
@@ -174,28 +177,38 @@ Each device group supports the following parameters:
 
    * - Parameter
      - Description
-   * - QQX, QQY, QQZ
+   * - | <prefix>.QQX
+       | <prefix>.QQY
+       | <prefix>.QQZ
      - Position coordinates (m) and height above ground
        (or better: above the displacement height) for
        frequency response corrections
-   * - QQType
+   * - <prefix>.QQType
      - Device type code (see table above)
-   * - QQGain
+   * - <prefix>.QQGain
      - Calibration gain factor
-   * - QQOffset
+   * - <prefix>.QQOffset
      - Calibration offset
-   * - QQFunc
+   * - <prefix>.QQFunc
      - Calibration function type (1=polynomial, 2=logarithmic polynomial),
        only evaluated with ``QQType`` = 2 (thermocouple),
        3 and 7 (hygrometer), and 8 (H₂O/CO₂ sensor)
-   * - QQC0, QQC1, QQOrder
+   * - | <prefix>.QQC0
+       | <prefix>.QQC1
+       | <prefix>.QQOrder
      - Calibration curve coefficients
-   * - QQExt1-QQExt5
+   * - | <prefix>.QQExt1
+       | ...
+       | <prefix>.QQExt5
      - Calibration factors specific to a type of sensor
-   * - QQExt5-QQExt9
+   * - | <prefix>.QQExt5
+       | ...
+       | <prefix>.QQExt9
      - Additional calibration factors specific to
        :ref:`sensor type 12 <generic_sonic>`
-   * - QQExt6-QQExt11
+   * - | <prefix>.QQExt6
+       | ...
+       | <prefix>.QQExt11
      - Additional calibration factors specific to
        :ref:`sensor type 6 <wind_tunnel_sonic>`
 
@@ -249,6 +262,17 @@ Site-specific Information
        Sectors including north have to be split at 0°.
    * - Displacement
      - Aerodynamic displacement height at the instrument site
+   * - InstLatLon
+     - Position of the Instrument:
+       space-separated list of latitude (-90° ... 90°) and
+       longitude (-180° ... 180°) in degrees.
+   * - SourceArea
+
+       .. _aoi-path:
+
+     - Name (including path) of :ref:`area-of-interest file <aoi-file>`,
+       the file containing the
+       definition of the targeted source area.
 
 Selection of Tests and Corrections
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -291,7 +315,7 @@ Fast-data Input File Format
    :widths: 25 65
 
    * - Token
-     - Meaning
+     - Column containig ...
    * - FastFmt.U_col
      - Wind along device x axis in m/s
    * - FastFmt.V_col
@@ -317,7 +341,7 @@ Slow-data Input File Format
    :widths: 25 65
 
    * - Token
-     - Meaning
+     - Column containig ...
    * - SlowFmt.TRef_col
      - Air temperature in °C
    * - SlowFmt.RelHum_col
@@ -327,10 +351,6 @@ Slow-data Input File Format
 
 Quality Control Configuration
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-.. note::
-   All tokens in this section must be prefixed with the
-   string ``QCConf.`` .
 
 Preprocessor tests
 ^^^^^^^^^^^^^^^^^^
@@ -342,18 +362,18 @@ Values not meeting these criteria are treated as missing.
 
 .. list-table::
    :header-rows: 1
-   :widths: 15 10 65
+   :widths: 25 10 55
 
    * - Parameter
      - Default
      - Meaning
-   * - csatmask
+   * - qcconf.csatmask
      - 61440
      - Hi bits must be **lo** in CSAT diagnostic word
-   * - irgamask
+   * - qcconf.irgamask
      - 240
      - Hi bits must be **hi** in LiCor diagnostic word
-   * - agclimit
+   * - qcconf.agclimit
      - 60.
      - Max. accepted value for LiCor auto gain control
 
@@ -363,16 +383,16 @@ Value representing nans in despiked intermediate output:
 
 .. list-table::
    :header-rows: 1
-   :widths: 15 10 65
+   :widths: 25 10 55
 
    * - Parameter
      - Default
      - Meaning
-   * - doutnan
+   * - qcconf.doutnan
      - NaN
      - produces “Nan” in TOA5 and missing value in NetCDF.
        Other values may be selected if needed.
-   * - spfill
+   * - qcconf.spfill
      - 0
      - If :math:`= 0`: spikes are repplacd by “Nan”,
        if :math:`\neq 0`: spikes are interpolated
@@ -382,24 +402,24 @@ Value representing nans in despiked intermediate output:
 
 .. list-table::
    :header-rows: 1
-   :widths: 15 10 65
+   :widths: 25 10 55
 
-   * - Parameter
+   * - qcconf.Parameter
      - Default
      - Meaning
-   * - L1
+   * - qcconf.L1
      - 300.
      - Averaging subrecord width in s
-   * - spth
+   * - qcconf.spth
      - 3.5
      - Threshold in standard deviations for first pass
-   * - spin
+   * - qcconf.spin
      - 0.2
      - Threshold increment per pass in standard deviations
-   * - spco
+   * - qcconf.spco
      - 3
      - Max. number of consecutive values regarded as spike
-   * - spcr
+   * - qcconf.spcr
      - 0.01
      - Max. acceptable fraction of values removed as spikes
 
@@ -407,15 +427,15 @@ Value representing nans in despiked intermediate output:
 
 .. list-table::
    :header-rows: 1
-   :widths: 15 10 65
+   :widths: 25 10 55
 
    * - Parameter
      - Default
      - Meaning
-   * - widampres
+   * - qcconf.widampres
      - 1000
      - Averaging subrecord width in data points
-   * - mxem
+   * - qcconf.mxem
      - 0.5
      - Max. acceptable fraction of empty cells in histogram
 
@@ -423,18 +443,18 @@ Value representing nans in despiked intermediate output:
 
 .. list-table::
    :header-rows: 1
-   :widths: 15 10 65
+   :widths: 25 10 55
 
    * - Parameter
      - Default
      - Meaning
-   * - widdropout
+   * - qcconf.widdropout
      - 1000
      - Averaging subrecord width in data points
-   * - maxcon1
+   * - qcconf.maxcon1
      - 0.10
      - Max. acceptable fraction of consecutive values per subrecord within 10%-90% of value range
-   * - maxcon2
+   * - qcconf.maxcon2
      - 0.06
      - Max. acceptable fraction of consecutive values per subrecord outside 10%-90% of value range
 
@@ -442,33 +462,33 @@ Value representing nans in despiked intermediate output:
 
 .. list-table::
    :header-rows: 1
-   :widths: 15 10 65
+   :widths: 25 10 55
 
    * - Parameter
      - Default
      - Meaning
-   * - limu
+   * - qcconf.limu
      - 30.
      - Mean wind limit in m/s
-   * - limw
+   * - qcconf.limw
      - 5.
      - Vertical wind limit in m/s
-   * - limtl
+   * - qcconf.limtl
      - -30.
      - Lower temperature limit in °C
-   * - limth
+   * - qcconf.limth
      - 50.
      - Upper temperature limit in °C
-   * - limql
+   * - qcconf.limql
      - 0.
      - Lower specific humidity limit in g/kg
-   * - limqh
+   * - qcconf.limqh
      - 30.
      - Upper specific humidity limit in g/kg
-   * - limcl
+   * - qcconf.limcl
      - 0.
      - Lower CO₂ concentration in ppm
-   * - limch
+   * - qcconf.limch
      - 2500.
      - Upper CO₂ concentration in ppm
 
@@ -476,27 +496,27 @@ Value representing nans in despiked intermediate output:
 
 .. list-table::
    :header-rows: 1
-   :widths: 15 10 65
+   :widths: 25 10 55
 
    * - Parameter
      - Default
      - Meaning
-   * - maxskew_1
+   * - qcconf.maxskew_1
      - 1
      - Skewness threshold for soft flag
-   * - maxskew_2
+   * - qcconf.maxskew_2
      - 2
      - Skewness threshold for hard flag
-   * - minkurt_1
+   * - qcconf.minkurt_1
      - 2
      - Lower kurtosis threshold for soft flag
-   * - maxkurt_1
+   * - qcconf.maxkurt_1
      - 5
      - Upper kurtosis threshold for soft flag
-   * - minkurt_2
+   * - qcconf.minkurt_2
      - 1
      - Lower kurtosis threshold for hard flag
-   * - maxkurt_2
+   * - qcconf.maxkurt_2
      - 8
      - Upper kurtosis threshold for hard flag
 
@@ -504,12 +524,12 @@ Value representing nans in despiked intermediate output:
 
 .. list-table::
    :header-rows: 1
-   :widths: 15 10 65
+   :widths: 25 10 55
 
    * - Parameter
      - Default
      - Meaning
-   * - L1
+   * - qcconf.L1
      - 300.
      - Averaging subrecord width in s
 
@@ -517,15 +537,15 @@ Value representing nans in despiked intermediate output:
 
 .. list-table::
    :header-rows: 1
-   :widths: 15 10 65
+   :widths: 25 10 55
 
    * - Parameter
      - Default
      - Meaning
-   * - minred
+   * - qcconf.minred
      - 0.9
      - Min. acceptable reduction of mean wind vector amount compared to mean wind speed
-   * - maxrn
+   * - qcconf.maxrn
      - 0.5
      - Max. acceptable mean, cross, and vector wind relative nonstationarity
 
@@ -533,12 +553,12 @@ Value representing nans in despiked intermediate output:
 
 .. list-table::
    :header-rows: 1
-   :widths: 15 10 65
+   :widths: 25 10 55
 
    * - Parameter
      - Default
      - Meaning
-   * - L2
+   * - qcconf.L2
      - 2.
      - Lag search window in s
 
@@ -546,27 +566,27 @@ Value representing nans in despiked intermediate output:
 
 .. list-table::
    :header-rows: 1
-   :widths: 15 10 65
+   :widths: 25 10 55
 
    * - Parameter
      - Default
      - Meaning
-   * - chr_u
+   * - qcconf.chr_u
      - 5.
      - Max. horizontal wind change in m/s
-   * - chr_w
+   * - qcconf.chr_w
      - 5.
      - Max. vertical wind change in m/s
-   * - chr_t
+   * - qcconf.chr_t
      - 5.
      - Max. temperature change in K
-   * - chrh2o
+   * - qcconf.chrh2o
      - 3.6
      - Max. specific humidity change in g/m³
-   * - chrco2
+   * - qcconf.chrco2
      - 20.
      - Max. CO₂ concentration change in mg/m³
-   * - chrcr
+   * - qcconf.chrcr
      - 0.01
      - Max. acceptable fraction of values removed as spikes
 
@@ -574,15 +594,15 @@ Value representing nans in despiked intermediate output:
 
 .. list-table::
    :header-rows: 1
-   :widths: 15 10 65
+   :widths: 25 10 55
 
    * - Parameter
      - Default
      - Meaning
-   * - madth
+   * - qcconf.madth
      - 5.18
      - Threshold for spike detection in median absolute deviations (MAD). Note: for normal distribution 1.48 MAD correspond to 1 stdev.
-   * - madcr
+   * - qcconf.madcr
      - 0.01
      - Max. acceptable fraction of values removed as spikes
 
@@ -590,15 +610,15 @@ Value representing nans in despiked intermediate output:
 
 .. list-table::
    :header-rows: 1
-   :widths: 15 10 65
+   :widths: 25 10 55
 
    * - Parameter
      - Default
      - Meaning
-   * - fwsub
+   * - qcconf.fwsub
      - 6
      - Number of subrecords
-   * - fwlimit
+   * - qcconf.fwlimit
      - 0.30
      - Max. acceptable relative difference between subrecord and full record variances
 
@@ -606,12 +626,12 @@ Value representing nans in despiked intermediate output:
 
 .. list-table::
    :header-rows: 1
-   :widths: 15 10 65
+   :widths: 25 10 55
 
    * - Parameter
      - Default
      - Meaning
-   * - cotlimit
+   * - qcconf.cotlimit
      - 0.30
      - Max. acceptable relative difference between covariances
        with and without detrending
@@ -620,15 +640,15 @@ Value representing nans in despiked intermediate output:
 
 .. list-table::
    :header-rows: 1
-   :widths: 15 10 65
+   :widths: 25 10 55
 
    * - Parameter
      - Default
      - Meaning
-   * - bettol
+   * - qcconf.bettol
      - 1.
      - Max. tolerated deviation from borderline beta / gamma distribution
-   * - betdet
+   * - qcconf.betdet
      - 1.
      - Apply detrending, 0 = no , 1 = yes
 
@@ -636,15 +656,15 @@ Value representing nans in despiked intermediate output:
 
 .. list-table::
    :header-rows: 1
-   :widths: 15 10 65
+   :widths: 25 10 55
 
    * - Parameter
      - Default
      - Meaning
-   * - L1
+   * - qcconf.L1
      - 300.
      - averaging subrecord width in s
-   * - betdet
+   * - qcconf.betdet
      - 3.
      - Max. variance change between left and right side of a subrecord
 
@@ -653,18 +673,18 @@ Value representing nans in despiked intermediate output:
 
 .. list-table::
    :header-rows: 1
-   :widths: 15 10 65
+   :widths: 25 10 55
 
    * - Parameter
      - Default
      - Meaning
-   * - Lf
+   * - qcconf.Lf
      - 75
      - Subwindow length in seconds
-   * - ftmin1
+   * - qcconf.ftmin1
      - 0.7
      - Min. acceptable fraction before raising a soft flag
-   * - ftmin2
+   * - qcconf.ftmin2
      - 0.5
      - Min. acceptable fraction before raising a hard flag
 
@@ -672,19 +692,120 @@ Value representing nans in despiked intermediate output:
 
 .. list-table::
    :header-rows: 1
-   :widths: 15 10 65
+   :widths: 25 10 55
 
    * - Parameter
      - Default
      - Meaning
-   * - msurv1
+   * - qcconf.msurv1
      - 0.99
      - Minimum acceptable fraction of surviving values before
        raising a soft flag (1)
-   * - msurv2
+   * - qcconf.msurv2
      - 0.90
      - Minimum acceptable fraction of surviving values before
        raising a hard flag (2)
+
+
+Turbulence processing settings
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Most parameters in this group are boolean variables (i.e. true ore false).
+
+Values recognized as "true" are :
+``1``, ``Y``, ``YES``, ``T``, ``TRUE``, ``.TRUE.``, 
+``y``, ``yes``, ``t``, ``true``, ``.true.`` 
+
+Values recognized as "false" are :
+``0``, ``N``, ``NO``, ``F``, ``FALSE``, ``.FALSE.``, 
+``n``, ``no``, ``f``, ``false``, ``.false.``
+
+.. list-table::
+   :header-rows: 1
+   :widths: 25 10 55
+
+   * - Parameter
+     - Default
+     - Meaning
+   * - Par.DoIterate
+     - true
+     - Iterate the Schotanus correction, the oxygen correction and
+       the frequency correction due to their interdependence
+       :cite:`ofv_bm07`.
+   * - Par.MaxIter
+     - 10
+     - The maximum number of iterations to be performed.
+   * - Par.FREQ
+     - 20.
+     - Samplinf frequency of the fast data in Hz
+   * - Par.PitchLim
+     - 30.
+     - Limit when Mean(W) is turned to zero in degree
+   * - Par.RollLim
+     - 30.
+     - Limit when Cov(V,W) is turned to zero in degree
+   * - Par.PreYaw
+     - 0.
+     - Fixed pitch angle for known-tilt correction
+   * - Par.PrePitch
+     - 0.
+     - Fixed yaw angle for known-tilt correction
+   * - Par.PreRoll
+     - 0.
+     - Fixed roll angle for known-tilt correction
+   * - Par.LLimit
+     - 0.85
+     - Smallest acceptable freq-response corr. factor
+   * - Par.ULimit
+     - 1.15
+     - Largest acceptable freq-response corr. factor
+   * - Par.DoCrMean
+     - true
+     - Replace mean quantities by better estimates
+   * - Par.DoDetrend
+     - false
+     - Correct data for linear trend
+   * - Par.DoSonic
+     - true
+     - Correct sonic temperature for humidity
+   * - Par.DoTilt
+     - false
+     - Perform true knwon-tilt correction with fixed angles
+   * - Par.DoYaw
+     - true
+     - Turn system such that Mean(V) is minimized.
+   * - Par.DoPitch
+     - false
+     - Turn system such that Mean(W) is minimized.
+   * - Par.DoRoll
+     - false
+     - Turn System such that Cov(W,V) is minimized.
+   * - Par.DoFreq
+     - true
+     - Correct for limited frequency response of the  instruments.
+   * - Par.DoO2
+     - true
+     - Correct hygrometer for oxygen-sensitivity.
+   * - Par.DoWebb
+     - true
+     - Calculate mean velocity according to Webb.
+   * - Par.DoStruct
+     - true
+     - Calculate structure coefficients.
+   * - Par.StructSep
+     - 0.15
+     - separation used for calculation of structure parameters in m.
+   * - Par.DoPF
+     - true
+     - Apply untilting by the planar-fit method
+   * - Par.PFValid
+     - 0.99
+     - Fraction of valid samples required to include interval in planar fit
+   * - Par.DoErrFiSi
+     - true
+     - Calculate alternate random error of covariances
+       after :cite:`fis_jgr01`
+       instead of after :cite:`vmd_04`.
 
 Postprocessor tests
 ^^^^^^^^^^^^^^^^^^^
@@ -693,12 +814,12 @@ Postprocessor tests
 
 .. list-table::
    :header-rows: 1
-   :widths: 15 10 65
+   :widths: 25 10 55
 
    * - Parameter
      - Default
      - Meaning
-   * - wlimit
+   * - qcconf.wlimit
      - 5.
      - Max. acceptable magnitude of mean vertical wind
 
@@ -706,12 +827,12 @@ Postprocessor tests
 
 .. list-table::
    :header-rows: 1
-   :widths: 15 10 65
+   :widths: 25 10 55
 
    * - Parameter
      - Default
      - Meaning
-   * - wlimit
+   * - qcconf.wlimit
      - 0.3
      - Max. acceptable relative difference between measured and
        modeled integr. turb. characteristics (ITC)
@@ -725,12 +846,12 @@ no configurable parameters
 
 .. list-table::
    :header-rows: 1
-   :widths: 15 10 65
+   :widths: 25 10 55
 
    * - Parameter
      - Default
      - Meaning
-   * - wlimit
+   * - qcconf.wlimit
      - 0.75
      - Min. acceptable fraction of footprint in the area of interest
 
@@ -738,33 +859,33 @@ no configurable parameters
 
 .. list-table::
    :header-rows: 1
-   :widths: 15 10 65
+   :widths: 25 10 55
 
    * - Parameter
      - Default
      - Meaning
-   * - Herrmin
+   * - qcconf.Herrmin
      - 15.
      - Max. acceptable absolute error in sensible heat flux in W/m²
-   * - Herrfac
+   * - qcconf.Herrfac
      - 0.3
      - Max. acceptable relative error in sensible heat flux
-   * - Eerrmin
+   * - qcconf.Eerrmin
      - 15.
      - Max. acceptable absolute error in latent heat flux in W/m²
-   * - Eerrfac
+   * - qcconf.Eerrfac
      - 0.3
      - Max. acceptable relative error in latent heat flux
-   * - Cerrmin
+   * - qcconf.Cerrmin
      - 6.5E-8
      - Max. acceptable absolute error in CO₂ flux in kg/m²/s
-   * - Cerrfac
+   * - qcconf.Cerrfac
      - 0.3
      - Max. acceptable relative error in CO₂ flux
-   * - terrmin
+   * - qcconf.terrmin
      - 0.05
      - Max. acceptable absolute error in momentum flux in N/m²
-   * - terrfac
+   * - qcconf.terrfac
      - 0.12
      - Max. acceptable relative error in momentum flux
 
@@ -778,7 +899,8 @@ Flag Rules Syntax
 
 Each rule is of the form ``vvv_ttt[al]``:
 
-- ``vvv_ttt`` denotes one individual test result flag of test ``ttt`` applied to input variable ``vvv``
+- ``vvv_ttt`` denotes one individual test result flag of test ``ttt``
+  applied to input variable ``vvv``
 - Available actions are:
 
   - ``u`` (use): take the maximum value of "used" flags
@@ -809,13 +931,16 @@ Each rule is of the form ``fffaccc[ccc[ccc]]``:
 - ``ccc`` denote(s) the condition fluxes
 - Action ``a`` is executed if all condition fluxes are 2 (bad)
 
+.. _aoi-file:
+
 Area-of-interest File
 ~~~~~~~~~~~~~~~~~~~~~
 
 The area is given as a polygon. It is assumed that the polygonal
 path is a loop, or there is an arc from the last to the first position.
 The positions are to be given in meters, relative to the position of
-the measurements.
+the measurements. The name of this file is given under the configuration
+parameter :ref:`"SourceArea"<aoi-path>`.
 
 **Comments**: Lines starting with a hash sign (``#``) or any characters
 following a hash sign are ignored as comments.
@@ -923,10 +1048,10 @@ For a complete setup with gas analyzer::
     QCdisable = 
     
     # Custom QC parameters
-    QCConf.madth = 4.0
-    QCConf.ftmin1 = 0.8
-    QCConf.ftmin2 = 0.6
-    QCConf.minfoot = 0.8
+    qcconf.madth = 4.0
+    qcconf.ftmin1 = 0.8
+    qcconf.ftmin2 = 0.6
+    qcconf.minfoot = 0.8
     
     # Flag rules for momentum flux
     FlagRules = tau ux__spks uy__spks uz__spkh

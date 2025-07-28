@@ -56,6 +56,8 @@ def averag(df):
     Name in ECPACK: EC_M_Averag
     """
 
+    tolcov = pd.DataFrame(np.nan, index=ec.ecvar, columns=ec.ecvar)
+    cindep = pd.DataFrame(np.nan, index=ec.ecvar, columns=ec.ecvar)
     if ec.safe_len(df) == 0:
         means = tolmean = mindep = pd.Series({x: np.nan for x in ec.ecvar})
         covs = tolcov = cindep = pd.DataFrame(
@@ -83,7 +85,7 @@ def averag(df):
             if x in df.columns:
                 numcols[x] = df[x]
             else:
-                numcols[x] = np.na
+                numcols[x] = np.nan
 
         # C
         # C Find a rough estimate for the mean
@@ -265,10 +267,6 @@ def averag(df):
         #          ENDIF
         #        ENDDO
         #      ENDDO
-        tolcov = pd.DataFrame(
-            np.nan, columns=numcols.columns, index=numcols.columns)
-        cindep = pd.DataFrame(
-            np.nan, columns=numcols.columns, index=numcols.columns)
         for i in numcols.columns:
             for j in numcols.columns:
                 # C Calculate the standard deviation of the instantaneous contributions
@@ -2986,6 +2984,151 @@ def tilt_rot_speed(Sample, Map):
     return Rotated
 
 # ----------------------------------------------------------------
+
+def calcstruct(conf, sample, cindep):
+
+    struct = pd.DataFrame(np.nan, index=ec.ecvar, columns=ec.ecvar)
+    dstruct = pd.DataFrame(np.nan, index=ec.ecvar, columns=ec.ecvar)
+
+    if ec.safe_len(sample) == 0:
+        return struct, dstruct
+
+    # Calculate the average of the length of the velocity (and not
+    # the length of the average velocity!!!)
+
+    #       UMean = 0.D0
+    #       NOk = 0
+    #       DO i=1,M
+    #         IF ( (.NOT. Flag(U,i)).AND.
+    #      &      ((.NOT. Flag(V,i)).AND.
+    #      &       (.NOT. Flag(W,i)))) THEN
+    #           NOk = NOk + 1
+    #           UMean = UMean + Sample(U,i)**2D0+
+    #      &                    Sample(V,i)**2D0+
+    #      &                    Sample(W,i)**2D0
+    #         ENDIF
+    #       ENDDO
+    #       IF (NOk.GT.0) UMean = UMean/DBLE(NOk)
+    #       UMean = SQRT(UMean)
+
+    lens = sample['ux']**2 + sample['uy']**2 + sample['uz']**2
+    umean = np.sqrt(np.nanmean(lens))
+
+    # Estimate how many samples delay one must go to let Taylor's
+    # hypothesis of frozen turbulence give the correct spatial
+    # separation R.
+    # The discrete nature of sampling may call for strong rounding
+    # off of the delay distance. The rounded off value for R is returned
+    # to the calling routine.
+
+    #      dR = UMean/Freq
+    #      NSeparate = MAX(1,NINT(R/dR))
+    #      R = R*NSeparate/(R/dR)
+
+    freq = conf.get('FREQ','Par','float', na = np.nan)
+    r =  conf.get('SructSep','Par','float', na = np.nan)
+    dr = umean / freq
+    nseparate = max(1.,np.rint(r/dr))
+
+    # Calculate structure parameter
+
+    #       Cxy = 0.D0
+    #       NOk = 0
+    #       DO i=1,(M-NSeparate)
+    #         ok = (((.NOT.Flag(XIndex, i           )).AND.
+    #      &         (.NOT.Flag(XIndex,(i+NSeparate))))
+    #      &        .AND.
+    #      &        ((.NOT.Flag(YIndex, i           )).AND.
+    #      &         (.NOT.Flag(YIndex,(i+NSeparate)))))
+    #         IF (ok) THEN
+    #           NOk = NOk + 1
+    #           Cxy = Cxy +
+    #      &      (Sample(XIndex,i)-Sample(XIndex,(i+NSeparate)))*
+    #      &      (Sample(YIndex,i)-Sample(YIndex,(i+NSeparate)))
+    #         ENDIF
+    #       ENDDO
+    #       IF (NOk.GT.0) Cxy = Cxy/DBLE(Nok)
+    #       Dum = Cxy ! For use in tolerance estimation loop
+    #       IF (NSeparate.GT.0) Cxy = Cxy/R**TwoThird
+
+    m = ec.safe_len(sample)
+
+
+    for i, xcol in enumerate(sample.columns):
+        for j, ycol in enumerate(sample.columns):
+
+            # speed up: calculate only the combinations saved in output
+            if (xcol, ycol) not in [
+                ('ts', 'ts'),
+                ('tcoup', 'tcoup'),
+                ('q', 'q'),
+                ('ts', 'q'),
+                ('q', 'ts'),
+                ('tcoup', 'q'),
+                ('q', 'tcoup'),
+            ]:
+                continue
+
+            cxy = np.nanmean(
+                sample.loc[xcol,:(m - nseparate)] *
+                sample.loc[xcol,nseparate:] +
+                sample.loc[ycol, :(m - nseparate)] *
+                sample.loc[ycol,nseparate:]
+            )
+            dum = cxy.copy()
+            if nseparate > 0:
+                cxy = cxy / (r ** (2./3.))
+
+            # C
+            # C Estimate tolerance of structure parameter
+            # C
+            #       dCxy = 0.D0
+            #       IF (NSeparate.GT.0) THEN
+            #         DO i=1,(M-NSeparate)
+            #           ok = (((.NOT.Flag(XIndex, i           )).AND.
+            #      &           (.NOT.Flag(XIndex,(i+NSeparate))))
+            #      &          .AND.
+            #      &          ((.NOT.Flag(YIndex, i           )).AND.
+            #      &           (.NOT.Flag(YIndex,(i+NSeparate)))))
+            #           IF (ok) THEN
+            #             Increment =
+            #      &        (Sample(XIndex,i)-Sample(XIndex,(i+NSeparate)))*
+            #      &        (Sample(YIndex,i)-Sample(YIndex,(i+NSeparate)))
+            #             dCxy = dCxy + (Increment - Dum)**2.D0
+            #           ENDIF
+            #         ENDDO
+            #         IF (NOk.GT.0) dCxy = dCxy/DBLE(Nok)
+            #         dCxy = SQRT(dCxy)/R**TwoThird ! Standard deviation
+            #         dCxy = 2.D0*dCxy/SQRT(DBLE(CIndep(XIndex,YIndex))) ! Tolerance
+            #       ENDIF
+
+            dcxy = np.nanmean(
+                ((sample.loc[xcol, :(m - nseparate)] *
+                  sample.loc[xcol, nseparate:] +
+                  sample.loc[ycol, :(m - nseparate)] *
+                  sample.loc[ycol, nseparate:]
+                  ) - dum) ** 2
+            ) / (r ** (2./3.))  # Standard deviation
+            dcxy = 2. * dcxy / np.sqrt(cindep)
+
+            # C
+            # C We use the number of independent samples found earlier in the estimation
+            # C of the covariances
+            # C
+            #       IF (Nok .EQ. 0) THEN
+            #          Cxy = DUMMY
+            #          dCxy = DUMMY
+            #       ENDIF
+            #       RETURN
+            #       END
+
+            struct.loc[i, j] = cxy
+            dstruct.loc[i, j] = dcxy
+
+    return struct, dstruct, r, dr
+
+
+# ----------------------------------------------------------------
 #
 
 
@@ -3029,6 +3172,8 @@ def webb(Means, Covs, P, WhichTemp):
 
     return WebVel
 
+# ----------------------------------------------------------------
+#
 
 def flux_to_file(conf, intervals):
     """
@@ -3238,17 +3383,17 @@ def flux_to_file(conf, intervals):
                 # &       Phys(QPUstar),dPhys(QPUstar),
                 i['ustar'], i['dustar'],
                 i['tausum'], i['dtausum'],  # &       Phys(QPTau),dPhys(QPTau),
-                np.nan, np.nan,  # &       R,dR,
+                i['r'], i['dr'],  # &       R,dR,
                 # &       Struct(TSonic,TSonic), dStruct(TSonic,TSonic),
-                np.nan, np.nan,
+                i["struct_ts_ts"], i["dstruct_ts_ts"],
                 # &       Struct(TCouple,TCouple), dStruct(TCouple,TCouple),
-                np.nan, np.nan,
+                i["struct_tcoup_tcoup"], i["dstruct_tcoup_tcoup"],
                 # &       Struct(SpecHum,SpecHum), dStruct(SpecHum,SpecHum),
-                np.nan, np.nan,
+                i["struct_q_q"], i["dstruct_q_q"],
                 # &       Struct(TSonic,SpecHum), dStruct(TSonic,SpecHum),
-                np.nan, np.nan,
+                i["struct_ts_q"], i["dstruct_ts_q"],
                 # &       Struct(TCouple,SpecHum), dStruct(TCouple,SpecHum),
-                np.nan, np.nan,
+                i["struct_tcoup_q"], i["dstruct_tcoup_q"],
                 # &       Phys(QPMeanW),dPhys(QPMeanW),
                 i['meanw'], i['dmeanw'],
                 i['ok_qco2'],  # &       Mok(CO2),
@@ -4217,8 +4362,7 @@ def process_flux_interval(args):
     #        ENDIF
 
     if qcstruct:
-        # FIXME schreiben!
-        # struct,dstruct = calcstruct(sample)
+        struct, dstruct, r, dr = calcstruct(conf, sample, cindep)
 
         # C
         # C Determine standard deviations
@@ -4245,6 +4389,7 @@ def process_flux_interval(args):
     else:
         std = {c: np.nan for c in means.index}
         dstd = {c: np.nan for c in means.index}
+
     # re-organize values into columns in "intervals" dataframe
 
     res = interval.copy()
@@ -4262,6 +4407,14 @@ def process_flux_interval(args):
     for i in tolcov.columns:
         for j in tolcov.index:
             res['dcov_{:s}_{:s}'.format(i, j)] = tolcov.loc[i, j]
+    res['r'] = r
+    res['dr'] = dr
+    for i in struct.columns:
+        for j in struct.index:
+            res['struct_{:s}_{:s}'.format(i, j)] = struct.loc[i, j]
+    for i in dstruct.columns:
+        for j in dstruct.index:
+            res['dstruct_{:s}_{:s}'.format(i, j)] = dstruct.loc[i, j]
     for k, v in qphys.items():
         res[k] = v
     for k, v in dqphys.items():

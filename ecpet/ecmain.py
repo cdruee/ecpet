@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 
 # ##############################################################
-#  program ec-pet
+#  program ecpet
 #
 #  a wrapper to run eddy-covariance processing by ec-pack/ec-frame
 #

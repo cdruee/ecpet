@@ -80,7 +80,7 @@ latex_elements = {
 # Grouping the document tree into LaTeX files. List of tuples
 # (source start file, target name, title, author, documentclass [howto, manual, or own class]).
 latex_documents = [
-    ('index', f'ec-pet-{version}.tex', 'EC-PeT Documentation',
+    ('index', f'ecpet-{version}.tex', 'EC-PeT Documentation',
      'Clemens Drüe', 'manual'),
 ]
 
@@ -89,7 +89,7 @@ latex_documents = [
 # One entry per manual page. List of tuples
 # (source start file, name, description, authors, manual section).
 man_pages = [
-    ('index', 'ec-pet', 'EC-PeT Documentation',
+    ('index', 'ecpet', 'EC-PeT Documentation',
      [author], 1)
 ]
 
