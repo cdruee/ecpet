@@ -614,20 +614,17 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
             for col in tab_skeleton_cols:
                 if col not in dw.columns:
                     if col == 'TIMESTAMP':
-                        if time_column and time_column in dw.columns:
-                            dw['TIMESTAMP'] = [
-                                timestamp_fill(
-                                    x.strftime('%Y-%m-%d %H:%M:%S.%f'))
+                        if time_column is not None and time_column in dw.columns:
+                            dw['TIMESTAMP'] = [timestamp_fill(x.strftime('%Y-%m-%d %H:%M:%S.%f'))
                                 for x in dw[time_column]]
                         else:
-
                             logger.error(
                                 'dataframe to ingest must either have '
                                 'TIMESTAMP or time_column mut be a '
                                 'valid column')
                             raise ValueError('Missing time column')
                     elif col == 'RECORD':
-                        dw['RECORD'] = [x + 1 for x in range(len(df.index))]
+                        dw['RECORD'] = [x + 1 for x in range(len(dw.index))]
                     elif col in ['head_id', 'file_id']:
                         dw[col] = ""
                 else:
@@ -649,82 +646,65 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
             dbtypes['end'] = 'text'
 
             table_prepare(cur, dbtable, dbcolumns, dbtypes)
-
-            # Insert data using pandas to_sql for better handling
-            try:
-                dw.to_sql(dbtable.replace(':', '_'), conn,
-                               if_exists='append', index=False,
-                               method='multi')
-                conn.commit()
-                logger.info(f'Successfully ingested {len(dw)} rows')
-                return True
-
-            except Exception as sql_error:
-                # Fallback to manual insertion
-                conn.rollback()
-                logger.debug(
-                    f'to_sql failed, using manual insertion: {sql_error}')
-                # Manual insertion
-                nl = 0
-                to_db = []
-                for row in df.to_dict(orient='records'):
-                    nl += 1
-                    #    row['TIMESTAMP']=timestamp_fill(row['TIMESTAMP'])
-                    values = []
-                    for col in dbcolumns:
-                        if col == 'head_id':
+            #
+            # write the whole dataframe
+            #
+            nl = 0
+            to_db = []
+            for row in dw.to_dict(orient='records'):
+                nl += 1
+                #    row['TIMESTAMP']=timestamp_fill(row['TIMESTAMP'])
+                values = []
+                for col in dbcolumns:
+                    if col == 'head_id':
+                        values.append('null')
+                    elif col == 'file_id':
+                        values.append('null')
+                    elif row[col] is None:
+                        values.append('null')
+                    elif type(row[col]) in [str, bytes]:
+                        values.append(row[col])
+                    elif (type(row[col]) is pd.Timestamp or
+                          type(row[col]) is pd.DatetimeIndex or
+                          type(row[col]) is np.datetime64):
+                        try:
+                            values.append(timestamp_fill(pd.Timestamp(
+                                row[col]).strftime("%Y-%m-%d %H:%M:%S.%f")))
+                        except:
                             values.append('null')
-                        elif col == 'file_id':
-                            values.append('null')
-                        elif row[col] is None:
-                            values.append('null')
-                        elif type(row[col]) in [str, bytes]:
-                            values.append(row[col])
-                        elif (type(row[col]) is pd.Timestamp or
-                              type(row[col]) is pd.DatetimeIndex or
-                              type(row[col]) is np.datetime64):
-                            try:
-                                values.append(timestamp_fill(pd.Timestamp(
-                                    row[col]).strftime(
-                                    "%Y-%m-%d %H:%M:%S.%f")))
-                            except:
+                    else:
+                        try:
+                            if np.isfinite(row[col]):
+                                values.append(str(row[col]))
+                            else:
                                 values.append('null')
-                        else:
-                            try:
-                                if np.isfinite(row[col]):
-                                    values.append(str(row[col]))
-                                else:
-                                    values.append('null')
-                            except TypeError:
-                                #                    print(type(row[col]), row[col])
-                                if row[col] is not None:
-                                    logger.warning(
-                                        'unknown value to ingest into database: '
-                                        '{!s:s}={!s:s} ({!s:s})'.format(
-                                            str(col), str(row[col]),
-                                            type(row[col])))
-                                else:
-                                    logger.warning(
-                                        'unknown value to ingest into database: '
-                                        '{!s:s}=None'.format(
-                                            str(col)))
-                                values.append('null')
+                        except TypeError:
+                            #                    print(type(row[col]), row[col])
+                            if row[col] is not None:
+                                logger.warning('unknown value to ingest into database: {!s:s}={!s:s} ({!s:s})'.format(
+                                    str(col), str(row[col]), type(row[col])))
+                            else:
+                                logger.warning(
+                                    'unknown value to ingest into database: '
+                                    '{!s:s}=None'.format(
+                                        str(col)))
+                            values.append('null')
 
-                    to_db.append(tuple(values))
-                ##
-                colnames = '"' + '","'.join(dbcolumns) + '"'
-                placeholder = ', '.join(['?'] * len(dbcolumns))
-                sql = 'INSERT OR REPLACE INTO "%s" (%s) VALUES (%s);' % (
-                    dbtable, colnames, placeholder)
-                logger.insane('SQL=%s' % sql)
-                conn.executemany(sql, to_db)
-                rows = cur.fetchall()
-                logger.insane('rows=%s' % rows)
+                to_db.append(tuple(values))
+            ##
+            colnames = '"' + '","'.join(dbcolumns) + '"'
+            placeholder = ', '.join(['?'] * len(dbcolumns))
+            sql = 'INSERT OR REPLACE INTO "%s" (%s) VALUES (%s);' % (
+                dbtable, colnames, placeholder)
+            logger.insane('SQL=%s' % sql)
+            conn.executemany(sql, to_db)
+            rows = cur.fetchall()
+            logger.insane('rows=%s' % rows)
 
-                conn.commit()
-                logger.info(
-                    f'Successfully ingested {len(dw)} rows (manual method)')
-                return True
+            conn.commit()
+            logger.info(
+                f'Successfully ingested {len(dw)} rows (manual method)')
+            return True
 
         except Exception as e:
             if conn:
@@ -868,7 +848,7 @@ def ingest(infiles, force=False, nproc=0, station_name=None,
         if nproc == 0:
             pool = Pool(initializer=init_worker_process, initargs=(dbfile,))
         else:
-            pool = Pool(nproc, initializer=init_worker_process)
+            pool = Pool(nproc, initializer=init_worker_process, initargs=(dbfile,))
         # try:
         for result in pool.imap(ingest_toa5, pro_para):
             ec.progress_increment(file_progress)
@@ -1139,8 +1119,20 @@ def conf_from_db():
     rows = cur.fetchall()
     logger.insane('rows=%s' % rows)
     #
-    values = {str(k): str(v) for k, v in rows}
+    #values = {str(k): str(v) for k, v in rows}
+    #
+    known_parameters = [y.upper() for y in ecconfig.defaults.keys()]
+    values = {}
+    for k, v in rows:
+        if not str(k).upper() in known_parameters:
+            logging.warning(f'discarding unknown parameter "{k}"')
+        else:
+            values[str(k)] = str(v)
     logger.debug('got config from database')
+
+    if any(x.upper() not in [y.upper() for y in ecconfig.defaults.keys()]
+           for x in values.keys()):
+        logger
     #
     # clean up
     conn.close()

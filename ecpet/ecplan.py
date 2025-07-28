@@ -113,17 +113,19 @@ def planarfit_interval(dowbias, singlerun, interval, pfvalid=0.,
     #
     # reject interval if not enough valid mean wind values
     m = ec.safe_len(interval)
-    nanfrac = interval[['f_ux', 'f_uy', 'f_uz']].count() / m
+    nanfrac = 1 - (interval[['f_ux', 'f_uy', 'f_uz']].count() / m)
     if any(nanfrac >= pfvalid):
         logger.warning(f"interval rejected: "
                        f"fraction of valid wind values too low: "
-                       f" {interval.index[1]} - {interval.index[-1]}")
+                       f" {interval['begin'].iloc[0]} -"
+                       f" {interval['begin'].iloc[-1]}")
         alpha = beta = gamma = wbias = np.nan
         apf = pd.DataFrame(np.nan, index=range(3), columns=range(3))
     elif any([np.isnan(x) for x in [mu, mv, mw]]):
         logger.warning(f"interval rejected: "
                        f"mean wind is nan: "
-                       f" {interval.index[1]} - {interval.index[-1]}")
+                       f" {interval['begin'].iloc[0]} -"
+                       f" {interval['begin'].iloc[-1]}")
         alpha = beta = gamma = wbias = np.nan
         apf = pd.DataFrame(np.nan, index=range(3), columns=range(3))
     else:
@@ -587,6 +589,7 @@ def planarfit(conf, intervals):
             lambda x: planarfit_interval(False, False, x, pfvalid, 85))
     except TypeError:
         # Fall back to old syntax with warning suppression (pandas < 1.5.0)
+        logger.debug('falling back to syntax for pandas < 1.5.0')
         with warnings.catch_warnings():
             warnings.filterwarnings("ignore",
                                     message=".*grouping columns.*",

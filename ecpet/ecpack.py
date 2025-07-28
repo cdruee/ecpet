@@ -3026,7 +3026,7 @@ def calcstruct(conf, sample, cindep):
     #      R = R*NSeparate/(R/dR)
 
     freq = conf.get('FREQ','Par','float', na = np.nan)
-    r =  conf.get('SructSep','Par','float', na = np.nan)
+    r =  conf.get('StructSep','Par','float', na = np.nan)
     dr = umean / freq
     nseparate = max(1.,np.rint(r/dr))
 
@@ -3070,10 +3070,10 @@ def calcstruct(conf, sample, cindep):
                 continue
 
             cxy = np.nanmean(
-                sample.loc[xcol,:(m - nseparate)] *
-                sample.loc[xcol,nseparate:] +
-                sample.loc[ycol, :(m - nseparate)] *
-                sample.loc[ycol,nseparate:]
+                sample.loc[:(m - nseparate), xcol] *
+                sample.loc[nseparate:, xcol] +
+                sample.loc[:(m - nseparate), ycol] *
+                sample.loc[nseparate:, ycol]
             )
             dum = cxy.copy()
             if nseparate > 0:
@@ -3103,13 +3103,13 @@ def calcstruct(conf, sample, cindep):
             #       ENDIF
 
             dcxy = np.nanmean(
-                ((sample.loc[xcol, :(m - nseparate)] *
-                  sample.loc[xcol, nseparate:] +
-                  sample.loc[ycol, :(m - nseparate)] *
-                  sample.loc[ycol, nseparate:]
+                ((sample.loc[:(m - nseparate), xcol] *
+                  sample.loc[nseparate:, xcol] +
+                  sample.loc[:(m - nseparate), ycol] *
+                  sample.loc[nseparate:, ycol]
                   ) - dum) ** 2
             ) / (r ** (2./3.))  # Standard deviation
-            dcxy = 2. * dcxy / np.sqrt(cindep)
+            dcxy = 2. * dcxy / np.sqrt(cindep.loc[xcol, ycol])
 
             # C
             # C We use the number of independent samples found earlier in the estimation
@@ -3122,8 +3122,8 @@ def calcstruct(conf, sample, cindep):
             #       RETURN
             #       END
 
-            struct.loc[i, j] = cxy
-            dstruct.loc[i, j] = dcxy
+            struct.loc[xcol, ycol] = cxy
+            dstruct.loc[xcol, ycol] = dcxy
 
     return struct, dstruct, r, dr
 
@@ -4362,6 +4362,7 @@ def process_flux_interval(args):
     #        ENDIF
 
     if qcstruct:
+        logger.debug('calculate structure parameters')
         struct, dstruct, r, dr = calcstruct(conf, sample, cindep)
 
         # C
