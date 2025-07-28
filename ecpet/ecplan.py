@@ -74,7 +74,8 @@ logger = logging.getLogger(__name__)
 #
 
 
-def planarfit_interval(dowbias, singlerun, interval, progress=100):
+def planarfit_interval(dowbias, singlerun, interval, pfvalid=0.,
+                       progress=100):
     """
     Calculate planar fit tilt correction angles for sonic anemometer data.
 
@@ -88,6 +89,9 @@ def planarfit_interval(dowbias, singlerun, interval, progress=100):
     :type singlerun: bool
     :param interval: DataFrame containing wind velocity measurements
     :type interval: pandas.DataFrame
+    :param pfvalid: Fraction of valid samples required to include
+                    interval in planar fit. Defaults to 0 (include all).
+    :type pfvalid: float
     :param progress: Progress reporting weight, defaults to 100
     :type progress: int
     :return: Dictionary with rotation matrix and angles
@@ -103,240 +107,261 @@ def planarfit_interval(dowbias, singlerun, interval, progress=100):
 
     logger.insane('planarfit calculation started')
 #  print interval[['f_ux', 'f_uy', 'f_uz']]
-    #
-    # Make all sums of mean velocity components and of products of
-    # mean velocity components in relation W.48
+
+    # mean winds
     mu, mv, mw = interval[['f_ux', 'f_uy', 'f_uz']].mean(axis=0)
-    muu = (interval['f_ux']*interval['f_ux']).mean()
-    mvv = (interval['f_uy']*interval['f_uy']).mean()
-    muv = (interval['f_ux']*interval['f_uy']).mean()
-    muw = (interval['f_ux']*interval['f_uz']).mean()
-    mvw = (interval['f_uy']*interval['f_uz']).mean()
-
-#  print('mu,mv,mw',mu,mv,mw)
-#  print('muu,muv,muw',muu,muv,muw)
-#  print('muv,mvv,mvw',muv,mvv,mvw)
-#  print('muw,mvw,mww',muw,mvw,np.nan)
-
-    if not singlerun:
-        # determine rotation for all runs
-        logger.insane('determine rotation for all runs')
-        if dowbias:
-            # compute bias in mean vertical wind
-            logger.insane('compute bias in mean vertical wind')
-            # C
-            # C Make matrix in relation W.48
-            # C
-            #          S(1,1) = 1.D0
-            #          S(1,2) = umean(1)
-            #          S(1,3) = umean(2)
-            #          S(2,1) = umean(1)
-            #          S(2,2) = uumean(1,1)
-            #          S(2,3) = uumean(1,2)
-            #          S(3,1) = umean(2)
-            #          S(3,2) = uumean(1,2)
-            #          S(3,3) = uumean(2,2)
-            s = pd.DataFrame([[1.,  mu,  mv],
-                              [mu, muu, muv],
-                              [mv, muv, mvv]])
-            # C
-            # C Invert this matrix
-            # C
-            #          CALL EC_M_InvM(S,Sinv)
-            sinv = pd.DataFrame(np.linalg.pinv(s.values), s.columns, s.index)
-            # C
-            # C Make RHS of relation W.48
-            # C
-            #          x(1) = umean(3)
-            #          x(2) = uumean(1,3)
-            #          x(3) = uumean(2,3)
-            x = [mw, muw, mvw]
-            # C
-            # C Calculate coefficients b0, b1 and b2 in relation W.48
-            # C
-            #          CALL EC_M_MapVec(SInv,x,b(0))
-            #
-            # C SYNOPSIS
-            # C     CALL EC_M_MapVec(a,x,y)
-            # C FUNCTION
-            # C     Calculates the image of "x" under the map "a"; y(i) = a(ij)x(j)
-            b = sinv.dot(x)
-            # C
-            # C Find the bias in the vertical velocity via relation W.39
-            # C
-            #          WBias = b(0)
-            wbias = b[0]
-        else:
-            logger.insane('do NOT compute bias in mean vertical wind')
-            # C
-            # C Make the sub-matrix of relation W.48 for a plane through origin
-            # C
-            #          SS2(1,1) = uumean(1,2)
-            #          SS2(1,2) = uumean(2,2)
-            #          SS2(2,1) = uumean(1,1)
-            #          SS2(2,2) = uumean(2,1)
-            ss2 = pd.DataFrame(data=[[muv, mvv],
-                                     [muu, muv]])
-            # C
-            # C Invert this matrix
-            # C
-            #          CALL EC_M_InvM2(SS2,SS2inv)
-            try:
-                ss2inv = pd.DataFrame(np.linalg.pinv(
-                    ss2.values), ss2.columns, ss2.index)
-            except np.linalg.LinAlgError:
-                logger.error('planar fit did not converge')
-                # set output b = [w, b1, b2] to nan
-                b = [0, np.nan, np.nan]
-            else:
-                # C
-                # C Make RHS of relation W.48 for this submatrix
-                # C
-                #          x(1) = uumean(2,3)
-                #          x(2) = uumean(1,3)
-                x = [mvw, muw]
-                # C
-                # C Calculate coefficients b1 and b2 in relation W.48
-                # C
-                #          CALL EC_M_Map2Vec(SS2Inv,x,b(1))
-                b = [0]+ss2inv.dot(x).tolist()
-                # C
-                # C Assume that the calibration of the sonic is ok and has no bias in w
-                # C
-                #          WBias = 0.D0
-            wbias = 0.
+    #
+    # reject interval if not enough valid mean wind values
+    m = ec.safe_len(interval)
+    nanfrac = interval[['f_ux', 'f_uy', 'f_uz']].count() / m
+    if any(nanfrac >= pfvalid):
+        logger.warning(f"interval rejected: "
+                       f"fraction of valid wind values too low: "
+                       f" {interval.index[1]} - {interval.index[-1]}")
+        alpha = beta = gamma = wbias = np.nan
+        apf = pd.DataFrame(np.nan, index=range(3), columns=range(3))
+    elif any([np.isnan(x) for x in [mu, mv, mw]]):
+        logger.warning(f"interval rejected: "
+                       f"mean wind is nan: "
+                       f" {interval.index[1]} - {interval.index[-1]}")
+        alpha = beta = gamma = wbias = np.nan
+        apf = pd.DataFrame(np.nan, index=range(3), columns=range(3))
     else:
-        logger.insane('apply Wilczak et al. (2001) code')
-        # Wilczak et al. (2001) Appendix A: Matlab example code
-        #    flen=length(u);
-        #    su=sum(u);
-        #    sv=sum(v);
-        #    sw=sum(w);
-        #    suv=sum(u v );
-        #    suw=sum(u w );
-        #    svw=sum(v ∗ w 0 );
-        #    su2=sum(u ∗ u 0 );
-        #    sv2=sum(v ∗ v 0
-        flen = len(interval.index)
-        su = interval['f_ux'].sum()
-        sv = interval['f_uy'].sum()
-        sw = interval['f_uz'].sum()
-        suv = (interval['f_ux']*interval['f_uy']).sum()
-        suw = (interval['f_ux']*interval['f_uz']).sum()
-        svw = (interval['f_uy']*interval['f_uz']).sum()
-        su2 = (interval['f_ux']*interval['f_ux']).sum()
-        sv2 = (interval['f_uy']*interval['f_uy']).sum()
-#    print('su,sv,sw',su,sv,sw)
-#    print('su2,muv,muw',su2,suv,suw)
-#    print('suv,sv2,svw',suv,sv2,svw)
-#    print('suw,svw,sw2',suw,svw,np.nan)
-        #    H=[flen su sv; su su2 suv; sv suv sv2]
-        H = np.array([[flen,  su, sv],
-                      [su, su2, suv],
-                      [sv, suv, sv2]])
 
-#    print('H',H)
-        #    g=[sw suw svw]
-        g = np.array([sw, suw, svw])
-#    print('g',g)
-        #    x=H\g
-        # b=H.div(g)
-        b = np.linalg.solve(H, g)
-#    print('b',b)
-        wbias = b[0]
+        # Make all sums of mean velocity components and of products of
+        # mean velocity components in relation W.48
+        muu = (interval['f_ux']*interval['f_ux']).mean()
+        mvv = (interval['f_uy']*interval['f_uy']).mean()
+        muv = (interval['f_ux']*interval['f_uy']).mean()
+        muw = (interval['f_ux']*interval['f_uz']).mean()
+        mvw = (interval['f_uy']*interval['f_uz']).mean()
 
-    logger.insane('planar fit coefs b1,b2 : '+str(b[0:2]))
-    # C
-    # C Construct the factors involved in the planar angles
-    # C
-    #      Sqrt1 = SQRT(b(2)*b(2)+1)
-    #      Sqrt2 = SQRT(b(1)*b(1)+b(2)*b(2)+1)
-    sqrt1 = np.sqrt(b[2]*b[2]+1.)
-    sqrt2 = np.sqrt(b[1]*b[1]+b[2]*b[2]+1.)
-    # C
-    # C Planar tilt angles alpha and beta in relation W.44
-    # C
-    #      SinAlpha = -b(1)/Sqrt2
-    #      CosAlpha = Sqrt1/Sqrt2
-    #      SinBeta = b(2)/Sqrt1
-    #      CosBeta = 1.D0/Sqrt1
-    sinalpha = -b[1]/sqrt2
-    cosalpha = sqrt1/sqrt2
-    sinbeta = b[2]/sqrt1
-    cosbeta = 1./sqrt1
-#  print('sinalpha',sinalpha)
-#  print('cosalpha',cosalpha)
-#  print('sinbeta',sinbeta)
-#  print('cosbeta',cosbeta)
+    #  print('mu,mv,mw',mu,mv,mw)
+    #  print('muu,muv,muw',muu,muv,muw)
+    #  print('muv,mvv,mvw',muv,mvv,mvw)
+    #  print('muw,mvw,mww',muw,mvw,np.nan)
 
-    #
-    #      Alpha = 180.D0/Pi*ATAN2(SinAlpha,CosAlpha)
-    #      Beta = 180.D0/Pi*ATAN2(SinBeta,CosBeta)
-    alpha = np.arctan2(sinalpha, cosalpha)/ec.deg2rad
-    beta = np.arctan2(sinbeta, cosbeta)/ec.deg2rad
-#  print alpha,beta
-    logger.insane('planar fit angles al,be : {:f},{:f}'.format(alpha, beta))
-    # C
-    # C Planar (un-)tilt matrix P from relation W.36
-    # C
-    #      Apf(1,1) = CosAlpha
-    #      Apf(1,2) = SinAlpha*SinBeta
-    #      Apf(1,3) = -SinAlpha*CosBeta
-    #      Apf(2,1) = 0.D0
-    #      Apf(2,2) = CosBeta
-    #      Apf(2,3) = SinBeta
-    #      Apf(3,1) = SinAlpha
-    #      Apf(3,2) = -CosAlpha*SinBeta
-    #      Apf(3,3) = CosAlpha*CosBeta
-    apf = pd.DataFrame.from_records([[cosalpha, sinalpha*sinbeta, -sinalpha*cosbeta],
-                                     [0.,          cosbeta,          sinbeta],
-                                     [sinalpha, -cosalpha*sinbeta, cosalpha*cosbeta]])
-#  print('apf raw:',apf)
-    # C
-    # C Additional yaw-correction to align the first coordinate axis with
-    # C the mean velocity over all runs according to relation W.45
-    # C
-    #      CALL EC_M_MapVec(Apf,mu,mu)
-    (mu, mv, mw) = apf.dot((mu, mv, mw))
-    #
-    #      UHor = (umean(1)**2+umean(2)**2)**0.5D0
-    #      SinGamma = umean(2)/UHor
-    #      CosGamma = umean(1)/UHor
-    #      Gamma = 180.D0*ACOS(CosGamma)/PI
-    #      IF (SinGamma.LT.0.D0) Gamma = 360.D0-Gamma
-    #      IF (Gamma.GT.180.D0) Gamma = Gamma-360.D0
-    uhor = ec.amount((mu, mv))
-#  print('uhor:',uhor)
-    singamma = mv/uhor
-#  print('singamma:',singamma)
-    cosgamma = mu/uhor
-#  print('cosgamma:',cosgamma)
-    gamma = np.arccos(cosgamma)/ec.deg2rad
-#  print('gamma raw:',gamma)
-    if singamma < 0.:
-        gamma = 360.-gamma
-    if gamma > 180:
-        gamma = gamma - 360.
-#  print('gamma raw:',gamma)
-    logger.insane('planar fit angles gamma : {:g}'.format(gamma))
+        if not singlerun:
+            # determine rotation for all runs
+            logger.insane('determine rotation for all runs')
+            if dowbias:
+                # compute bias in mean vertical wind
+                logger.insane('compute bias in mean vertical wind')
+                # C
+                # C Make matrix in relation W.48
+                # C
+                #          S(1,1) = 1.D0
+                #          S(1,2) = umean(1)
+                #          S(1,3) = umean(2)
+                #          S(2,1) = umean(1)
+                #          S(2,2) = uumean(1,1)
+                #          S(2,3) = uumean(1,2)
+                #          S(3,1) = umean(2)
+                #          S(3,2) = uumean(1,2)
+                #          S(3,3) = uumean(2,2)
+                s = pd.DataFrame([[1.,  mu,  mv],
+                                  [mu, muu, muv],
+                                  [mv, muv, mvv]])
+                # C
+                # C Invert this matrix
+                # C
+                #          CALL EC_M_InvM(S,Sinv)
+                sinv = pd.DataFrame(np.linalg.pinv(s.values), s.columns, s.index)
+                # C
+                # C Make RHS of relation W.48
+                # C
+                #          x(1) = umean(3)
+                #          x(2) = uumean(1,3)
+                #          x(3) = uumean(2,3)
+                x = [mw, muw, mvw]
+                # C
+                # C Calculate coefficients b0, b1 and b2 in relation W.48
+                # C
+                #          CALL EC_M_MapVec(SInv,x,b(0))
+                #
+                # C SYNOPSIS
+                # C     CALL EC_M_MapVec(a,x,y)
+                # C FUNCTION
+                # C     Calculates the image of "x" under the map "a"; y(i) = a(ij)x(j)
+                b = sinv.dot(x)
+                # C
+                # C Find the bias in the vertical velocity via relation W.39
+                # C
+                #          WBias = b(0)
+                wbias = b[0]
+            else:
+                logger.insane('do NOT compute bias in mean vertical wind')
+                # C
+                # C Make the sub-matrix of relation W.48 for a plane through origin
+                # C
+                #          SS2(1,1) = uumean(1,2)
+                #          SS2(1,2) = uumean(2,2)
+                #          SS2(2,1) = uumean(1,1)
+                #          SS2(2,2) = uumean(2,1)
+                ss2 = pd.DataFrame(data=[[muv, mvv],
+                                         [muu, muv]])
+                # C
+                # C Invert this matrix
+                # C
+                #          CALL EC_M_InvM2(SS2,SS2inv)
+                try:
+                    ss2inv = pd.DataFrame(np.linalg.pinv(
+                        ss2.values), ss2.columns, ss2.index)
+                except np.linalg.LinAlgError:
+                    logger.error('planar fit did not converge')
+                    # set output b = [w, b1, b2] to nan
+                    b = [0, np.nan, np.nan]
+                else:
+                    # C
+                    # C Make RHS of relation W.48 for this submatrix
+                    # C
+                    #          x(1) = uumean(2,3)
+                    #          x(2) = uumean(1,3)
+                    x = [mvw, muw]
+                    # C
+                    # C Calculate coefficients b1 and b2 in relation W.48
+                    # C
+                    #          CALL EC_M_Map2Vec(SS2Inv,x,b(1))
+                    b = [0]+ss2inv.dot(x).tolist()
+                    # C
+                    # C Assume that the calibration of the sonic is ok and has no bias in w
+                    # C
+                    #          WBias = 0.D0
+                wbias = 0.
+        else:
+            logger.insane('apply Wilczak et al. (2001) code')
+            # Wilczak et al. (2001) Appendix A: Matlab example code
+            #    flen=length(u);
+            #    su=sum(u);
+            #    sv=sum(v);
+            #    sw=sum(w);
+            #    suv=sum(u v );
+            #    suw=sum(u w );
+            #    svw=sum(v ∗ w 0 );
+            #    su2=sum(u ∗ u 0 );
+            #    sv2=sum(v ∗ v 0
+            flen = len(interval.index)
+            su = interval['f_ux'].sum()
+            sv = interval['f_uy'].sum()
+            sw = interval['f_uz'].sum()
+            suv = (interval['f_ux']*interval['f_uy']).sum()
+            suw = (interval['f_ux']*interval['f_uz']).sum()
+            svw = (interval['f_uy']*interval['f_uz']).sum()
+            su2 = (interval['f_ux']*interval['f_ux']).sum()
+            sv2 = (interval['f_uy']*interval['f_uy']).sum()
+    #    print('su,sv,sw',su,sv,sw)
+    #    print('su2,muv,muw',su2,suv,suw)
+    #    print('suv,sv2,svw',suv,sv2,svw)
+    #    print('suw,svw,sw2',suw,svw,np.nan)
+            #    H=[flen su sv; su su2 suv; sv suv sv2]
+            H = np.array([[flen,  su, sv],
+                          [su, su2, suv],
+                          [sv, suv, sv2]])
 
-    #
-    #      Yaw(1,1) = CosGamma
-    #      Yaw(1,2) = SinGamma
-    #      Yaw(1,3) = 0.D0
-    #      Yaw(2,1) = -SinGamma
-    #      Yaw(2,2) = CosGamma
-    #      Yaw(2,3) = 0.D0
-    #      Yaw(3,1) = 0.D0
-    #      Yaw(3,2) = 0.D0
-    #      Yaw(3,3) = 1.D0
-    yaw = pd.DataFrame([[cosgamma, singamma, 0.],
-                        [-singamma, cosgamma, 0.],
-                        [0.,       0., 1.]],
-                       index=range(3), columns=range(3))
-    #
-    #      CALL EC_M_MMul(Yaw,Apf,Apf)
-    apf = yaw.dot(apf)
+    #    print('H',H)
+            #    g=[sw suw svw]
+            g = np.array([sw, suw, svw])
+    #    print('g',g)
+            #    x=H\g
+            # b=H.div(g)
+            b = np.linalg.solve(H, g)
+    #    print('b',b)
+            wbias = b[0]
+
+        logger.insane('planar fit coefs b1,b2 : '+str(b[0:2]))
+        # C
+        # C Construct the factors involved in the planar angles
+        # C
+        #      Sqrt1 = SQRT(b(2)*b(2)+1)
+        #      Sqrt2 = SQRT(b(1)*b(1)+b(2)*b(2)+1)
+        sqrt1 = np.sqrt(b[2]*b[2]+1.)
+        sqrt2 = np.sqrt(b[1]*b[1]+b[2]*b[2]+1.)
+        # C
+        # C Planar tilt angles alpha and beta in relation W.44
+        # C
+        #      SinAlpha = -b(1)/Sqrt2
+        #      CosAlpha = Sqrt1/Sqrt2
+        #      SinBeta = b(2)/Sqrt1
+        #      CosBeta = 1.D0/Sqrt1
+        sinalpha = -b[1]/sqrt2
+        cosalpha = sqrt1/sqrt2
+        sinbeta = b[2]/sqrt1
+        cosbeta = 1./sqrt1
+    #  print('sinalpha',sinalpha)
+    #  print('cosalpha',cosalpha)
+    #  print('sinbeta',sinbeta)
+    #  print('cosbeta',cosbeta)
+
+        #
+        #      Alpha = 180.D0/Pi*ATAN2(SinAlpha,CosAlpha)
+        #      Beta = 180.D0/Pi*ATAN2(SinBeta,CosBeta)
+        alpha = np.arctan2(sinalpha, cosalpha)/ec.deg2rad
+        beta = np.arctan2(sinbeta, cosbeta)/ec.deg2rad
+    #  print alpha,beta
+        logger.insane('planar fit angles al,be : {:f},{:f}'.format(alpha, beta))
+        # C
+        # C Planar (un-)tilt matrix P from relation W.36
+        # C
+        #      Apf(1,1) = CosAlpha
+        #      Apf(1,2) = SinAlpha*SinBeta
+        #      Apf(1,3) = -SinAlpha*CosBeta
+        #      Apf(2,1) = 0.D0
+        #      Apf(2,2) = CosBeta
+        #      Apf(2,3) = SinBeta
+        #      Apf(3,1) = SinAlpha
+        #      Apf(3,2) = -CosAlpha*SinBeta
+        #      Apf(3,3) = CosAlpha*CosBeta
+        apf = pd.DataFrame.from_records([[cosalpha, sinalpha*sinbeta, -sinalpha*cosbeta],
+                                         [0.,          cosbeta,          sinbeta],
+                                         [sinalpha, -cosalpha*sinbeta, cosalpha*cosbeta]])
+    #  print('apf raw:',apf)
+        # C
+        # C Additional yaw-correction to align the first coordinate axis with
+        # C the mean velocity over all runs according to relation W.45
+        # C
+        #      CALL EC_M_MapVec(Apf,mu,mu)
+        (mu, mv, mw) = apf.dot((mu, mv, mw))
+        #
+        #      UHor = (umean(1)**2+umean(2)**2)**0.5D0
+        #      SinGamma = umean(2)/UHor
+        #      CosGamma = umean(1)/UHor
+        #      Gamma = 180.D0*ACOS(CosGamma)/PI
+        #      IF (SinGamma.LT.0.D0) Gamma = 360.D0-Gamma
+        #      IF (Gamma.GT.180.D0) Gamma = Gamma-360.D0
+        uhor = ec.amount((mu, mv))
+    #  print('uhor:',uhor)
+        singamma = mv/uhor
+    #  print('singamma:',singamma)
+        cosgamma = mu/uhor
+    #  print('cosgamma:',cosgamma)
+        gamma = np.arccos(cosgamma)/ec.deg2rad
+    #  print('gamma raw:',gamma)
+        if singamma < 0.:
+            gamma = 360.-gamma
+        if gamma > 180:
+            gamma = gamma - 360.
+    #  print('gamma raw:',gamma)
+        logger.insane('planar fit angles gamma : {:g}'.format(gamma))
+
+        #
+        #      Yaw(1,1) = CosGamma
+        #      Yaw(1,2) = SinGamma
+        #      Yaw(1,3) = 0.D0
+        #      Yaw(2,1) = -SinGamma
+        #      Yaw(2,2) = CosGamma
+        #      Yaw(2,3) = 0.D0
+        #      Yaw(3,1) = 0.D0
+        #      Yaw(3,2) = 0.D0
+        #      Yaw(3,3) = 1.D0
+        yaw = pd.DataFrame([[cosgamma, singamma, 0.],
+                            [-singamma, cosgamma, 0.],
+                            [0.,       0., 1.]],
+                           index=range(3), columns=range(3))
+        #
+        #      CALL EC_M_MMul(Yaw,Apf,Apf)
+        apf = yaw.dot(apf)
+
+    # end of reject or not
 
     ad = {'apf_{:0d}{:0d}'.format(i+1, j+1): apf.to_dict('index')[i][j]
           for j in range(3) for i in range(3)}
@@ -554,11 +579,12 @@ def planarfit(conf, intervals):
     #
     # calculate planar fit for each planarfit interval
     plcalc = pd.Series()
+    pfvalid = conf.get('PFValid', 'Par', kind='float', unlist=True, na=0.)
     try:
         # Try with include_groups first (pandas >= 1.5.0)
         plcalc = intervals.groupby(['plfitint'],
                                    include_groups=False).apply(
-            lambda x: planarfit_interval(False, False, x, 85))
+            lambda x: planarfit_interval(False, False, x, pfvalid, 85))
     except TypeError:
         # Fall back to old syntax with warning suppression (pandas < 1.5.0)
         with warnings.catch_warnings():
@@ -566,7 +592,7 @@ def planarfit(conf, intervals):
                                     message=".*grouping columns.*",
                                     category=FutureWarning)
             plcalc = intervals.groupby(['plfitint']).apply(
-                lambda x: planarfit_interval(False, False, x, 85))
+                lambda x: planarfit_interval(False, False, x, pfvalid, 85))
     # covert multi-index single column to multiple columns
     planang = pd.DataFrame.from_records(plcalc.values)
 
