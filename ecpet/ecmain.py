@@ -60,6 +60,7 @@ try:
     global imagepath
 except ImportError:
     have_wx = False
+    wx = TimeCtrl = listmix = None
 #
 #  optional : inter-thread communication
 #
@@ -71,7 +72,7 @@ try:
 
     have_com = True
 except ImportError:
-    ver_pub = None
+    pub = ver_pub = Thread = Event = None
     have_com = False
 #
 #  optional : maps
@@ -90,7 +91,7 @@ try:
 
     have_mpl = True
 except ImportError:
-    ver_pub = None
+    mpl = FigureCanvas = Figure = requests = BytesIO = Image = None
     ver_mpl = None
     have_mpl = False
 # Try to import basemap for fallback
@@ -99,6 +100,7 @@ try:
 
     HAVE_BASEMAP = True
 except ImportError:
+    Basemap = None
     HAVE_BASEMAP = False
 #
 # setup logger
@@ -264,7 +266,7 @@ if have_wx:
     def Font_Title():
         font = wx.SystemSettings.GetFont(wx.SYS_SYSTEM_FONT)
         font.SetPointSize(18)
-        font.SetWeight(wx.BOLD)
+        font.SetWeight(wx.FONTWEIGHT_BOLD)
         return font
 
     def Font_Welcome():
@@ -856,7 +858,7 @@ if have_wx:
             # get header of fast sample file
             file = self.wizard.storage['SampleFileFast']
             header = ecfile.toa5_get_header(os.path.join(
-                self.wizard.guilist.get('RawDir'), file))
+                self.wizard.guilist.get('RawDir'), str(file)))
             cols['namefast'] = header['column_names']
             cols['unitfast'] = header['column_units']
             cols['smplfast'] = header['column_sampling']
@@ -865,7 +867,7 @@ if have_wx:
             # get header  of slow sample file
             file = self.wizard.storage['SampleFileSlow']
             header = ecfile.toa5_get_header(os.path.join(
-                self.wizard.guilist.get('RawDir'), file))
+                self.wizard.guilist.get('RawDir'), str(file)))
             cols['nameslow'] = header['column_names']
             cols['unitslow'] = header['column_units']
             cols['smplslow'] = header['column_sampling']
@@ -1304,7 +1306,7 @@ if have_wx:
             sandclock = wx.BusyCursor
             files = [os.path.join(self.wizard.guilist.get('RawDir'), x)
                      for x in self.wizard.guilist.get('RawFastData')]
-            fs = ecfile.toa5_get_times(files[0], count=True)
+            fs = ecfile.toa5_get_times(str(files[0]), count=True)
 #            time_first = dateutil.parser.parse(fs[0][0:16]+':00 UTC')
 #            time_last = dateutil.parser.parse(fs[1][0:16]+':00 UTC')
             time_first = pd_to_datetime(fs[0][0:16], utc=True)
@@ -1317,12 +1319,12 @@ if have_wx:
 
         def Leave(self, event):
             if self.radio_auto.GetSelection() == 1 and not self.time_check():
-                ErrorBox('beginning date/time is not earlier than end date/time')
+                ErrorBox(self, 'beginning date/time is not earlier than end date/time')
                 ok = False
             else:
                 ok = True
             if ok and not self.freq_check():
-                ok = WarningBox('Warning: frequency out of range 0.1..50 Hz')
+                ok = WarningBox(self, 'Warning: frequency out of range 0.1..50 Hz')
             else:
                 ok = True
             if ok:
