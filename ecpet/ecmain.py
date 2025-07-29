@@ -23,6 +23,7 @@ logging.basicConfig(
 )
 
 import argparse
+from collections import OrderedDict
 import os
 import re
 import sys
@@ -43,6 +44,7 @@ from . import ecdb
 from . import ecengine
 from . import ecfile
 from . import ecutils as ec
+from .ec_config_dialog import show_configuration_dialog, integrate_config_dialog
 #
 #  optional : GUI framework
 #
@@ -52,6 +54,7 @@ try:
     from wx.lib.masked import TimeCtrl
     import wx.lib.agw.pygauge
     import wx.lib.mixins.listctrl as listmix
+    import wx.lib.scrolledpanel as scrolled
 
     have_wx = True
     global imagepath
@@ -3363,6 +3366,9 @@ if have_wx:
                 else:
                     ecengine.process(self.project.conf, startat)
             self.Update()
+
+    integrate_config_dialog(Run_Window)
+
 
 # end "if have_wx" -------------------------------------------
 

@@ -1,0 +1,2009 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+
+"""
+EC-PeT Configuration Dialog
+
+A comprehensive configuration dialog for EC-PeT with themed tabs,
+visual editing of flagging rules, and plausibility checks.
+
+This extends the existing ecmain.py with a new configuration dialog.
+"""
+
+import wx
+import wx.lib.scrolledpanel as scrolled
+import wx.grid
+from collections import OrderedDict
+import os
+import re
+import logging
+
+logger = logging.getLogger(__name__)
+
+# Configuration categories and their display names
+CONFIG_CATEGORIES = OrderedDict([
+    ('general', 'General Settings'),
+    ('files', 'Files & Directories'),
+    ('time', 'Time Selection'),
+    ('site', 'Site Information'),
+    ('devices', 'Device Calibration'),
+    ('format', 'Data Format'),
+    ('processing', 'Processing Settings'),
+    ('qc_pre', 'Quality Control - Preprocessing'),
+    ('qc_post', 'Quality Control - Postprocessing'),
+    ('flags', 'Flagging Rules'),
+])
+
+# Device types mapping
+DEVICE_TYPES = {
+    0: 'Not present',
+    1: 'Campbell Sonic (CSAT3)',
+    2: 'Thermocouple',
+    3: 'Krypton hygrometer',
+    4: 'PT100 thermometer',
+    5: 'Psychrometer',
+    6: 'Wind tunnel calibrated sonic',
+    7: 'Mierij Lyman-alpha',
+    8: 'LiCor7500 IR H₂O/CO₂ sensor',
+    9: 'Kaijo Denki TR90 3-D sonic',
+    10: 'Kaijo Denki TR61 3-D sonic',
+    11: 'Gill Solent anemometer',
+    12: 'Generic sonic'
+}
+
+# Despiking methods
+DESPIKING_METHODS = [
+    ('', 'No despiking'),
+    ('spk', 'Vickers & Mahrt (standard deviation)'),
+    ('chr', 'Change rate based'),
+    ('mad', 'Median Absolute Deviation (MAD)')
+]
+
+# QC test codes and descriptions
+QC_TESTS = {
+    'spk': 'Spikes (Vickers & Mahrt)',
+    'res': 'Amplitude resolution',
+    'drp': 'Dropouts',
+    'lim': 'Absolute limits',
+    'mom': 'Higher moments',
+    'dis': 'Discontinuities',
+    'nst': 'Nonstationarity',
+    'lag': 'Lag correlation',
+    'chr': 'Change rate spikes',
+    'mad': 'MAD spikes',
+    'fws': 'Stationarity (Foken & Wichura)',
+    'cot': 'Covariance trends',
+    'bet': 'Beta distribution',
+    'vst': 'Variance stationarity',
+    'ftu': 'Fraction of turbulence',
+    'srv': 'Surviving values',
+    'cmx': 'Complex analysis',
+    'mnw': 'Mean vertical wind',
+    'itc': 'Integrated turb. characteristics',
+    'exs': 'Excluded sectors',
+    'fkm': 'Footprint model',
+    'exe': 'Excessive error'
+}
+
+# Variable codes for flagging rules
+VARIABLE_CODES = ['ux', 'uy', 'uz', 'ts', 'tcoup', 'h2o', 'co2', 'press']
+FLUX_CODES = ['tau', 'h_0', 'e_0', 'fc2']
+
+
+class ConfigurationDialog(wx.Dialog):
+    """
+    Main configuration dialog with tabbed interface
+    """
+
+    def __init__(self, parent, config=None, title="EC-PeT Configuration"):
+        super().__init__(parent, title=title, size=(900, 700),
+                         style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+
+        self.config = config if config is not None else {}
+        self.modified = False
+
+        self.init_ui()
+        self.load_config()
+        self.setup_validation()
+
+    def init_ui(self):
+        """Initialize the user interface"""
+        main_sizer = wx.BoxSizer(wx.VERTICAL)
+
+        # Create notebook for tabs
+        self.notebook = wx.Notebook(self)
+
+        # Create tab pages
+        self.pages = {}
+        for key, title in CONFIG_CATEGORIES.items():
+            page = self.create_page(key, title)
+            self.pages[key] = page
+            self.notebook.AddPage(page, title)
+
+        main_sizer.Add(self.notebook, 1, wx.EXPAND | wx.ALL, 5)
+
+        # Button panel
+        btn_panel = wx.Panel(self)
+        btn_sizer = wx.BoxSizer(wx.HORIZONTAL)
+
+        self.validate_btn = wx.Button(btn_panel, wx.ID_ANY, "Validate")
+        self.reset_btn = wx.Button(btn_panel, wx.ID_ANY, "Reset")
+        self.ok_btn = wx.Button(btn_panel, wx.ID_OK, "OK")
+        self.cancel_btn = wx.Button(btn_panel, wx.ID_CANCEL, "Cancel")
+
+        btn_sizer.Add(self.validate_btn, 0, wx.ALL, 5)
+        btn_sizer.AddStretchSpacer()
+        btn_sizer.Add(self.reset_btn, 0, wx.ALL, 5)
+        btn_sizer.Add(self.ok_btn, 0, wx.ALL, 5)
+        btn_sizer.Add(self.cancel_btn, 0, wx.ALL, 5)
+
+        btn_panel.SetSizer(btn_sizer)
+        main_sizer.Add(btn_panel, 0, wx.EXPAND | wx.ALL, 5)
+
+        self.SetSizer(main_sizer)
+
+        # Bind events
+        self.Bind(wx.EVT_BUTTON, self.on_validate, self.validate_btn)
+        self.Bind(wx.EVT_BUTTON, self.on_reset, self.reset_btn)
+        self.Bind(wx.EVT_BUTTON, self.on_ok, self.ok_btn)
+
+    def create_page(self, key, title):
+        """Create a configuration page"""
+        if key == 'general':
+            return GeneralPage(self.notebook)
+        elif key == 'files':
+            return FilesPage(self.notebook)
+        elif key == 'time':
+            return TimePage(self.notebook)
+        elif key == 'site':
+            return SitePage(self.notebook)
+        elif key == 'devices':
+            return DevicesPage(self.notebook)
+        elif key == 'format':
+            return FormatPage(self.notebook)
+        elif key == 'processing':
+            return ProcessingPage(self.notebook)
+        elif key == 'qc_pre':
+            return QCPrePage(self.notebook)
+        elif key == 'qc_post':
+            return QCPostPage(self.notebook)
+        elif key == 'flags':
+            return FlagsPage(self.notebook)
+        else:
+            return wx.Panel(self.notebook)
+
+    def load_config(self):
+        """Load configuration into dialog"""
+        for page in self.pages.values():
+            if hasattr(page, 'load_config'):
+                page.load_config(self.config)
+
+    def save_config(self):
+        """Save configuration from dialog"""
+        new_config = {}
+        for page in self.pages.values():
+            if hasattr(page, 'save_config'):
+                page.save_config(new_config)
+        return new_config
+
+    def setup_validation(self):
+        """Setup validation rules"""
+        self.validation_rules = []
+
+        # Add validation rules
+        self.validation_rules.append(self.validate_despiking_consistency)
+        self.validation_rules.append(self.validate_device_positions)
+        self.validation_rules.append(self.validate_time_range)
+        self.validation_rules.append(self.validate_paths)
+
+    def validate_despiking_consistency(self, config):
+        """Validate that selected despiking method is not disabled"""
+        errors = []
+
+        despiking = config.get('Despiking', '')
+        disabled_tests = config.get('QCdisable', '').split()
+
+        if despiking and despiking in disabled_tests:
+            errors.append(
+                f"Despiking method '{despiking}' is disabled in QC tests")
+
+        return errors
+
+    def validate_device_positions(self, config):
+        """Validate device position coordinates"""
+        errors = []
+
+        device_prefixes = ['SonCal', 'CoupCal', 'HygCal', 'Co2Cal']
+        for prefix in device_prefixes:
+            device_type = config.get(f'{prefix}.QQType', 0)
+            if device_type > 0:  # Device is present
+                for coord in ['QQX', 'QQY', 'QQZ']:
+                    key = f'{prefix}.{coord}'
+                    if key in config:
+                        try:
+                            value = float(config[key])
+                            if coord == 'QQZ' and value <= 0:
+                                errors.append(
+                                    f"Height ({key}) must be positive")
+                        except (ValueError, TypeError):
+                            errors.append(
+                                f"Invalid coordinate value for {key}")
+
+        return errors
+
+    def validate_time_range(self, config):
+        """Validate time range settings"""
+        errors = []
+
+        begin = config.get('DateBegin', '')
+        end = config.get('DateEnd', '')
+
+        if begin and end:
+            # Simple validation - more sophisticated parsing would be better
+            if begin >= end:
+                errors.append("DateBegin must be earlier than DateEnd")
+
+        avg_interval = config.get('AvgInterval', 0)
+        try:
+            interval = int(avg_interval)
+            if interval <= 0:
+                errors.append("AvgInterval must be positive")
+        except (ValueError, TypeError):
+            errors.append("AvgInterval must be a number")
+
+        return errors
+
+    def validate_paths(self, config):
+        """Validate file paths"""
+        errors = []
+
+        path_keys = ['RawDir', 'DatDir', 'OutDir', 'Parmdir']
+        for key in path_keys:
+            path = config.get(key, '')
+            if path and not os.path.exists(path):
+                errors.append(f"Path does not exist: {key} = {path}")
+
+        return errors
+
+    def on_validate(self, event):
+        """Validate current configuration"""
+        config = self.save_config()
+        errors = []
+
+        for rule in self.validation_rules:
+            errors.extend(rule(config))
+
+        if errors:
+            error_msg = "Configuration validation errors:\n\n" + "\n".join(
+                f"• {error}" for error in errors)
+            wx.MessageBox(error_msg, "Validation Errors",
+                          wx.OK | wx.ICON_WARNING)
+        else:
+            wx.MessageBox("Configuration is valid!", "Validation Success",
+                          wx.OK | wx.ICON_INFORMATION)
+
+    def on_reset(self, event):
+        """Reset configuration to defaults"""
+        if wx.MessageBox("Reset all settings to defaults?",
+                         "Confirm Reset",
+                         wx.YES_NO | wx.ICON_QUESTION) == wx.YES:
+            self.config = {}
+            self.load_config()
+
+    def on_ok(self, event):
+        """OK button handler with validation"""
+        config = self.save_config()
+        errors = []
+
+        for rule in self.validation_rules:
+            errors.extend(rule(config))
+
+        if errors:
+            if wx.MessageBox(
+                    "Configuration has validation errors. Continue anyway?",
+                    "Validation Errors",
+                    wx.YES_NO | wx.ICON_WARNING) != wx.YES:
+                return
+
+        self.config = config
+        self.modified = True
+        self.EndModal(wx.ID_OK)
+
+
+class ConfigPageBase(scrolled.ScrolledPanel):
+    """Base class for configuration pages"""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.SetupScrolling()
+        self.controls = {}
+
+    def add_section(self, sizer, title):
+        """Add a section header"""
+        section_box = wx.StaticBox(self, label=title)
+        section_sizer = wx.StaticBoxSizer(section_box, wx.VERTICAL)
+        sizer.Add(section_sizer, 0, wx.EXPAND | wx.ALL, 5)
+        return section_sizer
+
+    def add_text_field(self, parent_sizer, label, key, default='',
+                       tooltip=''):
+        """Add a text input field"""
+        field_sizer = wx.BoxSizer(wx.HORIZONTAL)
+
+        label_ctrl = wx.StaticText(self, label=label, size=(150, -1))
+        text_ctrl = wx.TextCtrl(self, value=str(default))
+
+        if tooltip:
+            text_ctrl.SetToolTip(tooltip)
+
+        field_sizer.Add(label_ctrl, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL,
+                        5)
+        field_sizer.Add(text_ctrl, 1, wx.EXPAND | wx.ALL, 5)
+
+        parent_sizer.Add(field_sizer, 0, wx.EXPAND)
+        self.controls[key] = text_ctrl
+        return text_ctrl
+
+    def add_choice_field(self, parent_sizer, label, key, choices,
+                         default=0, tooltip=''):
+        """Add a choice/dropdown field"""
+        field_sizer = wx.BoxSizer(wx.HORIZONTAL)
+
+        label_ctrl = wx.StaticText(self, label=label, size=(150, -1))
+        choice_ctrl = wx.Choice(self, choices=[str(choice) for choice in
+                                               choices])
+        choice_ctrl.SetSelection(default)
+
+        if tooltip:
+            choice_ctrl.SetToolTip(tooltip)
+
+        field_sizer.Add(label_ctrl, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL,
+                        5)
+        field_sizer.Add(choice_ctrl, 1, wx.EXPAND | wx.ALL, 5)
+
+        parent_sizer.Add(field_sizer, 0, wx.EXPAND)
+        self.controls[key] = choice_ctrl
+        return choice_ctrl
+
+    def add_bool_field(self, parent_sizer, label, key, default=False,
+                       tooltip=''):
+        """Add a boolean checkbox field"""
+        check_ctrl = wx.CheckBox(self, label=label)
+        check_ctrl.SetValue(default)
+
+        if tooltip:
+            check_ctrl.SetToolTip(tooltip)
+
+        parent_sizer.Add(check_ctrl, 0, wx.ALL, 5)
+        self.controls[key] = check_ctrl
+        return check_ctrl
+
+
+class GeneralPage(ConfigPageBase):
+    """General settings page"""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.init_ui()
+
+    def init_ui(self):
+        main_sizer = wx.BoxSizer(wx.VERTICAL)
+
+        # Project settings
+        project_sizer = self.add_section(main_sizer, "Project Settings")
+        self.add_text_field(project_sizer, "Configuration Name:",
+                            "ConfName",
+                            "current.conf", "Name of this configuration")
+
+        # Processing settings
+        proc_sizer = self.add_section(main_sizer, "Processing Settings")
+        self.add_text_field(proc_sizer, "Number of Processes:", "nproc",
+                            "0",
+                            "Number of parallel processes (0 = auto)")
+
+        despiking_choices = [desc for _, desc in DESPIKING_METHODS]
+        self.add_choice_field(proc_sizer, "Despiking Method:", "Despiking",
+                              despiking_choices, 0,
+                              "Method for spike detection and removal")
+
+        # QC disable list
+        qc_sizer = self.add_section(main_sizer, "Quality Control")
+        self.qc_disable_panel = QCDisablePanel(self)
+        qc_sizer.Add(self.qc_disable_panel, 1, wx.EXPAND | wx.ALL, 5)
+
+        self.SetSizer(main_sizer)
+
+    def load_config(self, config):
+        """Load configuration values"""
+        for key, control in self.controls.items():
+            value = config.get(key, '')
+            if isinstance(control, wx.TextCtrl):
+                control.SetValue(str(value))
+            elif isinstance(control, wx.Choice):
+                if key == 'Despiking':
+                    # Find the despiking method
+                    for i, (code, _) in enumerate(DESPIKING_METHODS):
+                        if code == value:
+                            control.SetSelection(i)
+                            break
+
+        # Load QC disable settings
+        if hasattr(self, 'qc_disable_panel'):
+            disabled_tests = config.get('QCdisable', '').split()
+            self.qc_disable_panel.set_disabled_tests(disabled_tests)
+
+    def save_config(self, config):
+        """Save configuration values"""
+        for key, control in self.controls.items():
+            if isinstance(control, wx.TextCtrl):
+                config[key] = control.GetValue()
+            elif isinstance(control, wx.Choice):
+                if key == 'Despiking':
+                    sel = control.GetSelection()
+                    if 0 <= sel < len(DESPIKING_METHODS):
+                        config[key] = DESPIKING_METHODS[sel][0]
+
+        # Save QC disable settings
+        if hasattr(self, 'qc_disable_panel'):
+            disabled_tests = self.qc_disable_panel.get_disabled_tests()
+            config['QCdisable'] = ' '.join(disabled_tests)
+
+
+class QCDisablePanel(wx.Panel):
+    """Panel for selecting disabled QC tests"""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.checkboxes = {}
+        self.init_ui()
+
+    def init_ui(self):
+        main_sizer = wx.BoxSizer(wx.VERTICAL)
+
+        label = wx.StaticText(self,
+                              label="Disabled Quality Control Tests:")
+        main_sizer.Add(label, 0, wx.ALL, 5)
+
+        # Create checkboxes in a grid
+        grid_sizer = wx.FlexGridSizer(cols=3, hgap=10, vgap=5)
+
+        for code, description in QC_TESTS.items():
+            checkbox = wx.CheckBox(self, label=f"{code} - {description}")
+            grid_sizer.Add(checkbox, 0, wx.EXPAND)
+            self.checkboxes[code] = checkbox
+
+        main_sizer.Add(grid_sizer, 1, wx.EXPAND | wx.ALL, 5)
+        self.SetSizer(main_sizer)
+
+    def set_disabled_tests(self, disabled_tests):
+        """Set which tests are disabled"""
+        for code, checkbox in self.checkboxes.items():
+            checkbox.SetValue(code in disabled_tests)
+
+    def get_disabled_tests(self):
+        """Get list of disabled tests"""
+        return [code for code, checkbox in self.checkboxes.items()
+                if checkbox.GetValue()]
+
+
+class FilesPage(ConfigPageBase):
+    """Files and directories page"""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.init_ui()
+
+    def init_ui(self):
+        main_sizer = wx.BoxSizer(wx.VERTICAL)
+
+        # Directories
+        dir_sizer = self.add_section(main_sizer, "Directories")
+        self.add_path_field(dir_sizer, "Raw Data Directory:", "RawDir",
+                            "in")
+        self.add_path_field(dir_sizer, "Working Directory:", "DatDir",
+                            "work")
+        self.add_path_field(dir_sizer, "Output Directory:", "OutDir",
+                            "out")
+        self.add_path_field(dir_sizer, "Parameters Directory:", "Parmdir",
+                            ".")
+
+        # Input files
+        input_sizer = self.add_section(main_sizer, "Input Data Files")
+        self.add_text_field(input_sizer, "Fast Data Files:", "RawFastData",
+                            "*ts*",
+                            "Pattern or filenames for high-frequency data")
+        self.add_text_field(input_sizer, "Slow Data Files:", "RawSlowData",
+                            "*rpv*",
+                            "Pattern or filenames for reference data")
+
+        format_choices = ["toa5", "netcdf", "ascii"]
+        self.add_choice_field(input_sizer, "Raw Data Format:", "RawFormat",
+                              format_choices, 0,
+                              "Format of input data files")
+
+        # Output files
+        output_sizer = self.add_section(main_sizer, "Output Files")
+        self.add_text_field(output_sizer, "Flux Output File:", "FluxName",
+                            "ec-flux.dat")
+        self.add_text_field(output_sizer, "QC Output File:", "QCOutName",
+                            "qc-flux.dat")
+        self.add_text_field(output_sizer, "Intermediate File:",
+                            "InterName", "inter-ec.dat")
+
+        self.SetSizer(main_sizer)
+
+    def add_path_field(self, parent_sizer, label, key, default=''):
+        """Add a path field with browse button"""
+        field_sizer = wx.BoxSizer(wx.HORIZONTAL)
+
+        label_ctrl = wx.StaticText(self, label=label, size=(150, -1))
+        text_ctrl = wx.TextCtrl(self, value=default)
+        browse_btn = wx.Button(self, label="Browse...", size=(80, -1))
+
+        browse_btn.Bind(wx.EVT_BUTTON,
+                        lambda evt: self.on_browse_path(text_ctrl))
+
+        field_sizer.Add(label_ctrl, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL,
+                        5)
+        field_sizer.Add(text_ctrl, 1, wx.EXPAND | wx.ALL, 5)
+        field_sizer.Add(browse_btn, 0, wx.ALL, 5)
+
+        parent_sizer.Add(field_sizer, 0, wx.EXPAND)
+        self.controls[key] = text_ctrl
+        return text_ctrl
+
+    def on_browse_path(self, text_ctrl):
+        """Browse for directory path"""
+        with wx.DirDialog(self, "Choose directory") as dialog:
+            if dialog.ShowModal() == wx.ID_OK:
+                text_ctrl.SetValue(dialog.GetPath())
+
+    def load_config(self, config):
+        """Load configuration values"""
+        for key, control in self.controls.items():
+            value = config.get(key, '')
+            if isinstance(control, wx.TextCtrl):
+                control.SetValue(str(value))
+            elif isinstance(control, wx.Choice):
+                # Handle choice controls
+                control.SetStringSelection(str(value))
+
+    def save_config(self, config):
+        """Save configuration values"""
+        for key, control in self.controls.items():
+            if isinstance(control, wx.TextCtrl):
+                config[key] = control.GetValue()
+            elif isinstance(control, wx.Choice):
+                config[key] = control.GetStringSelection()
+
+
+class FlagsPage(ConfigPageBase):
+    """Flagging rules page"""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.flag_rules = {}
+        self.inter_rules = []
+        self.init_ui()
+
+    def init_ui(self):
+        main_sizer = wx.BoxSizer(wx.VERTICAL)
+
+        # Flag rules section
+        flag_sizer = self.add_section(main_sizer, "Flagging Rules")
+
+        # Add explanation
+        explanation = wx.StaticText(self, label=
+        "Define how individual test results combine to create final flags.\n"
+        "Format: variable_test[action][level], where:\n"
+        "• action: u=use, i=increase, s=soft, h=hard\n"
+        "• level: minimum flag level to trigger action")
+        explanation.Wrap(800)
+        flag_sizer.Add(explanation, 0, wx.ALL, 5)
+
+        # Flux-specific rule editors
+        self.rule_panels = {}
+        for flux_code in FLUX_CODES:
+            panel = FlagRulePanel(self, flux_code)
+            flag_sizer.Add(panel, 0, wx.EXPAND | wx.ALL, 5)
+            self.rule_panels[flux_code] = panel
+
+        # Inter-rules section
+        inter_sizer = self.add_section(main_sizer,
+                                       "Inter-flag Dependencies")
+
+        inter_explanation = wx.StaticText(self, label=
+        "Define dependencies between different flux flags.\n"
+        "Format: target_flux + action + condition_fluxes\n"
+        "• action: i=increase, d=delete\n"
+        "• Applied when all condition fluxes are flagged as bad (2)")
+        inter_explanation.Wrap(800)
+        inter_sizer.Add(inter_explanation, 0, wx.ALL, 5)
+
+        self.inter_panel = InterRulePanel(self)
+        inter_sizer.Add(self.inter_panel, 0, wx.EXPAND | wx.ALL, 5)
+
+        self.SetSizer(main_sizer)
+
+    def load_config(self, config):
+        """Load flag rules from configuration"""
+        # Load flag rules
+        for flux_code, panel in self.rule_panels.items():
+            rules_key = f'FlagRules_{flux_code}' if flux_code != 'tau' else 'FlagRules'
+            rules_str = config.get(rules_key, '')
+            panel.set_rules(rules_str)
+
+        # Load inter-rules
+        inter_rules_str = config.get('InterRules', '')
+        self.inter_panel.set_rules(inter_rules_str)
+
+    def save_config(self, config):
+        """Save flag rules to configuration"""
+        # Save flag rules
+        for flux_code, panel in self.rule_panels.items():
+            rules_str = panel.get_rules()
+            if rules_str:
+                rules_key = f'FlagRules_{flux_code}' if flux_code != 'tau' else 'FlagRules'
+                config[rules_key] = rules_str
+
+        # Save inter-rules
+        inter_rules_str = self.inter_panel.get_rules()
+        if inter_rules_str:
+            config['InterRules'] = inter_rules_str
+
+
+class FlagRulePanel(wx.Panel):
+    """Panel for editing flag rules for a specific flux"""
+
+    def __init__(self, parent, flux_code):
+        super().__init__(parent)
+        self.flux_code = flux_code
+        self.rules = []
+        self.init_ui()
+
+    def init_ui(self):
+        box = wx.StaticBox(self,
+                           label=f"Rules for {self.flux_code.upper()} flux")
+        sizer = wx.StaticBoxSizer(box, wx.VERTICAL)
+
+        # Create grid for rules
+        self.grid = wx.grid.Grid(self)
+        self.grid.CreateGrid(10, 4)  # Start with 10 rows
+
+        # Set column labels
+        self.grid.SetColLabelValue(0, "Variable")
+        self.grid.SetColLabelValue(1, "Test")
+        self.grid.SetColLabelValue(2, "Action")
+        self.grid.SetColLabelValue(3, "Level")
+
+        # Set column widths
+        self.grid.SetColSize(0, 80)
+        self.grid.SetColSize(1, 80)
+        self.grid.SetColSize(2, 80)
+        self.grid.SetColSize(3, 60)
+
+        # Create choice editors
+        self.setup_grid_editors()
+
+        sizer.Add(self.grid, 1, wx.EXPAND | wx.ALL, 5)
+
+        # Add/remove buttons
+        btn_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        add_btn = wx.Button(self, label="Add Rule")
+        remove_btn = wx.Button(self, label="Remove Rule")
+
+        add_btn.Bind(wx.EVT_BUTTON, self.on_add_rule)
+        remove_btn.Bind(wx.EVT_BUTTON, self.on_remove_rule)
+
+        btn_sizer.Add(add_btn, 0, wx.ALL, 5)
+        btn_sizer.Add(remove_btn, 0, wx.ALL, 5)
+
+        sizer.Add(btn_sizer, 0, wx.ALIGN_CENTER)
+        self.SetSizer(sizer)
+
+    def setup_grid_editors(self):
+        """Setup choice editors for grid cells"""
+        # Variable choices
+        var_editor = wx.grid.GridCellChoiceEditor(VARIABLE_CODES)
+        self.grid.SetDefaultEditor(var_editor)
+
+        # Test choices
+        test_choices = list(QC_TESTS.keys())
+        test_editor = wx.grid.GridCellChoiceEditor(test_choices)
+
+        # Action choices
+        action_choices = ['u', 'i', 's', 'h']
+        action_editor = wx.grid.GridCellChoiceEditor(action_choices)
+
+        # Level choices
+        level_choices = ['0', '1', '2']
+        level_editor = wx.grid.GridCellChoiceEditor(level_choices)
+
+        # Apply editors to columns
+        for row in range(self.grid.GetNumberRows()):
+            self.grid.SetCellEditor(row, 1, test_editor)
+            self.grid.SetCellEditor(row, 2, action_editor)
+            self.grid.SetCellEditor(row, 3, level_editor)
+
+    def on_add_rule(self, event):
+        """Add a new rule row"""
+        self.grid.AppendRows(1)
+        row = self.grid.GetNumberRows() - 1
+        self.setup_row_editors(row)
+
+    def on_remove_rule(self, event):
+        """Remove selected rule row"""
+        selected_rows = self.grid.GetSelectedRows()
+        if selected_rows:
+            for row in reversed(selected_rows):
+                self.grid.DeleteRows(row, 1)
+        elif self.grid.GetNumberRows() > 0:
+            # Remove last row if none selected
+            self.grid.DeleteRows(self.grid.GetNumberRows() - 1, 1)
+
+    def setup_row_editors(self, row):
+        """Setup editors for a specific row"""
+        test_choices = list(QC_TESTS.keys())
+        test_editor = wx.grid.GridCellChoiceEditor(test_choices)
+
+        action_choices = ['u', 'i', 's', 'h']
+        action_editor = wx.grid.GridCellChoiceEditor(action_choices)
+
+        level_choices = ['0', '1', '2']
+        level_editor = wx.grid.GridCellChoiceEditor(level_choices)
+
+        self.grid.SetCellEditor(row, 1, test_editor)
+        self.grid.SetCellEditor(row, 2, action_editor)
+        self.grid.SetCellEditor(row, 3, level_editor)
+
+    def set_rules(self, rules_str):
+        """Parse and set rules from string"""
+        if not rules_str.strip():
+            return
+
+        # Clear existing rules
+        if self.grid.GetNumberRows() > 0:
+            self.grid.DeleteRows(0, self.grid.GetNumberRows())
+
+        # Parse rules
+        rules = rules_str.split()
+        for i, rule in enumerate(rules):
+            if i == 0:
+                continue  # Skip flux code
+
+            self.grid.AppendRows(1)
+            row = self.grid.GetNumberRows() - 1
+            self.setup_row_editors(row)
+
+            # Parse rule format: variable_test[action][level]
+            if '_' in rule:
+                var_part, test_part = rule.split('_', 1)
+                self.grid.SetCellValue(row, 0, var_part)
+
+                # Extract test, action, and level
+                action = 'u'  # default
+                level = '0'  # default
+                test = test_part
+
+                # Check for action and level suffixes
+                if test_part[-1].isdigit():
+                    level = test_part[-1]
+                    test = test_part[:-1]
+
+                if test and test[-1] in ['u', 'i', 's', 'h']:
+                    action = test[-1]
+                    test = test[:-1]
+
+                self.grid.SetCellValue(row, 1, test)
+                self.grid.SetCellValue(row, 2, action)
+                self.grid.SetCellValue(row, 3, level)
+
+    def get_rules(self):
+        """Generate rules string from grid"""
+        rules = [self.flux_code]
+
+        for row in range(self.grid.GetNumberRows()):
+            var = self.grid.GetCellValue(row, 0)
+            test = self.grid.GetCellValue(row, 1)
+            action = self.grid.GetCellValue(row, 2)
+            level = self.grid.GetCellValue(row, 3)
+
+            if var and test:
+                rule = f"{var}_{test}"
+                if action and action != 'u':
+                    rule += action
+                if level and level != '0':
+                    rule += level
+                rules.append(rule)
+
+        return ' '.join(rules) if len(rules) > 1 else ''
+
+
+class InterRulePanel(wx.Panel):
+    """Panel for editing inter-flag dependency rules"""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.init_ui()
+
+    def init_ui(self):
+        sizer = wx.BoxSizer(wx.VERTICAL)
+
+        # Create grid for inter-rules
+        self.grid = wx.grid.Grid(self)
+        self.grid.CreateGrid(5, 3)  # Start with 5 rows
+
+        # Set column labels
+        self.grid.SetColLabelValue(0, "Target Flux")
+        self.grid.SetColLabelValue(1, "Action")
+        self.grid.SetColLabelValue(2, "Condition Fluxes")
+
+        # Set column widths
+        self.grid.SetColSize(0, 100)
+        self.grid.SetColSize(1, 80)
+        self.grid.SetColSize(2, 200)
+
+        # Setup editors
+        self.setup_grid_editors()
+
+        sizer.Add(self.grid, 1, wx.EXPAND | wx.ALL, 5)
+
+        # Add/remove buttons
+        btn_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        add_btn = wx.Button(self, label="Add Rule")
+        remove_btn = wx.Button(self, label="Remove Rule")
+
+        add_btn.Bind(wx.EVT_BUTTON, self.on_add_rule)
+        remove_btn.Bind(wx.EVT_BUTTON, self.on_remove_rule)
+
+        btn_sizer.Add(add_btn, 0, wx.ALL, 5)
+        btn_sizer.Add(remove_btn, 0, wx.ALL, 5)
+
+        sizer.Add(btn_sizer, 0, wx.ALIGN_CENTER)
+        self.SetSizer(sizer)
+
+    def setup_grid_editors(self):
+        """Setup choice editors for grid cells"""
+        # Target flux choices
+        flux_editor = wx.grid.GridCellChoiceEditor(FLUX_CODES)
+
+        # Action choices
+        action_choices = ['i', 'd']
+        action_editor = wx.grid.GridCellChoiceEditor(action_choices)
+
+        # Apply editors to columns
+        for row in range(self.grid.GetNumberRows()):
+            self.grid.SetCellEditor(row, 0, flux_editor)
+            self.grid.SetCellEditor(row, 1, action_editor)
+
+    def on_add_rule(self, event):
+        """Add a new rule row"""
+        self.grid.AppendRows(1)
+        row = self.grid.GetNumberRows() - 1
+        self.setup_row_editors(row)
+
+    def on_remove_rule(self, event):
+        """Remove selected rule row"""
+        selected_rows = self.grid.GetSelectedRows()
+        if selected_rows:
+            for row in reversed(selected_rows):
+                self.grid.DeleteRows(row, 1)
+        elif self.grid.GetNumberRows() > 0:
+            self.grid.DeleteRows(self.grid.GetNumberRows() - 1, 1)
+
+    def setup_row_editors(self, row):
+        """Setup editors for a specific row"""
+        flux_editor = wx.grid.GridCellChoiceEditor(FLUX_CODES)
+        action_editor = wx.grid.GridCellChoiceEditor(['i', 'd'])
+
+        self.grid.SetCellEditor(row, 0, flux_editor)
+        self.grid.SetCellEditor(row, 1, action_editor)
+
+    def set_rules(self, rules_str):
+        """Parse and set inter-rules from string"""
+        if not rules_str.strip():
+            return
+
+        # Clear existing rules
+        if self.grid.GetNumberRows() > 0:
+            self.grid.DeleteRows(0, self.grid.GetNumberRows())
+
+        # Parse rules
+        rules = rules_str.split()
+        for rule in rules:
+            if len(rule) >= 4:  # Minimum length for valid rule
+                self.grid.AppendRows(1)
+                row = self.grid.GetNumberRows() - 1
+                self.setup_row_editors(row)
+
+                # Parse rule format: target_flux + action + condition_fluxes
+                target = rule[:3]  # First 3 chars are target flux
+                action = rule[3]  # Next char is action
+                conditions = rule[4:]  # Rest are condition fluxes
+
+                self.grid.SetCellValue(row, 0, target)
+                self.grid.SetCellValue(row, 1, action)
+
+                # Parse condition fluxes (groups of 3 characters)
+                condition_list = []
+                for i in range(0, len(conditions), 3):
+                    if i + 3 <= len(conditions):
+                        condition_list.append(conditions[i:i + 3])
+
+                self.grid.SetCellValue(row, 2, ' '.join(condition_list))
+
+    def get_rules(self):
+        """Generate inter-rules string from grid"""
+        rules = []
+
+        for row in range(self.grid.GetNumberRows()):
+            target = self.grid.GetCellValue(row, 0)
+            action = self.grid.GetCellValue(row, 1)
+            conditions = self.grid.GetCellValue(row, 2)
+
+            if target and action and conditions:
+                # Combine conditions (remove spaces)
+                condition_codes = ''.join(conditions.split())
+                rule = f"{target}{action}{condition_codes}"
+                rules.append(rule)
+
+        return ' '.join(rules)
+
+
+# Additional page classes for completeness
+
+class TimePage(ConfigPageBase):
+    """Time selection page"""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.init_ui()
+
+    def init_ui(self):
+        main_sizer = wx.BoxSizer(wx.VERTICAL)
+
+        # Time range
+        time_sizer = self.add_section(main_sizer, "Processing Time Range")
+        self.add_text_field(time_sizer, "Start Date/Time:", "DateBegin",
+                            "",
+                            "Format: YYYY/MM/DD-HH:MM:SS or empty for auto")
+        self.add_text_field(time_sizer, "End Date/Time:", "DateEnd", "",
+                            "Format: YYYY/MM/DD-HH:MM:SS or empty for auto")
+
+        # Intervals
+        interval_sizer = self.add_section(main_sizer,
+                                          "Processing Intervals")
+        self.add_text_field(interval_sizer, "Averaging Interval (s):",
+                            "AvgInterval", "1800",
+                            "Length of flux averaging periods in seconds")
+        self.add_text_field(interval_sizer, "Planar Fit Interval (days):",
+                            "PlfitInterval", "7",
+                            "Period for calculating planar fit coefficients")
+
+        self.SetSizer(main_sizer)
+
+    def load_config(self, config):
+        for key, control in self.controls.items():
+            value = config.get(key, '')
+            control.SetValue(str(value))
+
+    def save_config(self, config):
+        for key, control in self.controls.items():
+            config[key] = control.GetValue()
+
+
+class SitePage(ConfigPageBase):
+    """Site information page"""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.init_ui()
+
+    def init_ui(self):
+        main_sizer = wx.BoxSizer(wx.VERTICAL)
+
+        # Location
+        location_sizer = self.add_section(main_sizer, "Site Location")
+        self.add_text_field(location_sizer, "Latitude, Longitude:",
+                            "InstLatLon", "",
+                            "Space-separated lat/lon in decimal degrees")
+        self.add_text_field(location_sizer, "Displacement Height (m):",
+                            "Displacement", "0",
+                            "Aerodynamic displacement height")
+
+        # Source area
+        source_sizer = self.add_section(main_sizer, "Source Area")
+        self.add_path_field(source_sizer, "Area of Interest File:",
+                            "SourceArea", "",
+                            "File defining the target source area polygon")
+
+        # Excluded sectors
+        sector_sizer = self.add_section(main_sizer,
+                                        "Excluded Wind Sectors")
+        self.sector_panel = ExcludedSectorPanel(self)
+        sector_sizer.Add(self.sector_panel, 1, wx.EXPAND | wx.ALL, 5)
+
+        self.SetSizer(main_sizer)
+
+    def add_path_field(self, parent_sizer, label, key, default='',
+                       tooltip=''):
+        """Add a file path field with browse button"""
+        field_sizer = wx.BoxSizer(wx.HORIZONTAL)
+
+        label_ctrl = wx.StaticText(self, label=label, size=(150, -1))
+        text_ctrl = wx.TextCtrl(self, value=default)
+        browse_btn = wx.Button(self, label="Browse...", size=(80, -1))
+
+        if tooltip:
+            text_ctrl.SetToolTip(tooltip)
+
+        browse_btn.Bind(wx.EVT_BUTTON,
+                        lambda evt: self.on_browse_file(text_ctrl))
+
+        field_sizer.Add(label_ctrl, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL,
+                        5)
+        field_sizer.Add(text_ctrl, 1, wx.EXPAND | wx.ALL, 5)
+        field_sizer.Add(browse_btn, 0, wx.ALL, 5)
+
+        parent_sizer.Add(field_sizer, 0, wx.EXPAND)
+        self.controls[key] = text_ctrl
+        return text_ctrl
+
+    def on_browse_file(self, text_ctrl):
+        """Browse for file path"""
+        with wx.FileDialog(self, "Choose file") as dialog:
+            if dialog.ShowModal() == wx.ID_OK:
+                text_ctrl.SetValue(dialog.GetPath())
+
+    def load_config(self, config):
+        for key, control in self.controls.items():
+            value = config.get(key, '')
+            control.SetValue(str(value))
+
+        # Load excluded sectors
+        if hasattr(self, 'sector_panel'):
+            sectors = []
+            for key, value in config.items():
+                if key == 'ExcludeSector':
+                    if isinstance(value, list):
+                        sectors.extend(value)
+                    else:
+                        sectors.append(value)
+            self.sector_panel.set_sectors(sectors)
+
+    def save_config(self, config):
+        for key, control in self.controls.items():
+            config[key] = control.GetValue()
+
+        # Save excluded sectors
+        if hasattr(self, 'sector_panel'):
+            sectors = self.sector_panel.get_sectors()
+            if sectors:
+                config['ExcludeSector'] = sectors
+
+
+class ExcludedSectorPanel(wx.Panel):
+    """Panel for editing excluded wind sectors"""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.sectors = []
+        self.init_ui()
+
+    def init_ui(self):
+        sizer = wx.BoxSizer(wx.VERTICAL)
+
+        label = wx.StaticText(self,
+                              label="Excluded Wind Direction Sectors (degrees from North):")
+        sizer.Add(label, 0, wx.ALL, 5)
+
+        # List control for sectors
+        self.sector_list = wx.ListCtrl(self,
+                                       style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
+        self.sector_list.AppendColumn("Start", width=100)
+        self.sector_list.AppendColumn("End", width=100)
+
+        sizer.Add(self.sector_list, 1, wx.EXPAND | wx.ALL, 5)
+
+        # Input fields for new sector
+        input_sizer = wx.BoxSizer(wx.HORIZONTAL)
+
+        input_sizer.Add(wx.StaticText(self, label="Start:"), 0,
+                        wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
+        self.start_ctrl = wx.SpinCtrl(self, min=0, max=360, initial=0)
+        input_sizer.Add(self.start_ctrl, 0, wx.ALL, 5)
+
+        input_sizer.Add(wx.StaticText(self, label="End:"), 0,
+                        wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
+        self.end_ctrl = wx.SpinCtrl(self, min=0, max=360, initial=0)
+        input_sizer.Add(self.end_ctrl, 0, wx.ALL, 5)
+
+        add_btn = wx.Button(self, label="Add")
+        remove_btn = wx.Button(self, label="Remove")
+
+        add_btn.Bind(wx.EVT_BUTTON, self.on_add_sector)
+        remove_btn.Bind(wx.EVT_BUTTON, self.on_remove_sector)
+
+        input_sizer.Add(add_btn, 0, wx.ALL, 5)
+        input_sizer.Add(remove_btn, 0, wx.ALL, 5)
+
+        sizer.Add(input_sizer, 0, wx.EXPAND | wx.ALL, 5)
+        self.SetSizer(sizer)
+
+    def on_add_sector(self, event):
+        """Add a new excluded sector"""
+        start = self.start_ctrl.GetValue()
+        end = self.end_ctrl.GetValue()
+
+        if start != end:  # Avoid zero-width sectors
+            index = self.sector_list.InsertItem(
+                self.sector_list.GetItemCount(), str(start))
+            self.sector_list.SetItem(index, 1, str(end))
+            self.sectors.append((start, end))
+
+    def on_remove_sector(self, event):
+        """Remove selected sector"""
+        selected = self.sector_list.GetFirstSelected()
+        if selected >= 0:
+            self.sector_list.DeleteItem(selected)
+            if selected < len(self.sectors):
+                del self.sectors[selected]
+
+    def set_sectors(self, sectors):
+        """Set excluded sectors from configuration"""
+        self.sectors = []
+        self.sector_list.DeleteAllItems()
+
+        for sector in sectors:
+            if isinstance(sector, str) and ' ' in sector:
+                parts = sector.split()
+                if len(parts) >= 2:
+                    try:
+                        start = int(parts[0])
+                        end = int(parts[1])
+                        index = self.sector_list.InsertItem(
+                            self.sector_list.GetItemCount(), str(start))
+                        self.sector_list.SetItem(index, 1, str(end))
+                        self.sectors.append((start, end))
+                    except ValueError:
+                        pass
+
+    def get_sectors(self):
+        """Get excluded sectors for configuration"""
+        return [f"{start} {end}" for start, end in self.sectors]
+
+
+class DevicesPage(ConfigPageBase):
+    """Device calibration page"""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.device_panels = {}
+        self.init_ui()
+
+    def init_ui(self):
+        main_sizer = wx.BoxSizer(wx.VERTICAL)
+
+        # Device configuration panels
+        devices = [
+            ('SonCal', 'Sonic Anemometer'),
+            ('CoupCal', 'Fast Thermometer'),
+            ('HygCal', 'Hygrometer'),
+            ('Co2Cal', 'CO₂ Sensor')
+        ]
+
+        for prefix, title in devices:
+            panel = DevicePanel(self, prefix, title)
+            device_sizer = self.add_section(main_sizer, title)
+            device_sizer.Add(panel, 1, wx.EXPAND | wx.ALL, 5)
+            self.device_panels[prefix] = panel
+
+        self.SetSizer(main_sizer)
+
+    def load_config(self, config):
+        for prefix, panel in self.device_panels.items():
+            panel.load_config(config)
+
+    def save_config(self, config):
+        for prefix, panel in self.device_panels.items():
+            panel.save_config(config)
+
+
+class DevicePanel(wx.Panel):
+    """Panel for configuring a single device"""
+
+    def __init__(self, parent, prefix, title):
+        super().__init__(parent)
+        self.prefix = prefix
+        self.title = title
+        self.controls = {}
+        self.init_ui()
+
+    def init_ui(self):
+        sizer = wx.BoxSizer(wx.VERTICAL)
+
+        # Device type selection
+        type_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        type_sizer.Add(wx.StaticText(self, label="Device Type:"), 0,
+                       wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
+
+        type_choices = [f"{code}: {desc}" for code, desc in
+                        DEVICE_TYPES.items()]
+        self.type_choice = wx.Choice(self, choices=type_choices)
+        self.type_choice.Bind(wx.EVT_CHOICE, self.on_type_change)
+        type_sizer.Add(self.type_choice, 1, wx.EXPAND | wx.ALL, 5)
+
+        sizer.Add(type_sizer, 0, wx.EXPAND)
+        self.controls[f'{self.prefix}.QQType'] = self.type_choice
+
+        # Position coordinates
+        pos_box = wx.StaticBox(self, label="Position (m)")
+        pos_sizer = wx.StaticBoxSizer(pos_box, wx.HORIZONTAL)
+
+        for coord in ['X', 'Y', 'Z']:
+            pos_sizer.Add(wx.StaticText(self, label=f"{coord}:"), 0,
+                          wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
+            ctrl = wx.TextCtrl(self, size=(80, -1))
+            pos_sizer.Add(ctrl, 0, wx.ALL, 5)
+            self.controls[f'{self.prefix}.QQ{coord}'] = ctrl
+
+        sizer.Add(pos_sizer, 0, wx.EXPAND | wx.ALL, 5)
+
+        # Calibration parameters
+        cal_box = wx.StaticBox(self, label="Calibration")
+        cal_sizer = wx.StaticBoxSizer(cal_box, wx.VERTICAL)
+
+        cal_grid = wx.FlexGridSizer(cols=4, hgap=5, vgap=5)
+
+        cal_params = [
+            ('Gain:', 'QQGain', '1.0'),
+            ('Offset:', 'QQOffset', '0.0'),
+            ('Order:', 'QQOrder', '1'),
+            ('Function:', 'QQFunc', '1'),
+        ]
+
+        for label, param, default in cal_params:
+            cal_grid.Add(wx.StaticText(self, label=label), 0,
+                         wx.ALIGN_CENTER_VERTICAL)
+            ctrl = wx.TextCtrl(self, value=default, size=(80, -1))
+            cal_grid.Add(ctrl, 0, wx.EXPAND)
+            self.controls[f'{self.prefix}.{param}'] = ctrl
+
+        cal_sizer.Add(cal_grid, 0, wx.EXPAND | wx.ALL, 5)
+        sizer.Add(cal_sizer, 0, wx.EXPAND | wx.ALL, 5)
+
+        self.SetSizer(sizer)
+
+    def on_type_change(self, event):
+        """Handle device type change"""
+        selection = self.type_choice.GetSelection()
+        if 0 <= selection < len(DEVICE_TYPES):
+            device_type = selection
+            # Could update UI based on device type if needed
+
+    def load_config(self, config):
+        """Load device configuration"""
+        for key, control in self.controls.items():
+            value = config.get(key, '')
+            if isinstance(control, wx.Choice) and key.endswith('.QQType'):
+                try:
+                    device_type = int(value) if value else 0
+                    control.SetSelection(device_type)
+                except (ValueError, IndexError):
+                    control.SetSelection(0)
+            elif isinstance(control, wx.TextCtrl):
+                config[key] = control.GetValue()
+
+
+class QCPrePage(ConfigPageBase):
+    """Quality control preprocessing page"""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.init_ui()
+
+    def init_ui(self):
+        main_sizer = wx.BoxSizer(wx.VERTICAL)
+
+        # Instrument flags
+        flags_sizer = self.add_section(main_sizer, "Instrument Flags")
+        self.add_text_field(flags_sizer, "CSAT Mask:", "qcconf.csatmask",
+                            "61440",
+                            "Bits that must be low in CSAT diagnostic word")
+        self.add_text_field(flags_sizer, "IRGA Mask:", "qcconf.irgamask",
+                            "240",
+                            "Bits that must be high in IRGA diagnostic word")
+        self.add_text_field(flags_sizer, "AGC Limit:", "qcconf.agclimit",
+                            "70.0",
+                            "Maximum acceptable auto-gain control value")
+
+        # Spike detection
+        spikes_sizer = self.add_section(main_sizer,
+                                        "Spike Detection (Vickers & Mahrt)")
+        spike_params = [
+            ('Window length (s):', 'qcconf.L1', '300.0',
+             'Averaging window length'),
+            ('Threshold (σ):', 'qcconf.spth', '3.5',
+             'Initial spike threshold in std deviations'),
+            ('Threshold increment:', 'qcconf.spin', '0.2',
+             'Threshold increase per pass'),
+            ('Max consecutive:', 'qcconf.spco', '3',
+             'Max consecutive values as spike'),
+            ('Max spike fraction:', 'qcconf.spcr', '0.01',
+             'Max acceptable spike fraction'),
+        ]
+
+        for label, key, default, tooltip in spike_params:
+            self.add_text_field(spikes_sizer, label, key, default, tooltip)
+
+        # Absolute limits
+        limits_sizer = self.add_section(main_sizer, "Absolute Limits")
+        limit_params = [
+            ('Horizontal wind (m/s):', 'qcconf.limu', '50.0',
+             'Maximum horizontal wind speed'),
+            ('Vertical wind (m/s):', 'qcconf.limw', '5.0',
+             'Maximum vertical wind speed'),
+            ('Temperature min (°C):', 'qcconf.limtl', '-30.0',
+             'Minimum temperature'),
+            ('Temperature max (°C):', 'qcconf.limth', '50.0',
+             'Maximum temperature'),
+            ('Humidity min (g/kg):', 'qcconf.limql', '0.0',
+             'Minimum specific humidity'),
+            ('Humidity max (g/kg):', 'qcconf.limqh', '30.0',
+             'Maximum specific humidity'),
+            ('CO₂ min (ppm):', 'qcconf.limcl', '30.0',
+             'Minimum CO₂ concentration'),
+            ('CO₂ max (ppm):', 'qcconf.limch', '1000.0',
+             'Maximum CO₂ concentration'),
+        ]
+
+        for label, key, default, tooltip in limit_params:
+            self.add_text_field(limits_sizer, label, key, default, tooltip)
+
+        # Higher moments
+        moments_sizer = self.add_section(main_sizer, "Higher Moments")
+        moment_params = [
+            ('Skewness soft limit:', 'qcconf.maxskew_1', '1.0',
+             'Skewness threshold for soft flag'),
+            ('Skewness hard limit:', 'qcconf.maxskew_2', '2.0',
+             'Skewness threshold for hard flag'),
+            ('Kurtosis min soft:', 'qcconf.minkurt_1', '2.0',
+             'Min kurtosis for soft flag'),
+            ('Kurtosis max soft:', 'qcconf.maxkurt_1', '5.0',
+             'Max kurtosis for soft flag'),
+            ('Kurtosis min hard:', 'qcconf.minkurt_2', '1.0',
+             'Min kurtosis for hard flag'),
+            ('Kurtosis max hard:', 'qcconf.maxkurt_2', '8.0',
+             'Max kurtosis for hard flag'),
+        ]
+
+        for label, key, default, tooltip in moment_params:
+            self.add_text_field(moments_sizer, label, key, default,
+                                tooltip)
+
+        # MAD spikes
+        mad_sizer = self.add_section(main_sizer, "MAD Spike Detection")
+        self.add_text_field(mad_sizer, "MAD Threshold:", "qcconf.madth",
+                            "6.5",
+                            "Median absolute deviation threshold (1.48 MAD ≈ 1σ)")
+        self.add_text_field(mad_sizer, "Max spike fraction:",
+                            "qcconf.madcr", "0.01",
+                            "Maximum acceptable fraction of spikes")
+
+        # Change rate spikes
+        change_sizer = self.add_section(main_sizer, "Change Rate Limits")
+        change_params = [
+            ('Horizontal wind (m/s):', 'qcconf.chr_u', '5.0',
+             'Max point-to-point wind change'),
+            ('Vertical wind (m/s):', 'qcconf.chr_w', '5.0',
+             'Max point-to-point vertical wind change'),
+            ('Temperature (K):', 'qcconf.chr_t', '5.0',
+             'Max point-to-point temperature change'),
+            ('H₂O (g/m³):', 'qcconf.chrh2o', '3.6',
+             'Max point-to-point humidity change'),
+            ('CO₂ (mg/m³):', 'qcconf.chrco2', '20.0',
+             'Max point-to-point CO₂ change'),
+            ('Max change fraction:', 'qcconf.chrcr', '0.01',
+             'Max acceptable change fraction'),
+        ]
+
+        for label, key, default, tooltip in change_params:
+            self.add_text_field(change_sizer, label, key, default, tooltip)
+
+        self.SetSizer(main_sizer)
+
+    def load_config(self, config):
+        for key, control in self.controls.items():
+            value = config.get(key, '')
+            control.SetValue(str(value))
+
+    def save_config(self, config):
+        for key, control in self.controls.items():
+            config[key] = control.GetValue()
+
+
+class QCPostPage(ConfigPageBase):
+    """Quality control postprocessing page"""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.init_ui()
+
+    def init_ui(self):
+        main_sizer = wx.BoxSizer(wx.VERTICAL)
+
+        # Mean vertical wind
+        wind_sizer = self.add_section(main_sizer, "Mean Vertical Wind")
+        self.add_text_field(wind_sizer, "Soft limit (m/s):",
+                            "qcconf.wlimit1", "0.1",
+                            "Soft flag threshold for mean vertical wind")
+        self.add_text_field(wind_sizer, "Hard limit (m/s):",
+                            "qcconf.wlimit2", "0.15",
+                            "Hard flag threshold for mean vertical wind")
+
+        # Integrated turbulence characteristics
+        itc_sizer = self.add_section(main_sizer,
+                                     "Integrated Turbulence Characteristics")
+        itc_params = [
+            ('Soft limit:', 'qcconf.itclim1', '0.3',
+             'ITC soft flag threshold'),
+            ('Hard limit:', 'qcconf.itclim2', '1.0',
+             'ITC hard flag threshold'),
+            ('Min height (m):', 'qcconf.itchmin', '10.0',
+             'Minimum height for ITC calculation'),
+        ]
+
+        for label, key, default, tooltip in itc_params:
+            self.add_text_field(itc_sizer, label, key, default, tooltip)
+
+        # Footprint model
+        footprint_sizer = self.add_section(main_sizer, "Footprint Model")
+        self.add_text_field(footprint_sizer, "Min footprint fraction:",
+                            "qcconf.minfoot", "0.70",
+                            "Minimum fraction of footprint in area of interest")
+
+        # Excessive error
+        error_sizer = self.add_section(main_sizer,
+                                       "Excessive Error Limits")
+        error_params = [
+            ('Sensible heat min (W/m²):', 'qcconf.Herrmin', '15.0',
+             'Min abs error in sensible heat'),
+            ('Sensible heat factor:', 'qcconf.Herrfac', '0.3',
+             'Max rel error in sensible heat'),
+            ('Latent heat min (W/m²):', 'qcconf.Eerrmin', '15.0',
+             'Min abs error in latent heat'),
+            ('Latent heat factor:', 'qcconf.Eerrfac', '0.3',
+             'Max rel error in latent heat'),
+            ('CO₂ flux min (kg/m²/s):', 'qcconf.Cerrmin', '6.5E-8',
+             'Min abs error in CO₂ flux'),
+            ('CO₂ flux factor:', 'qcconf.Cerrfac', '0.3',
+             'Max rel error in CO₂ flux'),
+            ('Momentum min (N/m²):', 'qcconf.terrmin', '0.05',
+             'Min abs error in momentum'),
+            ('Momentum factor:', 'qcconf.terrfac', '0.12',
+             'Max rel error in momentum'),
+        ]
+
+        for label, key, default, tooltip in error_params:
+            self.add_text_field(error_sizer, label, key, default, tooltip)
+
+        # Stationarity tests
+        stat_sizer = self.add_section(main_sizer, "Stationarity Tests")
+        stat_params = [
+            ('F&W subrecords:', 'qcconf.fwsub', '6',
+             'Number of subrecords for Foken & Wichura test'),
+            ('F&W soft limit:', 'qcconf.fwlim1', '0.30',
+             'F&W soft flag threshold'),
+            ('F&W hard limit:', 'qcconf.fwlim2', '0.75',
+             'F&W hard flag threshold'),
+            ('Covariance trend limit:', 'qcconf.cotlimit', '0.30',
+             'Max relative covariance difference'),
+            ('Variance change limit:', 'qcconf.vstlim', '3.0',
+             'Max relative variance change'),
+        ]
+
+        for label, key, default, tooltip in stat_params:
+            self.add_text_field(stat_sizer, label, key, default, tooltip)
+
+        # Turbulent fraction
+        turb_sizer = self.add_section(main_sizer, "Turbulent Fraction")
+        turb_params = [
+            ('Subwindow length (s):', 'qcconf.Lf', '75',
+             'Length of subwindows for analysis'),
+            ('Soft threshold:', 'qcconf.ftmin1', '0.7',
+             'Min turbulent fraction for soft flag'),
+            ('Hard threshold:', 'qcconf.ftmin2', '0.5',
+             'Min turbulent fraction for hard flag'),
+        ]
+
+        for label, key, default, tooltip in turb_params:
+            self.add_text_field(turb_sizer, label, key, default, tooltip)
+
+        # Surviving values
+        surv_sizer = self.add_section(main_sizer, "Data Survival")
+        surv_params = [
+            ('Soft survival limit:', 'qcconf.msurv1', '0.99',
+             'Min surviving data for soft flag'),
+            ('Hard survival limit:', 'qcconf.msurv2', '0.90',
+             'Min surviving data for hard flag'),
+        ]
+
+        for label, key, default, tooltip in surv_params:
+            self.add_text_field(surv_sizer, label, key, default, tooltip)
+
+        self.SetSizer(main_sizer)
+
+    def load_config(self, config):
+        for key, control in self.controls.items():
+            value = config.get(key, '')
+            control.SetValue(str(value))
+
+    def save_config(self, config):
+        for key, control in self.controls.items():
+            config[key] = control.GetValue()
+
+
+# Integration function to add the dialog to the existing ecmain.py
+
+def show_configuration_dialog(parent, config=None):
+    """
+    Show the configuration dialog and return the modified configuration
+
+    Args:
+        parent: Parent window
+        config: Current configuration dictionary
+
+    Returns:
+        tuple: (modified_config, was_modified)
+    """
+    dialog = ConfigurationDialog(parent, config)
+
+    try:
+        if dialog.ShowModal() == wx.ID_OK:
+            return dialog.config, dialog.modified
+        else:
+            return config, False
+    finally:
+        dialog.Destroy()
+
+
+# Add this method to the existing Run_Window class in ecmain.py
+# Integration functions for adding to existing ecmain.py
+
+def add_config_dialog_to_main_window():
+    """
+    Integration code to add configuration dialog to existing Run_Window class.
+    This should be added to the Run_Window class in ecmain.py
+    """
+
+    def OnConfigureAdvanced(self, event):
+        """Open advanced configuration dialog"""
+        self.statusbar.PushStatusText('OnConfigureAdvanced')
+
+        if self.project is None:
+            wx.MessageBox(
+                "No project loaded. Please create or open a project first.",
+                "No Project", wx.OK | wx.ICON_WARNING)
+            return
+
+        # Convert project config to dictionary format expected by dialog
+        config_dict = self.project.conf.to_dict() if hasattr(
+            self.project.conf, 'to_dict') else self.project.conf._dict
+
+        # Show configuration dialog
+        new_config, was_modified = show_configuration_dialog(self,
+                                                             config_dict)
+
+        if was_modified:
+            # Update project configuration
+            for key, value in new_config.items():
+                self.project.conf.put(key, value)
+
+            self.project.changed = True
+            self.project.store()
+            self.Update()
+
+            wx.MessageBox("Configuration updated successfully.",
+                          "Configuration Saved",
+                          wx.OK | wx.ICON_INFORMATION)
+
+        self.statusbar.PopStatusText()
+
+    # Return the method to be added to the class
+    return OnConfigureAdvanced
+
+
+def integrate_config_dialog(run_window_class):
+    """
+    Add the advanced configuration dialog to the Run_Window class
+
+    Usage:
+    In ecmain.py, after the Run_Window class definition:
+    integrate_config_dialog(Run_Window)
+    """
+
+    # Add the method to the class
+    run_window_class.OnConfigureAdvanced = add_config_dialog_to_main_window()
+
+    # Modify the __init__ method to add the menu item
+    original_init = run_window_class.__init__
+
+    def enhanced_init(self, *args, **kwargs):
+        # Call original __init__
+        original_init(self, *args, **kwargs)
+
+        # Add advanced configuration menu item
+        self.m_advanced = self.m_conf.Append(
+            wx.ID_ANY, "&Advanced...", "Advanced configuration dialog.")
+        self.Bind(wx.EVT_MENU, self.OnConfigureAdvanced, self.m_advanced)
+
+        # Enable/disable based on project state
+        self.m_advanced.Enable(self.project is not None)
+
+    # Modify the Update method to enable/disable the menu item
+    original_update = run_window_class.Update
+
+    def enhanced_update(self):
+        # Call original Update
+        original_update(self)
+
+        # Update menu item state
+        if hasattr(self, 'm_advanced'):
+            self.m_advanced.Enable(self.project is not None)
+
+    # Replace methods
+    run_window_class.__init__ = enhanced_init
+    run_window_class.Update = enhanced_update
+
+
+# Validation helper functions
+
+def validate_numeric_range(value, min_val=None, max_val=None,
+                           param_name="Parameter"):
+    """Validate that a value is numeric and within range"""
+    try:
+        num_val = float(value)
+        if min_val is not None and num_val < min_val:
+            return f"{param_name} must be >= {min_val}"
+        if max_val is not None and num_val > max_val:
+            return f"{param_name} must be <= {max_val}"
+        return None
+    except (ValueError, TypeError):
+        return f"{param_name} must be a valid number"
+
+
+def validate_path_exists(path, param_name="Path"):
+    """Validate that a path exists"""
+    if path and not os.path.exists(path):
+        return f"{param_name} does not exist: {path}"
+    return None
+
+
+def validate_date_format(date_str, param_name="Date"):
+    """Validate date format YYYY/MM/DD-HH:MM:SS"""
+    if not date_str:
+        return None  # Empty is allowed
+
+    pattern = r'^\d{4}/\d{2}/\d{2}-\d{2}:\d{2}:\d{2}$'
+    if not re.match(pattern, date_str):
+        return f"{param_name} must be in format YYYY/MM/DD-HH:MM:SS"
+
+    # Additional validation could check if date is valid
+    try:
+        from datetime import datetime
+        # Try to parse the date to ensure it's valid
+        datetime.strptime(date_str, '%Y/%m/%d-%H:%M:%S')
+        return None
+    except ValueError:
+        return f"{param_name} contains invalid date/time values"
+
+class FormatPage(ConfigPageBase):
+    """Data format configuration page"""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.init_ui()
+
+    def init_ui(self):
+        main_sizer = wx.BoxSizer(wx.VERTICAL)
+
+        # Fast data format
+        fast_sizer = self.add_section(main_sizer,
+                                      "Fast Data Column Mapping")
+
+        fast_vars = [
+            ('U Component:', 'fastfmt.U_col', 'U velocity column number'),
+            ('V Component:', 'fastfmt.V_col', 'V velocity column number'),
+            ('W Component:', 'fastfmt.W_col', 'W velocity column number'),
+            ('Sonic Temperature:', 'fastfmt.Tsonic_col',
+             'Sonic temperature column'),
+            ('Thermocouple:', 'fastfmt.Tcouple_col',
+             'Thermocouple temperature column'),
+            ('Humidity:', 'fastfmt.Humidity_col', 'Water vapor column'),
+            ('CO₂:', 'fastfmt.CO2_col', 'CO₂ concentration column'),
+            ('Pressure:', 'fastfmt.Press_col', 'Pressure column'),
+            ('CSAT Diagnostic:', 'fastfmt.diag_col',
+             'CSAT diagnostic word column'),
+            ('IRGA Diagnostic:', 'fastfmt.agc_col',
+             'IRGA diagnostic word column'),
+        ]
+
+        for label, key, tooltip in fast_vars:
+            self.add_text_field(fast_sizer, label, key, '0', tooltip)
+
+        # Slow data format
+        slow_sizer = self.add_section(main_sizer,
+                                      "Slow Data Column Mapping")
+
+        slow_vars = [
+            ('Reference Temperature:', 'slowfmt.Tref_col',
+             'Reference temperature column'),
+            ('Relative Humidity:', 'slowfmt.RelHum_col',
+             'Relative humidity column'),
+            ('Reference Pressure:', 'slowfmt.Pref_col',
+             'Reference pressure column'),
+        ]
+
+        for label, key, tooltip in slow_vars:
+            self.add_text_field(slow_sizer, label, key, '0', tooltip)
+
+        self.SetSizer(main_sizer)
+
+    def load_config(self, config):
+        for key, control in self.controls.items():
+            value = config.get(key, '0')
+            control.SetValue(str(value))
+
+    def save_config(self, config):
+        for key, control in self.controls.items():
+            config[key] = control.GetValue()
+
+
+class ProcessingPage(ConfigPageBase):
+    """Processing settings page"""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.init_ui()
+
+    def init_ui(self):
+        main_sizer = wx.BoxSizer(wx.VERTICAL)
+
+        # Basic processing parameters
+        basic_sizer = self.add_section(main_sizer, "Basic Parameters")
+        self.add_text_field(basic_sizer, "Sampling Frequency (Hz):",
+                            "Par.FREQ", "20.0",
+                            "Data acquisition frequency")
+
+        # Corrections and methods
+        corrections_sizer = self.add_section(main_sizer,
+                                             "Corrections and Methods")
+
+        bool_settings = [
+            ('Iterate corrections', 'Par.DoIterate', True,
+             'Iterate interdependent corrections'),
+            ('Correct for humidity', 'Par.DoSonic', True,
+             'Apply humidity correction to sonic temperature'),
+            ('Apply Webb correction', 'Par.DoWebb', True,
+             'Apply Webb et al. density corrections'),
+            ('Frequency response correction', 'Par.DoFreq', True,
+             'Correct for sensor frequency response'),
+            ('Oxygen sensitivity correction', 'Par.DoO2', True,
+             'Correct IRGA for oxygen cross-sensitivity'),
+            ('Coordinate rotation (yaw)', 'Par.DoYaw', True,
+             'Rotate to minimize crosswind'),
+            ('Coordinate rotation (pitch)', 'Par.DoPitch', False,
+             'Rotate to minimize vertical wind'),
+            ('Planar fit method', 'Par.DoPF', True,
+             'Apply planar fit coordinate rotation'),
+            ('Detrend data', 'Par.DoDetrend', False,
+             'Remove linear trends from data'),
+        ]
+
+        for label, key, default, tooltip in bool_settings:
+            self.add_bool_field(corrections_sizer, label, key, default,
+                                tooltip)
+
+        # Limits and thresholds
+        limits_sizer = self.add_section(main_sizer,
+                                        "Limits and Thresholds")
+
+        limit_settings = [
+            ('Max iterations:', 'Par.MaxIter', '10',
+             'Maximum correction iterations'),
+            ('Pitch limit (°):', 'Par.PitchLim', '30.0',
+             'Pitch angle limit for corrections'),
+            ('Roll limit (°):', 'Par.RollLim', '30.0',
+             'Roll angle limit for corrections'),
+            ('Freq. resp. lower limit:', 'Par.LLimit', '0.85',
+             'Minimum acceptable frequency response factor'),
+            ('Freq. resp. upper limit:', 'Par.ULimit', '1.15',
+             'Maximum acceptable frequency response factor'),
+            ('Planar fit validity:', 'Par.PFValid', '0.99',
+             'Min. fraction of valid data for planar fit'),
+        ]
+
+        for label, key, default, tooltip in limit_settings:
+            self.add_text_field(limits_sizer, label, key, default, tooltip)
+
+        self.SetSizer(main_sizer)
+
+    def load_config(self, config):
+        for key, control in self.controls.items():
+            value = config.get(key, '')
+            if isinstance(control, wx.CheckBox):
+                # Convert string to boolean
+                bool_val = str(value).lower() in ['true', 't', '1', 'yes',
+                                                  'y', '.true.']
+                control.SetValue(bool_val)
+            elif isinstance(control, wx.TextCtrl):
+                control.SetValue(str(value))
+
+    def save_config(self, config):
+        for key, control in self.controls.items():
+            if isinstance(control, wx.CheckBox):
+                config[key] = 'T' if control.GetValue() else 'F'
+            elif isinstance(control, wx.TextCtrl):
+                config[key] = control.GetValue()
+
+def validate_coordinate(coord_str, coord_type="Coordinate"):
+    """Validate coordinate values"""
+    try:
+        coord = float(coord_str)
+        if coord_type.lower() == "latitude" and (
+                coord < -90 or coord > 90):
+            return "Latitude must be between -90 and 90 degrees"
+        elif coord_type.lower() == "longitude" and (
+                coord < -180 or coord > 180):
+            return "Longitude must be between -180 and 180 degrees"
+        return None
+    except (ValueError, TypeError):
+        return f"{coord_type} must be a valid number"
+
+
+# Configuration import/export utilities
+
+def export_config_to_file(config, filename):
+    """Export configuration to a .conf file"""
+    try:
+        with open(filename, 'w') as f:
+            f.write("# EC-PeT Configuration File\n")
+            f.write("# Generated by EC-PeT Configuration Dialog\n\n")
+
+            # Group related settings
+            groups = {}
+            for key, value in config.items():
+                if '.' in key:
+                    group = key.split('.')[0]
+                else:
+                    group = 'main'
+
+                if group not in groups:
+                    groups[group] = []
+                groups[group].append((key, value))
+
+            # Write grouped settings
+            for group_name, items in groups.items():
+                if group_name != 'main':
+                    f.write(f"\n# {group_name.upper()} Settings\n")
+
+                for key, value in items:
+                    if isinstance(value, list):
+                        # Handle multi-value settings like ExcludeSector
+                        for v in value:
+                            f.write(f"{key}={v}\n")
+                    else:
+                        f.write(f"{key}={value}\n")
+
+        return True, "Configuration exported successfully"
+
+    except Exception as e:
+        return False, f"Failed to export configuration: {str(e)}"
+
+
+def import_config_from_file(filename):
+    """Import configuration from a .conf file"""
+    try:
+        config = {}
+        multi_value_keys = [
+            'ExcludeSector']  # Keys that can have multiple values
+
+        with open(filename, 'r') as f:
+            for line in f:
+                line = line.strip()
+                if line and not line.startswith('#'):
+                    if '=' in line:
+                        key, value = line.split('=', 1)
+                        key = key.strip()
+                        value = value.strip().strip('"')
+
+                        if key in multi_value_keys:
+                            if key not in config:
+                                config[key] = []
+                            config[key].append(value)
+                        else:
+                            config[key] = value
+
+        return True, config, "Configuration imported successfully"
+
+    except Exception as e:
+        return False, {}, f"Failed to import configuration: {str(e)}"
+
+
+# Example usage and testing
+if __name__ == "__main__":
+    class TestApp(wx.App):
+        def OnInit(self):
+            # Sample configuration for testing
+            test_config = {
+                'ConfName': 'test.conf',
+                'RawDir': 'data/raw',
+                'OutDir': 'data/out',
+                'DatDir': 'data/work',
+                'AvgInterval': '1800',
+                'PlfitInterval': '7',
+                'DateBegin': '2023/01/01-00:00:00',
+                'DateEnd': '2023/12/31-23:59:59',
+                'Par.FREQ': '20.0',
+                'Par.DoSonic': 'T',
+                'Par.DoWebb': 'T',
+                'Par.DoFreq': 'T',
+                'Par.MaxIter': '10',
+                'SonCal.QQType': '1',
+                'SonCal.QQX': '0.0',
+                'SonCal.QQY': '0.0',
+                'SonCal.QQZ': '3.0',
+                'SonCal.QQGain': '1.0',
+                'SonCal.QQOffset': '0.0',
+                'HygCal.QQType': '8',
+                'HygCal.QQZ': '3.0',
+                'Co2Cal.QQType': '8',
+                'Co2Cal.QQZ': '3.0',
+                'Despiking': 'mad',
+                'QCdisable': 'fkm exe',
+                'qcconf.madth': '6.5',
+                'qcconf.limu': '50.0',
+                'qcconf.limw': '5.0',
+                'qcconf.wlimit1': '0.1',
+                'InstLatLon': '49.748 6.676',
+                'Displacement': '0.8',
+                'ExcludeSector': ['170 190', '200 220'],
+                'fastfmt.U_col': '3',
+                'fastfmt.V_col': '4',
+                'fastfmt.W_col': '5',
+                'fastfmt.Tsonic_col': '8',
+                'slowfmt.Tref_col': '3',
+                'FluxName': 'ec-flux.dat',
+                'QCOutName': 'qc-flux.dat',
+                'FlagRules': 'tau ux__spks uy__spks uz__spkh',
+                'InterRules': 'h_0itau e_0itau'
+            }
+
+            dialog = ConfigurationDialog(None, test_config,
+                                         "EC-PeT Configuration Test")
+
+            try:
+                result = dialog.ShowModal()
+                if result == wx.ID_OK:
+                    print("Configuration dialog completed successfully!")
+                    print("\nFinal configuration:")
+                    config = dialog.save_config()
+                    for key, value in sorted(config.items()):
+                        print(f"  {key} = {value}")
+
+                    # Test export functionality
+                    success, message = export_config_to_file(config,
+                                                             "test_export.conf")
+                    print(f"\nExport test: {message}")
+
+                else:
+                    print("Configuration dialog was cancelled")
+            finally:
+                dialog.Destroy()
+
+            return False  # Exit immediately after test
+
+
+    # Run the test application
+    app = TestApp()
+    app.MainLoop()
