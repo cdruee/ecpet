@@ -620,16 +620,17 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
                         else:
                             logger.error(
                                 'dataframe to ingest must either have '
-                                'TIMESTAMP or time_column mut be a '
+                                'TIMESTAMP or time_column must be a '
                                 'valid column')
                             raise ValueError('Missing time column')
                     elif col == 'RECORD':
                         dw['RECORD'] = [x + 1 for x in range(len(dw.index))]
                     elif col in ['head_id', 'file_id']:
                         dw[col] = ""
-                else:
-                    logger.warning(f"{col} not in df but in "
-                                   f"tab_skeleton_cols and is not handled")
+                    else:
+                        logger.warning(
+                            f"{col} not in dataframe but in "
+                            f"tab_skeleton_cols and is not handled")
             #
             # assemble name of db table and columns
             #
