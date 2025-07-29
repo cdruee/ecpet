@@ -126,10 +126,14 @@ class ConfigurationDialog(wx.Dialog):
         btn_panel = wx.Panel(self)
         btn_sizer = wx.BoxSizer(wx.HORIZONTAL)
 
-        self.validate_btn = wx.Button(btn_panel, wx.ID_ANY, "Validate")
-        self.reset_btn = wx.Button(btn_panel, wx.ID_ANY, "Reset")
-        self.ok_btn = wx.Button(btn_panel, wx.ID_OK, "OK")
-        self.cancel_btn = wx.Button(btn_panel, wx.ID_CANCEL, "Cancel")
+        # Create buttons with minimum sizes to prevent GTK warnings
+        self.validate_btn = wx.Button(btn_panel, wx.ID_ANY, "Validate",
+                                      size=(80, 30))
+        self.reset_btn = wx.Button(btn_panel, wx.ID_ANY, "Reset",
+                                   size=(80, 30))
+        self.ok_btn = wx.Button(btn_panel, wx.ID_OK, "OK", size=(80, 30))
+        self.cancel_btn = wx.Button(btn_panel, wx.ID_CANCEL, "Cancel",
+                                    size=(80, 30))
 
         btn_sizer.Add(self.validate_btn, 0, wx.ALL, 5)
         btn_sizer.AddStretchSpacer()
@@ -331,7 +335,8 @@ class ConfigPageBase(scrolled.ScrolledPanel):
         field_sizer = wx.BoxSizer(wx.HORIZONTAL)
 
         label_ctrl = wx.StaticText(self, label=label, size=(150, -1))
-        text_ctrl = wx.TextCtrl(self, value=str(default))
+        text_ctrl = wx.TextCtrl(self, value=str(default),
+                                size=(200, -1))  # Set minimum size
 
         if tooltip:
             text_ctrl.SetToolTip(tooltip)
@@ -351,8 +356,10 @@ class ConfigPageBase(scrolled.ScrolledPanel):
 
         label_ctrl = wx.StaticText(self, label=label, size=(150, -1))
         choice_ctrl = wx.Choice(self, choices=[str(choice) for choice in
-                                               choices])
-        choice_ctrl.SetSelection(default)
+                                               choices],
+                                size=(200, -1))  # Set minimum size
+        if 0 <= default < len(choices):
+            choice_ctrl.SetSelection(default)
 
         if tooltip:
             choice_ctrl.SetToolTip(tooltip)
@@ -368,7 +375,8 @@ class ConfigPageBase(scrolled.ScrolledPanel):
     def add_bool_field(self, parent_sizer, label, key, default=False,
                        tooltip=''):
         """Add a boolean checkbox field"""
-        check_ctrl = wx.CheckBox(self, label=label)
+        check_ctrl = wx.CheckBox(self, label=label,
+                                 size=(-1, 25))  # Set minimum height
         check_ctrl.SetValue(default)
 
         if tooltip:
@@ -468,7 +476,8 @@ class QCDisablePanel(wx.Panel):
         grid_sizer = wx.FlexGridSizer(cols=3, hgap=10, vgap=5)
 
         for code, description in QC_TESTS.items():
-            checkbox = wx.CheckBox(self, label=f"{code} - {description}")
+            checkbox = wx.CheckBox(self, label=f"{code} - {description}",
+                                   size=(-1, 25))  # Set minimum height
             grid_sizer.Add(checkbox, 0, wx.EXPAND)
             self.checkboxes[code] = checkbox
 
@@ -537,8 +546,8 @@ class FilesPage(ConfigPageBase):
         field_sizer = wx.BoxSizer(wx.HORIZONTAL)
 
         label_ctrl = wx.StaticText(self, label=label, size=(150, -1))
-        text_ctrl = wx.TextCtrl(self, value=default)
-        browse_btn = wx.Button(self, label="Browse...", size=(80, -1))
+        text_ctrl = wx.TextCtrl(self, value=default, size=(200, -1))
+        browse_btn = wx.Button(self, label="Browse...", size=(80, 30))
 
         browse_btn.Bind(wx.EVT_BUTTON,
                         lambda evt: self.on_browse_path(text_ctrl))
@@ -629,13 +638,28 @@ class FlagsPage(ConfigPageBase):
         """Load flag rules from configuration"""
         # Load flag rules
         for flux_code, panel in self.rule_panels.items():
-            rules_key = f'FlagRules_{flux_code}' if flux_code != 'tau' else 'FlagRules'
-            rules_str = config.get(rules_key, '')
-            panel.set_rules(rules_str)
+            # Try different possible key formats
+            rules_key_options = [
+                f'FlagRules_{flux_code}',  # e.g., FlagRules_h_0
+                f'qcconf.flag_{flux_code}',  # e.g., qcconf.flag_tau
+                'FlagRules' if flux_code == 'tau' else None,
+                # Default for tau
+            ]
 
-        # Load inter-rules
-        inter_rules_str = config.get('InterRules', '')
-        self.inter_panel.set_rules(inter_rules_str)
+            rules_str = ''
+            for key in rules_key_options:
+                if key and key in config:
+                    rules_str = config[key]
+                    break
+
+            if rules_str:
+                panel.set_rules(rules_str)
+
+        # Load inter-rules - try different key formats
+        inter_rules_str = config.get('InterRules', '') or config.get(
+            'qcconf.interrule', '')
+        if inter_rules_str:
+            self.inter_panel.set_rules(inter_rules_str)
 
     def save_config(self, config):
         """Save flag rules to configuration"""
@@ -643,13 +667,23 @@ class FlagsPage(ConfigPageBase):
         for flux_code, panel in self.rule_panels.items():
             rules_str = panel.get_rules()
             if rules_str:
-                rules_key = f'FlagRules_{flux_code}' if flux_code != 'tau' else 'FlagRules'
+                # Use the standard key format from default.conf
+                if flux_code == 'tau':
+                    rules_key = 'qcconf.flag_tau'
+                elif flux_code == 'h_0':
+                    rules_key = 'qcconf.flag_h_0'
+                elif flux_code == 'e_0':
+                    rules_key = 'qcconf.flag_e_0'
+                elif flux_code == 'fc2':
+                    rules_key = 'qcconf.flag_fc2'
+                else:
+                    rules_key = f'qcconf.flag_{flux_code}'
                 config[rules_key] = rules_str
 
         # Save inter-rules
         inter_rules_str = self.inter_panel.get_rules()
         if inter_rules_str:
-            config['InterRules'] = inter_rules_str
+            config['qcconf.interrule'] = inter_rules_str
 
 
 class FlagRulePanel(wx.Panel):
@@ -666,9 +700,9 @@ class FlagRulePanel(wx.Panel):
                            label=f"Rules for {self.flux_code.upper()} flux")
         sizer = wx.StaticBoxSizer(box, wx.VERTICAL)
 
-        # Create grid for rules
-        self.grid = wx.grid.Grid(self)
-        self.grid.CreateGrid(10, 4)  # Start with 10 rows
+        # Create grid for rules with proper sizing
+        self.grid = wx.grid.Grid(self, size=(600, 200))
+        self.grid.CreateGrid(5, 4)  # Start with fewer rows
 
         # Set column labels
         self.grid.SetColLabelValue(0, "Variable")
@@ -682,6 +716,9 @@ class FlagRulePanel(wx.Panel):
         self.grid.SetColSize(2, 80)
         self.grid.SetColSize(3, 60)
 
+        # Set minimum row height to prevent negative content height
+        self.grid.SetDefaultRowSize(25)
+
         # Create choice editors
         self.setup_grid_editors()
 
@@ -689,8 +726,8 @@ class FlagRulePanel(wx.Panel):
 
         # Add/remove buttons
         btn_sizer = wx.BoxSizer(wx.HORIZONTAL)
-        add_btn = wx.Button(self, label="Add Rule")
-        remove_btn = wx.Button(self, label="Remove Rule")
+        add_btn = wx.Button(self, label="Add Rule", size=(80, 30))
+        remove_btn = wx.Button(self, label="Remove Rule", size=(80, 30))
 
         add_btn.Bind(wx.EVT_BUTTON, self.on_add_rule)
         remove_btn.Bind(wx.EVT_BUTTON, self.on_remove_rule)
@@ -705,7 +742,6 @@ class FlagRulePanel(wx.Panel):
         """Setup choice editors for grid cells"""
         # Variable choices
         var_editor = wx.grid.GridCellChoiceEditor(VARIABLE_CODES)
-        self.grid.SetDefaultEditor(var_editor)
 
         # Test choices
         test_choices = list(QC_TESTS.keys())
@@ -721,82 +757,140 @@ class FlagRulePanel(wx.Panel):
 
         # Apply editors to columns
         for row in range(self.grid.GetNumberRows()):
-            self.grid.SetCellEditor(row, 1, test_editor)
-            self.grid.SetCellEditor(row, 2, action_editor)
-            self.grid.SetCellEditor(row, 3, level_editor)
+            self.grid.SetCellEditor(row, 0, wx.grid.GridCellChoiceEditor(
+                VARIABLE_CODES))
+            self.grid.SetCellEditor(row, 1, wx.grid.GridCellChoiceEditor(
+                test_choices))
+            self.grid.SetCellEditor(row, 2, wx.grid.GridCellChoiceEditor(
+                action_choices))
+            self.grid.SetCellEditor(row, 3, wx.grid.GridCellChoiceEditor(
+                level_choices))
 
     def on_add_rule(self, event):
         """Add a new rule row"""
-        self.grid.AppendRows(1)
-        row = self.grid.GetNumberRows() - 1
-        self.setup_row_editors(row)
+        if self.grid.GetNumberRows() < 20:  # Limit number of rows
+            current_rows = self.grid.GetNumberRows()
+            self.grid.AppendRows(1)
+            self.setup_row_editors(current_rows)
 
     def on_remove_rule(self, event):
         """Remove selected rule row"""
         selected_rows = self.grid.GetSelectedRows()
         if selected_rows:
-            for row in reversed(selected_rows):
-                self.grid.DeleteRows(row, 1)
-        elif self.grid.GetNumberRows() > 0:
+            # Remove rows in reverse order to maintain indices
+            for row in sorted(selected_rows, reverse=True):
+                if self.grid.GetNumberRows() > 1:  # Keep at least one row
+                    self.grid.DeleteRows(row, 1)
+        elif self.grid.GetNumberRows() > 1:
             # Remove last row if none selected
             self.grid.DeleteRows(self.grid.GetNumberRows() - 1, 1)
 
     def setup_row_editors(self, row):
         """Setup editors for a specific row"""
         test_choices = list(QC_TESTS.keys())
-        test_editor = wx.grid.GridCellChoiceEditor(test_choices)
-
         action_choices = ['u', 'i', 's', 'h']
-        action_editor = wx.grid.GridCellChoiceEditor(action_choices)
-
         level_choices = ['0', '1', '2']
-        level_editor = wx.grid.GridCellChoiceEditor(level_choices)
 
-        self.grid.SetCellEditor(row, 1, test_editor)
-        self.grid.SetCellEditor(row, 2, action_editor)
-        self.grid.SetCellEditor(row, 3, level_editor)
+        self.grid.SetCellEditor(row, 0, wx.grid.GridCellChoiceEditor(
+            VARIABLE_CODES))
+        self.grid.SetCellEditor(row, 1,
+                                wx.grid.GridCellChoiceEditor(test_choices))
+        self.grid.SetCellEditor(row, 2, wx.grid.GridCellChoiceEditor(
+            action_choices))
+        self.grid.SetCellEditor(row, 3, wx.grid.GridCellChoiceEditor(
+            level_choices))
 
     def set_rules(self, rules_str):
         """Parse and set rules from string"""
         if not rules_str.strip():
             return
 
-        # Clear existing rules
-        if self.grid.GetNumberRows() > 0:
-            self.grid.DeleteRows(0, self.grid.GetNumberRows())
+        # Clear existing rules first
+        current_rows = self.grid.GetNumberRows()
+        if current_rows > 0:
+            self.grid.DeleteRows(0, current_rows)
 
-        # Parse rules
+        # Parse rules - handle different formats
         rules = rules_str.split()
-        for i, rule in enumerate(rules):
-            if i == 0:
-                continue  # Skip flux code
+        if not rules:
+            return
 
+        # Check if first element is flux code - if so, skip it
+        start_idx = 0
+        if rules and rules[0].lower() in [code.lower() for code in
+                                          FLUX_CODES]:
+            start_idx = 1
+
+        rule_count = 0
+        for i in range(start_idx, len(rules)):
+            rule = rules[i]
+            if rule_count >= 20:  # Limit number of rules
+                break
+
+            # Add a new row
             self.grid.AppendRows(1)
             row = self.grid.GetNumberRows() - 1
             self.setup_row_editors(row)
 
             # Parse rule format: variable_test[action][level]
+            # Examples: "ux_spk", "uy_spks", "uz_spkh2"
             if '_' in rule:
-                var_part, test_part = rule.split('_', 1)
-                self.grid.SetCellValue(row, 0, var_part)
+                parts = rule.split('_', 1)
+                var_part = parts[0]
+                test_part = parts[1] if len(parts) > 1 else ''
 
-                # Extract test, action, and level
-                action = 'u'  # default
-                level = '0'  # default
-                test = test_part
+                # Set variable
+                if var_part in VARIABLE_CODES:
+                    self.grid.SetCellValue(row, 0, var_part)
+                else:
+                    # Try to match partial names
+                    for var_code in VARIABLE_CODES:
+                        if var_part.lower() in var_code.lower():
+                            self.grid.SetCellValue(row, 0, var_code)
+                            break
+                    else:
+                        self.grid.SetCellValue(row, 0,
+                                               var_part)  # Use as-is
 
-                # Check for action and level suffixes
-                if test_part[-1].isdigit():
-                    level = test_part[-1]
-                    test = test_part[:-1]
+                if test_part:
+                    # Extract test, action, and level
+                    action = 'u'  # default
+                    level = '0'  # default
+                    test = test_part
 
-                if test and test[-1] in ['u', 'i', 's', 'h']:
-                    action = test[-1]
-                    test = test[:-1]
+                    # Check for level suffix (digit at end)
+                    if test_part and test_part[-1].isdigit():
+                        level = test_part[-1]
+                        test = test_part[:-1]
 
-                self.grid.SetCellValue(row, 1, test)
-                self.grid.SetCellValue(row, 2, action)
-                self.grid.SetCellValue(row, 3, level)
+                    # Check for action suffix (letter before level)
+                    if test and test[-1] in ['u', 'i', 's', 'h']:
+                        action = test[-1]
+                        test = test[:-1]
+
+                    # Set test - try exact match first, then partial
+                    if test in QC_TESTS:
+                        self.grid.SetCellValue(row, 1, test)
+                    else:
+                        # Try to match partial test names
+                        for test_code in QC_TESTS.keys():
+                            if test.lower() in test_code.lower() or test_code.lower().startswith(
+                                    test.lower()):
+                                self.grid.SetCellValue(row, 1, test_code)
+                                break
+                        else:
+                            self.grid.SetCellValue(row, 1,
+                                                   test)  # Use as-is
+
+                    self.grid.SetCellValue(row, 2, action)
+                    self.grid.SetCellValue(row, 3, level)
+
+            rule_count += 1
+
+        # Ensure we have at least one empty row for new entries
+        if self.grid.GetNumberRows() == 0:
+            self.grid.AppendRows(1)
+            self.setup_row_editors(0)
 
     def get_rules(self):
         """Generate rules string from grid"""
@@ -829,9 +923,9 @@ class InterRulePanel(wx.Panel):
     def init_ui(self):
         sizer = wx.BoxSizer(wx.VERTICAL)
 
-        # Create grid for inter-rules
-        self.grid = wx.grid.Grid(self)
-        self.grid.CreateGrid(5, 3)  # Start with 5 rows
+        # Create grid for inter-rules with proper sizing
+        self.grid = wx.grid.Grid(self, size=(500, 150))
+        self.grid.CreateGrid(3, 3)  # Start with fewer rows
 
         # Set column labels
         self.grid.SetColLabelValue(0, "Target Flux")
@@ -843,6 +937,9 @@ class InterRulePanel(wx.Panel):
         self.grid.SetColSize(1, 80)
         self.grid.SetColSize(2, 200)
 
+        # Set minimum row height
+        self.grid.SetDefaultRowSize(25)
+
         # Setup editors
         self.setup_grid_editors()
 
@@ -850,8 +947,8 @@ class InterRulePanel(wx.Panel):
 
         # Add/remove buttons
         btn_sizer = wx.BoxSizer(wx.HORIZONTAL)
-        add_btn = wx.Button(self, label="Add Rule")
-        remove_btn = wx.Button(self, label="Remove Rule")
+        add_btn = wx.Button(self, label="Add Rule", size=(80, 30))
+        remove_btn = wx.Button(self, label="Remove Rule", size=(80, 30))
 
         add_btn.Bind(wx.EVT_BUTTON, self.on_add_rule)
         remove_btn.Bind(wx.EVT_BUTTON, self.on_remove_rule)
@@ -864,40 +961,36 @@ class InterRulePanel(wx.Panel):
 
     def setup_grid_editors(self):
         """Setup choice editors for grid cells"""
-        # Target flux choices
-        flux_editor = wx.grid.GridCellChoiceEditor(FLUX_CODES)
-
-        # Action choices
-        action_choices = ['i', 'd']
-        action_editor = wx.grid.GridCellChoiceEditor(action_choices)
-
         # Apply editors to columns
         for row in range(self.grid.GetNumberRows()):
-            self.grid.SetCellEditor(row, 0, flux_editor)
-            self.grid.SetCellEditor(row, 1, action_editor)
+            self.grid.SetCellEditor(row, 0, wx.grid.GridCellChoiceEditor(
+                FLUX_CODES))
+            self.grid.SetCellEditor(row, 1, wx.grid.GridCellChoiceEditor(
+                ['i', 'd']))
 
     def on_add_rule(self, event):
         """Add a new rule row"""
-        self.grid.AppendRows(1)
-        row = self.grid.GetNumberRows() - 1
-        self.setup_row_editors(row)
+        if self.grid.GetNumberRows() < 10:  # Limit number of rows
+            current_rows = self.grid.GetNumberRows()
+            self.grid.AppendRows(1)
+            self.setup_row_editors(current_rows)
 
     def on_remove_rule(self, event):
         """Remove selected rule row"""
         selected_rows = self.grid.GetSelectedRows()
         if selected_rows:
-            for row in reversed(selected_rows):
-                self.grid.DeleteRows(row, 1)
-        elif self.grid.GetNumberRows() > 0:
+            for row in sorted(selected_rows, reverse=True):
+                if self.grid.GetNumberRows() > 1:
+                    self.grid.DeleteRows(row, 1)
+        elif self.grid.GetNumberRows() > 1:
             self.grid.DeleteRows(self.grid.GetNumberRows() - 1, 1)
 
     def setup_row_editors(self, row):
         """Setup editors for a specific row"""
-        flux_editor = wx.grid.GridCellChoiceEditor(FLUX_CODES)
-        action_editor = wx.grid.GridCellChoiceEditor(['i', 'd'])
-
-        self.grid.SetCellEditor(row, 0, flux_editor)
-        self.grid.SetCellEditor(row, 1, action_editor)
+        self.grid.SetCellEditor(row, 0,
+                                wx.grid.GridCellChoiceEditor(FLUX_CODES))
+        self.grid.SetCellEditor(row, 1,
+                                wx.grid.GridCellChoiceEditor(['i', 'd']))
 
     def set_rules(self, rules_str):
         """Parse and set inter-rules from string"""
@@ -905,32 +998,99 @@ class InterRulePanel(wx.Panel):
             return
 
         # Clear existing rules
-        if self.grid.GetNumberRows() > 0:
-            self.grid.DeleteRows(0, self.grid.GetNumberRows())
+        current_rows = self.grid.GetNumberRows()
+        if current_rows > 0:
+            self.grid.DeleteRows(0, current_rows)
 
-        # Parse rules
+        # Parse rules - handle different formats
         rules = rules_str.split()
+        rule_count = 0
+
         for rule in rules:
-            if len(rule) >= 4:  # Minimum length for valid rule
+            if len(rule) >= 4 and rule_count < 10:  # Minimum length for valid rule and limit
                 self.grid.AppendRows(1)
                 row = self.grid.GetNumberRows() - 1
                 self.setup_row_editors(row)
 
                 # Parse rule format: target_flux + action + condition_fluxes
-                target = rule[:3]  # First 3 chars are target flux
-                action = rule[3]  # Next char is action
-                conditions = rule[4:]  # Rest are condition fluxes
+                # Examples: "h_0itau", "e_0itau", "fc2ie_0"
 
-                self.grid.SetCellValue(row, 0, target)
-                self.grid.SetCellValue(row, 1, action)
+                # Try different parsing approaches
+                target = ''
+                action = ''
+                conditions = ''
 
-                # Parse condition fluxes (groups of 3 characters)
-                condition_list = []
-                for i in range(0, len(conditions), 3):
-                    if i + 3 <= len(conditions):
-                        condition_list.append(conditions[i:i + 3])
+                # Method 1: Look for known flux codes at start
+                for flux_code in FLUX_CODES:
+                    if rule.startswith(flux_code):
+                        target = flux_code
+                        remaining = rule[len(flux_code):]
+                        if remaining and remaining[0] in ['i', 'd']:
+                            action = remaining[0]
+                            conditions = remaining[1:]
+                        break
 
-                self.grid.SetCellValue(row, 2, ' '.join(condition_list))
+                # Method 2: If method 1 didn't work, try standard 3-char format
+                if not target and len(rule) >= 4:
+                    target = rule[:3]
+                    if rule[3] in ['i', 'd']:
+                        action = rule[3]
+                        conditions = rule[4:]
+
+                # Set values
+                if target in FLUX_CODES:
+                    self.grid.SetCellValue(row, 0, target)
+                else:
+                    # Try to match partial names
+                    for flux_code in FLUX_CODES:
+                        if target.lower() in flux_code.lower():
+                            self.grid.SetCellValue(row, 0, flux_code)
+                            break
+                    else:
+                        self.grid.SetCellValue(row, 0, target)
+
+                if action in ['i', 'd']:
+                    self.grid.SetCellValue(row, 1, action)
+
+                if conditions:
+                    # Parse condition fluxes (groups of 3 characters or known flux codes)
+                    condition_list = []
+                    remaining_conditions = conditions
+
+                    while remaining_conditions:
+                        found_flux = False
+                        # Try to match known flux codes first
+                        for flux_code in FLUX_CODES:
+                            if remaining_conditions.startswith(flux_code):
+                                condition_list.append(flux_code)
+                                remaining_conditions = remaining_conditions[
+                                                       len(flux_code):]
+                                found_flux = True
+                                break
+
+                        # If no flux code matched, try 3-character groups
+                        if not found_flux:
+                            if len(remaining_conditions) >= 3:
+                                condition_list.append(
+                                    remaining_conditions[:3])
+                                remaining_conditions = remaining_conditions[
+                                                       3:]
+                            else:
+                                # Add remaining characters as-is
+                                if remaining_conditions:
+                                    condition_list.append(
+                                        remaining_conditions)
+                                break
+
+                    self.grid.SetCellValue(row, 2,
+                                           ' '.join(condition_list))
+
+                rule_count += 1
+
+        # Ensure we have at least one empty row for new entries
+        if self.grid.GetNumberRows() == 0:
+            self.grid.AppendRows(1)
+            self.setup_row_editors(0)
 
     def get_rules(self):
         """Generate inter-rules string from grid"""
@@ -1031,8 +1191,8 @@ class SitePage(ConfigPageBase):
         field_sizer = wx.BoxSizer(wx.HORIZONTAL)
 
         label_ctrl = wx.StaticText(self, label=label, size=(150, -1))
-        text_ctrl = wx.TextCtrl(self, value=default)
-        browse_btn = wx.Button(self, label="Browse...", size=(80, -1))
+        text_ctrl = wx.TextCtrl(self, value=default, size=(200, -1))
+        browse_btn = wx.Button(self, label="Browse...", size=(80, 30))
 
         if tooltip:
             text_ctrl.SetToolTip(tooltip)
@@ -1099,7 +1259,8 @@ class ExcludedSectorPanel(wx.Panel):
 
         # List control for sectors
         self.sector_list = wx.ListCtrl(self,
-                                       style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
+                                       style=wx.LC_REPORT | wx.LC_SINGLE_SEL,
+                                       size=(300, 150))
         self.sector_list.AppendColumn("Start", width=100)
         self.sector_list.AppendColumn("End", width=100)
 
@@ -1110,16 +1271,18 @@ class ExcludedSectorPanel(wx.Panel):
 
         input_sizer.Add(wx.StaticText(self, label="Start:"), 0,
                         wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
-        self.start_ctrl = wx.SpinCtrl(self, min=0, max=360, initial=0)
+        self.start_ctrl = wx.SpinCtrl(self, min=0, max=360, initial=0,
+                                      size=(80, -1))
         input_sizer.Add(self.start_ctrl, 0, wx.ALL, 5)
 
         input_sizer.Add(wx.StaticText(self, label="End:"), 0,
                         wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
-        self.end_ctrl = wx.SpinCtrl(self, min=0, max=360, initial=0)
+        self.end_ctrl = wx.SpinCtrl(self, min=0, max=360, initial=0,
+                                    size=(80, -1))
         input_sizer.Add(self.end_ctrl, 0, wx.ALL, 5)
 
-        add_btn = wx.Button(self, label="Add")
-        remove_btn = wx.Button(self, label="Remove")
+        add_btn = wx.Button(self, label="Add", size=(60, 30))
+        remove_btn = wx.Button(self, label="Remove", size=(60, 30))
 
         add_btn.Bind(wx.EVT_BUTTON, self.on_add_sector)
         remove_btn.Bind(wx.EVT_BUTTON, self.on_remove_sector)
@@ -1229,7 +1392,8 @@ class DevicePanel(wx.Panel):
 
         type_choices = [f"{code}: {desc}" for code, desc in
                         DEVICE_TYPES.items()]
-        self.type_choice = wx.Choice(self, choices=type_choices)
+        self.type_choice = wx.Choice(self, choices=type_choices,
+                                     size=(300, -1))
         self.type_choice.Bind(wx.EVT_CHOICE, self.on_type_change)
         type_sizer.Add(self.type_choice, 1, wx.EXPAND | wx.ALL, 5)
 
@@ -1288,9 +1452,168 @@ class DevicePanel(wx.Panel):
             if isinstance(control, wx.Choice) and key.endswith('.QQType'):
                 try:
                     device_type = int(value) if value else 0
-                    control.SetSelection(device_type)
+                    if 0 <= device_type < len(DEVICE_TYPES):
+                        control.SetSelection(device_type)
                 except (ValueError, IndexError):
                     control.SetSelection(0)
+            elif isinstance(control, wx.TextCtrl):
+                control.SetValue(str(value))
+
+    def save_config(self, config):
+        """Save device configuration"""
+        for key, control in self.controls.items():
+            if isinstance(control, wx.Choice) and key.endswith('.QQType'):
+                config[key] = str(control.GetSelection())
+            elif isinstance(control, wx.TextCtrl):
+                config[key] = control.GetValue()
+
+
+class FormatPage(ConfigPageBase):
+    """Data format configuration page"""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.init_ui()
+
+    def init_ui(self):
+        main_sizer = wx.BoxSizer(wx.VERTICAL)
+
+        # Fast data format
+        fast_sizer = self.add_section(main_sizer,
+                                      "Fast Data Column Mapping")
+
+        fast_vars = [
+            ('U Component:', 'fastfmt.U_col', 'U velocity column number'),
+            ('V Component:', 'fastfmt.V_col', 'V velocity column number'),
+            ('W Component:', 'fastfmt.W_col', 'W velocity column number'),
+            ('Sonic Temperature:', 'fastfmt.Tsonic_col',
+             'Sonic temperature column'),
+            ('Thermocouple:', 'fastfmt.Tcouple_col',
+             'Thermocouple temperature column'),
+            ('Humidity:', 'fastfmt.Humidity_col', 'Water vapor column'),
+            ('CO₂:', 'fastfmt.CO2_col', 'CO₂ concentration column'),
+            ('Pressure:', 'fastfmt.Press_col', 'Pressure column'),
+            ('CSAT Diagnostic:', 'fastfmt.diag_col',
+             'CSAT diagnostic word column'),
+            ('IRGA Diagnostic:', 'fastfmt.agc_col',
+             'IRGA diagnostic word column'),
+        ]
+
+        for label, key, tooltip in fast_vars:
+            self.add_text_field(fast_sizer, label, key, '0', tooltip)
+
+        # Slow data format
+        slow_sizer = self.add_section(main_sizer,
+                                      "Slow Data Column Mapping")
+
+        slow_vars = [
+            ('Reference Temperature:', 'slowfmt.Tref_col',
+             'Reference temperature column'),
+            ('Relative Humidity:', 'slowfmt.RelHum_col',
+             'Relative humidity column'),
+            ('Reference Pressure:', 'slowfmt.Pref_col',
+             'Reference pressure column'),
+        ]
+
+        for label, key, tooltip in slow_vars:
+            self.add_text_field(slow_sizer, label, key, '0', tooltip)
+
+        self.SetSizer(main_sizer)
+
+    def load_config(self, config):
+        for key, control in self.controls.items():
+            value = config.get(key, '0')
+            control.SetValue(str(value))
+
+    def save_config(self, config):
+        for key, control in self.controls.items():
+            config[key] = control.GetValue()
+
+
+class ProcessingPage(ConfigPageBase):
+    """Processing settings page"""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.init_ui()
+
+    def init_ui(self):
+        main_sizer = wx.BoxSizer(wx.VERTICAL)
+
+        # Basic processing parameters
+        basic_sizer = self.add_section(main_sizer, "Basic Parameters")
+        self.add_text_field(basic_sizer, "Sampling Frequency (Hz):",
+                            "Par.FREQ", "20.0",
+                            "Data acquisition frequency")
+
+        # Corrections and methods
+        corrections_sizer = self.add_section(main_sizer,
+                                             "Corrections and Methods")
+
+        bool_settings = [
+            ('Iterate corrections', 'Par.DoIterate', True,
+             'Iterate interdependent corrections'),
+            ('Correct for humidity', 'Par.DoSonic', True,
+             'Apply humidity correction to sonic temperature'),
+            ('Apply Webb correction', 'Par.DoWebb', True,
+             'Apply Webb et al. density corrections'),
+            ('Frequency response correction', 'Par.DoFreq', True,
+             'Correct for sensor frequency response'),
+            ('Oxygen sensitivity correction', 'Par.DoO2', True,
+             'Correct IRGA for oxygen cross-sensitivity'),
+            ('Coordinate rotation (yaw)', 'Par.DoYaw', True,
+             'Rotate to minimize crosswind'),
+            ('Coordinate rotation (pitch)', 'Par.DoPitch', False,
+             'Rotate to minimize vertical wind'),
+            ('Planar fit method', 'Par.DoPF', True,
+             'Apply planar fit coordinate rotation'),
+            ('Detrend data', 'Par.DoDetrend', False,
+             'Remove linear trends from data'),
+        ]
+
+        for label, key, default, tooltip in bool_settings:
+            self.add_bool_field(corrections_sizer, label, key, default,
+                                tooltip)
+
+        # Limits and thresholds
+        limits_sizer = self.add_section(main_sizer,
+                                        "Limits and Thresholds")
+
+        limit_settings = [
+            ('Max iterations:', 'Par.MaxIter', '10',
+             'Maximum correction iterations'),
+            ('Pitch limit (°):', 'Par.PitchLim', '30.0',
+             'Pitch angle limit for corrections'),
+            ('Roll limit (°):', 'Par.RollLim', '30.0',
+             'Roll angle limit for corrections'),
+            ('Freq. resp. lower limit:', 'Par.LLimit', '0.85',
+             'Minimum acceptable frequency response factor'),
+            ('Freq. resp. upper limit:', 'Par.ULimit', '1.15',
+             'Maximum acceptable frequency response factor'),
+            ('Planar fit validity:', 'Par.PFValid', '0.99',
+             'Min. fraction of valid data for planar fit'),
+        ]
+
+        for label, key, default, tooltip in limit_settings:
+            self.add_text_field(limits_sizer, label, key, default, tooltip)
+
+        self.SetSizer(main_sizer)
+
+    def load_config(self, config):
+        for key, control in self.controls.items():
+            value = config.get(key, '')
+            if isinstance(control, wx.CheckBox):
+                # Convert string to boolean
+                bool_val = str(value).lower() in ['true', 't', '1', 'yes',
+                                                  'y', '.true.']
+                control.SetValue(bool_val)
+            elif isinstance(control, wx.TextCtrl):
+                control.SetValue(str(value))
+
+    def save_config(self, config):
+        for key, control in self.controls.items():
+            if isinstance(control, wx.CheckBox):
+                config[key] = 'T' if control.GetValue() else 'F'
             elif isinstance(control, wx.TextCtrl):
                 config[key] = control.GetValue()
 
@@ -1697,154 +2020,6 @@ def validate_date_format(date_str, param_name="Date"):
     except ValueError:
         return f"{param_name} contains invalid date/time values"
 
-class FormatPage(ConfigPageBase):
-    """Data format configuration page"""
-
-    def __init__(self, parent):
-        super().__init__(parent)
-        self.init_ui()
-
-    def init_ui(self):
-        main_sizer = wx.BoxSizer(wx.VERTICAL)
-
-        # Fast data format
-        fast_sizer = self.add_section(main_sizer,
-                                      "Fast Data Column Mapping")
-
-        fast_vars = [
-            ('U Component:', 'fastfmt.U_col', 'U velocity column number'),
-            ('V Component:', 'fastfmt.V_col', 'V velocity column number'),
-            ('W Component:', 'fastfmt.W_col', 'W velocity column number'),
-            ('Sonic Temperature:', 'fastfmt.Tsonic_col',
-             'Sonic temperature column'),
-            ('Thermocouple:', 'fastfmt.Tcouple_col',
-             'Thermocouple temperature column'),
-            ('Humidity:', 'fastfmt.Humidity_col', 'Water vapor column'),
-            ('CO₂:', 'fastfmt.CO2_col', 'CO₂ concentration column'),
-            ('Pressure:', 'fastfmt.Press_col', 'Pressure column'),
-            ('CSAT Diagnostic:', 'fastfmt.diag_col',
-             'CSAT diagnostic word column'),
-            ('IRGA Diagnostic:', 'fastfmt.agc_col',
-             'IRGA diagnostic word column'),
-        ]
-
-        for label, key, tooltip in fast_vars:
-            self.add_text_field(fast_sizer, label, key, '0', tooltip)
-
-        # Slow data format
-        slow_sizer = self.add_section(main_sizer,
-                                      "Slow Data Column Mapping")
-
-        slow_vars = [
-            ('Reference Temperature:', 'slowfmt.Tref_col',
-             'Reference temperature column'),
-            ('Relative Humidity:', 'slowfmt.RelHum_col',
-             'Relative humidity column'),
-            ('Reference Pressure:', 'slowfmt.Pref_col',
-             'Reference pressure column'),
-        ]
-
-        for label, key, tooltip in slow_vars:
-            self.add_text_field(slow_sizer, label, key, '0', tooltip)
-
-        self.SetSizer(main_sizer)
-
-    def load_config(self, config):
-        for key, control in self.controls.items():
-            value = config.get(key, '0')
-            control.SetValue(str(value))
-
-    def save_config(self, config):
-        for key, control in self.controls.items():
-            config[key] = control.GetValue()
-
-
-class ProcessingPage(ConfigPageBase):
-    """Processing settings page"""
-
-    def __init__(self, parent):
-        super().__init__(parent)
-        self.init_ui()
-
-    def init_ui(self):
-        main_sizer = wx.BoxSizer(wx.VERTICAL)
-
-        # Basic processing parameters
-        basic_sizer = self.add_section(main_sizer, "Basic Parameters")
-        self.add_text_field(basic_sizer, "Sampling Frequency (Hz):",
-                            "Par.FREQ", "20.0",
-                            "Data acquisition frequency")
-
-        # Corrections and methods
-        corrections_sizer = self.add_section(main_sizer,
-                                             "Corrections and Methods")
-
-        bool_settings = [
-            ('Iterate corrections', 'Par.DoIterate', True,
-             'Iterate interdependent corrections'),
-            ('Correct for humidity', 'Par.DoSonic', True,
-             'Apply humidity correction to sonic temperature'),
-            ('Apply Webb correction', 'Par.DoWebb', True,
-             'Apply Webb et al. density corrections'),
-            ('Frequency response correction', 'Par.DoFreq', True,
-             'Correct for sensor frequency response'),
-            ('Oxygen sensitivity correction', 'Par.DoO2', True,
-             'Correct IRGA for oxygen cross-sensitivity'),
-            ('Coordinate rotation (yaw)', 'Par.DoYaw', True,
-             'Rotate to minimize crosswind'),
-            ('Coordinate rotation (pitch)', 'Par.DoPitch', False,
-             'Rotate to minimize vertical wind'),
-            ('Planar fit method', 'Par.DoPF', True,
-             'Apply planar fit coordinate rotation'),
-            ('Detrend data', 'Par.DoDetrend', False,
-             'Remove linear trends from data'),
-        ]
-
-        for label, key, default, tooltip in bool_settings:
-            self.add_bool_field(corrections_sizer, label, key, default,
-                                tooltip)
-
-        # Limits and thresholds
-        limits_sizer = self.add_section(main_sizer,
-                                        "Limits and Thresholds")
-
-        limit_settings = [
-            ('Max iterations:', 'Par.MaxIter', '10',
-             'Maximum correction iterations'),
-            ('Pitch limit (°):', 'Par.PitchLim', '30.0',
-             'Pitch angle limit for corrections'),
-            ('Roll limit (°):', 'Par.RollLim', '30.0',
-             'Roll angle limit for corrections'),
-            ('Freq. resp. lower limit:', 'Par.LLimit', '0.85',
-             'Minimum acceptable frequency response factor'),
-            ('Freq. resp. upper limit:', 'Par.ULimit', '1.15',
-             'Maximum acceptable frequency response factor'),
-            ('Planar fit validity:', 'Par.PFValid', '0.99',
-             'Min. fraction of valid data for planar fit'),
-        ]
-
-        for label, key, default, tooltip in limit_settings:
-            self.add_text_field(limits_sizer, label, key, default, tooltip)
-
-        self.SetSizer(main_sizer)
-
-    def load_config(self, config):
-        for key, control in self.controls.items():
-            value = config.get(key, '')
-            if isinstance(control, wx.CheckBox):
-                # Convert string to boolean
-                bool_val = str(value).lower() in ['true', 't', '1', 'yes',
-                                                  'y', '.true.']
-                control.SetValue(bool_val)
-            elif isinstance(control, wx.TextCtrl):
-                control.SetValue(str(value))
-
-    def save_config(self, config):
-        for key, control in self.controls.items():
-            if isinstance(control, wx.CheckBox):
-                config[key] = 'T' if control.GetValue() else 'F'
-            elif isinstance(control, wx.TextCtrl):
-                config[key] = control.GetValue()
 
 def validate_coordinate(coord_str, coord_type="Coordinate"):
     """Validate coordinate values"""
@@ -1975,8 +2150,12 @@ if __name__ == "__main__":
                 'slowfmt.Tref_col': '3',
                 'FluxName': 'ec-flux.dat',
                 'QCOutName': 'qc-flux.dat',
-                'FlagRules': 'tau ux__spks uy__spks uz__spkh',
-                'InterRules': 'h_0itau e_0itau'
+                # Updated to use correct key formats from default.conf
+                'qcconf.flag_tau': 'ux_lim uy_lim uz_lim ux_srvh2 uy_srvh2 uz_srvh2 ux_fws uy_fws uz_mnwi1 uz_mnwh2 ux_exs ux_itc uz_itc',
+                'qcconf.flag_h_0': 'ts_lim uz_lim ts_srvh2 uz_srvh2 ts_fws uz_mnwi1 uz_mnwh2 ux_exs uz_itc',
+                'qcconf.flag_e_0': 'h2o_lim uz_lim h2o_srvh2 uz_srvh2 h2o_fws uz_mnwi1 uz_mnwh2 ux_exs uz_itc',
+                'qcconf.flag_fc2': 'co2_lim uz_lim co2_srvh2 uz_srvh2 co2_fws uz_mnwi1 uz_mnwh2 ux_exs uz_itc',
+                'qcconf.interrule': 'h_0ie_0 fc2ie_0'
             }
 
             dialog = ConfigurationDialog(None, test_config,
