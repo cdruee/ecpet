@@ -800,7 +800,7 @@ def ingest(infiles, force=False, nproc=0, station_name=None,
 
     # Create database directory if needed
         db_dir = os.path.dirname(dbfile)
-        if not os.path.exists(db_dir):
+        if db_dir != '' and not os.path.exists(db_dir):
             os.makedirs(db_dir)
 
     # CRITICAL: Ensure database is initialized BEFORE multiprocessing
