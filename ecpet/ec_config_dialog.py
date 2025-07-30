@@ -10,13 +10,17 @@ visual editing of flagging rules, and plausibility checks.
 This extends the existing ecmain.py with a new configuration dialog.
 """
 
-import wx
-import wx.lib.scrolledpanel as scrolled
-import wx.grid
-from collections import OrderedDict
+import logging
+from copy import deepcopy
 import os
 import re
-import logging
+from collections import OrderedDict
+
+import wx
+import wx.grid
+import wx.lib.scrolledpanel as scrolled
+
+from . import ecconfig
 
 logger = logging.getLogger(__name__)
 
@@ -184,7 +188,7 @@ class ConfigurationDialog(wx.Dialog):
 
     def save_config(self):
         """Save configuration from dialog"""
-        new_config = {}
+        new_config = ecconfig.Config()
         for page in self.pages.values():
             if hasattr(page, 'save_config'):
                 page.save_config(new_config)
@@ -204,8 +208,8 @@ class ConfigurationDialog(wx.Dialog):
         """Validate that selected despiking method is not disabled"""
         errors = []
 
-        despiking = config.get('Despiking', '')
-        disabled_tests = config.get('QCdisable', '').split()
+        despiking = config.pull('Despiking', '')
+        disabled_tests = config.pull('QCdisable', '')
 
         if despiking and despiking in disabled_tests:
             errors.append(
@@ -219,13 +223,14 @@ class ConfigurationDialog(wx.Dialog):
 
         device_prefixes = ['SonCal', 'CoupCal', 'HygCal', 'Co2Cal']
         for prefix in device_prefixes:
-            device_type = config.get(f'{prefix}.QQType', 0)
+            device_type = int(float(
+                config.pull(f'{prefix}.QQType', 0)))
             if device_type > 0:  # Device is present
                 for coord in ['QQX', 'QQY', 'QQZ']:
                     key = f'{prefix}.{coord}'
-                    if key in config:
+                    if key in config.tokens:
                         try:
-                            value = float(config[key])
+                            value = float(config.pull(key, kind='float'))
                             if coord == 'QQZ' and value <= 0:
                                 errors.append(
                                     f"Height ({key}) must be positive")
@@ -239,15 +244,15 @@ class ConfigurationDialog(wx.Dialog):
         """Validate time range settings"""
         errors = []
 
-        begin = config.get('DateBegin', '')
-        end = config.get('DateEnd', '')
+        begin = config.pull('DateBegin', '')
+        end = config.pull('DateEnd', '')
 
         if begin and end:
             # Simple validation - more sophisticated parsing would be better
             if begin >= end:
                 errors.append("DateBegin must be earlier than DateEnd")
 
-        avg_interval = config.get('AvgInterval', 0)
+        avg_interval = config.pull('AvgInterval', 0)
         try:
             interval = int(avg_interval)
             if interval <= 0:
@@ -263,7 +268,7 @@ class ConfigurationDialog(wx.Dialog):
 
         path_keys = ['RawDir', 'DatDir', 'OutDir', 'Parmdir']
         for key in path_keys:
-            path = config.get(key, '')
+            path = config.pull(key, '')
             if path and not os.path.exists(path):
                 errors.append(f"Path does not exist: {key} = {path}")
 
@@ -424,7 +429,7 @@ class GeneralPage(ConfigPageBase):
     def load_config(self, config):
         """Load configuration values"""
         for key, control in self.controls.items():
-            value = config.get(key, '')
+            value = config.pull(key, '')
             if isinstance(control, wx.TextCtrl):
                 control.SetValue(str(value))
             elif isinstance(control, wx.Choice):
@@ -437,24 +442,24 @@ class GeneralPage(ConfigPageBase):
 
         # Load QC disable settings
         if hasattr(self, 'qc_disable_panel'):
-            disabled_tests = config.get('QCdisable', '').split()
+            disabled_tests = config.pull('QCdisable', '').split()
             self.qc_disable_panel.set_disabled_tests(disabled_tests)
 
     def save_config(self, config):
         """Save configuration values"""
         for key, control in self.controls.items():
             if isinstance(control, wx.TextCtrl):
-                config[key] = control.GetValue()
+                config.push(key, control.GetValue())
             elif isinstance(control, wx.Choice):
                 if key == 'Despiking':
                     sel = control.GetSelection()
                     if 0 <= sel < len(DESPIKING_METHODS):
-                        config[key] = DESPIKING_METHODS[sel][0]
+                        config.push(key, DESPIKING_METHODS[sel][0])
 
         # Save QC disable settings
         if hasattr(self, 'qc_disable_panel'):
             disabled_tests = self.qc_disable_panel.get_disabled_tests()
-            config['QCdisable'] = ' '.join(disabled_tests)
+            config.push('QCdisable', ' '.join(disabled_tests))
 
 
 class QCDisablePanel(wx.Panel):
@@ -570,7 +575,7 @@ class FilesPage(ConfigPageBase):
     def load_config(self, config):
         """Load configuration values"""
         for key, control in self.controls.items():
-            value = config.get(key, '')
+            value = config.pull(key, '')
             if isinstance(control, wx.TextCtrl):
                 control.SetValue(str(value))
             elif isinstance(control, wx.Choice):
@@ -581,9 +586,9 @@ class FilesPage(ConfigPageBase):
         """Save configuration values"""
         for key, control in self.controls.items():
             if isinstance(control, wx.TextCtrl):
-                config[key] = control.GetValue()
+                config.push(key, control.GetValue())
             elif isinstance(control, wx.Choice):
-                config[key] = control.GetStringSelection()
+                config.push(key, control.GetStringSelection())
 
 
 class FlagsPage(ConfigPageBase):
@@ -638,26 +643,12 @@ class FlagsPage(ConfigPageBase):
         """Load flag rules from configuration"""
         # Load flag rules
         for flux_code, panel in self.rule_panels.items():
-            # Try different possible key formats
-            rules_key_options = [
-                f'FlagRules_{flux_code}',  # e.g., FlagRules_h_0
-                f'qcconf.flag_{flux_code}',  # e.g., qcconf.flag_tau
-                'FlagRules' if flux_code == 'tau' else None,
-                # Default for tau
-            ]
-
-            rules_str = ''
-            for key in rules_key_options:
-                if key and key in config:
-                    rules_str = config[key]
-                    break
-
+            rules_str = config.pull(f'qcconf.flag_{flux_code}')
             if rules_str:
                 panel.set_rules(rules_str)
 
-        # Load inter-rules - try different key formats
-        inter_rules_str = config.get('InterRules', '') or config.get(
-            'qcconf.interrule', '')
+        # Load inter-rules
+        inter_rules_str = config.pull('qcconf.interrule', '')
         if inter_rules_str:
             self.inter_panel.set_rules(inter_rules_str)
 
@@ -667,23 +658,13 @@ class FlagsPage(ConfigPageBase):
         for flux_code, panel in self.rule_panels.items():
             rules_str = panel.get_rules()
             if rules_str:
-                # Use the standard key format from default.conf
-                if flux_code == 'tau':
-                    rules_key = 'qcconf.flag_tau'
-                elif flux_code == 'h_0':
-                    rules_key = 'qcconf.flag_h_0'
-                elif flux_code == 'e_0':
-                    rules_key = 'qcconf.flag_e_0'
-                elif flux_code == 'fc2':
-                    rules_key = 'qcconf.flag_fc2'
-                else:
-                    rules_key = f'qcconf.flag_{flux_code}'
-                config[rules_key] = rules_str
+                rules_key = f'qcconf.flag_{flux_code}'
+                config.push(rules_key, rules_str)
 
         # Save inter-rules
         inter_rules_str = self.inter_panel.get_rules()
         if inter_rules_str:
-            config['qcconf.interrule'] = inter_rules_str
+            config.push('qcconf.interrule', inter_rules_str)
 
 
 class FlagRulePanel(wx.Panel):
@@ -802,18 +783,22 @@ class FlagRulePanel(wx.Panel):
 
     def set_rules(self, rules_str):
         """Parse and set rules from string"""
-        if not rules_str.strip():
-            return
+        if isinstance(rules_str, list):
+            rules = rules_str.copy()
+        else:
+            if not rules_str.strip():
+                # empty string - empty list
+                rulse_str = []
+            else:
+                # Parse rules - handle different formats
+                rules = [x.strip() for x in rules_str.split()]
+                if not rules:
+                    rules = []
 
         # Clear existing rules first
         current_rows = self.grid.GetNumberRows()
         if current_rows > 0:
             self.grid.DeleteRows(0, current_rows)
-
-        # Parse rules - handle different formats
-        rules = rules_str.split()
-        if not rules:
-            return
 
         # Check if first element is flux code - if so, skip it
         start_idx = 0
@@ -994,8 +979,17 @@ class InterRulePanel(wx.Panel):
 
     def set_rules(self, rules_str):
         """Parse and set inter-rules from string"""
-        if not rules_str.strip():
-            return
+        if isinstance(rules_str, list):
+            rules = rules_str.copy()
+        else:
+            if not rules_str.strip():
+                # empty string - empty list
+                rulse_str = []
+            else:
+                # Parse rules - handle different formats
+                rules = [x.strip() for x in rules_str.split()]
+                if not rules:
+                    rules = []
 
         # Clear existing rules
         current_rows = self.grid.GetNumberRows()
@@ -1003,7 +997,6 @@ class InterRulePanel(wx.Panel):
             self.grid.DeleteRows(0, current_rows)
 
         # Parse rules - handle different formats
-        rules = rules_str.split()
         rule_count = 0
 
         for rule in rules:
@@ -1144,12 +1137,12 @@ class TimePage(ConfigPageBase):
 
     def load_config(self, config):
         for key, control in self.controls.items():
-            value = config.get(key, '')
+            value = config.pull(key, '')
             control.SetValue(str(value))
 
     def save_config(self, config):
         for key, control in self.controls.items():
-            config[key] = control.GetValue()
+            config.push(key, control.GetValue())
 
 
 class SitePage(ConfigPageBase):
@@ -1217,29 +1210,23 @@ class SitePage(ConfigPageBase):
 
     def load_config(self, config):
         for key, control in self.controls.items():
-            value = config.get(key, '')
+            value = config.pull(key, '')
             control.SetValue(str(value))
 
         # Load excluded sectors
         if hasattr(self, 'sector_panel'):
             sectors = []
-            for key, value in config.items():
-                if key == 'ExcludeSector':
-                    if isinstance(value, list):
-                        sectors.extend(value)
-                    else:
-                        sectors.append(value)
             self.sector_panel.set_sectors(sectors)
 
     def save_config(self, config):
         for key, control in self.controls.items():
-            config[key] = control.GetValue()
+            config.push(key, control.GetValue())
 
         # Save excluded sectors
         if hasattr(self, 'sector_panel'):
             sectors = self.sector_panel.get_sectors()
             if sectors:
-                config['ExcludeSector'] = sectors
+                config.push('ExcludeSector', sectors)
 
 
 class ExcludedSectorPanel(wx.Panel):
@@ -1448,7 +1435,7 @@ class DevicePanel(wx.Panel):
     def load_config(self, config):
         """Load device configuration"""
         for key, control in self.controls.items():
-            value = config.get(key, '')
+            value = config.pull(key, '')
             if isinstance(control, wx.Choice) and key.endswith('.QQType'):
                 try:
                     device_type = int(value) if value else 0
@@ -1463,9 +1450,9 @@ class DevicePanel(wx.Panel):
         """Save device configuration"""
         for key, control in self.controls.items():
             if isinstance(control, wx.Choice) and key.endswith('.QQType'):
-                config[key] = str(control.GetSelection())
+                config.push(key, str(control.GetSelection()))
             elif isinstance(control, wx.TextCtrl):
-                config[key] = control.GetValue()
+                config.push(key, control.GetValue())
 
 
 class FormatPage(ConfigPageBase):
@@ -1522,12 +1509,12 @@ class FormatPage(ConfigPageBase):
 
     def load_config(self, config):
         for key, control in self.controls.items():
-            value = config.get(key, '0')
+            value = config.pull(key, '0')
             control.SetValue(str(value))
 
     def save_config(self, config):
         for key, control in self.controls.items():
-            config[key] = control.GetValue()
+            config.push(key, control.GetValue())
 
 
 class ProcessingPage(ConfigPageBase):
@@ -1601,7 +1588,7 @@ class ProcessingPage(ConfigPageBase):
 
     def load_config(self, config):
         for key, control in self.controls.items():
-            value = config.get(key, '')
+            value = config.pull(key, '')
             if isinstance(control, wx.CheckBox):
                 # Convert string to boolean
                 bool_val = str(value).lower() in ['true', 't', '1', 'yes',
@@ -1613,9 +1600,9 @@ class ProcessingPage(ConfigPageBase):
     def save_config(self, config):
         for key, control in self.controls.items():
             if isinstance(control, wx.CheckBox):
-                config[key] = 'T' if control.GetValue() else 'F'
+                config.push(key, 'T' if control.GetValue() else 'F')
             elif isinstance(control, wx.TextCtrl):
-                config[key] = control.GetValue()
+                config.push(key, control.GetValue())
 
 
 class QCPrePage(ConfigPageBase):
@@ -1737,12 +1724,12 @@ class QCPrePage(ConfigPageBase):
 
     def load_config(self, config):
         for key, control in self.controls.items():
-            value = config.get(key, '')
+            value = config.pull(key, '')
             control.SetValue(str(value))
 
     def save_config(self, config):
         for key, control in self.controls.items():
-            config[key] = control.GetValue()
+            config.push(key, control.GetValue())
 
 
 class QCPostPage(ConfigPageBase):
@@ -1858,12 +1845,12 @@ class QCPostPage(ConfigPageBase):
 
     def load_config(self, config):
         for key, control in self.controls.items():
-            value = config.get(key, '')
+            value = config.pull(key, '')
             control.SetValue(str(value))
 
     def save_config(self, config):
         for key, control in self.controls.items():
-            config[key] = control.GetValue()
+            config.push(key, control.GetValue())
 
 
 # Integration function to add the dialog to the existing ecmain.py
@@ -1890,7 +1877,6 @@ def show_configuration_dialog(parent, config=None):
         dialog.Destroy()
 
 
-# Add this method to the existing Run_Window class in ecmain.py
 # Integration functions for adding to existing ecmain.py
 
 def add_config_dialog_to_main_window():
@@ -1910,17 +1896,18 @@ def add_config_dialog_to_main_window():
             return
 
         # Convert project config to dictionary format expected by dialog
-        config_dict = self.project.conf.to_dict() if hasattr(
-            self.project.conf, 'to_dict') else self.project.conf._dict
+#        configuration = self.project.conf.to_dict() if hasattr(
+#            self.project.conf, 'to_dict') else self.project.conf._values
+        configuration = deepcopy(self.project.conf)
 
         # Show configuration dialog
         new_config, was_modified = show_configuration_dialog(self,
-                                                             config_dict)
+                                                             configuration)
 
         if was_modified:
             # Update project configuration
             for key, value in new_config.items():
-                self.project.conf.put(key, value)
+                self.project.conf.push(key, value)
 
             self.project.changed = True
             self.project.store()
@@ -2034,155 +2021,3 @@ def validate_coordinate(coord_str, coord_type="Coordinate"):
         return None
     except (ValueError, TypeError):
         return f"{coord_type} must be a valid number"
-
-
-# Configuration import/export utilities
-
-def export_config_to_file(config, filename):
-    """Export configuration to a .conf file"""
-    try:
-        with open(filename, 'w') as f:
-            f.write("# EC-PeT Configuration File\n")
-            f.write("# Generated by EC-PeT Configuration Dialog\n\n")
-
-            # Group related settings
-            groups = {}
-            for key, value in config.items():
-                if '.' in key:
-                    group = key.split('.')[0]
-                else:
-                    group = 'main'
-
-                if group not in groups:
-                    groups[group] = []
-                groups[group].append((key, value))
-
-            # Write grouped settings
-            for group_name, items in groups.items():
-                if group_name != 'main':
-                    f.write(f"\n# {group_name.upper()} Settings\n")
-
-                for key, value in items:
-                    if isinstance(value, list):
-                        # Handle multi-value settings like ExcludeSector
-                        for v in value:
-                            f.write(f"{key}={v}\n")
-                    else:
-                        f.write(f"{key}={value}\n")
-
-        return True, "Configuration exported successfully"
-
-    except Exception as e:
-        return False, f"Failed to export configuration: {str(e)}"
-
-
-def import_config_from_file(filename):
-    """Import configuration from a .conf file"""
-    try:
-        config = {}
-        multi_value_keys = [
-            'ExcludeSector']  # Keys that can have multiple values
-
-        with open(filename, 'r') as f:
-            for line in f:
-                line = line.strip()
-                if line and not line.startswith('#'):
-                    if '=' in line:
-                        key, value = line.split('=', 1)
-                        key = key.strip()
-                        value = value.strip().strip('"')
-
-                        if key in multi_value_keys:
-                            if key not in config:
-                                config[key] = []
-                            config[key].append(value)
-                        else:
-                            config[key] = value
-
-        return True, config, "Configuration imported successfully"
-
-    except Exception as e:
-        return False, {}, f"Failed to import configuration: {str(e)}"
-
-
-# Example usage and testing
-if __name__ == "__main__":
-    class TestApp(wx.App):
-        def OnInit(self):
-            # Sample configuration for testing
-            test_config = {
-                'ConfName': 'test.conf',
-                'RawDir': 'data/raw',
-                'OutDir': 'data/out',
-                'DatDir': 'data/work',
-                'AvgInterval': '1800',
-                'PlfitInterval': '7',
-                'DateBegin': '2023/01/01-00:00:00',
-                'DateEnd': '2023/12/31-23:59:59',
-                'Par.FREQ': '20.0',
-                'Par.DoSonic': 'T',
-                'Par.DoWebb': 'T',
-                'Par.DoFreq': 'T',
-                'Par.MaxIter': '10',
-                'SonCal.QQType': '1',
-                'SonCal.QQX': '0.0',
-                'SonCal.QQY': '0.0',
-                'SonCal.QQZ': '3.0',
-                'SonCal.QQGain': '1.0',
-                'SonCal.QQOffset': '0.0',
-                'HygCal.QQType': '8',
-                'HygCal.QQZ': '3.0',
-                'Co2Cal.QQType': '8',
-                'Co2Cal.QQZ': '3.0',
-                'Despiking': 'mad',
-                'QCdisable': 'fkm exe',
-                'qcconf.madth': '6.5',
-                'qcconf.limu': '50.0',
-                'qcconf.limw': '5.0',
-                'qcconf.wlimit1': '0.1',
-                'InstLatLon': '49.748 6.676',
-                'Displacement': '0.8',
-                'ExcludeSector': ['170 190', '200 220'],
-                'fastfmt.U_col': '3',
-                'fastfmt.V_col': '4',
-                'fastfmt.W_col': '5',
-                'fastfmt.Tsonic_col': '8',
-                'slowfmt.Tref_col': '3',
-                'FluxName': 'ec-flux.dat',
-                'QCOutName': 'qc-flux.dat',
-                # Updated to use correct key formats from default.conf
-                'qcconf.flag_tau': 'ux_lim uy_lim uz_lim ux_srvh2 uy_srvh2 uz_srvh2 ux_fws uy_fws uz_mnwi1 uz_mnwh2 ux_exs ux_itc uz_itc',
-                'qcconf.flag_h_0': 'ts_lim uz_lim ts_srvh2 uz_srvh2 ts_fws uz_mnwi1 uz_mnwh2 ux_exs uz_itc',
-                'qcconf.flag_e_0': 'h2o_lim uz_lim h2o_srvh2 uz_srvh2 h2o_fws uz_mnwi1 uz_mnwh2 ux_exs uz_itc',
-                'qcconf.flag_fc2': 'co2_lim uz_lim co2_srvh2 uz_srvh2 co2_fws uz_mnwi1 uz_mnwh2 ux_exs uz_itc',
-                'qcconf.interrule': 'h_0ie_0 fc2ie_0'
-            }
-
-            dialog = ConfigurationDialog(None, test_config,
-                                         "EC-PeT Configuration Test")
-
-            try:
-                result = dialog.ShowModal()
-                if result == wx.ID_OK:
-                    print("Configuration dialog completed successfully!")
-                    print("\nFinal configuration:")
-                    config = dialog.save_config()
-                    for key, value in sorted(config.items()):
-                        print(f"  {key} = {value}")
-
-                    # Test export functionality
-                    success, message = export_config_to_file(config,
-                                                             "test_export.conf")
-                    print(f"\nExport test: {message}")
-
-                else:
-                    print("Configuration dialog was cancelled")
-            finally:
-                dialog.Destroy()
-
-            return False  # Exit immediately after test
-
-
-    # Run the test application
-    app = TestApp()
-    app.MainLoop()

@@ -52,7 +52,7 @@ def getconf(conf, par, kind='float'):
     :return: Parameter value converted to specified type
     :rtype: type specified by kind parameter
     """
-    val = conf.get(par, group=ec.qc_prefix, kind=kind)
+    val = conf.pull(par, group=ec.qc_prefix, kind=kind)
     return val
 
 
@@ -79,15 +79,15 @@ def north_angle(conf):
               Its handness is right.
     """
     # configuration for sonic anemometer type ("apparatus")
-    qqtype = ec.code_ap(conf.get('QQType', group=ec.sonprefix, kind='int'))
+    qqtype = ec.code_ap(conf.pull('QQType', group=ec.sonprefix, kind='int'))
     # "Yaw angle of apparatus relative to north"
-    qqyaw = conf.get('QQYaw', group=ec.sonprefix, kind='float')
+    qqyaw = conf.pull('QQYaw', group=ec.sonprefix, kind='float')
     # anemometer coordinate system handness (left or right)
     if qqtype in ['ApGenericSonic']:
         phi = qqyaw - 270
         # anemometer coordinate system handness (left or right)
         # from configuration
-        hand = conf.get('QQExt8', group=ec.sonprefix, kind='float')
+        hand = conf.pull('QQExt8', group=ec.sonprefix, kind='float')
         hand = np.sign(hand) if hand != 0 else 1.
     elif qqtype in ['ApKaijoTR61', 'ApKaijoTR90']:
         phi = qqyaw
@@ -1848,12 +1848,12 @@ def docovmax(conf, dat, dt):
 
     # anemometer position
     pn = ['QQX', 'QQY', 'QQZ']
-    posson = [conf.get(x, group=ec.sonprefix, kind='float') for x in pn]
+    posson = [conf.pull(x, group=ec.sonprefix, kind='float') for x in pn]
     # gas analyzer position(s)
-    poshyg = [conf.get(x, group=ec.hygprefix, kind='float') for x in pn]
-    posco2 = [conf.get(x, group=ec.co2prefix, kind='float') for x in pn]
+    poshyg = [conf.pull(x, group=ec.hygprefix, kind='float') for x in pn]
+    posco2 = [conf.pull(x, group=ec.co2prefix, kind='float') for x in pn]
     # thermocouple position
-    postco = [conf.get(x, group=ec.coupprefix, kind='float') for x in pn]
+    postco = [conf.pull(x, group=ec.coupprefix, kind='float') for x in pn]
     # anemometer north angle
     # (phi is where north of device coordinate system is pointing to,
     # clockwise from north)
@@ -1997,15 +1997,15 @@ def init_intervals(conf):
     :note: Creates intervals with right-closed boundaries for compatibility
            with standard eddy-covariance processing conventions.
     """
-    db = conf.get('DateBegin', kind="str")
-    de = conf.get('DateEnd', kind="str")
+    db = conf.pull('DateBegin', kind="str")
+    de = conf.pull('DateEnd', kind="str")
     date_begin = pd.to_datetime(db, utc=True)
     date_end = pd.to_datetime(de, utc=True)
 
     logger.debug('%s --%s' % (str(date_begin), str(date_end)))
 
     date_intv = '{:d}s'.format(
-        int(ec.string_to_interval(conf.get('AvgInterval', kind='str'))))
+        int(ec.string_to_interval(conf.pull('AvgInterval', kind='str'))))
     date_diff = pd.to_timedelta(date_intv)
     #
     try:
@@ -2040,8 +2040,8 @@ def intervals_to_file(conf, intervals):
     #
     # get file name from config
     #
-    interpath = conf.get('Parmdir')
-    interbase = conf.get('InterName')
+    interpath = conf.pull('Parmdir')
+    interbase = conf.pull('InterName')
     intername = os.path.join(interpath, interbase)
     #
     # open file
@@ -2106,16 +2106,16 @@ def process_slow(conf, intervals, progress=100):
     # names of config tokens
     parnam = {x: ec.sccprefix + ec.refstem[x] + '_nam' for x in ec.refvar}
     # values of config tokens
-    colnam = {x: conf.get(parnam[x], kind='str') for x in ec.refvar}
+    colnam = {x: conf.pull(parnam[x], kind='str') for x in ec.refvar}
     #
     # get slow data
     #
     columns = list(filter(lambda x: len(x) != 0, colnam.values()))
     #    date_begin = dateutil.parser.parse(
-    #        conf.get('DateBegin', kind='str')+':00 UTC')
-    #    date_end = dateutil.parser.parse(conf.get('DateEnd', kind='str')+':00 UTC')
-    date_begin = pd.to_datetime(conf.get('DateBegin', kind='str'), utc=True)
-    date_end = pd.to_datetime(conf.get('DateEnd', kind='str'), utc=True)
+    #        conf.pull('DateBegin', kind='str')+':00 UTC')
+    #    date_end = dateutil.parser.parse(conf.pull('DateEnd', kind='str')+':00 UTC')
+    date_begin = pd.to_datetime(conf.pull('DateBegin', kind='str'), utc=True)
+    date_end = pd.to_datetime(conf.pull('DateEnd', kind='str'), utc=True)
     logger.debug('%s --%s' % (str(date_begin), str(date_end)))
     di = ecdb.retrieve_df('raw', 'slow', columns, date_begin, date_end)
     di.index = di['TIMESTAMP']
@@ -2124,7 +2124,7 @@ def process_slow(conf, intervals, progress=100):
     # make averages (resample)
     #
     rule = '{:.0f}S'.format(ec.string_to_interval(
-        conf.get('AvgInterval', kind='str')))
+        conf.pull('AvgInterval', kind='str')))
     logger.debug('resampling rule: {:s}'.format(rule))
     do = di.resample(rule=rule, closed='right',
                      origin=intervals.index[0]-pd.Timedelta(rule),
@@ -2225,10 +2225,10 @@ def qc_raw_init(conf, interval, dat):
 
     #
     # treat missing or scrambled diagnostics
-    if len(conf.get(ec.fccprefix + ec.stem['diag_csat'] + '_nam')) == 0:
+    if len(conf.pull(ec.fccprefix + ec.stem['diag_csat'] + '_nam')) == 0:
         #  pretend everything is normal
         dat['diag_csat'] = np.remainder(np.arange(len(dat.index)), 64)
-    elif 'Campbell' in conf.get('Qflags', kind='str'):
+    elif 'Campbell' in conf.pull('Qflags', kind='str'):
         logger.info('expect CSAT diag to be scrambled by Campbell')
         if (dat['diag_csat'] <= 4096).all():
             #   move csat quality bits left
@@ -2238,10 +2238,10 @@ def qc_raw_init(conf, interval, dat):
             logger.critical('CSAT3 flags NOT scrambled by the' +
                              'example program, remove directive to unscramble')
             raise ValueError
-    if len(conf.get(ec.fccprefix + ec.stem['diag_irga'] + '_nam')) == 0:
+    if len(conf.pull(ec.fccprefix + ec.stem['diag_irga'] + '_nam')) == 0:
         # pretend everything is normal
         dat['diag_irga'] = 249
-    elif 'noirga' in conf.get('Qflags', kind='str'):
+    elif 'noirga' in conf.pull('Qflags', kind='str'):
         # pretend everything is normal
         dat['diag_irga'] = 249
         # flag unrealistic humidity values
@@ -2274,8 +2274,8 @@ def qc_raw_run(conf, interval, dat):
     #
     # get config values
     #
-    disable = conf.get('QCdisable', kind='str')
-    despike = conf.get('Despiking', kind='str')
+    disable = conf.pull('QCdisable', kind='str')
+    despike = conf.pull('Despiking', kind='str')
 
     desp = None
     #
@@ -2292,7 +2292,7 @@ def qc_raw_run(conf, interval, dat):
         dt = (dat['TIMESTAMP'].iloc[-1] - dat['TIMESTAMP'].iloc[0]
               ).total_seconds() / float(len(dat.index))
     except (IndexError, ValueError):
-        dt = 1. / conf.get('FREQ', 'Par', kind='float')
+        dt = 1. / conf.pull('FREQ', group='Par', kind='float')
         logger.warning(
             'could not calculate frequency, using Par.FREQ instead.')
     #
@@ -2466,10 +2466,10 @@ def dat_to_netcdf(conf, dat):
     if len(dat.index) == 0:
         return ''  # i.e. no filename
     # read netcdf variable names from config
-    varnamf = {x: conf.get(y, kind='str') for x, y in ec.intnamkey.items()}
+    varnamf = {x: conf.pull(y, kind='str') for x, y in ec.intnamkey.items()}
     #
     # file name
-    ncdfpath = conf.get('DatDir')
+    ncdfpath = conf.pull('DatDir')
     # make directory if nonexistent (raise Error if a file of the same name exists)
     if not os.path.isdir(ncdfpath):
         os.makedirs(ncdfpath)
@@ -2491,7 +2491,7 @@ def dat_to_netcdf(conf, dat):
                     float(x.nanosecond) / (1000000. * 3600.) for x in dat['TIMESTAMP']]
     # replace nan by special value, if wanted
     try:
-        outnan = conf.get(ec.qc_prefix + 'outnan', kind='float')
+        outnan = conf.pull(ec.qc_prefix + 'outnan', kind='float')
     except Exception:
         pass
     else:
@@ -2551,10 +2551,10 @@ def dat_to_toa5(conf, dat):
     """
     logger.insane('start writing to toa5 file')
     # read variable names from config
-    varnamf = {x: conf.get(y, kind='str') for x, y in ec.intnamkey.items()}
+    varnamf = {x: conf.pull(y, kind='str') for x, y in ec.intnamkey.items()}
     # replace nan by special value, if wanted
     try:
-        outnan = conf.get(ec.qc_prefix + 'outnan', kind='float')
+        outnan = conf.pull(ec.qc_prefix + 'outnan', kind='float')
     except Exception:
         pass
     else:
@@ -2589,7 +2589,7 @@ def dat_to_toa5(conf, dat):
     #
     toa5base = ('TOA5' + '_' + header['station_name'] + '.' + header['table_name']
                 + '_' + table_date + '.dat')
-    toa5path = conf.get('DatDir')
+    toa5path = conf.pull('DatDir')
     toa5name = os.path.join(toa5path, toa5base)
 
     logger.insane('writing header to toa5 file: ' + toa5name)
@@ -2629,7 +2629,7 @@ def flags1_to_file(conf, intervals):
     #
     # get file name from config
     #
-    flag1path = conf.get('OutDir')
+    flag1path = conf.pull('OutDir')
     flag1base = 'flags1.dat'
     flag1name = os.path.join(flag1path, flag1base)
     #
@@ -2700,7 +2700,7 @@ def process_fast_interval(args):
     #
     # get columns
     parnam = {x: 'fastfmt.' + ec.stem[x] + '_nam' for x in ec.var}
-    colnam = {x: conf.get(parnam[x], kind='str') for x in ec.var}
+    colnam = {x: conf.pull(parnam[x], kind='str') for x in ec.var}
 
     #
     # get the data
@@ -2728,7 +2728,7 @@ def process_fast_interval(args):
 
     #
     # write processed raw data
-    pof = conf.get('PreOutFormat')
+    pof = conf.pull('PreOutFormat')
     if pof == 'NetCDF':
         ncfile = dat_to_netcdf(conf, dat.copy())
     elif pof == 'TOA5':
@@ -2759,7 +2759,7 @@ def process_fast_interval(args):
 
     #
     # store processed & calibrated raw data
-    #  pof=conf.get('PreOutFormat')
+    #  pof=conf.pull('PreOutFormat')
     #  if pof in ['NetCDF','TOA5']:
     #    pass
     #  else:
@@ -2816,7 +2816,7 @@ def process_fast(conf, intervals, progress=100.):
     #
     # define number of threads
     #
-    nproc = conf.get('nproc', kind='int')
+    nproc = conf.pull('nproc', kind='int')
 
     logger.info('starting {:d} parallel processes'.format(nproc))
     if nproc == 0:
@@ -2897,12 +2897,12 @@ def preprocessor(conf):
     intervals = process_fast(conf, intervals, progress=90)
     logger.debug('done  processing fast data')
 
-    #  dopf = conf.get('DateBegin')
+    #  dopf = conf.pull('DateBegin')
     #  logger.insane('dopf: '+str(dopf))
     #  if not (dopf=='F' or dopf == False):
     #    intervals=planarfit(conf,intervals)
 
-    pof = conf.get('PreOutFormat')
+    pof = conf.pull('PreOutFormat')
     logger.insane('pof: ' + str(pof))
     if pof == 'NetCDF' or pof == 'TOA5':
         intervals_to_file(conf, intervals)

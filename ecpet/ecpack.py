@@ -340,7 +340,7 @@ def calibrat(conf, dat, pres, cormean=None, badtc=False, tref=np.nan):
     #  calibrate the sonic anemometer
 
     # get type of anemometer
-    SonicType = ec.code_ap(conf.get('QQType', group='SonCal', kind='int'))
+    SonicType = ec.code_ap(conf.pull('QQType', group='SonCal', kind='int'))
 
     # C
     # C If this is a wind tunnel calibrated sonic,
@@ -421,13 +421,13 @@ def calibrat(conf, dat, pres, cormean=None, badtc=False, tref=np.nan):
         #               ELSE
         #                      SonDir=1
         #               ENDIF
-        SonDir = -1. * np.sign(conf.get('QQExt8', group='SonCal', kind='int'))
+        SonDir = -1. * np.sign(conf.pull('QQExt8', group='SonCal', kind='int'))
         #
         # rotate by QQYaw:
         #               Hook = PI*(-CalSonic(QQYaw)+180)/180.D0
         #               Sample(U) =  COS(Hook)*UDum + SIN(Hook)*(SonDir*VDum)
         #               Sample(V) = -SIN(Hook)*UDum + COS(Hook)*(SonDir*VDum)
-        Hook = (-conf.get('QQYaw', group='SonCal', kid='float')+180.)*ec.deg2rad
+        Hook = (-conf.pull('QQYaw', group='SonCal', kid='float')+180.)*ec.deg2rad
         sample['ux'] = np.cos(Hook)*raw['ux'] + np.sin(Hook)*SonDir*raw['uy']
         sample['uy'] = -np.sin(Hook)*raw['ux'] + np.cos(Hook)*SonDir*raw['uy']
         del Hook
@@ -437,7 +437,7 @@ def calibrat(conf, dat, pres, cormean=None, badtc=False, tref=np.nan):
         #               VDum  =  Sample(V) ! V [m/s]
         #               Sample(U) =  COS(Hook)*UDum + SIN(Hook)*VDum
         #               Sample(V) = -SIN(Hook)*UDum + COS(Hook)*VDum
-        Hook = conf.get('QQExt9', group='SonCal', kind='float') * ec.deg2rad
+        Hook = conf.pull('QQExt9', group='SonCal', kind='float') * ec.deg2rad
         UDum = sample['ux']
         VDum = sample['uy']
         sample['ux'] = np.cos(Hook)*UDum + np.sin(Hook)*VDum
@@ -450,7 +450,7 @@ def calibrat(conf, dat, pres, cormean=None, badtc=False, tref=np.nan):
         #              Hook = PI*(-CalSonic(QQYaw)+180)/180.D0
         #              Sample(U) =  COS(Hook)*UDum + SIN(Hook)*(-VDum)
         #              Sample(V) = -SIN(Hook)*UDum + COS(Hook)*(-VDum)
-        Hook = (-conf.get('QQYaw', group='SonCal', kind='float')+180.)*ec.deg2rad
+        Hook = (-conf.pull('QQYaw', group='SonCal', kind='float')+180.)*ec.deg2rad
         sample['ux'] = np.cos(Hook)*raw['ux'] + np.sin(Hook)*(-raw['uy'])
         sample['uy'] = -np.sin(Hook)*raw['ux'] + np.cos(Hook)*(-raw['uy'])
         del Hook
@@ -509,9 +509,9 @@ def calibrat(conf, dat, pres, cormean=None, badtc=False, tref=np.nan):
                          )/ec.GammaR)
     elif SonicType == 'ApGenericSonic':
         sample['ts'] = (raw['ts'] +
-                        (conf.get('QQExt5', group='SonCal', kid='float')*sample['ux']**2 +
-                         conf.get('QQExt6', group='SonCal', kid='float')*sample['uy']**2 +
-                         conf.get('QQExt7', group='SonCal',
+                        (conf.pull('QQExt5', group='SonCal', kid='float')*sample['ux']**2 +
+                         conf.pull('QQExt6', group='SonCal', kid='float')*sample['uy']**2 +
+                         conf.pull('QQExt7', group='SonCal',
                                   kid='float')*sample['uw']**2
                          )/ec.GammaR)
     elif SonicType != 'ApCSATsonic':
@@ -535,7 +535,7 @@ def calibrat(conf, dat, pres, cormean=None, badtc=False, tref=np.nan):
     # --------------------------------------------------------------
     #  Calibrate thermocouple
 
-    function_type = conf.get('QQFunc', group='CoupCal')
+    function_type = conf.pull('QQFunc', group='CoupCal')
     if function_type == 1 and not tref.isnull():
         logger.insane('Tcoup function type 1 (NormPoly)')
         # C
@@ -569,8 +569,8 @@ def calibrat(conf, dat, pres, cormean=None, badtc=False, tref=np.nan):
         #     &             EC_M_BaseF(DNLIMIT + RawSampl(QUTcouple),
         #     &              NINT(CalTherm(QQFunc)),
         #     &              NINT(CalTherm(QQOrder)),c)
-        Order = conf.get('QQOrder', group='CoupCal')
-        QQC = [conf.get('QQC{:1d}'.format(x), group='CoupCal')
+        Order = conf.pull('QQOrder', group='CoupCal')
+        QQC = [conf.pull('QQC{:1d}'.format(x), group='CoupCal')
                for x in range(6)]
         for i in sample.index:
             # copy coefs
@@ -627,11 +627,11 @@ def calibrat(conf, dat, pres, cormean=None, badtc=False, tref=np.nan):
     #            DO i=0,NINT(CalHyg(QQOrder))
     #              c(i) = CalHyg(QQC0+i)
     #            ENDDO
-    function_type = conf.get('QQFunc', group='HygCal')
+    function_type = conf.pull('QQFunc', group='HygCal')
     if function_type == 1:
         logger.insane('h2o function type 1 (NormPoly)')
-        Order = conf.get('QQOrder', group='HygCal')
-        QQC = [conf.get('QQC{:1d}'.format(x), group='HygCal')
+        Order = conf.pull('QQOrder', group='HygCal')
+        QQC = [conf.pull('QQC{:1d}'.format(x), group='HygCal')
                for x in range(Order)]
         #            Sample(Humidity) = cormean(Humidity) +
         #     &         EC_M_BaseF(Dum,NINT(CalHyg(QQFunc)),
@@ -693,11 +693,11 @@ def calibrat(conf, dat, pres, cormean=None, badtc=False, tref=np.nan):
     #     &           NINT(CalCO2(QQOrder)),c)
     #         Error(CO2) = ((Sample(CO2).GT.MaxRhoCO2)
     #     &          .OR. (Sample(CO2).LT.MinRhoCO2))
-    function_type = conf.get('QQFunc', group='Co2Cal')
+    function_type = conf.pull('QQFunc', group='Co2Cal')
     if function_type == 1:
         logger.insane('co2 function type 1 (NormPoly)')
-        Order = conf.get('QQOrder', group='Co2Cal')
-        QQC = [conf.get('QQC{:1d}'.format(x), group='Co2Cal')
+        Order = conf.pull('QQOrder', group='Co2Cal')
+        QQC = [conf.pull('QQC{:1d}'.format(x), group='Co2Cal')
                for x in range(Order)]
         #            Sample(Humidity) = CorMean(Humidity) +
         #     &         EC_M_BaseF(Dum,NINT(CalHyg(QQFunc)),
@@ -802,15 +802,15 @@ def convert(conf, dat):
     #     &                         0.001D0*ExpVar(QEFreq))
     #      Delay(QUCO2)      = NINT(CalCO2(QQDelay)*
     #     &                         0.001D0*ExpVar(QEFreq))
-    Delay['ux'] = conf.get('QQDelay', group='SonCal', kind='float')
-    Delay['uy'] = conf.get('QQDelay', group='SonCal', kind='float')
-    Delay['uz'] = conf.get('QQDelay', group='SonCal', kind='float')
-    Delay['ts'] = conf.get('QQDelay', group='SonCal', kind='float')
-    Delay['h2o'] = conf.get('QQDelay', group='HygCal', kind='float')
-    Delay['co2'] = conf.get('QQDelay', group='Co2Cal', kind='float')
-    Delay['tcoup'] = conf.get('QQDelay', group='CoupCal', kind='float')
+    Delay['ux'] = conf.pull('QQDelay', group='SonCal', kind='float')
+    Delay['uy'] = conf.pull('QQDelay', group='SonCal', kind='float')
+    Delay['uz'] = conf.pull('QQDelay', group='SonCal', kind='float')
+    Delay['ts'] = conf.pull('QQDelay', group='SonCal', kind='float')
+    Delay['h2o'] = conf.pull('QQDelay', group='HygCal', kind='float')
+    Delay['co2'] = conf.pull('QQDelay', group='Co2Cal', kind='float')
+    Delay['tcoup'] = conf.pull('QQDelay', group='CoupCal', kind='float')
     # convert delay from milliseconds to number-of-records
-    QEFreq = conf.get('Freq', group='Par', kind='float')
+    QEFreq = conf.pull('Freq', group='Par', kind='float')
     Delay = {k: round(v*float(QEFreq)*0.001) for k, v in Delay.items()}
 
     #      Gain(QUU)        = CalSonic(QQGain)
@@ -828,21 +828,21 @@ def convert(conf, dat):
     #      Offset(QUTcouple)  = CalTherm(QQOffset)
     #      Offset(QUTsonic)   = CalSonic(QQOffset)
     #      Offset(QUCO2)      = CalCO2(QQOffset)
-    Gain['ux'] = conf.get('QQGain', group='SonCal', kind='float')
-    Gain['uy'] = conf.get('QQGain', group='SonCal', kind='float')
-    Gain['uz'] = conf.get('QQGain', group='SonCal', kind='float')
-    Gain['ts'] = conf.get('QQGain', group='SonCal', kind='float')
-    Gain['h2o'] = conf.get('QQGain', group='HygCal', kind='float')
-    Gain['co2'] = conf.get('QQGain', group='Co2Cal', kind='float')
-    Gain['tcoup'] = conf.get('QQGain', group='CoupCal', kind='float')
+    Gain['ux'] = conf.pull('QQGain', group='SonCal', kind='float')
+    Gain['uy'] = conf.pull('QQGain', group='SonCal', kind='float')
+    Gain['uz'] = conf.pull('QQGain', group='SonCal', kind='float')
+    Gain['ts'] = conf.pull('QQGain', group='SonCal', kind='float')
+    Gain['h2o'] = conf.pull('QQGain', group='HygCal', kind='float')
+    Gain['co2'] = conf.pull('QQGain', group='Co2Cal', kind='float')
+    Gain['tcoup'] = conf.pull('QQGain', group='CoupCal', kind='float')
 
-    Offset['ux'] = conf.get('QQOffset', group='SonCal', kind='float')
-    Offset['uy'] = conf.get('QQOffset', group='SonCal', kind='float')
-    Offset['uz'] = conf.get('QQOffset', group='SonCal', kind='float')
-    Offset['ts'] = conf.get('QQOffset', group='SonCal', kind='float')
-    Offset['h2o'] = conf.get('QQOffset', group='HygCal', kind='float')
-    Offset['co2'] = conf.get('QQOffset', group='Co2Cal', kind='float')
-    Offset['tcoup'] = conf.get('QQOffset', group='CoupCal', kind='float')
+    Offset['ux'] = conf.pull('QQOffset', group='SonCal', kind='float')
+    Offset['uy'] = conf.pull('QQOffset', group='SonCal', kind='float')
+    Offset['uz'] = conf.pull('QQOffset', group='SonCal', kind='float')
+    Offset['ts'] = conf.pull('QQOffset', group='SonCal', kind='float')
+    Offset['h2o'] = conf.pull('QQOffset', group='HygCal', kind='float')
+    Offset['co2'] = conf.pull('QQOffset', group='Co2Cal', kind='float')
+    Offset['tcoup'] = conf.pull('QQOffset', group='CoupCal', kind='float')
 
     for c in ec.metvar:
         dat[c] = dat.apply(lambda x: x[c]/Gain[c] +
@@ -1081,8 +1081,8 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
     #         ENDDO
     #      ENDDO
 
-    QEFreq = conf.get('FREQ', group='Par', kind='float')
-    TcTime = conf.get('QQTime', group='CoupCal', kind='float')
+    QEFreq = conf.pull('FREQ', group='Par', kind='float')
+    TcTime = conf.pull('QQTime', group='CoupCal', kind='float')
 
     NSTA = -5.0      # start frequency numerical integration
     NEND = np.log10(0.5*QEFreq)  # end frequency numerical integration
@@ -1113,12 +1113,12 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
     #      ZL = CalSonic(QQZ)/EC_Ph_Obukhov(Ustar, Tstar, Qstar,
     #     &                                 Mean(WhichTemp))
 
-    HygType = conf.get('QQType', group='HygCal', kind='int')
+    HygType = conf.pull('QQType', group='HygCal', kind='int')
     if HygType is not None:
         Qstar = -Covs.loc['uz', 'q']/Ustar
     else:
         Qstar = 0
-    HygZ = conf.get('QQZ', group='HygCal', kind='float')
+    HygZ = conf.pull('QQZ', group='HygCal', kind='float')
     ZL = HygZ/obukhov(Ustar, Tstar, Qstar, Means[WhichTemp])
 
     # C Initialize ATT etc
@@ -1148,7 +1148,7 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
     BWT = 2.34/AWT**1.1
     BUW = 2.34/AUW**1.1
     XI = 0.0
-    SonicZ = conf.get('QQZ', group='SonCal', kind='float')
+    SonicZ = conf.pull('QQZ', group='SonCal', kind='float')
     ZETA = (0.001*SonicZ)**1.667
     CW = 0.7285+1.4115*XI
     CU = 9.546+1.235*XI/(ZETA**0.4)
@@ -1296,11 +1296,11 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
         #          IF (X.GT.0.01D0) TRANWT1=EXP(-9.9D0*X**1.5D0)
 
         TRANWT1 = 1.
-        ThermX = conf.get('QQX', group='CoupCal', kind='float')
-        ThermY = conf.get('QQY', group='CoupCal', kind='float')
-        ThermZ = conf.get('QQZ', group='CoupCal', kind='float')
-        SonicX = conf.get('QQX', group='SonCal', kind='float')
-        SonicY = conf.get('QQY', group='SonCal', kind='float')
+        ThermX = conf.pull('QQX', group='CoupCal', kind='float')
+        ThermY = conf.pull('QQY', group='CoupCal', kind='float')
+        ThermZ = conf.pull('QQZ', group='CoupCal', kind='float')
+        SonicX = conf.pull('QQX', group='SonCal', kind='float')
+        SonicY = conf.pull('QQY', group='SonCal', kind='float')
         SEP = np.sqrt((ThermX-SonicX)**2 +
                       (ThermY-SonicY)**2 +
                       (ThermZ-SonicZ)**2)
@@ -1327,7 +1327,7 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
 
         TRANT2 = 1.0
         # [m] path length sonic T
-        SonicPathT = conf.get('QQExt4', group='SonCal', kind='float')
+        SonicPathT = conf.pull('QQExt4', group='SonCal', kind='float')
         X = 2.0 * ec.pi*N/Means['ux']*SonicPathT
         if X > 0.:
             TRANT2 = (3. + np.exp(-X) - 4.*(1.-np.exp(-X))/X)/X
@@ -1358,7 +1358,7 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
         #     &          TRANUV=(3.0D0+EXP(-X)-4.0D0*(1.0D0-EXP(-X))/X)/X
 
         TRANUV = 1.0
-        SonicPathW = conf.get('QQPath', group='SonCal', kind='float')
+        SonicPathW = conf.pull('QQPath', group='SonCal', kind='float')
         X = 2.0 * ec.pi * N/Means['ux'] * SonicPathW
         if X > 0.02:
             TRANUV = (3. + np.exp(-X) - 4.0*(1.0-np.exp(-X))/X)/X
@@ -1372,7 +1372,7 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
 
         TRANWUV = 1.0
         # [m] distance w-u
-        SonicDistUW = conf.get('QQExt3', group='SonCal', kind='float')
+        SonicDistUW = conf.pull('QQExt3', group='SonCal', kind='float')
         X = N/Means['ux']*SonicDistUW
         if X > 0.01:
             TRANWUV = np.exp(-9.9 * X**1.5)
@@ -1417,7 +1417,7 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
         #     &           TRANQ1=(3.0D0+EXP(-X)-4.0D0*(1.0D0-EXP(-X))/X)/X
 
         TRANQ1 = 1.0
-        HygPath = conf.get('QQPath', group='HygCal', kind='float')
+        HygPath = conf.pull('QQPath', group='HygCal', kind='float')
         X = 2.0 * ec.pi * N/Means['ux'] * HygPath
         if X > 0.02:
             TRANQ1 = (3.0 + np.exp(-X) - 4.0*(1.0-np.exp(-X))/X)/X
@@ -1432,9 +1432,9 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
         #          X=N/Mean(U)*SEP
         #          IF (X.GT.0.01D0) TRANWQ1=EXP(-9.9D0*X**1.5D0)
 
-        HygX = conf.get('QQX', group='HygCal', kind='float')
-        HygY = conf.get('QQY', group='HygCal', kind='float')
-        HygZ = conf.get('QQZ', group='HygCal', kind='float')
+        HygX = conf.pull('QQX', group='HygCal', kind='float')
+        HygY = conf.pull('QQY', group='HygCal', kind='float')
+        HygZ = conf.pull('QQZ', group='HygCal', kind='float')
 
         TRANWQ1 = 1.0
         SEP = np.sqrt((HygX-SonicX)**2 +
@@ -1462,7 +1462,7 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
         #            TRANCO21=(3.0D0+EXP(-X)-4.0D0*(1.0D0-EXP(-X))/X)/X
         #          ENDIF
 
-        Co2Path = conf.get('QQPath', group='Co2Cal', kind='float')
+        Co2Path = conf.pull('QQPath', group='Co2Cal', kind='float')
         TRANCO21 = 1.0
         X = 2. * ec.pi * N/Means['ux'] * Co2Path
         if X > 0.02:
@@ -1478,9 +1478,9 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
         #          X=N/Mean(U)*SEP
         #          IF (X.GT.0.01D0) TRANWCO21=EXP(-9.9D0*X**1.5D0)
 
-        Co2X = conf.get('QQX', group='Co2Cal', kind='float')
-        Co2Y = conf.get('QQY', group='Co2Cal', kind='float')
-        Co2Z = conf.get('QQZ', group='Co2Cal', kind='float')
+        Co2X = conf.pull('QQX', group='Co2Cal', kind='float')
+        Co2Y = conf.pull('QQY', group='Co2Cal', kind='float')
+        Co2Z = conf.pull('QQZ', group='Co2Cal', kind='float')
 
         TRANWCO21 = 1.0
         SEP = np.sqrt((Co2X-SonicX)**2 +
@@ -1815,8 +1815,8 @@ def freqcorr(conf, Means, Covs, TolCov, WhichTemp):
     #        ENDDO
     #      ENDDO
 
-    Lower = conf.get('LLimit', group='Par', kind='float')
-    Upper = conf.get('ULimit', group='Par', kind='float')
+    Lower = conf.pull('LLimit', group='Par', kind='float')
+    Upper = conf.pull('ULimit', group='Par', kind='float')
     OCovs = Covs.copy()
     OTolCov = TolCov.copy()
     for i in Covs.index:
@@ -2426,12 +2426,12 @@ def scal(conf, raw):
     #      VC1 = Cal(QQExt9)
     #      WC1 = Cal(QQExt10)
     #      WC2 = Cal(QQExt11)
-    UC1 = conf.get('QQExt6', group='SonCal', kind='float')
-    UC2 = conf.get('QQExt7', group='SonCal', kind='float')
-    UC3 = conf.get('QQExt8', group='SonCal', kind='float')
-    VC1 = conf.get('QQExt9', group='SonCal', kind='float')
-    WC1 = conf.get('QQExt10', group='SonCal', kind='float')
-    WC2 = conf.get('QQExt11', group='SonCal', kind='float')
+    UC1 = conf.pull('QQExt6', group='SonCal', kind='float')
+    UC2 = conf.pull('QQExt7', group='SonCal', kind='float')
+    UC3 = conf.pull('QQExt8', group='SonCal', kind='float')
+    VC1 = conf.pull('QQExt9', group='SonCal', kind='float')
+    WC1 = conf.pull('QQExt10', group='SonCal', kind='float')
+    WC2 = conf.pull('QQExt11', group='SonCal', kind='float')
 
     #
     #      ITMAX = 20
@@ -3025,8 +3025,8 @@ def calcstruct(conf, sample, cindep):
     #      NSeparate = MAX(1,NINT(R/dR))
     #      R = R*NSeparate/(R/dR)
 
-    freq = conf.get('FREQ','Par','float', na = np.nan)
-    r =  conf.get('StructSep','Par','float', na = np.nan)
+    freq = conf.pull('FREQ', group='Par',kind='float', na = np.nan)
+    r =  conf.pull('StructSep', group='Par',kind='float', na = np.nan)
     dr = umean / freq
     nseparate = max(1.,np.rint(r/dr))
 
@@ -3324,8 +3324,8 @@ def flux_to_file(conf, intervals):
     #
     # get file name from config
     #
-    fluxpath = conf.get('OutDir')
-    fluxbase = conf.get('FluxName')
+    fluxpath = conf.pull('OutDir')
+    fluxbase = conf.pull('FluxName')
     fluxname = os.path.join(fluxpath, fluxbase)
     #
     fluxfile = io.open(fluxname, 'w+b')
@@ -3455,12 +3455,12 @@ def cmain(conf, interval, Means, TolMean, Covs, TolCov):
 
     logger.debug('doing corrections')
 
-    DoIterate = conf.get('DoIterate', group='Par', kind='bool')
-    MaxIter = conf.get('MaxIter', group='Par', kind='int')
-    qcsonic = conf.get('DoSonic', group='Par', kind='bool')
-    qco2 = conf.get('DoO2', group='Par', kind='bool')
-    qcfreq = conf.get('DoFreq', group='Par', kind='bool')
-    qcwebb = conf.get('DoWebb', group='Par', kind='bool')
+    DoIterate = conf.pull('DoIterate', group='Par', kind='bool')
+    MaxIter = conf.pull('MaxIter', group='Par', kind='int')
+    qcsonic = conf.pull('DoSonic', group='Par', kind='bool')
+    qco2 = conf.pull('DoO2', group='Par', kind='bool')
+    qcfreq = conf.pull('DoFreq', group='Par', kind='bool')
+    qcwebb = conf.pull('DoWebb', group='Par', kind='bool')
 
     # C
     # C Now we need to know if and which temperature we have. Default to
@@ -3559,7 +3559,7 @@ def cmain(conf, interval, Means, TolMean, Covs, TolCov):
         if qco2:
             if WhichTemp is not None:
                 HygType = ec.code_ap(
-                    conf.get('QQType', group='HygCal', kind='int'))
+                    conf.pull('QQType', group='HygCal', kind='int'))
                 Covs = oxygen(Means[WhichTemp], Covs,
                               interval['s_pp'], HygType, WhichTemp)
         # C
@@ -3716,15 +3716,15 @@ def process_flux_interval(args):
         str(interval['begin']), str(interval['end'])))
     #
     # get config values
-    qcdetrend = conf.get('DoDetrend', group='Par', kind='bool')
-    qctilt = conf.get('DoTilt', group='Par', kind='bool')
-    qcyaw = conf.get('DoYaw', group='Par', kind='bool')
-    qcpitch = conf.get('DoPitch', group='Par', kind='bool')
-    qcroll = conf.get('DoRoll', group='Par', kind='bool')
-    qcpf = conf.get('DoPF', group='Par', kind='bool')
-    qcmean = conf.get('DoCrMean', group='Par', kind='bool')
-    qcerrfisi = conf.get('DoErrFiSi', group='Par', kind='bool')
-    qcstruct = conf.get('DoStruct', group='Par', kind='bool')
+    qcdetrend = conf.pull('DoDetrend', group='Par', kind='bool')
+    qctilt = conf.pull('DoTilt', group='Par', kind='bool')
+    qcyaw = conf.pull('DoYaw', group='Par', kind='bool')
+    qcpitch = conf.pull('DoPitch', group='Par', kind='bool')
+    qcroll = conf.pull('DoRoll', group='Par', kind='bool')
+    qcpf = conf.pull('DoPF', group='Par', kind='bool')
+    qcmean = conf.pull('DoCrMean', group='Par', kind='bool')
+    qcerrfisi = conf.pull('DoErrFiSi', group='Par', kind='bool')
+    qcstruct = conf.pull('DoStruct', group='Par', kind='bool')
     #
     # get the data
     logger.debug('getting raw data')
@@ -3980,7 +3980,7 @@ def process_flux_interval(args):
     # C
     # C Do Planar fit tilt correction (only) here
     # C
-    qcpf = conf.get('DoPF', group='Par', kind='bool')
+    qcpf = conf.pull('DoPF', group='Par', kind='bool')
     if qcpf:
         logger.debug('apply planar fit')
         #      IF (DoCorr(QCPF)) THEN
@@ -4077,15 +4077,15 @@ def process_flux_interval(args):
         if qctilt:
             logger.debug('apply pre-selected rotation')
 
-            PreYaw = conf.get('PreYaw', group='Par', kind='float')
+            PreYaw = conf.pull('PreYaw', group='Par', kind='float')
             Yaw = tilt_matrix_yaw(PreYaw)
             Means, covs = tilt_rot_mean(means, covs, Yaw)
 
-            PrePitch = conf.get('PrePitch', group='Par', kind='float')
+            PrePitch = conf.pull('PrePitch', group='Par', kind='float')
             Pitch = tilt_matrix_pitch(PrePitch)
             means, covs = tilt_rot_mean(means, covs, Pitch)
 
-            PreRoll = conf.get('PreRoll', group='Par', kind='float')
+            PreRoll = conf.pull('PreRoll', group='Par', kind='float')
             Roll = tilt_matrix_roll(PreRoll)
             means, covs = tilt_rot_mean(means, covs, Roll)
 
@@ -4446,7 +4446,7 @@ def process_flux(conf, intervals):
     #
     # define number of threads
     #
-    nproc = conf.get('nproc', kind='int')
+    nproc = conf.pull('nproc', kind='int')
     logger.info('starting {:d} parallel processes'.format(nproc))
     if nproc > 1:
         # execute parallel

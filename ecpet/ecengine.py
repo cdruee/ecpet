@@ -56,7 +56,7 @@ def check_raw_columns(conf):
     TOA5 file headers. Handles both slow and fast data channels, validates
     consistency across multiple files, and updates configuration accordingly.
     """
-    rawformat = conf.get('RawFormat', kind='str')
+    rawformat = conf.pull('RawFormat', kind='str')
     #
     # default -- toa5
     if rawformat == 'toa5':
@@ -64,11 +64,13 @@ def check_raw_columns(conf):
         slownams = [ec.sccprefix+ec.refstem[x]+'_nam' for x in ec.refvar]
         fastnams = [ec.fccprefix+ec.stem[x]+'_nam' for x in ec.var]
 #    print(slownams+fastnams)
-        numnams = sum([len(conf.get(x)) != 0 for x in slownams+fastnams])
+        numnams = sum([len(conf.pull(x)) != 0
+                       for x in slownams+fastnams])
         slowcols = [ec.sccprefix+ec.refstem[x]+'_col' for x in ec.refvar]
         fastcols = [ec.fccprefix+ec.stem[x]+'_col' for x in ec.var]
 #    print(slowcols+fastcols)
-        numcols = sum([len(conf.get(x)) != 0 for x in slowcols+fastcols])
+        numcols = sum([len(conf.pull(x)) != 0
+                       for x in slowcols+fastcols])
         #
         if numnams > 0:
             if numcols == 0:
@@ -99,8 +101,8 @@ def check_raw_columns(conf):
                 #
                 # get the header for each file
                 #
-                rawdir = conf.get('RawDir', kind='str')
-                for ff in [os.path.join(rawdir, x) for x in conf.get(filepar)]:
+                rawdir = conf.pull('RawDir', kind='str')
+                for ff in [os.path.join(rawdir, x) for x in conf.pull(filepar)]:
                     logger.insane('scanning file "'+ff+'"')
                     hh = ecfile.toa5_get_header(ff)
                     hh['dbcolumn'] = [
@@ -112,7 +114,7 @@ def check_raw_columns(conf):
                 #
                 #  extract the column numbers
                 #
-                colnum = [conf.get(x, kind='int') for x in colpar]
+                colnum = [conf.pull(x, kind='int') for x in colpar]
                 #
                 #  for each column used (number >0 ) get the
                 #  corresponding name from each file header
@@ -146,10 +148,10 @@ def check_raw_columns(conf):
                 for i in range(len(colnum)):
                     if colnam[i] is not None:
                         nampar = colpar[i].replace('_col', '_nam')
-                        conf.put(nampar, '"{:s}"'.format(colnam[i]))
+                        conf.push(nampar, '"{:s}"'.format(colnam[i]))
                         logger.debug(
                             'added to config: {:s} = {:s}'.format(nampar, colnam[i]))
-                    conf.put(colpar[i], '')
+                    conf.push(colpar[i], '')
         else:
             logger.debug(
                 'toa5 columns not given (numbers {:d}, names {:d})'.format(numcols, numnams))
@@ -171,17 +173,17 @@ def read_raw_data(conf):
     Separates fast (high-frequency) and slow (reference) measurements
     into different tables with parallel processing support.
     """
-    nproc = conf.get('nproc', kind='int')
+    nproc = conf.pull('nproc', kind='int')
     # default -- toa5
-    if conf.get('RawFormat', kind='str') == 'toa5':
-        fd = conf.get('RawDir', kind='str')
-        ff = conf.get('RawFastData', kind='str', unlist=False)
+    if conf.pull('RawFormat', kind='str') == 'toa5':
+        fd = conf.pull('RawDir', kind='str')
+        ff = conf.pull('RawFastData', kind='str', unlist=False)
         if len(ff) > 0:
             infiles = [os.path.join(fd, x) for x in ff]
             ecdb.ingest(infiles, nproc=nproc, station_name='raw',
                         table_name='fast', progress=90)
         ec.progress_percent(95)
-        fs = conf.get('RawSlowData', kind='str', unlist=False)
+        fs = conf.pull('RawSlowData', kind='str', unlist=False)
         if len(fs) > 0:
             infiles = [os.path.join(fd, x) for x in fs]
             ecdb.ingest(infiles, nproc=nproc, station_name='raw',
@@ -189,7 +191,7 @@ def read_raw_data(conf):
         ec.progress_percent(99)
     else:
         logger.critical('RawFormat "{:s}" not implemented'.format(
-            conf.get('RawFormat', kind='str')))
+            conf.pull('RawFormat', kind='str')))
         raise ValueError
 
 
@@ -208,21 +210,21 @@ def get_start_end(conf):
     Updates DateBegin and DateEnd parameters for subsequent processing stages.
     """
     # if time interval is undefined by config:
-    db = conf.get('DateBegin', kind="str")
-    de = conf.get('DateEnd', kind="str")
+    db = conf.pull('DateBegin', kind="str")
+    de = conf.pull('DateEnd', kind="str")
     if len(db) == 0 or len(de) == 0:
         # autodetect time interval to process from raw data files
         logger.info('auto-detecting time range ...')
         date_begin, date_end = ecdb.retrieve_time_range('raw', 'fast')
         if len(db) == 0:
-            conf.put('DateBegin', date_begin.strftime('%Y-%m-%d %H:%M'))
+            conf.push('DateBegin', date_begin.strftime('%Y-%m-%d %H:%M'))
         if len(de) == 0:
-            conf.put('DateEnd', date_end.strftime('%Y-%m-%d %H:%M'))
+            conf.push('DateEnd', date_end.strftime('%Y-%m-%d %H:%M'))
         logger.info(' ... detected time range  "{:s}" - "{:s}"'.format(
-            conf.get('DateBegin'), conf.get('DateEnd')))
+            conf.pull('DateBegin'), conf.pull('DateEnd')))
     else:
         logger.info('processing data time range "{:s}" - "{:s}"'.format(
-            conf.get('DateBegin'), conf.get('DateEnd')))
+            conf.pull('DateBegin'), conf.pull('DateEnd')))
     return conf
 
 
@@ -243,28 +245,28 @@ def collectdata(conf):
     mappings, and ingests all specified data files into SQLite database.
     """
 
-    # expand filenam globbing patterns (e.g. "*ts*")
+    # expand filename globbing patterns (e.g. "*ts*")
     conf1 = ecconfig.unglob(conf)
 
     # try to get time interval to process
-    db = conf1.get('DateBegin', kind="str")
-    de = conf1.get('DateEnd', kind="str")
+    db = conf1.pull('DateBegin', kind="str")
+    de = conf1.pull('DateEnd', kind="str")
     logger.debug('DateBegin:  "%s"' % db)
     logger.debug('DateEnd  :  "%s"' % de)
 
     # autodetect time interval to process if it is not specified
     if len(db) == 0 or len(de) == 0:
-        time_range = ecfile.get_time_range(conf1.get('RawDir'),
-                                           conf1.get('RawFastData', unlist=False))
+        time_range = ecfile.get_time_range(conf1.pull('RawDir'),
+                                           conf1.pull('RawFastData', unlist=False))
         if len(db) == 0:
-            conf1.put('DateBegin', time_range[0].strftime('%Y-%m-%d %H:%M'))
+            conf1.push('DateBegin', time_range[0].strftime('%Y-%m-%d %H:%M'))
         if len(de) == 0:
-            conf1.put('DateEnd', time_range[1].strftime('%Y-%m-%d %H:%M'))
+            conf1.push('DateEnd', time_range[1].strftime('%Y-%m-%d %H:%M'))
         logger.info('auto-detected time range  "{}" - "{}"'.format(
-            conf1.get('DateBegin'), conf1.get('DateEnd')))
+            conf1.pull('DateBegin'), conf1.pull('DateEnd')))
     else:
         logger.info('requested data time range "{}" - "{}"'.format(
-            conf1.get('DateBegin'), conf1.get('DateEnd')))
+            conf1.pull('DateBegin'), conf1.pull('DateEnd')))
     # set progress display
     ec.progress_percent(1)
 
@@ -327,7 +329,7 @@ def process(conf, startat):
 
     intervals = None
     # get the number of processes to run
-    nproc = conf.get('nproc', kind='int')
+    nproc = conf.pull('nproc', kind='int')
     logger.info('using {:d} parallel processes'.format(nproc))
 
     # start processing at the desired stage
@@ -449,7 +451,7 @@ def cli():
     conf_current = ecconfig.read_file(args.conf)
     conf = ecconfig.complete(conf_current)
     #
-    ecdb.dbfile = os.path.join(conf.get('DatDir'), 'database.sqlite')
+    ecdb.dbfile = os.path.join(conf.pull('DatDir'), 'database.sqlite')
     logging.normal('using database file: {:s}'.format(ecdb.dbfile))
     #
     process(conf, startat)

@@ -33,6 +33,7 @@ except:
 from ._version import __title__
 from . import ecfile
 from .ecutils import quote, str_to_bool, uncomment, unquote
+from .ecdefaults import defaults
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +50,12 @@ class Config(object):
     default values. Supports both full and reduced configuration modes
     for different workflow requirements.
     """
-    _dict = {}
+    tokens = []
+    _values = {}
+    _defaults = {}
+    _types = {}
+    _comments ={}
+    changed = False
 
     def __init__(self, values=None, reduced=False):
         """
@@ -60,32 +66,48 @@ class Config(object):
         :param reduced: Whether to use reduced mode (overrides only), defaults to False
         :type reduced: bool, optional
         """
-        self._dict = {}
+        # load defaults
+        self._defaults = {k: v['value'] for k, v in defaults.items()}
+        self.tokens = list(self._defaults.keys())
+        self._types = {k: v['type'] for k, v in defaults.items()}
+        self._comments = {k: v.get('comment', '') 
+                          for k, v in defaults.items()}
+        # initilize config
         if values is None:
+            self._values = self._defaults.copy()
             logger.debug('Config init from defaults')
-            self._dict = defaults.copy()
         elif not isinstance(values, dict):
             logger.error('Config init values not of type dict')
             raise TypeError
         else:
             if not reduced:
                 for k, v in defaults.items():
-                    self._dict[k] = ''
-            self._dict.update(values)
-        self.changed = False
+                    self._values[k] = ''
+            self._values.update(values)
 
-    def put(self, k, v):
+    def push(self, name, value, group=''):
         """
         Set parameter value with automatic formatting.
 
-        :param k: Parameter key
-        :type k: str
-        :param v: Parameter value
-        :type v: any
+        :param name: Parameter key
+        :type name: str
+        :param value: Parameter value
+        :type value: any
+        :param group: Parameter group (optional)
+        :type group: str
+        Internal function for storing parameters with automatic quote handling
+        for complex values and list serialization.
         """
-        self._dict = _put(self._dict, k, v)
+        token = tokenize(name, group)
+        # join multiple values:
+        if isinstance(value, (list, tuple)):
+            line = ' '.join([quote(x) for x in value])
+        else:
+            line = quote(value)
+        #
+        self._values[token] = line
 
-    def get(self, name, group='', kind=None, unlist=True, na=''):
+    def pull(self, name, na='', group='', kind=None, unlist=True):
         """
         Retrieve parameter value with type conversion and validation.
 
@@ -93,7 +115,7 @@ class Config(object):
         :type name: str
         :param group: Parameter group, defaults to ''
         :type group: str, optional
-        :param kind: Type conversion ('str', 'int', 'float', 'bool'), defaults to None
+        :param kind: Type conversion ('str', 'int', 'float', 'bool', 'auto'), defaults to 'str'
         :type kind: str, optional
         :param unlist: Return scalar for single values, defaults to True
         :type unlist: bool, optional
@@ -101,8 +123,91 @@ class Config(object):
         :type na: any, optional
         :return: Parameter value with requested type conversion
         :rtype: any
+
+        This function is providing type-safe parameter access with automatic
+        list handling and quote processing.
         """
-        return _get(self._dict, name, group, kind, unlist, na)
+        token = tokenize(name, group)
+        if token not in defaults.keys():
+            raise KeyError('token does not exist: {}'.format(token))
+        for k, v in self._values.items():
+            if token.upper() == k.upper():
+                string = v
+                break
+        else:
+            # if for loop was not broken, i.e. token not found:
+            logger.error('token not in configuration: {:s}'.format(token))
+            raise KeyError
+        # default and 'auto' kind
+        if kind is None:
+            kind = 'str'
+        if kind =='auto':
+            kind = self._types[token]
+        # split multiple values:
+        if isinstance(string, (str, bytes)):
+            # NOT aware of quotes:
+            # field=val.split()
+            # THIS is aware of quotes:
+            # https://bytes.com/topic/python/answers/44243-quote-aware-string-splitting
+            regex = re.compile(r'''
+                '.*?' | # single quoted substring
+                ".*?" | # double quoted substring
+                \S+     # all the rest
+                ''', re.VERBOSE)
+            field = [unquote(x) for x in regex.findall(string)]
+            ##
+        else:
+            try:
+                field = str(string)
+            except:
+                logger.error(
+                    'config value {} type is not str but {}'.format(
+                        token, type(string)))
+            raise TypeError
+        n = len(field)
+        logger.insane('token %s returned %i fields: %s ' % (token, n,
+                                                            str(field)))
+        if n > 0:
+            if kind == 'float':
+                try:
+                    val = [float(x) if x != '' else na for x in field]
+                except:
+                    logger.error(
+                        'value of token {:s} is no float'.format(
+                            token))
+                    raise ValueError
+            elif kind == 'int':
+                try:
+                    val = [int(float(x)) if x != '' else na for x in
+                           field]
+                except:
+                    logger.error(
+                        'value of token {:s} is no number'.format(
+                            token))
+                    raise ValueError
+            elif kind == 'bool':
+                try:
+                    val = [str_to_bool(x) if x != '' else na for x in
+                           field]
+                except:
+                    logger.error(
+                        'value of token {:s} is no bool'.format(token))
+                    raise ValueError
+            elif kind == 'str' or kind is None:
+                val = field
+            else:
+                raise ValueError('unknown kind: "%s"' % kind)
+            #
+            # return single value as scalar, not list
+            if unlist and hasattr(val, "__len__") and len(val) == 1:
+                val = val[0]
+        else:
+            if unlist:
+                val = na
+            else:
+                val = []
+        logger.insane('get {}: {}'.format(token, val))
+        return val
 
     def check(self):
         """
@@ -112,7 +217,7 @@ class Config(object):
         :rtype: bool
         """
         try:
-            check_basic(self._dict)
+            check_basic(self._values)
         except ValueError:
             return False
         except Exception as e:
@@ -132,22 +237,26 @@ class Config(object):
         :rtype: bool
         """
         k = tokenize(name, group)
-        if self.get(k) == _get(defaults, k):
+        if self.pull(k, kind='str') == self._defaults[k]:
             return True
         else:
             return False
 
     def items(self):
         """Return iterator over configuration items."""
-        return self._dict.items()
+        return self._values.items()
 
     def keys(self):
         """Return iterator over configuration keys."""
-        return self._dict.keys()
+        return self._values.keys()
 
-    def to_dict(self):
+    def to_dict(self, reduced=False):
         """Return configuration as dictionary."""
-        return self._dict
+        if reduced:
+            return {k: v for k, v in self._values.items()
+                    if not self.is_default(k)}
+        else:
+            return self._values
 
 
 class ConfigError(Exception):
@@ -188,7 +297,7 @@ def read_file(filename):
         if '=' in lc:
             k, v = lc.split('=', 2)
             # put token -> value in dict
-            # with any quotes, as in _dict
+            # with any quotes
             cd[k.strip()] = v.strip()
     return cd
 
@@ -263,44 +372,7 @@ def find_imagepath():
 
 # ----------------------------------------------------------------
 
-def default():
-    """
-    Locate default configuration file in installation.
-
-    :return: Path to default configuration file
-    :rtype: str
-    :raises EnvironmentError: If default configuration not found
-
-    Searches standard installation paths for default.conf using
-    both modern package resources and legacy file system approaches.
-    """
-    if __haveimp__:
-        ref = resources.files(__title__) / 'default.conf'
-        with resources.as_file(ref) as p:
-            dp = [p]
-    else:
-        exedir = os.path.abspath(os.path.dirname(sys.argv[0]))
-        dp = [os.path.join(home, '.'+package_name),
-              os.path.join(sys.prefix, 'share', package_name, 'default.conf')]+[
-            os.path.join(x, package_name, 'default.conf') for x in site.getsitepackages()]+[
-            os.path.join(exedir, 'default.conf')
-        ]
-    df = None
-    for p in dp:
-        logger.debug('probing defaults file %s' % p)
-        if df is None and os.path.isfile(p):
-            logger.debug('defaults file found')
-            df = p
-            break
-    if df is None:
-        raise EnvironmentError
-    else:
-        return df
-
-
-# ----------------------------------------------------------------
-
-def check_basic(conf, correct=True):
+def check_basic(conf: Config, correct=True):
     """
     Validate essential configuration parameters with optional correction.
 
@@ -355,48 +427,48 @@ def check_basic(conf, correct=True):
     # ... for Humidity
     if col_f['Humidity'] <= 0:
         logger.warning('no column specified for H2O')
-        if correct and conf.get('Humidity_var') != '':
-            conf.put('Humidity_var', '')
+        if correct and conf.pull('Humidity_var') != '':
+            conf.push('Humidity_var', '')
             logger.info('adjusted "Humidity_var" setting to ""')
     else:
-        if correct and conf.get('Humidity_var') == '':
-            conf.put('Humidity_var', defaults['Humidity_var'])
+        if correct and conf.pull('Humidity_var') == '':
+            conf.push('Humidity_var', defaults['Humidity_var'])
             logger.info('adjusted "Humidity_var" setting to "%s"' %
                          defaults['Humidity_var'])
 
     # ... for CO2
     if col_f['CO2'] <= 0:
         logger.warning('no column specified for CO2')
-        if correct and conf.get('CO2_var') != '':
-            conf.put('CO2_var', '')
+        if correct and conf.pull('CO2_var') != '':
+            conf.push('CO2_var', '')
             logger.info('adjusted "CO2_var" setting to ""')
     else:
-        if correct and conf.get('CO2_var') == '':
-            conf.put('CO2_var', defaults['CO2_var'])
+        if correct and conf.pull('CO2_var') == '':
+            conf.push('CO2_var', defaults['CO2_var'])
             logger.info('adjusted "CO2_var" setting to "%s"' %
                          defaults['CO2_var'])
 
     # ... for TSonic
     if col_f['Tsonic'] <= 0:
         logger.info('no column specified for Tsonic')
-        if correct and conf.get('Tsonic_var') != '':
-            conf.put('Tsonic_var', '')
+        if correct and conf.pull('Tsonic_var') != '':
+            conf.push('Tsonic_var', '')
             logger.info('adjusted "Tsonic_var" setting to ""')
     else:
-        if correct and conf.get('Tsonic_var') == '':
-            conf.put('Tsonic_var', defaults['Tsonic_var'])
+        if correct and conf.pull('Tsonic_var') == '':
+            conf.push('Tsonic_var', defaults['Tsonic_var'])
             logger.info('adjusted "Tsonic_var" setting to "%s"' %
                          defaults['Tsonic_var'])
 
     # ... for Tcouple
     if col_f['Tcouple'] <= 0:
         logger.info('no column specified for Tcouple')
-        if correct and conf.get('Tcouple_var') != '':
-            conf.put('Tcouple_var', '')
+        if correct and conf.pull('Tcouple_var') != '':
+            conf.push('Tcouple_var', '')
             logger.info('adjusted "Tcouple_var" setting to ""')
     else:
-        if correct and conf.get('Tcouple_var') == '':
-            conf.put('Tcouple_var', defaults['Tcouple_var'])
+        if correct and conf.pull('Tcouple_var') == '':
+            conf.push('Tcouple_var', defaults['Tcouple_var'])
             logger.info('adjusted "Tcouple_var" setting to "%s"' %
                          defaults['Tcouple_var'])
 
@@ -437,9 +509,9 @@ def complete(arglist):
     for k in res.keys():
         if k in conf.keys():
             if not conf.is_default(k):
-                res.put(k, conf.get(k))
+                res.push(k, conf.pull(k))
                 logger.debug('copying option value: %s: %s' %
-                             (k, conf.get(k)))
+                             (k, conf.pull(k)))
             else:
                 logger.debug('filling with default: %s' % k)
     return res
@@ -473,42 +545,10 @@ def apply(old, arglist):
             conf[i] = arglist[i]
     return conf
 
-
-# ----------------------------------------------------------------
-
-
-def reduce(conf):
-    """
-    Create reduced configuration containing only non-default parameters.
-
-    :param conf: Complete configuration to reduce
-    :type conf: Config
-    :return: Reduced configuration with non-default values only
-    :rtype: Config
-
-    Extracts only parameters that differ from default values,
-    useful for creating minimal configuration files.
-    """
-    #
-    # find parameters with non-default values
-    #
-    values = {}
-    for k, v in conf.items():
-        if conf.is_default(k):
-            logger.info('reducing   option %s [%s]' % (k, defaults[k]))
-        else:
-            logger.info('extracting option %s: %s [%s]' % (
-                k, v, defaults[k]))
-            values[k] = v
-    changed = Config(values, reduced=True)
-    return changed
-
-
 # ----------------------------------------------------------------
 #
 # replaces glob patterns in configuration by list of filenames
 #
-
 
 def unglob(conf):
     """
@@ -524,9 +564,9 @@ def unglob(conf):
     """
     #
     # shorthands:
-    RawDir = conf.get('RawDir')
-    RawFastData = conf.get('RawFastData', unlist=False)
-    RawSlowData = conf.get('RawSlowData', unlist=False)
+    RawDir = conf.pull('RawDir')
+    RawFastData = conf.pull('RawFastData', unlist=False)
+    RawSlowData = conf.pull('RawSlowData', unlist=False)
 
     #
     # test if RawDir exists
@@ -550,7 +590,7 @@ def unglob(conf):
         quit()
     else:
         logger.info('found %i fast-data files' % len(list_fast))
-    conf.put('RawFastData', list_fast)
+    conf.push('RawFastData', list_fast)
     logger.debug('RawFastData = {}'.format(list_fast))
 
     #
@@ -568,7 +608,7 @@ def unglob(conf):
         quit()
     else:
         logger.info('found %i slow data files' % len(list_slow))
-    conf.put('RawSlowData', list_slow)
+    conf.push('RawSlowData', list_slow)
     logger.debug('RawSlowData = {}'.format(list_slow))
 
     return conf
@@ -594,9 +634,9 @@ def write(conf, filename=None, full=False):
     """
     if filename is None:
         try:
-            x = conf.get('ConfName')
+            x = conf.pull('ConfName', kind='str')
         except:
-            filename = defaults['ConfName']
+            filename = defaults['ConfName']['value']
         else:
             filename = x
     #
@@ -607,7 +647,7 @@ def write(conf, filename=None, full=False):
         c = complete(conf).to_dict()
     elif full is False:
         # reduce returns dict -> keep it
-        c = reduce(conf)
+        c = complete(conf).to_dict(reduced=True)
     else:
         raise TypeError('parameter "full" must be True or False')
     write_file(filename, c)
@@ -651,149 +691,7 @@ def tokenize(name, group=''):
             break
     else:
         # if for loop was not broken, i.e. token not found:
-        logger.error('not in configuration: {:s}'.format(token))
+        logger.error('unknown token: {:s}'.format(token))
         raise KeyError
     return token
 
-
-#
-# get a configuration value by group + name
-#
-
-
-def _get(conf, name, group='', kind=None, unlist=True, na=''):
-    """
-    Retrieve configuration value with type conversion and validation.
-
-    :param conf: Configuration dictionary
-    :type conf: dict
-    :param name: Parameter name
-    :type name: str
-    :param group: Parameter group, defaults to ''
-    :type group: str, optional
-    :param kind: Type conversion ('str', 'int', 'float', 'bool'), defaults to None
-    :type kind: str, optional
-    :param unlist: Return scalar for single values, defaults to True
-    :type unlist: bool, optional
-    :param na: Value for empty parameters, defaults to ''
-    :type na: any, optional
-    :return: Configuration value with type conversion
-    :rtype: any
-
-    Internal function providing type-safe parameter access with automatic
-    list handling and quote processing.
-    """
-    if not isinstance(conf, dict):
-        logger.error('conf name must be type dict but is %s' %
-                      format(type(group)))
-        raise TypeError
-    token = tokenize(name, group)
-    for k, v in conf.items():
-        if token.upper() == k.upper():
-            string = v
-            break
-    else:
-        # if for loop was not broken, i.e. token not found:
-        logger.error('not in configuration: {:s}'.format(token))
-        raise KeyError
-    # split multiple values:
-    if isinstance(string, (str, bytes)):
-        # NOT aware of quotes:
-        # field=val.split()
-        # THIS is aware of quotes:
-        # https://bytes.com/topic/python/answers/44243-quote-aware-string-splitting
-        regex = re.compile(r'''
-            '.*?' | # single quoted substring
-            ".*?" | # double quoted substring
-            \S+     # all the rest
-            ''', re.VERBOSE)
-        field = [unquote(x) for x in regex.findall(string)]
-        ##
-    elif isinstance(string, list):
-        field = [unquote(x) if isinstance(
-            x, (str, bytes)) else x for x in string]
-    else:
-        logger.error('config value {} type is not list or str but {}'.format(
-            token, type(string)))
-        raise TypeError
-#    field=[string]
-    n = len(field)
-    logger.insane('token %s returned %i fields: %s ' % (token, n, str(field)))
-    if n > 0:
-        if kind == 'float':
-            try:
-                val = [float(x) if x != '' else na for x in field]
-            except:
-                logger.error('value of token {:s} is no float'.format(token))
-                raise ValueError
-        elif kind == 'int':
-            try:
-                val = [int(float(x)) if x != '' else na for x in field]
-            except:
-                logger.error('value of token {:s} is no number'.format(token))
-                raise ValueError
-        elif kind == 'bool':
-            try:
-                val = [str_to_bool(x) if x != '' else na for x in field]
-            except:
-                logger.error('value of token {:s} is no bool'.format(token))
-                raise ValueError
-        elif kind == 'str' or kind is None:
-            val = field
-        else:
-            raise ValueError('unknown kind: "%s"' % kind)
-#      val=[unquote(x) for x in field]
-
-        #
-        # return single value as scalar, not list
-        if unlist and hasattr(val, "__len__") and len(val) == 1:
-            val = val[0]
-    else:
-        if unlist:
-            val = na
-        else:
-            val = []
-    logger.insane('get {}: {}'.format(token, val))
-    return val
-
-
-def _put(conf, name, value, group='', kind=None, unlist=True):
-    """
-    Store configuration value with proper formatting and quoting.
-
-    :param conf: Configuration dictionary
-    :type conf: dict
-    :param name: Parameter name
-    :type name: str
-    :param value: Parameter value to store
-    :type value: any
-    :param group: Parameter group, defaults to ''
-    :type group: str, optional
-    :param kind: Type specification (unused), defaults to None
-    :type kind: str, optional
-    :param unlist: List handling flag (unused), defaults to True
-    :type unlist: bool, optional
-    :return: Updated configuration dictionary
-    :rtype: dict
-
-    Internal function for storing parameters with automatic quote handling
-    for complex values and list serialization.
-    """
-    if not isinstance(conf, dict):
-        logger.error(
-            'conf name must be type dict but is {:s}'.format(type(group)))
-        raise TypeError
-    token = tokenize(name, group)
-    # join multiple values:
-    if isinstance(value, (list, tuple)):
-        line = ' '.join([quote(x) for x in value])
-    else:
-        line = quote(value)
-    #
-    conf[token] = line
-    return conf
-
-
-# ----------------------------------------------------------------
-#
-defaults = read_file(default())

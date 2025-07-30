@@ -240,7 +240,7 @@ def qc_mean_run(conf, intervals):
            footprint analysis, and excessive error detection.
     """
 
-    disable = conf.get('QCdisable', kind='str')
+    disable = conf.pull('QCdisable', kind='str')
 
     # flag2=0
     # !i. mean vertical wind
@@ -268,8 +268,8 @@ def qc_mean_run(conf, intervals):
     if 'mnw' not in disable:
         flag = pd.Series(0, index=intervals.index)
         # get limits from confguration
-        wlimit1 = conf.get('wlimit1', group='qcconf', kind='float')
-        wlimit2 = conf.get('wlimit2', group='qcconf', kind='float')
+        wlimit1 = conf.pull('wlimit1', group='qcconf', kind='float')
+        wlimit2 = conf.pull('wlimit2', group='qcconf', kind='float')
         # calculate quality measure
         intervals['qmmnw'] = np.abs(intervals['mean_uz'])
         flag[intervals['qmmnw'] > wlimit1] = 1
@@ -397,14 +397,14 @@ def qc_mean_run(conf, intervals):
         intervals[fkey] = np.nan
     if 'itc' not in disable:
         # Position
-        latlon = conf.get('InstLatLon', kind='float', na=None)
+        latlon = conf.pull('InstLatLon', kind='float', na=None)
         if latlon is None:
             logger.warning('`InstLatLon` not configured, assuming 50N.')
             lanlon = [50.,np.nan]
         # height of (wind) measurement
-        zm = conf.get('QQZ', group='SonCal', kind='float')
+        zm = conf.pull('QQZ', group='SonCal', kind='float')
         # displacement height
-        dh = conf.get('Displacement', kind='float', na=None)
+        dh = conf.pull('Displacement', kind='float', na=None)
         if dh is None:
             logger.warning('Displacement not configured, assuming zero.')
             dh = 0.
@@ -412,9 +412,9 @@ def qc_mean_run(conf, intervals):
         coriolis = 2.*ec.omega*np.sin(latlon[0]*ec.deg2rad)
 
         # get limits from confguration
-        itclim1 = conf.get('itclim1', group='qcconf', kind='float')
-        itclim2 = conf.get('itclim2', group='qcconf', kind='float')
-        itchmin = conf.get('itchmin', group='qcconf', kind='float')
+        itclim1 = conf.pull('itclim1', group='qcconf', kind='float')
+        itclim2 = conf.pull('itclim2', group='qcconf', kind='float')
+        itchmin = conf.pull('itchmin', group='qcconf', kind='float')
 
         # T star / temperature scaling
         intervals['tstar'] = intervals['h_0'] / \
@@ -480,7 +480,7 @@ def qc_mean_run(conf, intervals):
     # iii. excluded sector wind direction
     if 'exs' not in disable:
         flag = pd.Series(0, index=intervals.index)
-        breaks = conf.get('ExcludeSector', kind='float', na=[])
+        breaks = conf.pull('ExcludeSector', kind='float', na=[])
         if len(breaks) > 0:
             # convert list into list of pairs
             if len(breaks) % 2 == 0:
@@ -579,14 +579,14 @@ def qc_mean_run(conf, intervals):
     #  END IF
     if 'exe' not in disable:
         flag = pd.DataFrame(0, index=intervals.index, columns=ec.metvar)
-        herrmin = conf.get('Herrmin', group='qcconf', kind='float')
-        herrfac = conf.get('Herrfac', group='qcconf', kind='float')
-        eerrmin = conf.get('Eerrmin', group='qcconf', kind='float')
-        eerrfac = conf.get('Eerrfac', group='qcconf', kind='float')
-        cerrmin = conf.get('Cerrmin', group='qcconf', kind='float')
-        cerrfac = conf.get('Cerrfac', group='qcconf', kind='float')
-        terrmin = conf.get('terrmin', group='qcconf', kind='float')
-        terrfac = conf.get('terrfac', group='qcconf', kind='float')
+        herrmin = conf.pull('Herrmin', group='qcconf', kind='float')
+        herrfac = conf.pull('Herrfac', group='qcconf', kind='float')
+        eerrmin = conf.pull('Eerrmin', group='qcconf', kind='float')
+        eerrfac = conf.pull('Eerrfac', group='qcconf', kind='float')
+        cerrmin = conf.pull('Cerrmin', group='qcconf', kind='float')
+        cerrfac = conf.pull('Cerrfac', group='qcconf', kind='float')
+        terrmin = conf.pull('terrmin', group='qcconf', kind='float')
+        terrfac = conf.pull('terrfac', group='qcconf', kind='float')
 
         herrthr = np.sqrt(herrmin**2+(herrfac*intervals['h_0'])**2)
         eerrthr = np.sqrt(eerrmin**2+(eerrfac*intervals['e_0'])**2)
@@ -651,7 +651,7 @@ def apply_flags(conf, intervals):
 
     flag = pd.DataFrame(0, index=intervals.index, columns=ec.flx)
     for f in ec.flx:
-        frules = conf.get('flag_{:s}'.format(f), group='qcconf', kind='str')
+        frules = conf.pull('flag_{:s}'.format(f), group='qcconf', kind='str')
         if any(len(x) < 7 for x in frules):
             logger.critical(
                 'in flagrules: invalid test flag name in "{:s}"'.format(' '.join(frules)))
@@ -848,7 +848,7 @@ def apply_flags(conf, intervals):
     # flux flag interdependences
     # --- begin flinter
     flagtmp = flag.copy()
-    irules = conf.get('interrule', group='qcconf', kind='str')
+    irules = conf.pull('interrule', group='qcconf', kind='str')
     for ir in irules:
         logger.insane('flux flag interdependence rule: {:s}'.format(ir))
         if (len(ir)-7) % 3 != 0:
@@ -937,7 +937,7 @@ def apply_flags(conf, intervals):
         intervals['flag_'+f] = flag[f]
 
     # delete bad flux values
-    kill = conf.get('kill', group='qcconf', kind='int')
+    kill = conf.pull('kill', group='qcconf', kind='int')
     deleted = pd.Series(0, index=ec.flx)
 
     elim = flag['tau'].ge(kill)
@@ -1016,7 +1016,7 @@ def flags2_to_file(conf, intervals):
     #
     # get file name from config
     #
-    flag2path = conf.get('OutDir')
+    flag2path = conf.pull('OutDir')
     flag2base = 'flags2.dat'
     flag2name = os.path.join(flag2path, flag2base)
     #
@@ -1129,8 +1129,8 @@ def output_to_file(conf, intervals):
     #
     # get file name from config
     #
-    qcfluxpath = conf.get('Outdir')
-    qcfluxbase = conf.get('QCOutName')
+    qcfluxpath = conf.pull('Outdir')
+    qcfluxbase = conf.pull('QCOutName')
     qcfluxname = os.path.join(qcfluxpath, qcfluxbase)
     #
     qcfluxfile = io.open(qcfluxname, 'w+b')
