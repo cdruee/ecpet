@@ -250,11 +250,30 @@ class Config(object):
 
     def to_dict(self, reduced=False):
         """Return configuration as dictionary."""
-        if reduced:
-            return {k: v for k, v in self._values.items()
-                    if not self.is_default(k)}
-        else:
-            return self._values
+        to = {}
+        for k, v in self._values.items():
+            if isinstance(v, list):
+                vl = v
+            else:
+                vl = [v]
+            sl = []
+            for i, vi in enumerate(v):
+                if isinstance(vi, bool):
+                    si = 'T' if vi else 'F'
+                elif isinstance(vi, str):
+                    si = vi
+                else:
+                    si = str(vi)
+                sl.append(si)
+            string = ' '.join(sl)
+
+            # If reduced is False (not reduced),
+            # we always assign regardless of is_default(k)
+            # If reduced is True, we only assign
+            # if not self.is_default(k) is True
+            if not reduced or not self.is_default(k):
+                to[k] = v
+        return to
 
 
 class ConfigError(Exception):

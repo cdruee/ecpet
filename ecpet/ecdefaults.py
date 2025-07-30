@@ -578,7 +578,7 @@ defaults = {
     #
     'Par.DoIterate': {
         'type': 'bool',
-        'value': True},
+        'value': 'T'},
     'Par.MaxIter': {
         'type': 'int',
         'value': '10'},
@@ -621,47 +621,47 @@ defaults = {
     #
     'Par.DoCrMean': {
         'type': 'bool',
-        'value': True,
+        'value': 'T',
         'comment': "! Replace mean quantities by better estimates"},
     'Par.DoDetrend': {
         'type': 'bool',
-        'value': False,
+        'value': 'F',
         'comment': "! Correct data for linear trend"},
     'Par.DoSonic': {
         'type': 'bool',
-        'value': True,
+        'value': 'T',
         'comment': "! Correct sonic temperature for humidity"},
     'Par.DoTilt': {
         'type': 'bool',
-        'value': False,
+        'value': 'F',
         'comment': "! Perform true tilt-correction with known angles"},
     'Par.DoYaw': {
         'type': 'bool',
-        'value': True,
+        'value': 'T',
         'comment': "! Turn system such that Mean(V) --> 0"},
     'Par.DoPitch': {
         'type': 'bool',
-        'value': False,
+        'value': 'F',
         'comment': "! Turn system such that Mean(W) --> 0"},
     'Par.DoRoll': {
         'type': 'bool',
-        'value': False,
+        'value': 'F',
         'comment': "! Turn System such that Cov(W,V) --> 0"},
     'Par.DoFreq': {
         'type': 'bool',
-        'value': True,
+        'value': 'T',
         'comment': "! Correct for poor frequency response"},
     'Par.DoO2': {
         'type': 'bool',
-        'value': True,
+        'value': 'T',
         'comment': "! Correct hygrometer for oxygen-sensitivity"},
     'Par.DoWebb': {
         'type': 'bool',
-        'value': True,
+        'value': 'T',
         'comment': "! Calculate mean velocity according to Webb"},
     'Par.DoStruct': {
         'type': 'bool',
-        'value': True,
+        'value': 'T',
         'comment': "! Calculate structure coefficients"},
     'Par.StructSep': {
         'type': 'float',
@@ -669,7 +669,7 @@ defaults = {
         'comment': "separation (in m) used for calculation of structure parameters"},
     'Par.DoPF': {
         'type': 'bool',
-        'value': True,
+        'value': 'T',
         'comment': "Do planar fit untilting (produce angles before with planang)"},
     'Par.PFValid': {
         'type': 'float',
@@ -678,12 +678,12 @@ defaults = {
     #
     'Par.DoErrFiSi': {
         'type': 'bool',
-        'value': True,
+        'value': 'T',
         'comment': "Calculate alternate error of covariances after Finkelstein&Sims"},
     #
     'Par.DoPrint': {
         'type': 'bool',
-        'value': False,
+        'value': 'F',
         'comment': "! Skip printing intermediate results or not?"},
     #
     # ---------------------------------------
