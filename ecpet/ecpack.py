@@ -3077,7 +3077,7 @@ def calcstruct(conf, sample, cindep):
                     sample.loc[nseparate:, ycol]
                 )
             )
-            dum = cxy.copy()
+            dum = cxy
             if nseparate > 0:
                 cxy = cxy / (r ** (2./3.))
 
