@@ -3069,13 +3069,15 @@ def calcstruct(conf, sample, cindep):
             ]:
                 continue
 
-            cxy = np.nanmean(
-                sample.loc[:(m - nseparate), xcol] *
-                sample.loc[nseparate:, xcol] +
-                sample.loc[:(m - nseparate), ycol] *
-                sample.loc[nseparate:, ycol]
+            cxy = ec.allnanok(
+                np.nanmean,(
+                    sample.loc[:(m - nseparate), xcol] *
+                    sample.loc[nseparate:, xcol] +
+                    sample.loc[:(m - nseparate), ycol] *
+                    sample.loc[nseparate:, ycol]
+                )
             )
-            dum = cxy.copy()
+            dum = cxy
             if nseparate > 0:
                 cxy = cxy / (r ** (2./3.))
 
@@ -3102,13 +3104,15 @@ def calcstruct(conf, sample, cindep):
             #         dCxy = 2.D0*dCxy/SQRT(DBLE(CIndep(XIndex,YIndex))) ! Tolerance
             #       ENDIF
 
-            dcxy = np.nanmean(
-                ((sample.loc[:(m - nseparate), xcol] *
-                  sample.loc[nseparate:, xcol] +
-                  sample.loc[:(m - nseparate), ycol] *
-                  sample.loc[nseparate:, ycol]
-                  ) - dum) ** 2
-            ) / (r ** (2./3.))  # Standard deviation
+            dcxy = ec.allnanok(
+                np.nanmean, (
+                    ((sample.loc[:(m - nseparate), xcol] *
+                      sample.loc[nseparate:, xcol] +
+                      sample.loc[:(m - nseparate), ycol] *
+                      sample.loc[nseparate:, ycol]
+                      ) - dum) ** 2
+                )
+            )  / (r ** (2. / 3.)) # Standard deviation
             dcxy = 2. * dcxy / np.sqrt(cindep.loc[xcol, ycol])
 
             # C

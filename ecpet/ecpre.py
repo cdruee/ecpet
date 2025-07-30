@@ -1629,7 +1629,10 @@ def varstat(conf, dat, dt):
             varl = dat[v].rolling(wid, center=False).var()
             varr = varl.shift(-wid)
             # ratio variance, remember max value
-            varrat = ec.allnanok(np.abs, varl - varr) / (stdv ** 2)
+            if stdv != 0.:
+                varrat = ec.allnanok(np.abs, varl - varr) / (stdv ** 2)
+            else:
+                varrat = np.nan
             varmax = ec.allnanok(np.nanmax, varrat)
 
             qms[qkey] = varmax
