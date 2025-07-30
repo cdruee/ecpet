@@ -2693,6 +2693,8 @@ if have_wx:
         def __init__(self):
             wx.Dialog.__init__(self, None, title="Progress")
 
+            self._closing = False  # Flag to prevent multiple close attempts
+
             self.info = wx.StaticText(self, wx.ID_ANY,
                                       label="Running stage:        ",
                                       style=wx.ALIGN_CENTRE_HORIZONTAL | wx.ST_NO_AUTORESIZE)
@@ -2717,6 +2719,9 @@ if have_wx:
             self.SetSizer(sizer)
             sizer.Layout()
 
+            # Bind close event
+            self.Bind(wx.EVT_CLOSE, self.OnClose)
+
             # create a pubsub receiver
             pub.subscribe(self.noProgress,  "pulse")
             pub.subscribe(self.setProgress, "progress")
@@ -2724,31 +2729,74 @@ if have_wx:
             pub.subscribe(self.setStage,    "stage")
             pub.subscribe(self.Done,        "done")
 
+        def OnClose(self, event):
+            """Handle close event safely"""
+            if not self._closing:
+                self._closing = True
+                self.unsubscribe_all()
+                event.Skip()  # Allow default close handling
+
+        def unsubscribe_all(self):
+            """Safely unsubscribe from all pubsub messages"""
+            try:
+                pub.unsubscribe(self.noProgress, "pulse")
+                pub.unsubscribe(self.setProgress, "progress")
+                pub.unsubscribe(self.incProgress, "increment")
+                pub.unsubscribe(self.setStage, "stage")
+                pub.unsubscribe(self.Done, "done")
+            except Exception as e:
+                logger.debug(f"Error unsubscribing from pubsub: {e}")
+
         def noProgress(self):
+            if self._closing:
+                return
             logger.insane('ProgressBox.Pulse')
-            self.progress.Pulse()
-            wx.YieldIfNeeded()
+            wx.CallAfter(self._safe_pulse)
+
+        def _safe_pulse(self):
+            if not self._closing and not self.IsBeingDeleted():
+                self.progress.Pulse()
+                wx.YieldIfNeeded()
 
         def setProgress(self, msg):
+            if self._closing:
+                return
             logger.insane('ProgressBox.SetProgress')
             try:
-                self.percent = float(msg)
+                percent = float(msg)
             except:
-                self.percent = 0.
-            if self.percent > 100.:
-                self.percent = 100.
-            if self.percent < 0.:
-                self.percent = 0.
-            self.number.SetLabel("completed: {:5.1f}%".format(self.percent))
+                percent = 0.
+            wx.CallAfter(self._safe_set_progress, percent)
+
+        def _safe_set_progress(self, percent):
+            if self._closing or self.IsBeingDeleted():
+                return
+
+            if percent > 100.:
+                percent = 100.
+            if percent < 0.:
+                percent = 0.
+
+            self.percent = percent
+            self.number.SetLabel(
+                "completed: {:5.1f}%".format(self.percent))
             self.progress.SetValue(int(self.percent))
             wx.YieldIfNeeded()
 
         def incProgress(self, msg):
+            if self._closing:
+                return
             logger.insane('ProgressBox.incProgress')
             try:
                 inc = float(msg)
             except:
                 inc = 0
+            wx.CallAfter(self._safe_inc_progress, inc)
+
+        def _safe_inc_progress(self, inc):
+            if self._closing or self.IsBeingDeleted():
+                return
+
             self.percent += inc
             logger.insane(str(self))
             logger.debug(
@@ -2762,7 +2810,15 @@ if have_wx:
             wx.YieldIfNeeded()
 
         def setStage(self, msg):
+            if self._closing:
+                return
             logger.insane('ProgressBox.SetStage')
+            wx.CallAfter(self._safe_set_stage, msg)
+
+        def _safe_set_stage(self, msg):
+            if self._closing or self.IsBeingDeleted():
+                return
+
             if msg in ec.stages:
                 sn = r_labels[msg]
                 st = ec.stages.index(msg)
@@ -2783,10 +2839,25 @@ if have_wx:
             wx.YieldIfNeeded()
 
         def Done(self):
+            if self._closing:
+                return
             logger.insane('ProgressBox.Done')
-            self.Destroy()
+            # Use CallAfter to safely close from main thread
+            wx.CallAfter(self._safe_done)
 
-
+        def _safe_done(self):
+            if not self._closing and not self.IsBeingDeleted():
+                self._closing = True
+                self.unsubscribe_all()
+                try:
+                    self.EndModal(wx.ID_OK)  # Close modal dialog properly
+                except Exception as e:
+                    logger.debug(f"Error ending modal: {e}")
+                    # Fallback to destroy if EndModal fails
+                    try:
+                        self.Destroy()
+                    except Exception as e2:
+                        logger.debug(f"Error destroying dialog: {e2}")
 # ----------------------------------------------------------------------
 
 
@@ -3344,7 +3415,7 @@ if have_wx:
             self.Export(event, full=True)
             self.statusbar.PopStatusText()
 
-        def OnRun(self, stage):
+        def OnRun(self, event):
             startat = self.radio.GetSelection()
             logger.debug('running stage'+ec.stages[startat])
             with wx.MessageDialog(self, '(Re)Starting processing at stage: ' +
@@ -3352,18 +3423,49 @@ if have_wx:
                                       r_labels[ec.stages[startat]]),
                                   style=wx.ICON_QUESTION | wx.OK | wx.CANCEL) as dlg:
                 yesno = dlg.ShowModal() == wx.ID_OK
+
 #      dlg.Destroy()
             wx.YieldIfNeeded()
+
             if yesno:
                 if have_com:
+                    # Create progress dialog
+                    progress_dlg = ProgressBox()
+
+                    # Create and start worker thread
                     thread = Thread(target=ecengine.process, kwargs=dict(
                         conf=self.project.conf, startat=startat))
-                    dlg = ProgressBox()
+                    thread.daemon = True  # Make sure thread dies when main program exits
                     thread.start()
-                    dlg.ShowModal()
+
+                    try:
+                        # Show modal dialog - this blocks until dialog is closed
+                        progress_dlg.ShowModal()
+                    except Exception as e:
+                        logger.error(f"Error during progress dialog: {e}")
+                    finally:
+                        # Ensure dialog is properly destroyed
+                        if progress_dlg and not progress_dlg.IsBeingDeleted():
+                            try:
+                                progress_dlg.Destroy()
+                            except Exception as e:
+                                logger.debug(
+                                    f"Error destroying progress dialog: {e}")
+
+                        # Wait for thread to complete
+                        if thread.is_alive():
+                            logger.debug(
+                                "Waiting for processing thread to complete...")
+                            thread.join(timeout=5.0)  # Wait max 5 seconds
+                            if thread.is_alive():
+                                logger.warning(
+                                    "Processing thread did not complete in time")
+
                     wx.YieldIfNeeded()
                 else:
+                    # No GUI progress - run directly
                     ecengine.process(self.project.conf, startat)
+
             self.Update()
 
 # end "if have_wx" -------------------------------------------
