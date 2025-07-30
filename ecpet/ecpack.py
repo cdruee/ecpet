@@ -3070,7 +3070,7 @@ def calcstruct(conf, sample, cindep):
                 continue
 
             cxy = ec.allnanok(
-                np.nanmean(
+                np.nanmean,(
                     sample.loc[:(m - nseparate), xcol] *
                     sample.loc[nseparate:, xcol] +
                     sample.loc[:(m - nseparate), ycol] *
@@ -3105,14 +3105,14 @@ def calcstruct(conf, sample, cindep):
             #       ENDIF
 
             dcxy = ec.allnanok(
-                np.nanmean(
+                np.nanmean, (
                     ((sample.loc[:(m - nseparate), xcol] *
                       sample.loc[nseparate:, xcol] +
                       sample.loc[:(m - nseparate), ycol] *
                       sample.loc[nseparate:, ycol]
                       ) - dum) ** 2
-                ) / (r ** (2. / 3.))
-            )  # Standard deviation
+                )
+            )  / (r ** (2. / 3.)) # Standard deviation
             dcxy = 2. * dcxy / np.sqrt(cindep.loc[xcol, ycol])
 
             # C
