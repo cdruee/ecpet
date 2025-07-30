@@ -160,10 +160,8 @@ class Config(object):
             try:
                 field = str(string)
             except:
-                logger.error(
-                    'config value {} type is not str but {}'.format(
-                        token, type(string)))
-            raise TypeError
+                raise TypeError(f'config value {token} type '
+                                f'is not str but {type(string)}')
         n = len(field)
         logger.insane('token %s returned %i fields: %s ' % (token, n,
                                                             str(field)))

@@ -2710,6 +2710,12 @@ def integrate_config_wizard(run_window_class):
         if hasattr(self, 'm_modify'):
             self.m_modify.Enabled = (self.project is not None)
 
+        # Update menu item state
+        if hasattr(self, 'm_create'):
+            self.m_create.Enable(self.project is not None)
+        if hasattr(self, 'm_modify'):
+            self.m_modify.Enable(self.project is not None)
+
     # Replace methods
     run_window_class.__init__ = enhanced_init
     run_window_class.Update = enhanced_update

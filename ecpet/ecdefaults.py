@@ -3,8 +3,6 @@
 # ec-frame default configuration
 #
 ########################################
-import numpy as np
-
 #
 defaults = {
     'ConfName': {
@@ -313,7 +311,7 @@ defaults = {
         'comment': "source area file name"},
     'Displacement': {
         'type': 'float',
-        'value': np.nan,
+        'value': "",
         'comment': "displacement height in m"},
     'ExcludeSector': {
         'type': 'str',

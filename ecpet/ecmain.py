@@ -28,7 +28,7 @@ import sys
 from time import sleep
 
 
-from numpy import version as ver_np
+from numpy.version import version as ver_np
 from pandas import __version__ as ver_pd
 from scipy import __version__ as ver_scipy
 try:
@@ -44,6 +44,7 @@ except ImportError:
 # import modules using improved logging # ---------------------------------
 #
 from ._version import __release__ as version
+from ._version import __copyright__ as copyright_string
 from . import ecconfig
 from . import ecdb
 from . import ecengine
@@ -574,7 +575,7 @@ if have_wx:
             self.statusbar.PushStatusText('Status')
             ver = {}
             ver['python'] = sys.version.split()[0]
-            ver['numpy'] = ver_np.version
+            ver['numpy'] = ver_np
             ver['pandas'] = ver_pd
             ver['scipy'] = ver_scipy
             ver['wxPython'] = wx.__version__
@@ -583,8 +584,8 @@ if have_wx:
 
             message = ('EC-PeT -- ' +
                        'elaboratio concursuum perturbationum Treverensis *)\n' +
-                       'Release: '+version+'\n' +
-                       '(C) 2017-2021 Clemens Drüe, Universität Trier\n' +
+                       'Release: ' + version +'\n' +
+                       copyright_string + '\n' +
                        '\n' +
                        'Versions:\n'
                        )
@@ -780,23 +781,27 @@ def commandline_interface():
                }
 
     # read command line
-    parser = argparse.ArgumentParser(description='EC-PeT ' +
-                                     '-- elaboratio concursuum perturbationum Treverensis *)\n' +
-                                     'Release: '+version+'\n' +
-                                     '(C) 2017-2021 Clemens Drüe, Universität Trier',
-                                     epilog='*)= eddy-covariance software from Trier')
+    parser = argparse.ArgumentParser(
+        description=f'EC-PeT -- elaboratio concursuum perturbationum '
+                    f'Treverensis *)\n'
+                    f'Release: {version}\n' + copyright_string,
+        epilog='*)= eddy-covariance software from Trier',
+        formatter_class=argparse.RawTextHelpFormatter)
     subparsers = parser.add_subparsers(dest='run_command')
-    parser_g = subparsers.add_parser('gui',
-                                     help='start graphic user interface (GUI)')
-    parser_r = subparsers.add_parser('run',
-                                     help='use existing configuration, create new project and run it')
-    parser_u = subparsers.add_parser('update',
-                                     help='use existing configuration, alter it ' +
-                                     'according to the command-line options, ' +
-                                     'create new project and run it')
-    parser_m = subparsers.add_parser('make',
-                                     help='generate a new default configuration file ' +
-                                     '(including the command-line options)')
+    parser_g = subparsers.add_parser(
+        'gui',
+        help='start graphic user interface (GUI)')
+    parser_r = subparsers.add_parser(
+        'run',
+        help='use existing configuration, create new project and run it')
+    parser_u = subparsers.add_parser(
+        'update',
+        help='use existing configuration, alter it according to the '
+             'command-line options, create new project and run it')
+    parser_m = subparsers.add_parser(
+        'make',
+        help='generate a new default configuration file '
+             '(including the command-line options)')
 
     for i in [parser_r]:
         i.add_argument('-r', '--restart',
@@ -813,15 +818,17 @@ def commandline_interface():
                        metavar='FILE')
 
     for i in [parser_g, parser_u, what_r]:
-        i.add_argument('-p', '--project', default=None, nargs=1,
+        i.add_argument('-p', '--project', nargs=1,
+                       default=None,
                        help='name of the project (file) ',
                        metavar='PROJECT')
 
     for i in [parser_u, parser_m]:
         i.add_argument('-a', '--AvgInterval',
                        dest='avgstring', nargs=1,
-                       help='duration for the averaging interval in seconds' +
-                       '[%s]' % defaultconf.pull('AvgInterval'),
+                       help='duration for the averaging interval in '
+                            'seconds [%s]' % defaultconf.pull(
+                           'AvgInterval'),
                        metavar='SECONDS')
         i.add_argument('-b', '--DateBegin',
                        dest='DateBegin', nargs=1,
@@ -838,25 +845,29 @@ def commandline_interface():
                             'to this directory ' +
                             '[%s]' % defaultconf.pull('RawDir'),
                        metavar='DIR')
-        i.add_argument('-f', '--RawFastData', dest='RawFastData', nargs='+',
+        i.add_argument('-f', '--RawFastData',
+                       dest='RawFastData', nargs='+',
                        help='fast (high frequency) data files: given as' +
                        'one or more filenames, wildcard pattern, or ' +
                             'a sub-directory of RawDir (for all files within)' +
                             '[%s]' % defaultconf.pull('RawFastData'),
                        metavar='FILE')
-        i.add_argument('-s', '--RawSlowData', dest='RawSlowData', nargs="+",
-                       help='fast (high frequency) data files: given as' +
-                       'one or more filenames, wildcard pattern, or ' +
-                            'a sub-directory of RawDir (for all files within)' +
+        i.add_argument('-s', '--RawSlowData',
+                       dest='RawSlowData', nargs="+",
+                       help='fast (high frequency) data files: given as '
+                            'one or more filenames, wildcard pattern, or '
+                            'a sub-directory of RawDir '
+                            '(for all files within) '
                             '[%s]' % defaultconf.pull('RawSlowData'),
                        metavar='FILE')
-        i.add_argument('-o', '--OutDir', dest='OutDir', nargs=1,
-                       help='directory where to store the output ' +
+        i.add_argument('-o', '--OutDir',
+                       dest='OutDir', nargs=1,
+                       help='directory where to store the output '
                        '[%s]' % defaultconf.pull('OutDir'),
                        metavar='DIR')
         i.add_argument('-i', '--PlfitInterval',
                        dest='plfitstring', nargs=1,
-                       help='duration for the averaging interval in days' +
+                       help='duration for the averaging interval in days'
                        '[%s]' % defaultconf.pull('PlfitInterval'),
                        metavar='DAYS')
 
@@ -931,7 +942,7 @@ def commandline_interface():
     if 'avgstring' in values and values['avgstring'] is not None:
         logger.debug('got averaging string "%s"' % values['avgstring'])
         values['AvgInterval'] = ec.string_to_interval(values['avgstring'])
-        logger.debug('converted to AvgInterval=%is' % values['AvgInterval'])
+        logger.debug('convert to AvgInterval=%is' % values['AvgInterval'])
         del(values['avgstring'])
     else:
         values['AvgInterval'] = None
@@ -940,7 +951,8 @@ def commandline_interface():
     if 'plfitstring' in values and values['plfitstring'] is not None:
         logger.debug('got planar-fit interval string "%s"' %
                       values['plfitstring'])
-        values['PlfitInterval'] = ec.string_to_interval(values['plfitstring'])
+        values['PlfitInterval'] = ec.string_to_interval(
+            values['plfitstring'])
         logger.debug('converted to PlfitInterval=%is' %
                       values['PlfitInterval'])
         del(values['plfitstring'])
@@ -983,14 +995,16 @@ def processing_console(values, options):
                               options['ConfName'])
                 sys.exit(2)
             if os.path.exists(options['project']):
-                logger.error('project file %s already exists. ' +
-                              'please rename or remove %s' % options['project'])
+                logger.error('project file %s already exists. '
+                             'please rename or remove '
+                             '%s' % options['project'])
                 sys.exit(1)
             conf = ecconfig.complete(ecconfig.read_file(options['config']))
             ecdb.dbfile = options['project']
         elif options['config'] is not None and options['project'] is None:
             if not os.path.exists(options['config']):
-                logger.fatal('config file %s not found!' % options['config'])
+                logger.fatal('config file %s '
+                             'not found!' % options['config'])
                 sys.exit(2)
             conf = ecconfig.complete(ecconfig.read_file(options['config']))
             base = os.path.splitext(os.path.basename(options['config']))[0]
@@ -1003,7 +1017,7 @@ def processing_console(values, options):
             ecdb.dbfile = options['project']
             conf = ecdb.conf_from_db()
         else:
-            logger.critical('either a config file (-c) or a project (-p) ' +
+            logger.critical('either a config file (-c) or a project (-p) '
                              'must be specified!')
             sys.exit(2)
         #
