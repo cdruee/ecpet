@@ -185,14 +185,20 @@ release:
     - |
       for DISTRIB in $DISTRIBUTIONS; do
         echo distrib $DISTRIB
-        echo DISTRIB ${DISTRIB^^}
-        VERNAM=DEB_${DISTRIB^^}_VERSION
+        DISTRIB_UPPER=$(echo $DISTRIB | tr '[:lower:]' '[:upper:]')
+        echo DISTRIB $DISTRIB_UPPER
+        VERNAM=DEB_${DISTRIB_UPPER}_VERSION
         echo VERNAM $VERNAM
-        JOBNAM=DEB_${DISTRIB^^}_JOB
+        JOBNAM=DEB_${DISTRIB_UPPER}_JOB
         echo JOBNAM $JOBNAM
-        name="binary install package for $DISTRIB - ${!VERNAM}"
+        
+        # Use eval to get variable values
+        VERSION_VAL=$(eval echo \$VERNAM)
+        JOB_VAL=$(eval echo \$JOBNAM)
+        
+        name="binary install package for $DISTRIB - $VERSION_VAL"
         echo name $name
-        url="${CI_PROJECT_URL}/-/jobs/${!JOBNAM}/artifacts/raw/deb_dist/${DISTRIB}/${!VERNAM}"
+        url="${CI_PROJECT_URL}/-/jobs/$JOB_VAL/artifacts/raw/deb_dist/${DISTRIB}/$VERSION_VAL"
         echo url $url
         asset_info='{"name":"'$name'","url":"'$url'"}'
         echo asset_info $asset_info
@@ -230,8 +236,7 @@ release:
       echo "$ASSET_ARGS" | jq -r '.[] | "\(.name)|\(.url)"' | while IFS='|' read -r asset_name asset_url; do
         echo "Adding asset: $asset_name -> $asset_url"
         glab release upload "$RELEASE_TAG" --assets-links "{\"name\":\"$asset_name\",\"url\":\"$asset_url\"}"
-      done      
-
+      done
 deploy_deb:
   image: ubuntu:latest
   stage: deploy
