@@ -228,11 +228,22 @@ release:
     - echo "..."
     - echo "Creating release with glab..."
     - |
-      # Create the release using glab
+      # Debug information
+      echo "Debug info:"
+      echo "RELEASE_TAG: $RELEASE_TAG"
+      echo "CI_COMMIT_SHA: $CI_COMMIT_SHA"
+      echo "Current tags:"
+      git tag -l
+      echo "Tag details for $RELEASE_TAG:"
+      git show-ref --tags | grep "$RELEASE_TAG" || echo "Tag not found in refs"
+      echo "Checking if release already exists:"
+      glab release list | grep "$RELEASE_TAG" || echo "Release does not exist yet"
+    - |
+      # Try creating the release without --ref parameter first
+      echo "Attempting to create release..."
       glab release create "$RELEASE_TAG" \
         --name "$RELEASE_TAG" \
-        --notes "$CI_COMMIT_MESSAGE" \
-        --ref "$CI_COMMIT_SHA"
+        --notes "$CI_COMMIT_MESSAGE"
     - |
       # Add assets to the release
       echo "$ASSET_ARGS" | jq -r '.[] | "\(.name)|\(.url)"' | while IFS='|' read -r asset_name asset_url; do
