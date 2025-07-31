@@ -75,8 +75,8 @@ build_deb:
     - apt-get -y install python3-setuptools python3-all
     - apt-get -y install python3-stdeb pybuild-plugin-pyproject
     - bash -x ./ci_build_deb.sh $BUILD_VERSION
-    - echo "DEB_${DISTRIB^^}_VERSION=$( cd deb_dist/$DISTRIB && ls *deb )" | tee -a build_${DISTRIB}.env
-     - echo "DEB_${DISTRIB^^}_JOB=${CI_JOB_ID}" | tee -a build_${DISTRIB}.env
+    - echo "DEB_${DISTRIB^^}_VERSION=$( cd deb_dist/$DISTRIB && ls *deb )" | tee -a  build.env
+    - echo "DEB_${DISTRIB^^}_JOB=${CI_JOB_ID}" | tee -a build.env
     - cat build.env
   artifacts:
     paths:
