@@ -175,7 +175,15 @@ release:
     - echo "Running the release job."
     - apk add --no-cache jq git
     - echo "Configuring glab for GitLab instance..."
-    - glab auth login --hostname "$CI_SERVER_HOST" --token "$CI_JOB_TOKEN"
+    - |
+      # Try to use GITLAB_TOKEN if available, otherwise fall back to CI_JOB_TOKEN
+      if [[ "$GITLAB_TOKEN" != "" ]]; then
+        echo "Using GITLAB_TOKEN for authentication"
+        glab auth login --hostname "$CI_SERVER_HOST" --token "$GITLAB_TOKEN"
+      else
+        echo "Using CI_JOB_TOKEN for authentication"
+        glab auth login --hostname "$CI_SERVER_HOST" --token "$CI_JOB_TOKEN"
+      fi
   script:
     - echo "Running the release job.1"
     - export SDIST_NAME="Python install package - ${BUILD_VERSION}"
@@ -273,7 +281,6 @@ release:
           glab release upload "$RELEASE_TAG" --assets-links "{\"name\":\"$asset_name\",\"url\":\"$asset_url\"}"
         done
       fi
-
 
 deploy_deb:
   image: ubuntu:latest
