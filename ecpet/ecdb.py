@@ -1066,38 +1066,71 @@ def conf_to_db(conf):
     Persists processing configuration for reproducibility and checkpointing.
     """
     #
-    try:
-        conn = sqlite3.connect(dbfile)
-    except:
-        logger.critical('unable to open project file %s' % dbfile)
-        sys.exit(1)
-    cur = conn.cursor()
-    #
-    # test if table already exists, create it if not
-    #
-    table_prepare(cur, tab_conf_name, tab_conf_cols, tab_conf_types)
-    #
-    # put the data
-    #
-    colnames = '"' + '","'.join(tab_conf_cols) + '"'
-    for k, v in conf.items():
-        #
-        # escape quotes by doubling them
-        vv = ''.join(x if x != '"' else '""' for x in v)
-        values = '"' + '","'.join((k, vv)) + '"'
-        sql = 'INSERT OR REPLACE INTO "%s" (%s) VALUES (%s);' % (
-            tab_conf_name, colnames, values)
-        logger.insane('SQL=%s' % sql)
-        cur.execute(sql)
-        rows = cur.fetchall()
-        logger.insane('rows=%s' % rows)
-    conn.commit()
-    logger.debug('stored config in database')
-    #
-    # clean up
-    conn.close()
-    #
-    return
+    for attempt in range(MAX_RETRIES):
+        conn = None
+        try:
+            # Create connection with longer timeout for busy databases
+            conn = sqlite3.connect(dbfile, timeout=30)
+            # Better for concurrent access
+            conn.execute('PRAGMA journal_mode=WAL;')
+            cur = conn.cursor()
+            #
+            # test if table already exists, create it if not
+            #
+            table_prepare(cur, tab_conf_name, tab_conf_cols, tab_conf_types)
+            #
+            # put the data
+            #
+            colnames = '"' + '","'.join(tab_conf_cols) + '"'
+            for k, v in conf.items():
+                #
+                # escape quotes by doubling them
+                vv = ''.join(x if x != '"' else '""' for x in v)
+                values = '"' + '","'.join((k, vv)) + '"'
+                sql = 'INSERT OR REPLACE INTO "%s" (%s) VALUES (%s);' % (
+                    tab_conf_name, colnames, values)
+                logger.insane('SQL=%s' % sql)
+                cur.execute(sql)
+                rows = cur.fetchall()
+                logger.insane('rows=%s' % rows)
+            conn.commit()
+            logger.debug('stored config in database')
+            #
+            # clean up
+            conn.close()
+            #
+            return True
+        
+        except Exception as e:
+            if conn:
+                try:
+                    conn.rollback()
+                except:
+                    pass
+
+            error_msg = str(e).lower()
+            if any(keyword in error_msg for keyword in
+                   ['locked', 'busy', 'constraint']):
+                if attempt < MAX_RETRIES - 1:
+                    import time
+                    wait_time = 0.1 * (2 ** attempt)  # Exponential backoff
+                    logger.warning(
+                        f'Database conflict on attempt {attempt + 1}, waiting {wait_time}s')
+                    time.sleep(wait_time)
+                    continue
+
+            logger.error(f'Failed to ingest DataFrame: {e}')
+            if attempt == MAX_RETRIES - 1:
+                raise
+
+        finally:
+            if conn:
+                try:
+                    conn.close()
+                except:
+                    pass
+
+    return False
 
 
 def conf_from_db():
