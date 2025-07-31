@@ -114,59 +114,65 @@ def timestamp_fill(stamp):
     return stamp
 
 
-def with_retry(fun, *args, **kwargs):
+def with_retry(func, *args, **kwargs):
     """
-    Execute a funtion that operates on the the database and retry if
-    it fails.
+    Execute a function that operates on the database and retry if it fails.
 
-    :param fun: Function to execute
-    :type fun: function
+    :param func: Function to execute
+    :type func: function
     :param args: Positional arguments to pass to the function
     :param kwargs: Keyword arguments to pass to the function
     :return: Function result
     :rtype: Any
 
-    The time between retries inceases exponentially from try tor try.
+    The time between retries increases exponentially from try to try.
     At most :py:const:`MAX_RETRIES` attempts are made.
     """
+    last_exception = None
+
     for attempt in range(MAX_RETRIES):
-        conn = None
         try:
-            conn = fun(*args, **kwargs)
-            if conn is None:
-                return True
+            # Actually call the function with the provided arguments
+            result = func(*args, **kwargs)
+            return result  # Success - return the actual result
 
         except Exception as e:
-            if conn:
-                try:
-                    conn.rollback()
-                except:
-                    pass
-
+            last_exception = e
             error_msg = str(e).lower()
-            if any(keyword in error_msg for keyword in
-                   ['locked', 'busy', 'constraint']):
-                if attempt < MAX_RETRIES - 1:
-                    import time
-                    wait_time = 0.1 * (2 ** attempt)  # Exponential backoff
-                    logger.warning(
-                        f'Database conflict on attempt {attempt + 1}, waiting {wait_time}s')
-                    time.sleep(wait_time)
-                    continue
 
-            logger.error(f'Failed to ingest DataFrame: {e}')
-            if attempt == MAX_RETRIES - 1:
-                raise
+            # Check if this is a retryable error
+            retryable_keywords = ['locked', 'busy', 'constraint',
+                                  'database is locked',
+                                  'database disk image is malformed',
+                                  'constraint failed']
 
-        finally:
-            if conn:
-                try:
-                    conn.close()
-                except:
-                    pass
+            is_retryable = any(
+                keyword in error_msg for keyword in retryable_keywords)
 
-    return False
+            if is_retryable and attempt < MAX_RETRIES - 1:
+                import time
+                wait_time = 0.1 * (2 ** attempt)  # Exponential backoff
+                logger.warning(
+                    f'Database operation failed on attempt {attempt + 1}/{MAX_RETRIES}, '
+                    f'waiting {wait_time:.1f}s before retry. Error: {e}')
+                time.sleep(wait_time)
+                continue
+            else:
+                # Either not retryable or max retries reached
+                if attempt == MAX_RETRIES - 1:
+                    logger.error(
+                        f'Database operation failed after {MAX_RETRIES} attempts: {e}')
+                else:
+                    logger.error(
+                        f'Database operation failed with non-retryable error: {e}')
+                raise e
 
+    # This should never be reached, but just in case
+    if last_exception:
+        raise last_exception
+    else:
+        raise RuntimeError(
+            f"Function {func.__name__} failed after {MAX_RETRIES} attempts")
 
 
 def exe_sql(cur, sql):
@@ -389,25 +395,31 @@ def ingest_toa5(params):
     """
     Ingest single TOA5 file into database with multiprocessing support.
 
-    :param params: Tuple of (filename, station_name, table_name, free_id)
+    :param params: Tuple of (filename, station_name, table_name, free_id, force)
     :type params: tuple
 
     Process designed for multiprocessing that handles complete TOA5 file
     ingestion including header parsing, hash checking, and data insertion.
     """
-    # Ensure custom logging is available in worker process
 
-    def _it5(params):
+    def _ingest_toa5_impl(params):
+        """Inner implementation that handles the actual ingestion"""
         from . import eclogger
         eclogger.ensure_logging_setup()
 
         # unpack params
         infile, station_name, table_name, free_id, force = params
 
-        conn = sqlite3.connect(dbfile, timeout=900)
-        cur = conn.cursor()
-        logger.debug('Probing file: %s' % infile)
-        if ecfile.toa5_check(infile):
+        conn = None
+        try:
+            conn = sqlite3.connect(dbfile, timeout=900)
+            cur = conn.cursor()
+
+            logger.debug('Probing file: %s' % infile)
+            if not ecfile.toa5_check(infile):
+                logger.error('error reading data from %s' % infile)
+                return False
+
             logger.normal('Ingesting file: %s' % infile)
             #
             # get file info
@@ -417,9 +429,8 @@ def ingest_toa5(params):
             # reject files with missing column names
             if min([len(i) for i in header['column_names']]) == 0:
                 logger.error('empty column name. rejecting file %s' % infile)
-                conn.close()
-                return
-            #
+                return False
+
             # command line overrides file info
             if station_name is not None:
                 header['station_name'] = station_name
@@ -515,10 +526,9 @@ def ingest_toa5(params):
                             continue
                         else:
                             logger.error(
-                                f'Failed to insert file after {MAX_RETRIES} '
-                                f'attempts: {e}')
-                            conn.close()
-                            return
+                                f'Failed to insert file after '
+                                f'{MAX_RETRIES} attempts: {e}')
+                            raise
 
             logger.debug('file_new=' + str(file_new) + ', force=' + str(force))
             #
@@ -526,9 +536,8 @@ def ingest_toa5(params):
             #
             if not (file_new or force):
                 logger.info('skipped previously processed file: %s' % infile)
-                conn.close()
-                return
-            #
+                return True
+
             # store header information
             #
             # search if header is already database
@@ -544,7 +553,6 @@ def ingest_toa5(params):
             cur.execute(sql)
             response = cur.fetchall()
             logger.insane('response=%s' % response)
-            head_id = ''
 
             if len(response) > 1:
                 # error
@@ -585,12 +593,7 @@ def ingest_toa5(params):
                 if col not in dbcolumns:
                     dbcolumns.append(col)
             dbtypes = tab_skeleton_types
-            response = table_prepare(cur, dbtable, dbcolumns, dbtypes)
-            if len(response) > 1:
-                logger.critical(
-                    "ERROR: multiple matching tables. Fix the database.")
-                conn.close()
-                return
+            table_prepare(cur, dbtable, dbcolumns, dbtypes)
 
             #
             # read the whole file
@@ -608,10 +611,8 @@ def ingest_toa5(params):
                 #
                 incsv = csv.DictReader((line.decode().replace(
                     '\0', '') for line in fid), fieldnames=dbcolumns)
-                nl = 0
                 to_db = []
                 for row in incsv:
-                    nl += 1
                     row['TIMESTAMP'] = timestamp_fill(row['TIMESTAMP'])
                     values = []
                     for col in dbcolumns:
@@ -628,20 +629,30 @@ def ingest_toa5(params):
                 sql = 'INSERT OR REPLACE INTO "%s" (%s) VALUES (%s);' % (
                     dbtable, colnames, placeholder)
                 logger.insane('SQL=%s' % sql)
-                conn.executemany(sql, to_db)
+                cur.executemany(sql, to_db)
                 rows = cur.fetchall()
                 logger.insane('rows=%s' % rows)
 
                 conn.commit()
                 logger.info('Processed data lines: %i' % len(to_db))
+                return True
 
-            conn.close()
-        else:
-            logger.error('error reading data from %s' % infile)
+        except Exception as e:
+            if conn:
+                try:
+                    conn.rollback()
+                except:
+                    pass
+            raise e
+        finally:
+            if conn:
+                try:
+                    conn.close()
+                except:
+                    pass
 
-        return conn
-
-    return with_retry(_it5, params=params)
+    # Use the retry wrapper
+    return with_retry(_ingest_toa5_impl, params)
 
 
 def ingest_df(df, station_name=None, table_name=None, time_column=None):
@@ -659,117 +670,134 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
 
     Safe version of ingest_df with comprehensive error handling for multiprocessing.
     """
-    def _idf(df, station_name=None, table_name=None, time_column=None):
+
+    def _ingest_df_impl(df, station_name=None, table_name=None,
+                        time_column=None):
+        """Inner implementation that handles the actual DataFrame ingestion"""
         conn = None
-        # Create connection with longer timeout for busy databases
-        conn = sqlite3.connect(dbfile, timeout=30)
-        # Better for concurrent access
-        conn.execute('PRAGMA journal_mode=WAL;')
-        cur = conn.cursor()
+        try:
+            # Create connection with longer timeout for busy databases
+            conn = sqlite3.connect(dbfile, timeout=30)
+            # Better for concurrent access
+            conn.execute('PRAGMA journal_mode=WAL;')
+            cur = conn.cursor()
 
-        # Process DataFrame (better error handling)
-        dw = df.copy()
+            # Process DataFrame
+            dw = df.copy()
 
-        # Handle required columns
-        for col in tab_skeleton_cols:
-            if col not in dw.columns:
-                if col == 'TIMESTAMP':
-                    if time_column is not None and time_column in dw.columns:
-                        dw['TIMESTAMP'] = [timestamp_fill(x.strftime('%Y-%m-%d %H:%M:%S.%f'))
-                            for x in dw[time_column]]
+            # Handle required columns
+            for col in tab_skeleton_cols:
+                if col not in dw.columns:
+                    if col == 'TIMESTAMP':
+                        if time_column is not None and time_column in dw.columns:
+                            dw['TIMESTAMP'] = [timestamp_fill(x.strftime('%Y-%m-%d %H:%M:%S.%f'))
+                                for x in dw[time_column]]
+                        else:
+                            logger.error(
+                                'dataframe to ingest must either have '
+                                'TIMESTAMP or time_column must be a '
+                                'valid column')
+                            raise ValueError('Missing time column')
+                    elif col == 'RECORD':
+                        dw['RECORD'] = [x + 1 for x in range(len(dw.index))]
+                    elif col in ['head_id', 'file_id']:
+                        dw[col] = ""
                     else:
-                        logger.error(
-                            'dataframe to ingest must either have '
-                            'TIMESTAMP or time_column must be a '
-                            'valid column')
-                        raise ValueError('Missing time column')
-                elif col == 'RECORD':
-                    dw['RECORD'] = [x + 1 for x in range(len(dw.index))]
-                elif col in ['head_id', 'file_id']:
-                    dw[col] = ""
-                else:
-                    logger.warning(
-                        f"{col} not in dataframe but in "
-                        f"tab_skeleton_cols and is not handled")
-        #
-        # assemble name of db table and columns
-        #
-        # table name
-        dbtable = dbtable_name(station_name, table_name)
-        dbcolumns = dw.columns
-        logger.insane('dbcolumns: %s' % ', '.join(dbcolumns))
-        #
-        # insert the data
-        #
-        # create db table if it doesn't exist
-        dbtypes = tab_skeleton_types.copy()
-        dbtypes['begin'] = 'text'
-        dbtypes['end'] = 'text'
+                        logger.warning(
+                            f"{col} not in dataframe but in "
+                            f"tab_skeleton_cols and is not handled")
+            #
+            # assemble name of db table and columns
+            #
+            # table name
+            dbtable = dbtable_name(station_name, table_name)
+            dbcolumns = dw.columns
+            logger.insane('dbcolumns: %s' % ', '.join(dbcolumns))
+            #
+            # create db table if it doesn't exist
+            #
+            # create db table if it doesn't exist
+            dbtypes = tab_skeleton_types.copy()
+            dbtypes['begin'] = 'text'
+            dbtypes['end'] = 'text'
 
-        table_prepare(cur, dbtable, dbcolumns, dbtypes)
-        #
-        # write the whole dataframe
-        #
-        nl = 0
-        to_db = []
-        for row in dw.to_dict(orient='records'):
-            nl += 1
-            #    row['TIMESTAMP']=timestamp_fill(row['TIMESTAMP'])
-            values = []
-            for col in dbcolumns:
-                if col == 'head_id':
-                    values.append('null')
-                elif col == 'file_id':
-                    values.append('null')
-                elif row[col] is None:
-                    values.append('null')
-                elif type(row[col]) in [str, bytes]:
-                    values.append(row[col])
-                elif (type(row[col]) is pd.Timestamp or
-                      type(row[col]) is pd.DatetimeIndex or
-                      type(row[col]) is np.datetime64):
-                    try:
-                        values.append(timestamp_fill(pd.Timestamp(
-                            row[col]).strftime("%Y-%m-%d %H:%M:%S.%f")))
-                    except:
+            table_prepare(cur, dbtable, dbcolumns, dbtypes)
+            #
+            # write the whole dataframe
+            #
+            to_db = []
+            for row in dw.to_dict(orient='records'):
+                values = []
+                for col in dbcolumns:
+                    if col == 'head_id':
                         values.append('null')
-                else:
-                    try:
-                        if np.isfinite(row[col]):
-                            values.append(str(row[col]))
-                        else:
+                    elif col == 'file_id':
+                        values.append('null')
+                    elif row[col] is None:
+                        values.append('null')
+                    elif type(row[col]) in [str, bytes]:
+                        values.append(row[col])
+                    elif (type(row[col]) is pd.Timestamp or
+                          type(row[col]) is pd.DatetimeIndex or
+                          type(row[col]) is np.datetime64):
+                        try:
+                            values.append(timestamp_fill(pd.Timestamp(
+                                row[col]).strftime("%Y-%m-%d %H:%M:%S.%f")))
+                        except:
                             values.append('null')
-                    except TypeError:
-                        #                    print(type(row[col]), row[col])
-                        if row[col] is not None:
-                            logger.warning('unknown value to ingest into database: {!s:s}={!s:s} ({!s:s})'.format(
-                                str(col), str(row[col]), type(row[col])))
-                        else:
-                            logger.warning(
-                                'unknown value to ingest into database: '
-                                '{!s:s}=None'.format(
-                                    str(col)))
-                        values.append('null')
+                    else:
+                        try:
+                            if np.isfinite(row[col]):
+                                values.append(str(row[col]))
+                            else:
+                                values.append('null')
+                        except TypeError:
+                            #                    print(type(row[col]), row[col])
+                            if row[col] is not None:
+                                logger.warning('unknown value to ingest into database: {!s:s}={!s:s} ({!s:s})'.format(
+                                    str(col), str(row[col]),type(row[col])))
+                            else:
+                                logger.warning(
+                                    'unknown value to ingest into database: '
+                                    '{!s:s}=None'.format(
+                                        str(col)))
+                            values.append('null')
 
-            to_db.append(tuple(values))
-        ##
-        colnames = '"' + '","'.join(dbcolumns) + '"'
-        placeholder = ', '.join(['?'] * len(dbcolumns))
-        sql = 'INSERT OR REPLACE INTO "%s" (%s) VALUES (%s);' % (
-            dbtable, colnames, placeholder)
-        logger.insane('SQL=%s' % sql)
-        conn.executemany(sql, to_db)
-        rows = cur.fetchall()
-        logger.insane('rows=%s' % rows)
+                to_db.append(tuple(values))
+            ##
+            colnames = '"' + '","'.join(dbcolumns) + '"'
+            placeholder = ', '.join(['?'] * len(dbcolumns))
+            sql = 'INSERT OR REPLACE INTO "%s" (%s) VALUES (%s);' % (
+                dbtable, colnames, placeholder)
+            logger.insane('SQL=%s' % sql)
+            cur.executemany(sql, to_db)
+            rows = cur.fetchall()
+            logger.insane('rows=%s' % rows)
 
-        conn.commit()
-        logger.info(
-            f'Successfully ingested {len(dw)} rows (manual method)')
-        return conn
+            conn.commit()
+            logger.info(f'Successfully ingested {len(dw)} rows')
+            return True
 
-    return with_retry(_idf,df=df,
-                      station_name=station_name, table_name=table_name,
-                      time_column=time_column)
+        except Exception as e:
+            # try to revert on error
+            if conn:
+                try:
+                    conn.rollback()
+                except:
+                    pass
+            raise e
+        finally:
+            # try to close
+            if conn:
+                try:
+                    conn.close()
+                except:
+                    pass
+
+    # Use the retry wrapper
+    return with_retry(_ingest_df_impl, df, station_name=station_name,
+                      table_name=table_name, time_column=time_column)
+
 
 def init_worker_process(database_path):
     """Worker connects to existing database - does NOT create it."""
@@ -1092,48 +1120,57 @@ def db_get_values(cur, dbtable, columns, time_condition, check=True):
 def conf_to_db(conf):
     """
     Store configuration parameters in database.
-
-    :param conf: Configuration object to store
-    :type conf: object
-
-    Persists processing configuration for reproducibility and checkpointing.
     """
-    #
-    def _ctd(conf):
-        conn = None
-        # Create connection with longer timeout for busy databases
-        conn = sqlite3.connect(dbfile, timeout=30)
-        # Better for concurrent access
-        conn.execute('PRAGMA journal_mode=WAL;')
-        cur = conn.cursor()
-        #
-        # test if table already exists, create it if not
-        #
-        table_prepare(cur, tab_conf_name, tab_conf_cols, tab_conf_types)
-        #
-        # put the data
-        #
-        colnames = '"' + '","'.join(tab_conf_cols) + '"'
-        for k, v in conf.items():
-            #
-            # escape quotes by doubling them
-            vv = ''.join(x if x != '"' else '""' for x in v)
-            values = '"' + '","'.join((k, vv)) + '"'
-            sql = 'INSERT OR REPLACE INTO "%s" (%s) VALUES (%s);' % (
-                tab_conf_name, colnames, values)
-            logger.insane('SQL=%s' % sql)
-            cur.execute(sql)
-            rows = cur.fetchall()
-            logger.insane('rows=%s' % rows)
-        conn.commit()
-        logger.debug('stored config in database')
-        #
-        # clean up
-        conn.close()
-        #
-        return conn
 
-    return with_retry(_ctd, conf=conf)
+    def _conf_to_db_impl(conf):
+        """Inner implementation that handles the actual config storage"""
+        conn = None
+        try:
+            # Create connection with longer timeout for busy databases
+            conn = sqlite3.connect(dbfile, timeout=30)
+            # Better for concurrent access
+            conn.execute('PRAGMA journal_mode=WAL;')
+            cur = conn.cursor()
+            #
+            # test if table already exists, create it if not
+            #
+            table_prepare(cur, tab_conf_name, tab_conf_cols, tab_conf_types)
+            #
+            # put the data
+            #
+            colnames = '"' + '","'.join(tab_conf_cols) + '"'
+            for k, v in conf.items():
+                #
+                # escape quotes by doubling them
+                vv = ''.join(x if x != '"' else '""' for x in str(v))
+                values = '"' + '","'.join((str(k), vv)) + '"'
+                sql = 'INSERT OR REPLACE INTO "%s" (%s) VALUES (%s);' % (
+                    tab_conf_name, colnames, values)
+                logger.insane('SQL=%s' % sql)
+                cur.execute(sql)
+
+            conn.commit()
+            logger.debug('stored config in database')
+            return True
+        except Exception as e:
+            # try to revert on error
+            if conn:
+                try:
+                    conn.rollback()
+                except:
+                    pass
+            raise e
+        finally:
+            # try to close conn
+            if conn:
+                try:
+                    conn.close()
+                except:
+                    pass
+
+    # Use the retry wrapper
+    return with_retry(_conf_to_db_impl, conf)
+
 
 def conf_from_db():
     """
