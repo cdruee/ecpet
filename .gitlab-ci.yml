@@ -161,6 +161,7 @@ deploy_pages:
     paths:
     - public
 
+
 release:
   image: registry.gitlab.com/gitlab-org/cli:latest
   stage: deploy
@@ -211,26 +212,32 @@ release:
     - echo "$ASSET_ARGS" | jq .
     - echo "..."
     - |
-      # Determine the tag to use
+      # Determine the tag to use based on your requirements
       if [[ "$CI_COMMIT_TAG" != "" ]]; then
+        # Case 1: Triggered by a tag - always create release
         RELEASE_TAG="$CI_COMMIT_TAG"
-        echo "Using CI_COMMIT_TAG: $RELEASE_TAG"
-        # When triggered by tag, use the tag's commit
         TAG_COMMIT_SHA=$(git rev-list -n 1 "$RELEASE_TAG")
-        echo "Tag commit SHA: $TAG_COMMIT_SHA"
+        echo "Triggered by tag: $RELEASE_TAG (commit: $TAG_COMMIT_SHA)"
+        CREATE_RELEASE=true
       else
-        # Fetch tags and get the latest one
+        # Case 2: Run manually - only create release if current commit has a tag
+        echo "Run manually - checking if current commit ($CI_COMMIT_SHA) has an associated tag..."
         git fetch --tags
-        RELEASE_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
-        if [[ "$RELEASE_TAG" == "" ]]; then
-          echo "No tags found in repository"
-          exit 1
+        
+        # Check if current commit has any tags pointing to it
+        CURRENT_COMMIT_TAGS=$(git tag --points-at "$CI_COMMIT_SHA" | head -1)
+        
+        if [[ "$CURRENT_COMMIT_TAGS" != "" ]]; then
+          # Current commit has a tag - create release
+          RELEASE_TAG="$CURRENT_COMMIT_TAGS"
+          TAG_COMMIT_SHA="$CI_COMMIT_SHA"
+          echo "Current commit has tag: $RELEASE_TAG - will create release"
+          CREATE_RELEASE=true
+        else
+          # Current commit has no tag - skip release
+          echo "Current commit has no associated tag - skipping release creation"
+          CREATE_RELEASE=false
         fi
-        echo "Using latest tag: $RELEASE_TAG"
-        # When using latest tag, check out that tag's commit for the release
-        TAG_COMMIT_SHA=$(git rev-list -n 1 "$RELEASE_TAG")
-        echo "Tag commit SHA: $TAG_COMMIT_SHA"
-        echo "Current commit SHA: $CI_COMMIT_SHA"
       fi
     - echo "..."
     - echo "Creating release with glab..."
@@ -246,18 +253,27 @@ release:
       echo "Checking if release already exists:"
       glab release list | grep "$RELEASE_TAG" || echo "Release does not exist yet"
     - |
-      # Try creating the release using the tag's commit SHA
-      echo "Attempting to create release..."
-      glab release create "$RELEASE_TAG" \
-        --name "$RELEASE_TAG" \
-        --notes "$CI_COMMIT_MESSAGE" \
-        --ref "$TAG_COMMIT_SHA"
+      # Only create release if CREATE_RELEASE is true
+      if [[ "$CREATE_RELEASE" == "true" ]]; then
+        echo "Attempting to create release for tag: $RELEASE_TAG"
+        glab release create "$RELEASE_TAG" \
+          --name "$RELEASE_TAG" \
+          --notes "$CI_COMMIT_MESSAGE" \
+          --ref "$TAG_COMMIT_SHA"
+      else
+        echo "Skipping release creation"
+        exit 0
+      fi
     - |
-      # Add assets to the release
-      echo "$ASSET_ARGS" | jq -r '.[] | "\(.name)|\(.url)"' | while IFS='|' read -r asset_name asset_url; do
-        echo "Adding asset: $asset_name -> $asset_url"
-        glab release upload "$RELEASE_TAG" --assets-links "{\"name\":\"$asset_name\",\"url\":\"$asset_url\"}"
-      done
+      # Only upload assets if we're creating a release
+      if [[ "$CREATE_RELEASE" == "true" ]]; then
+        echo "Adding assets to release..."
+        echo "$ASSET_ARGS" | jq -r '.[] | "\(.name)|\(.url)"' | while IFS='|' read -r asset_name asset_url; do
+          echo "Adding asset: $asset_name -> $asset_url"
+          glab release upload "$RELEASE_TAG" --assets-links "{\"name\":\"$asset_name\",\"url\":\"$asset_url\"}"
+        done
+      fi
+
 
 deploy_deb:
   image: ubuntu:latest
