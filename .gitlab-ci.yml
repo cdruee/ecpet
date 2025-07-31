@@ -173,6 +173,8 @@ release:
   before_script:
     - echo "Running the release job."
     - apk add --no-cache jq git
+    - echo "Configuring glab for GitLab instance..."
+    - glab auth login --hostname "$CI_SERVER_HOST" --token "$CI_JOB_TOKEN"
   script:
     - echo "Running the release job.1"
     - export SDIST_NAME="Python install package - ${BUILD_VERSION}"
