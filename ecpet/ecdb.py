@@ -412,7 +412,15 @@ def ingest_toa5(params):
 
         conn = None
         try:
+            # Create NEW connection for this worker process
             conn = sqlite3.connect(dbfile, timeout=900)
+            # Enable WAL mode for better concurrent access
+            conn.execute('PRAGMA journal_mode=WAL;')
+            # Reduce synchronization for better performance
+            conn.execute('PRAGMA synchronous=NORMAL;')
+            # Increase cache size
+            conn.execute('PRAGMA cache_size=10000;')
+
             cur = conn.cursor()
 
             logger.debug('Probing file: %s' % infile)
@@ -624,14 +632,18 @@ def ingest_toa5(params):
                             values.append(row[col])
                     to_db.append(tuple(values))
 
+                # Use batch insert for better performance
                 colnames = '"' + '","'.join(dbcolumns) + '"'
                 placeholder = ', '.join(['?'] * len(dbcolumns))
                 sql = 'INSERT OR REPLACE INTO "%s" (%s) VALUES (%s);' % (
                     dbtable, colnames, placeholder)
                 logger.insane('SQL=%s' % sql)
-                cur.executemany(sql, to_db)
-                rows = cur.fetchall()
-                logger.insane('rows=%s' % rows)
+
+                # Insert in chunks to avoid memory issues
+                chunk_size = 1000
+                for i in range(0, len(to_db), chunk_size):
+                    chunk = to_db[i:i + chunk_size]
+                    cur.executemany(sql, chunk)
 
                 conn.commit()
                 logger.info('Processed data lines: %i' % len(to_db))
@@ -643,6 +655,7 @@ def ingest_toa5(params):
                     conn.rollback()
                 except:
                     pass
+            logger.error(f'Error processing {infile}: {e}')
             raise e
         finally:
             if conn:
@@ -814,19 +827,22 @@ def init_worker_process(database_path):
             'Main process should have created database')
 
     # ONLY verify connection - do NOT call db_prepare()
-    conn = sqlite3.connect(dbfile, timeout=900)
-    cur = conn.cursor()
+    try:
+        conn = sqlite3.connect(dbfile, timeout=900)
+        cur = conn.cursor()
 
-    # Just verify tables exist
-    tables = cur.execute(
-        "SELECT name FROM sqlite_master WHERE type='table';").fetchall()
-    if len(tables) == 0:
-        logger.error('Database has no tables!')
-        raise RuntimeError('Database not properly initialized')
+        # Just verify tables exist
+        tables = cur.execute(
+            "SELECT name FROM sqlite_master WHERE type='table';").fetchall()
+        if len(tables) == 0:
+            logger.error('Database has no tables!')
+            raise RuntimeError('Database not properly initialized')
 
-    conn.close()
-    logger.debug(f'Worker {os.getpid()} connected to existing database')
-
+        conn.close()
+        logger.debug(f'Worker {os.getpid()} connected to existing database')
+    except Exception as e:
+        logger.error(f'Worker {os.getpid()} failed to connect: {e}')
+        raise
 
 def ingest(infiles, force=False, nproc=0, station_name=None,
            table_name=None, progress=100):
@@ -860,9 +876,9 @@ def ingest(infiles, force=False, nproc=0, station_name=None,
             'overriding table name in files with {:s}'.format(table_name))
 
     # Create database directory if needed
-        db_dir = os.path.dirname(dbfile)
-        if db_dir != '' and not os.path.exists(db_dir):
-            os.makedirs(db_dir)
+    db_dir = os.path.dirname(dbfile)
+    if db_dir != '' and not os.path.exists(db_dir):
+        os.makedirs(db_dir)
 
     # CRITICAL: Ensure database is initialized BEFORE multiprocessing
     logger.info('preparing database {:s}'.format(dbfile))
@@ -876,6 +892,7 @@ def ingest(infiles, force=False, nproc=0, station_name=None,
     pro_para = []
     reserved_ids = []
     file_progress = float(progress) / float(len(infiles))
+
     for infile in sorted(infiles):
         free_id = get_free_index(cur, tab_file_name, 'file_id',
                                  reserved_ids)
@@ -893,30 +910,51 @@ def ingest(infiles, force=False, nproc=0, station_name=None,
     if nproc == 1:
         logger.info('starting sequential processing of files')
         for i, p in enumerate(pro_para):
-            ingest_toa5(p)
-            logger.info('[{:3d}%]'.format(
-                int(float(i + 1) * 100. / float(len(pro_para)))))
+            try:
+                ingest_toa5(p)
+                logger.info('[{:3d}%]'.format(
+                    int(float(i + 1) * 100. / float(len(pro_para)))))
+            except Exception as e:
+                logger.error(f'Failed to process {p[0]}: {e}')
     else:
         logger.info('starting {:d} parallel processes'.format(nproc))
 
-        # Windows-specific: Use spawn method for multiprocessing
-        if platform.system() == 'Windows':
-            # Force spawn method on Windows for better isolation
-            try:
+        # Force spawn method on all platforms for better isolation
+        try:
+            if platform.system() == 'Windows':
+                # Force spawn method on Windows for better isolation
                 set_start_method('spawn', force=True)
-            except RuntimeError:
-                pass  # Method already set
+            else:
+                # Use fork on Unix-like systems, but be careful
+                set_start_method('fork', force=True)
+        except RuntimeError:
+            pass  # Method already set
+
+        # Create pool with proper initialization
+        pool_args = {
+            'initializer': init_worker_process,
+            'initargs': (dbfile,),
+            'maxtasksperchild': 50
+            # Restart workers periodically to prevent memory leaks
+        }
 
         if nproc == 0:
-            pool = Pool(initializer=init_worker_process, initargs=(dbfile,))
+            pool = Pool(**pool_args)
         else:
-            pool = Pool(nproc, initializer=init_worker_process, initargs=(dbfile,))
-        # try:
-        for result in pool.imap(ingest_toa5, pro_para):
-            ec.progress_increment(file_progress)
-        # finally:
-        #     pool.close()
-        #     pool.join()
+            pool = Pool(nproc, **pool_args)
+
+        try:
+            # Process files with error handling
+            results = []
+            for i, result in enumerate(pool.imap(ingest_toa5, pro_para)):
+                results.append(result)
+                ec.progress_increment(file_progress)
+        except Exception as e:
+            logger.error(f'Multiprocessing error: {e}')
+            raise
+        finally:
+            pool.close()
+            pool.join()
 
     logger.info('done ingesting data into database')
 
