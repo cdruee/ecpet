@@ -732,6 +732,8 @@ Values recognized as "false" are :
      - Iterate the Schotanus correction, the oxygen correction and
        the frequency correction due to their interdependence
        :cite:`ofv_bm07`.
+       See :ref:`Iterative Correction Process <iter_corrections>`
+       for details.
    * - Par.MaxIter
      - 10
      - The maximum number of iterations to be performed.
@@ -806,6 +808,8 @@ Values recognized as "false" are :
      - Calculate alternate random error of covariances
        after :cite:`fis_jgr01`
        instead of after :cite:`vmd_04`.
+       See :ref:`Alternative Stochastic Error Calculation <alt_error_calc>`
+       for details.
 
 Postprocessor tests
 ^^^^^^^^^^^^^^^^^^^
