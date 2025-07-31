@@ -206,7 +206,7 @@ release:
       done
       ASSET_ARGS=$ASSET_ARGS']'
     - echo "..."
-    - 'jq . <<< $ASSET_ARGS'
+    - echo "$ASSET_ARGS" | jq .
     - echo "..."
     - |
       # Determine the tag to use
@@ -237,6 +237,7 @@ release:
         echo "Adding asset: $asset_name -> $asset_url"
         glab release upload "$RELEASE_TAG" --assets-links "{\"name\":\"$asset_name\",\"url\":\"$asset_url\"}"
       done
+
 deploy_deb:
   image: ubuntu:latest
   stage: deploy
