@@ -211,9 +211,9 @@ release:
         JOBNAM=DEB_${DISTRIB_UPPER}_JOB
         echo JOBNAM $JOBNAM
         
-        # Use eval to get variable values
-        VERSION_VAL=$(eval echo \$VERNAM)
-        JOB_VAL=$(eval echo \$JOBNAM)
+        # Use printenv to get variable values
+        VERSION_VAL=$(printenv $VERNAM)
+        JOB_VAL=$(printenv $JOBNAM)
         
         name="binary install package for $DISTRIB - $VERSION_VAL"
         echo name $name
