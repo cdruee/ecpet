@@ -191,7 +191,6 @@ release:
     - job: "build_deb: [debian, bookworm]"
       artifacts: true
     - job: test_latest
-    - job: check_tag
   rules:
     - if: $CI_COMMIT_TAG != ""
     - if: $HAS_TAG == "true"
@@ -210,12 +209,6 @@ release:
       fi
   script:
     - echo "Running the release job.1"
-    - echo "Debug - Checking available DEB_ environment variables"
-    - env | grep "^DEB_" | sort || echo "No DEB_ variables found"
-    - echo "Debug - Contents of current directory"
-    - ls -la
-    - echo "Debug - Looking for build.env files"
-    - find . -name "*.env" -type f | head -10
     - export SDIST_NAME="Python install package - ${BUILD_VERSION}"
     - echo SDIST_NAME $SDIST_NAME
     - 'export SDIST_URL=${CI_PROJECT_URL}/-/jobs/${BUILD_JOB}/artifacts/raw/dist/${BUILD_VERSION}'
@@ -226,24 +219,30 @@ release:
     - echo "Found distributions $DISTRIBUTIONS"
     - |
       for DISTRIB in $DISTRIBUTIONS; do
-        echo distrib $DISTRIB
+        echo "Processing distribution $DISTRIB"
         DISTRIB_UPPER=$(echo $DISTRIB | tr '[:lower:]' '[:upper:]')
-        echo DISTRIB $DISTRIB_UPPER
+        
         VERNAM=DEB_${DISTRIB_UPPER}_VERSION
-        echo VERNAM $VERNAM
         JOBNAM=DEB_${DISTRIB_UPPER}_JOB
-        echo JOBNAM $JOBNAM
         
         # Use printenv to get variable values
         VERSION_VAL=$(printenv $VERNAM)
         JOB_VAL=$(printenv $JOBNAM)
         
+        echo "VERNAM $VERNAM = $VERSION_VAL"
+        echo "JOBNAM $JOBNAM = $JOB_VAL"
+        
+        # Skip this distribution if variables are not set
+        if [[ "$VERSION_VAL" == "" || "$JOB_VAL" == "" ]]; then
+          echo "Skipping $DISTRIB - variables not set"
+          continue
+        fi
+        
         name="binary install package for $DISTRIB - $VERSION_VAL"
-        echo name $name
+        echo "Asset name $name"
         url="${CI_PROJECT_URL}/-/jobs/$JOB_VAL/artifacts/raw/deb_dist/${DISTRIB}/$VERSION_VAL"
-        echo url $url
+        echo "Asset URL $url"
         asset_info='{"name":"'$name'","url":"'$url'"}'
-        echo asset_info $asset_info
         ASSET_ARGS="$ASSET_ARGS, $asset_info"
       done
       ASSET_ARGS=$ASSET_ARGS']'
@@ -257,31 +256,52 @@ release:
         RELEASE_TAG="$CI_COMMIT_TAG"
         TAG_COMMIT_SHA=$(git rev-list -n 1 "$RELEASE_TAG")
         echo "Triggered by tag: $RELEASE_TAG (commit: $TAG_COMMIT_SHA)"
+        CREATE_RELEASE=true
       else
         # Case 2: Run manually - only create release if current commit has a tag
         echo "Run manually - checking if current commit ($CI_COMMIT_SHA) has an associated tag..."
         git fetch --tags
         
         # Check if current commit has any tags pointing to it
-        RELEASE_TAG=$(git tag --points-at "$CI_COMMIT_SHA" | head -1)
-        TAG_COMMIT_SHA="$CI_COMMIT_SHA"
-        echo "... has tag: $RELEASE_TAG - will create release"
+        CURRENT_COMMIT_TAGS=$(git tag --points-at "$CI_COMMIT_SHA" | head -1)
+        
+        if [[ "$CURRENT_COMMIT_TAGS" != "" ]]; then
+          # Current commit has a tag - create release
+          RELEASE_TAG="$CURRENT_COMMIT_TAGS"
+          TAG_COMMIT_SHA="$CI_COMMIT_SHA"
+          echo "Current commit has tag: $RELEASE_TAG - will create release"
+          CREATE_RELEASE=true
+        else
+          # Current commit has no tag - skip release
+          echo "Current commit has no associated tag - skipping release creation"
+          CREATE_RELEASE=false
+        fi
       fi
+    - echo "..."
+    - echo "Creating release with glab..."
     - |
       # Debug information
+      echo "Debug info:"
       echo "RELEASE_TAG: $RELEASE_TAG"
       echo "CI_COMMIT_SHA: $CI_COMMIT_SHA"
+      echo "Current tags:"
+      git tag -l
+      echo "Tag details for $RELEASE_TAG:"
+      git show-ref --tags | grep "$RELEASE_TAG" || echo "Tag not found in refs"
+      echo "Checking if release already exists:"
+      glab release list | grep "$RELEASE_TAG" || echo "Release does not exist yet"
     - |
       # Only create release if CREATE_RELEASE is true
-      if [[ "$RELEASE_TAG" == "" ]]; then
-        echo "empty RELEASE_TAG, bailing out"
+      if [[ "$CREATE_RELEASE" == "true" ]]; then
+        echo "Attempting to create release for tag: $RELEASE_TAG"
+        glab release create "$RELEASE_TAG" \
+          --name "$RELEASE_TAG" \
+          --notes "$CI_COMMIT_MESSAGE" \
+          --ref "$TAG_COMMIT_SHA"
+      else
+        echo "Skipping release creation"
         exit 0
       fi
-      echo "Attempting to create release for tag: $RELEASE_TAG"
-      glab release create "$RELEASE_TAG" \
-        --name "$RELEASE_TAG" \
-        --notes "$CI_COMMIT_MESSAGE" \
-        --ref "$TAG_COMMIT_SHA"
     - |
       # Only upload assets if we're creating a release
       if [[ "$CREATE_RELEASE" == "true" ]]; then
