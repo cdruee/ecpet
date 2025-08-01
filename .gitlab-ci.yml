@@ -341,14 +341,14 @@ deploy_deb:
       done
     - echo "Ende"
 
-deploy_pypi:
-  image: python:latest
-  stage: deploy
-  needs:
-    - job: build_deb
-    - job: build_sdist
-      artifacts: true
-  script:
-    - pip install twine
-    - twine check dist/*tar.gz
-    - twine upload --repository-url https://upload.pypi.org/legacy/ --username __token__ --password $PYPI_ID_TOKEN dist/*tar.gz
+#deploy_pypi:
+#  image: python:latest
+#  stage: deploy
+#  needs:
+#    - job: build_deb
+#    - job: build_sdist
+#      artifacts: true
+#  script:
+#    - pip install twine
+#    - twine check dist/*tar.gz
+#    - twine upload --repository-url https://upload.pypi.org/legacy/ --username __token__ --password $PYPI_ID_TOKEN dist/*tar.gz
