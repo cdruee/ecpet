@@ -200,7 +200,7 @@ release:
     - export ASSET_ARGS='[{"name":"'$SDIST_NAME'","url":"'$SDIST_URL'"}'
     - echo ASSET_ARGS $ASSET_ARGS
     - DISTRIBUTIONS=$( ls deb_dist | tr "\n" " ")
-    - echo "Found distributions: $DISTRIBUTIONS"
+    - echo "Found distributions $DISTRIBUTIONS"
     - |
       for DISTRIB in $DISTRIBUTIONS; do
         echo distrib $DISTRIB
