@@ -271,6 +271,10 @@ release:
       echo "CI_COMMIT_SHA: $CI_COMMIT_SHA"
     - |
       # Only create release if CREATE_RELEASE is true
+      if [[ "$RELEASE_TAG" == "" ]]; then
+        echo "empty RELEASE_TAG, bailing out"
+        exit 0
+      fi
       echo "Attempting to create release for tag: $RELEASE_TAG"
       glab release create "$RELEASE_TAG" \
         --name "$RELEASE_TAG" \
