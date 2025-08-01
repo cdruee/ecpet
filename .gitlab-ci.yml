@@ -159,6 +159,7 @@ check_tag:
       else
         echo "HAS_TAG=false" >> check.env
       fi
+      grep "HAS_TAG" check.env
   artifacts:
     reports:
       dotenv: check.env
