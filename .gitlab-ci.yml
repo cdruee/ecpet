@@ -146,6 +146,19 @@ build_deb:
 #   - git push github github
 #   - if ! [[ "x$CI_COMMIT_TAG" == "x" ]]; then git push origin $CI_COMMIT_TAG; fi
 
+check_tag:
+  stage: package
+  script:
+    - git fetch --tags
+    - |
+      if git tag --points-at "$CI_COMMIT_SHA" | head -1; then
+        echo "HAS_TAG=true" >> check.env
+      else
+        echo "HAS_TAG=false" >> check.env
+      fi
+  artifacts:
+    reports:
+      dotenv: check.env
 
 deploy_pages:
   image: python:latest
@@ -172,6 +185,10 @@ release:
     - job: "build_deb: [debian, bookworm]"
       artifacts: true
     - job: test_latest
+    - job: check_tag
+  rules:
+    - if: $CI_COMMIT_TAG != ""
+    - if: $HAS_TAG == "true"
   before_script:
     - echo "Running the release job."
     - apk add --no-cache jq git
@@ -234,52 +251,27 @@ release:
         RELEASE_TAG="$CI_COMMIT_TAG"
         TAG_COMMIT_SHA=$(git rev-list -n 1 "$RELEASE_TAG")
         echo "Triggered by tag: $RELEASE_TAG (commit: $TAG_COMMIT_SHA)"
-        CREATE_RELEASE=true
       else
         # Case 2: Run manually - only create release if current commit has a tag
         echo "Run manually - checking if current commit ($CI_COMMIT_SHA) has an associated tag..."
         git fetch --tags
         
         # Check if current commit has any tags pointing to it
-        CURRENT_COMMIT_TAGS=$(git tag --points-at "$CI_COMMIT_SHA" | head -1)
-        
-        if [[ "$CURRENT_COMMIT_TAGS" != "" ]]; then
-          # Current commit has a tag - create release
-          RELEASE_TAG="$CURRENT_COMMIT_TAGS"
-          TAG_COMMIT_SHA="$CI_COMMIT_SHA"
-          echo "Current commit has tag: $RELEASE_TAG - will create release"
-          CREATE_RELEASE=true
-        else
-          # Current commit has no tag - skip release
-          echo "Current commit has no associated tag - skipping release creation"
-          CREATE_RELEASE=false
-        fi
+        RELEASE_TAG=$(git tag --points-at "$CI_COMMIT_SHA" | head -1)
+        TAG_COMMIT_SHA="$CI_COMMIT_SHA"
+        echo "... has tag: $RELEASE_TAG - will create release"
       fi
-    - echo "..."
-    - echo "Creating release with glab..."
     - |
       # Debug information
-      echo "Debug info:"
       echo "RELEASE_TAG: $RELEASE_TAG"
       echo "CI_COMMIT_SHA: $CI_COMMIT_SHA"
-      echo "Current tags:"
-      git tag -l
-      echo "Tag details for $RELEASE_TAG:"
-      git show-ref --tags | grep "$RELEASE_TAG" || echo "Tag not found in refs"
-      echo "Checking if release already exists:"
-      glab release list | grep "$RELEASE_TAG" || echo "Release does not exist yet"
     - |
       # Only create release if CREATE_RELEASE is true
-      if [[ "$CREATE_RELEASE" == "true" ]]; then
-        echo "Attempting to create release for tag: $RELEASE_TAG"
-        glab release create "$RELEASE_TAG" \
-          --name "$RELEASE_TAG" \
-          --notes "$CI_COMMIT_MESSAGE" \
-          --ref "$TAG_COMMIT_SHA"
-      else
-        echo "Skipping release creation"
-        exit 0
-      fi
+      echo "Attempting to create release for tag: $RELEASE_TAG"
+      glab release create "$RELEASE_TAG" \
+        --name "$RELEASE_TAG" \
+        --notes "$CI_COMMIT_MESSAGE" \
+        --ref "$TAG_COMMIT_SHA"
     - |
       # Only upload assets if we're creating a release
       if [[ "$CREATE_RELEASE" == "true" ]]; then
@@ -298,6 +290,10 @@ deploy_deb:
       artifacts: true
     - job: build_deb
       artifacts: true
+    - job: check_tag
+  rules:
+    - if: $CI_COMMIT_TAG != ""
+    - if: $HAS_TAG == "true"
   before_script:
     - 'command -v ssh-agent >/dev/null || ( apt-get update -y && apt-get install openssh-client -y )'
     - mkdir -p ~/.ssh
@@ -348,6 +344,10 @@ deploy_deb:
 #    - job: build_deb
 #    - job: build_sdist
 #      artifacts: true
+#    - job: check_tag
+#  rules:
+#    - if: $CI_COMMIT_TAG != ""
+#    - if: $HAS_TAG == "true"
 #  script:
 #    - pip install twine
 #    - twine check dist/*tar.gz
