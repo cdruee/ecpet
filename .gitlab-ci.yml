@@ -146,25 +146,6 @@ build_deb:
 #   - git push github github
 #   - if ! [[ "x$CI_COMMIT_TAG" == "x" ]]; then git push origin $CI_COMMIT_TAG; fi
 
-check_tag:
-  stage: package
-  image: ubuntu:latest
-  before_script:
-    - apt update && apt install -y git
-  script:
-    - git fetch --tags
-    - |
-      COMMIT_TAG=$( git tag --points-at "$CI_COMMIT_SHA" | head -1 )
-      if [[ "$COMMIT_TAG" != "" ]]; then
-        echo "HAS_TAG=true" >> check.env
-      else
-        echo "HAS_TAG=false" >> check.env
-      fi
-      grep "HAS_TAG" check.env
-  artifacts:
-    reports:
-      dotenv: check.env
-
 
 deploy_pages:
   image: python:latest
@@ -208,19 +189,13 @@ release:
         glab auth login --hostname "$CI_SERVER_HOST" --token "$CI_JOB_TOKEN"
       fi
   script:
-    - echo "=== DEBUGGING RULES ==="
-    - echo "CI_COMMIT_TAG='$CI_COMMIT_TAG'"
-    - echo "HAS_TAG='$HAS_TAG'"
-    - echo "CI_COMMIT_REF_NAME='$CI_COMMIT_REF_NAME'"
-    - echo "CI_PIPELINE_SOURCE='$CI_PIPELINE_SOURCE'"
-    - echo "======================="
     - |
-      # Now check if we should actually create a release
+      # Check if we should actually create a release
       if [[ "$CI_COMMIT_TAG" != "" ]]; then
-        echo "Triggered by tag - will create release"
+        echo "Triggered by tag $CI_COMMIT_TAG - will create release"
         SHOULD_CREATE_RELEASE=true
       elif [[ "$HAS_TAG" == "true" ]]; then
-        echo "Manual trigger with HAS_TAG=true - will create release"
+        echo "Manual trigger with tag on current commit - will create release"
         SHOULD_CREATE_RELEASE=true
       else
         echo "Manual trigger but no tag on current commit - skipping release"
@@ -231,8 +206,13 @@ release:
         echo "No release will be created"
         exit 0
       fi
-    - echo "Running the release job.1"
+    - echo "Preparing release assets..."
     - export SDIST_NAME="Python install package - ${BUILD_VERSION}"
+    - echo "Python package: $SDIST_NAME"
+    - 'export SDIST_URL=${CI_PROJECT_URL}/-/jobs/${BUILD_JOB}/artifacts/raw/dist/${BUILD_VERSION}'
+    - export ASSET_ARGS='[{"name":"'$SDIST_NAME'","url":"'$SDIST_URL'"}'
+    - DISTRIBUTIONS=$( ls deb_dist | tr "\n" " ")
+    - echo "Found distributions: $DISTRIBUTIONS"
     - echo SDIST_NAME $SDIST_NAME
     - 'export SDIST_URL=${CI_PROJECT_URL}/-/jobs/${BUILD_JOB}/artifacts/raw/dist/${BUILD_VERSION}'
     - echo SDIST_URL $SDIST_URL
@@ -242,29 +222,22 @@ release:
     - echo "Found distributions $DISTRIBUTIONS"
     - |
       for DISTRIB in $DISTRIBUTIONS; do
-        echo "Processing distribution $DISTRIB"
         DISTRIB_UPPER=$(echo $DISTRIB | tr '[:lower:]' '[:upper:]')
         
         VERNAM=DEB_${DISTRIB_UPPER}_VERSION
         JOBNAM=DEB_${DISTRIB_UPPER}_JOB
         
-        # Use printenv to get variable values
         VERSION_VAL=$(printenv $VERNAM)
         JOB_VAL=$(printenv $JOBNAM)
         
-        echo "VERNAM $VERNAM = $VERSION_VAL"
-        echo "JOBNAM $JOBNAM = $JOB_VAL"
-        
-        # Skip this distribution if variables are not set
         if [[ "$VERSION_VAL" == "" || "$JOB_VAL" == "" ]]; then
-          echo "Skipping $DISTRIB - variables not set"
+          echo "Skipping $DISTRIB - missing package info"
           continue
         fi
         
+        echo "Adding $DISTRIB package: $VERSION_VAL"
         name="binary install package for $DISTRIB - $VERSION_VAL"
-        echo "Asset name $name"
         url="${CI_PROJECT_URL}/-/jobs/$JOB_VAL/artifacts/raw/deb_dist/${DISTRIB}/$VERSION_VAL"
-        echo "Asset URL $url"
         asset_info='{"name":"'$name'","url":"'$url'"}'
         ASSET_ARGS="$ASSET_ARGS, $asset_info"
       done
@@ -343,10 +316,9 @@ deploy_deb:
       artifacts: true
     - job: build_deb
       artifacts: true
-    - job: check_tag
   rules:
     - if: $CI_COMMIT_TAG != ""
-    - if: $HAS_TAG == "true"
+    - if: $CI_PIPELINE_SOURCE == "web"
   before_script:
     - 'command -v ssh-agent >/dev/null || ( apt-get update -y && apt-get install openssh-client -y )'
     - mkdir -p ~/.ssh
@@ -359,6 +331,23 @@ deploy_deb:
     - curl ifconfig.me
     - ssh-keyscan -H 'uwmhub.uni-trier.de' >> ~/.ssh/known_hosts
   script:
+    - |
+      # Check if we should actually deploy deb
+      if [[ "$CI_COMMIT_TAG" != "" ]]; then
+        echo "Triggered by tag $CI_COMMIT_TAG - will deploy deb"
+        SHOULD_CREATE_RELEASE=true
+      elif [[ "$HAS_TAG" == "true" ]]; then
+        echo "Manual trigger with tag on current commit - will deploy deb"
+        SHOULD_CREATE_RELEASE=true
+      else
+        echo "Manual trigger but no tag on current commit - skipping deploy deb"
+        SHOULD_CREATE_RELEASE=false
+      fi
+
+      if [[ "$SHOULD_CREATE_RELEASE" != "true" ]]; then
+        echo "No release package will be deployed"
+        exit 0
+      fi
     - ls -l
     - export RESDIR="deb_dist"
     - ls -l $RESDIR
@@ -390,18 +379,34 @@ deploy_deb:
       done
     - echo "Ende"
 
-#deploy_pypi:
-#  image: python:latest
-#  stage: deploy
-#  needs:
-#    - job: build_deb
-#    - job: build_sdist
-#      artifacts: true
-#    - job: check_tag
-#  rules:
-#    - if: $CI_COMMIT_TAG != ""
-#    - if: $HAS_TAG == "true"
-#  script:
-#    - pip install twine
-#    - twine check dist/*tar.gz
-#    - twine upload --repository-url https://upload.pypi.org/legacy/ --username __token__ --password $PYPI_ID_TOKEN dist/*tar.gz
+deploy_pypi:
+  image: python:latest
+  stage: deploy
+  needs:
+    - job: build_deb
+    - job: build_sdist
+      artifacts: true
+  rules:
+    - if: $CI_COMMIT_TAG != ""
+    - if: $CI_PIPELINE_SOURCE == "web"
+  script:
+    - |
+      # Check if we should actually deploy to pypi
+      if [[ "$CI_COMMIT_TAG" != "" ]]; then
+        echo "Triggered by tag $CI_COMMIT_TAG - will deploy to pypi"
+        SHOULD_CREATE_RELEASE=true
+      elif [[ "$HAS_TAG" == "true" ]]; then
+        echo "Manual trigger with tag on current commit - will deploy to pypi"
+        SHOULD_CREATE_RELEASE=true
+      else
+        echo "Manual trigger but no tag on current commit - skipping deploy to pypi"
+        SHOULD_CREATE_RELEASE=false
+      fi
+
+      if [[ "$SHOULD_CREATE_RELEASE" != "true" ]]; then
+        echo "No release package will be deployed"
+        exit 0
+      fi
+    - pip install twine
+    - twine check dist/*tar.gz
+    - twine upload --repository-url https://upload.pypi.org/legacy/ --username __token__ --password $PYPI_ID_TOKEN dist/*tar.gz
