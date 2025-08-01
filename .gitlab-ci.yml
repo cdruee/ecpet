@@ -148,6 +148,9 @@ build_deb:
 
 check_tag:
   stage: package
+  image: ubuntu:latest
+  before_script:
+    - apt update && apt install -y git
   script:
     - git fetch --tags
     - |
@@ -159,6 +162,7 @@ check_tag:
   artifacts:
     reports:
       dotenv: check.env
+
 
 deploy_pages:
   image: python:latest
