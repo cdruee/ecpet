@@ -154,7 +154,8 @@ check_tag:
   script:
     - git fetch --tags
     - |
-      if git tag --points-at "$CI_COMMIT_SHA" | head -1; then
+      COMMIT_TAG = $( git tag --points-at "$CI_COMMIT_SHA" | head -1 )
+      if [[ "$COMMIT_TAG" != "" ]]; then
         echo "HAS_TAG=true" >> check.env
       else
         echo "HAS_TAG=false" >> check.env
