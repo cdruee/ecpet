@@ -187,11 +187,11 @@ release:
       fi
   script:
     - echo "Running the release job.1"
-    - echo "Debug: Checking available DEB_ environment variables:"
+    - echo "Debug - Checking available DEB_ environment variables"
     - env | grep "^DEB_" | sort || echo "No DEB_ variables found"
-    - echo "Debug: Contents of current directory:"
+    - echo "Debug - Contents of current directory"
     - ls -la
-    - echo "Debug: Looking for build.env files:"
+    - echo "Debug - Looking for build.env files"
     - find . -name "*.env" -type f | head -10
     - export SDIST_NAME="Python install package - ${BUILD_VERSION}"
     - echo SDIST_NAME $SDIST_NAME
