@@ -187,6 +187,12 @@ release:
       fi
   script:
     - echo "Running the release job.1"
+    - echo "Debug: Checking available DEB_ environment variables:"
+    - env | grep "^DEB_" | sort || echo "No DEB_ variables found"
+    - echo "Debug: Contents of current directory:"
+    - ls -la
+    - echo "Debug: Looking for build.env files:"
+    - find . -name "*.env" -type f | head -10
     - export SDIST_NAME="Python install package - ${BUILD_VERSION}"
     - echo SDIST_NAME $SDIST_NAME
     - 'export SDIST_URL=${CI_PROJECT_URL}/-/jobs/${BUILD_JOB}/artifacts/raw/dist/${BUILD_VERSION}'
@@ -194,6 +200,7 @@ release:
     - export ASSET_ARGS='[{"name":"'$SDIST_NAME'","url":"'$SDIST_URL'"}'
     - echo ASSET_ARGS $ASSET_ARGS
     - DISTRIBUTIONS=$( ls deb_dist | tr "\n" " ")
+    - echo "Found distributions: $DISTRIBUTIONS"
     - |
       for DISTRIB in $DISTRIBUTIONS; do
         echo distrib $DISTRIB
