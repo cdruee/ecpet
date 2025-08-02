@@ -133,6 +133,14 @@ class ConfigurationDialog(wx.Dialog):
             self.pages[key] = page
             self.notebook.AddPage(page, title)
 
+        self.banner = wx.StaticText(
+            self, label="Note: this dialog still in experimental code. "
+                        "Use with care.",
+            style=wx.ALIGN_CENTRE)
+        self.banner.SetForegroundColour(wx.Colour(255, 0, 0))
+        self.banner.SetFont(self.banner.GetFont().Bold())
+
+        main_sizer.Add(self.banner, 0, wx.EXPAND | wx.ALL, 10)
         main_sizer.Add(self.notebook, 1, wx.EXPAND | wx.ALL, 5)
 
         # Button panel
@@ -348,58 +356,46 @@ class ConfigPageBase(scrolled.ScrolledPanel):
         """Add a text input field with validation coloring"""
         field_sizer = wx.BoxSizer(wx.HORIZONTAL)
 
+        # Get label and tooltip from defaults if not provided
+        if not label and key in defaults:
+            label = defaults[key].get('short', key)
+        if not tooltip and key in defaults:
+            comment = defaults[key].get('comment', '')
+            tooltip = f"{key} - {comment}" if comment else key
+
+        # Get default value from defaults if not provided
+        if not default and key in defaults:
+            default = defaults[key].get('value', '')
+
         label_ctrl = wx.StaticText(self, label=label, size=(150, -1))
-        text_ctrl = ValidatedTextCtrl(self, value=str(default),
-                                size=(200, -1))  # Set minimum size
+        text_ctrl = ValidatedTextCtrl(self, value=str(default), size=(200, -1))
 
         if tooltip:
             text_ctrl.SetToolTip(tooltip)
 
-        def add_text_field(self, parent_sizer, label, key, default='',
-                           tooltip='', expected_type=None):
-            """Add a text input field with validation coloring"""
-            field_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        # Store expected type for validation - auto-detect from defaults if not specified
+        if expected_type is None and key in defaults:
+            expected_type = defaults[key].get('type', 'str')
+        elif expected_type is None:
+            expected_type = 'str'
 
-            # Get label and tooltip from defaults if not provided
-            if not label and key in defaults:
-                label = defaults[key].get('short', key)
-            if not tooltip and key in defaults:
-                comment = defaults[key].get('comment', '')
-                tooltip = f"{key} - {comment}" if comment else key
+        text_ctrl.expected_type = expected_type
+        text_ctrl.config_key = key
 
-            label_ctrl = wx.StaticText(self, label=label, size=(150, -1))
-            text_ctrl = ValidatedTextCtrl(self, value=str(default),
-                                          size=(200,
-                                                -1))  # Set minimum size
+        # Bind validation events
+        text_ctrl.Bind(wx.EVT_TEXT, self.on_text_change)
+        text_ctrl.Bind(wx.EVT_KILL_FOCUS, self.on_text_change)
 
-            if tooltip:
-                text_ctrl.SetToolTip(tooltip)
+        field_sizer.Add(label_ctrl, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
+        field_sizer.Add(text_ctrl, 1, wx.EXPAND | wx.ALL, 5)
 
-            # Store expected type for validation - auto-detect from defaults if not specified
-            if expected_type is None and key in defaults:
-                expected_type = defaults[key].get('type', 'str')
-            elif expected_type is None:
-                expected_type = 'str'
+        parent_sizer.Add(field_sizer, 0, wx.EXPAND)
+        self.controls[key] = text_ctrl
 
-            text_ctrl.expected_type = expected_type
-            text_ctrl.config_key = key
+        # Perform initial validation
+        self.validate_text_field(text_ctrl)
 
-            # Bind validation events
-            text_ctrl.Bind(wx.EVT_TEXT, self.on_text_change)
-            text_ctrl.Bind(wx.EVT_KILL_FOCUS, self.on_text_change)
-
-            field_sizer.Add(label_ctrl, 0,
-                            wx.ALIGN_CENTER_VERTICAL | wx.ALL,
-                            5)
-            field_sizer.Add(text_ctrl, 1, wx.EXPAND | wx.ALL, 5)
-
-            parent_sizer.Add(field_sizer, 0, wx.EXPAND)
-            self.controls[key] = text_ctrl
-
-            # Perform initial validation
-            self.validate_text_field(text_ctrl)
-
-            return text_ctrl
+        return text_ctrl
 
     def on_text_change(self, event):
         """Handle text change events for validation"""
@@ -485,17 +481,15 @@ class ConfigPageBase(scrolled.ScrolledPanel):
             tooltip = f"{key} - {comment}" if comment else key
 
         label_ctrl = wx.StaticText(self, label=label, size=(150, -1))
-        choice_ctrl = wx.Choice(self, choices=[str(choice) for choice in
-                                               choices],
-                                size=(200, -1))  # Set minimum size
+        choice_ctrl = wx.Choice(self, choices=[str(choice) for choice in choices],
+                                size=(200, -1))
         if 0 <= default < len(choices):
             choice_ctrl.SetSelection(default)
 
         if tooltip:
             choice_ctrl.SetToolTip(tooltip)
 
-        field_sizer.Add(label_ctrl, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL,
-                        5)
+        field_sizer.Add(label_ctrl, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
         field_sizer.Add(choice_ctrl, 1, wx.EXPAND | wx.ALL, 5)
 
         parent_sizer.Add(field_sizer, 0, wx.EXPAND)
@@ -512,8 +506,7 @@ class ConfigPageBase(scrolled.ScrolledPanel):
             comment = defaults[key].get('comment', '')
             tooltip = f"{key} - {comment}" if comment else key
 
-        check_ctrl = wx.CheckBox(self, label=label,
-                                 size=(-1, 25))  # Set minimum height
+        check_ctrl = wx.CheckBox(self, label=label, size=(-1, 25))
         check_ctrl.SetValue(default)
 
         if tooltip:
@@ -522,7 +515,6 @@ class ConfigPageBase(scrolled.ScrolledPanel):
         parent_sizer.Add(check_ctrl, 0, wx.ALL, 5)
         self.controls[key] = check_ctrl
         return check_ctrl
-
 
 class GeneralPage(ConfigPageBase):
     """General settings page"""
@@ -1678,6 +1670,7 @@ class FormatPage(ConfigPageBase):
         self.use_names = False  # False = use column numbers, True = use column names
         self.original_config = {}  # Store original config for revert
         self.field_edited = False  # Track if any field has been edited
+        self.field_panels = {}  # Store panels for each field pair
         self.init_ui()
 
     def init_ui(self):
@@ -1729,24 +1722,33 @@ class FormatPage(ConfigPageBase):
 
         self.fast_controls = {}
         for col_key, nam_key in self.fast_vars:
+            # Create a panel for each field pair
+            field_panel = wx.Panel(self)
+            field_sizer = wx.BoxSizer(wx.VERTICAL)
+
             # Get label from defaults
-            label = defaults.get(col_key, {}).get('short', col_key)
+            label = defaults.get(col_key, {}).get('short',
+                                                  col_key.split('.')[-1])
 
-            # Create both column and name controls
-            col_ctrl = self.add_text_field(fast_sizer, label, col_key,
-                                           expected_type='int')
-            nam_ctrl = self.add_text_field(fast_sizer, label, nam_key,
-                                           expected_type='str')
+            # Create both column and name field panels
+            col_panel = self.create_field_panel(field_panel, label,
+                                                col_key, 'int')
+            nam_panel = self.create_field_panel(field_panel, label,
+                                                nam_key, 'str')
 
-            # Initially hide name controls
-            nam_ctrl.GetParent().Hide()
+            # Add panels to field sizer
+            field_sizer.Add(col_panel, 0, wx.EXPAND)
+            field_sizer.Add(nam_panel, 0, wx.EXPAND)
 
-            # Bind edit events
-            col_ctrl.Bind(wx.EVT_TEXT, self.on_field_edited)
-            nam_ctrl.Bind(wx.EVT_TEXT, self.on_field_edited)
+            # Initially hide name panel
+            nam_panel.Hide()
 
-            self.fast_controls[col_key] = col_ctrl
-            self.fast_controls[nam_key] = nam_ctrl
+            field_panel.SetSizer(field_sizer)
+            fast_sizer.Add(field_panel, 0, wx.EXPAND | wx.ALL, 2)
+
+            # Store references
+            self.field_panels[col_key] = col_panel
+            self.field_panels[nam_key] = nam_panel
 
         # Slow data format
         slow_sizer = self.add_section(main_sizer,
@@ -1760,30 +1762,120 @@ class FormatPage(ConfigPageBase):
 
         self.slow_controls = {}
         for col_key, nam_key in self.slow_vars:
+            # Create a panel for each field pair
+            field_panel = wx.Panel(self)
+            field_sizer = wx.BoxSizer(wx.VERTICAL)
+
             # Get label from defaults
-            label = defaults.get(col_key, {}).get('short', col_key)
+            label = defaults.get(col_key, {}).get('short',
+                                                  col_key.split('.')[-1])
 
-            # Create both column and name controls
-            col_ctrl = self.add_text_field(slow_sizer, label, col_key,
-                                           expected_type='int')
-            nam_ctrl = self.add_text_field(slow_sizer, label, nam_key,
-                                           expected_type='str')
+            # Create both column and name field panels
+            col_panel = self.create_field_panel(field_panel, label,
+                                                col_key, 'int')
+            nam_panel = self.create_field_panel(field_panel, label,
+                                                nam_key, 'str')
 
-            # Initially hide name controls
-            nam_ctrl.GetParent().Hide()
+            # Add panels to field sizer
+            field_sizer.Add(col_panel, 0, wx.EXPAND)
+            field_sizer.Add(nam_panel, 0, wx.EXPAND)
 
-            # Bind edit events
-            col_ctrl.Bind(wx.EVT_TEXT, self.on_field_edited)
-            nam_ctrl.Bind(wx.EVT_TEXT, self.on_field_edited)
+            # Initially hide name panel
+            nam_panel.Hide()
 
-            self.slow_controls[col_key] = col_ctrl
-            self.slow_controls[nam_key] = nam_ctrl
+            field_panel.SetSizer(field_sizer)
+            slow_sizer.Add(field_panel, 0, wx.EXPAND | wx.ALL, 2)
 
-        # Combine all controls for easier access
-        self.controls.update(self.fast_controls)
-        self.controls.update(self.slow_controls)
+            # Store references
+            self.field_panels[col_key] = col_panel
+            self.field_panels[nam_key] = nam_panel
 
         self.SetSizer(main_sizer)
+
+    def create_field_panel(self, parent, label, key, expected_type):
+        """Create a panel containing a single field with label and text control"""
+        panel = wx.Panel(parent)
+        sizer = wx.BoxSizer(wx.HORIZONTAL)
+
+        # Create label
+        label_ctrl = wx.StaticText(panel, label=label, size=(150, -1))
+
+        # Create text control
+        text_ctrl = ValidatedTextCtrl(panel, size=(200, -1))
+        text_ctrl.expected_type = expected_type
+        text_ctrl.config_key = key
+
+        # Bind events
+        text_ctrl.Bind(wx.EVT_TEXT, self.on_field_edited)
+        text_ctrl.Bind(wx.EVT_KILL_FOCUS, self.on_text_change)
+
+        # Add tooltip if available
+        if key in defaults:
+            comment = defaults[key].get('comment', '')
+            tooltip = f"{key} - {comment}" if comment else key
+            text_ctrl.SetToolTip(tooltip)
+
+        # Add to sizer
+        sizer.Add(label_ctrl, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
+        sizer.Add(text_ctrl, 1, wx.EXPAND | wx.ALL, 5)
+
+        panel.SetSizer(sizer)
+
+        # Store control reference
+        self.controls[key] = text_ctrl
+
+        return panel
+
+    def on_text_change(self, event):
+        """Handle text change events for validation"""
+        control = event.GetEventObject()
+        self.validate_text_field(control)
+        event.Skip()
+
+    def validate_text_field(self, control):
+        """Validate text field and set background color accordingly"""
+        if not hasattr(control, 'config_key'):
+            return
+
+        value = control.GetValue().strip()
+        config_key = control.config_key
+        is_valid = True
+
+        # Get expected type
+        if hasattr(control, 'expected_type'):
+            expected_type = control.expected_type
+        else:
+            expected_type = 'str'
+
+        # Allow empty values for most types
+        if value == '':
+            is_valid = True
+        else:
+            # Validate based on expected type
+            if expected_type == 'int':
+                try:
+                    int(value)
+                    is_valid = True
+                except (ValueError, OverflowError):
+                    is_valid = False
+            elif expected_type == 'float':
+                try:
+                    float(value)
+                    is_valid = True
+                except (ValueError, OverflowError):
+                    is_valid = False
+            elif expected_type == 'str':
+                is_valid = True
+
+        # Set background color based on validation
+        if is_valid:
+            control.SetBackgroundColour(
+                wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
+        else:
+            control.SetBackgroundColour(
+                wx.Colour(255, 200, 200))  # Light red
+
+        control.Refresh()
 
     def on_flip_switch(self, event):
         """Handle flip switch toggle"""
@@ -1822,18 +1914,18 @@ class FormatPage(ConfigPageBase):
         all_vars = self.fast_vars + self.slow_vars
 
         for col_key, nam_key in all_vars:
-            col_ctrl = self.controls[col_key]
-            nam_ctrl = self.controls[nam_key]
+            col_panel = self.field_panels[col_key]
+            nam_panel = self.field_panels[nam_key]
 
             if self.use_names:
-                # Show name controls, hide column controls
-                col_ctrl.GetParent().Hide()
-                nam_ctrl.GetParent().Show()
+                # Show name panels, hide column panels
+                col_panel.Hide()
+                nam_panel.Show()
                 self.flip_switch.SetLabel("Use Column Numbers")
             else:
-                # Show column controls, hide name controls
-                col_ctrl.GetParent().Show()
-                nam_ctrl.GetParent().Hide()
+                # Show column panels, hide name panels
+                col_panel.Show()
+                nam_panel.Hide()
                 self.flip_switch.SetLabel("Use Column Names")
 
         self.Layout()
@@ -1878,47 +1970,55 @@ class FormatPage(ConfigPageBase):
                 config.push(col_key, self.controls[col_key].GetValue())
                 config.push(nam_key, "")  # Erase name setting
 
-def init_ui(self):
-    main_sizer = wx.BoxSizer(wx.VERTICAL)
 
-    # Basic processing parameters
-    basic_sizer = self.add_section(main_sizer, "Basic Parameters")
-    self.add_text_field(basic_sizer, "", "Par.FREQ")
+class ProcessingPage(ConfigPageBase):
+    """Processing settings page"""
 
-    # Corrections and methods
-    corrections_sizer = self.add_section(main_sizer, "Corrections and Methods")
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.init_ui()
 
-    bool_keys = [
-        ('Par.DoIterate', True),
-        ('Par.DoSonic', True),
-        ('Par.DoWebb', True),
-        ('Par.DoFreq', True),
-        ('Par.DoO2', True),
-        ('Par.DoYaw', True),
-        ('Par.DoPitch', False),
-        ('Par.DoPF', True),
-        ('Par.DoDetrend', False),
-    ]
+    def init_ui(self):
+        main_sizer = wx.BoxSizer(wx.VERTICAL)
 
-    for key, default in bool_keys:
-        self.add_bool_field(corrections_sizer, "", key, default)
+        # Basic processing parameters
+        basic_sizer = self.add_section(main_sizer, "Basic Parameters")
+        self.add_text_field(basic_sizer, "", "Par.FREQ")
 
-    # Limits and thresholds
-    limits_sizer = self.add_section(main_sizer, "Limits and Thresholds")
+        # Corrections and methods
+        corrections_sizer = self.add_section(main_sizer, "Corrections and Methods")
 
-    limit_keys = [
-        'Par.MaxIter',
-        'Par.PitchLim',
-        'Par.RollLim',
-        'Par.LLimit',
-        'Par.ULimit',
-        'Par.PFValid',
-    ]
+        bool_keys = [
+            ('Par.DoIterate', True),
+            ('Par.DoSonic', True),
+            ('Par.DoWebb', True),
+            ('Par.DoFreq', True),
+            ('Par.DoO2', True),
+            ('Par.DoYaw', True),
+            ('Par.DoPitch', False),
+            ('Par.DoPF', True),
+            ('Par.DoDetrend', False),
+        ]
 
-    for key in limit_keys:
-        self.add_text_field(limits_sizer, "", key)
+        for key, default in bool_keys:
+            self.add_bool_field(corrections_sizer, "", key, default)
 
-    self.SetSizer(main_sizer)
+        # Limits and thresholds
+        limits_sizer = self.add_section(main_sizer, "Limits and Thresholds")
+
+        limit_keys = [
+            'Par.MaxIter',
+            'Par.PitchLim',
+            'Par.RollLim',
+            'Par.LLimit',
+            'Par.ULimit',
+            'Par.PFValid',
+        ]
+
+        for key in limit_keys:
+            self.add_text_field(limits_sizer, "", key)
+
+        self.SetSizer(main_sizer)
 
     def load_config(self, config):
         for key, control in self.controls.items():
@@ -2175,8 +2275,7 @@ def add_config_dialog_to_main_window():
 
         if was_modified:
             # Update project configuration
-            for key, value in new_config.items():
-                self.project.conf.push(key, value)
+            self.project.conf = deepcopy(configuration)
 
             self.project.changed = True
             self.project.store()
