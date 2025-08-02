@@ -2406,26 +2406,28 @@ class Page_Intervals(wx.adv.WizardPageSimple):
 
     def OnEdit(self, event):
         try:
-            self.interval_avg = int(self.txc_averaging.GetValue())
+            self.interval_avg = float(self.txc_averaging.GetValue())
             if self.interval_avg <= 0:
                 raise ValueError
-        except:
+        except (ValueError, TypeError):
             self.txc_averaging.SetBackgroundColour(wx.RED)
         else:
             self.txc_averaging.SetBackgroundColour(
                 wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
-        self.unit_avg = self.cbx_averaging.GetValue()
+        finally:
+            self.unit_avg = self.cbx_averaging.GetValue()
 
         try:
             self.interval_plfit = float(self.txc_planarfit.GetValue())
             if self.interval_plfit <= 0:
                 raise ValueError
-        except:
+        except (ValueError, TypeError):
             self.txc_planarfit.SetBackgroundColour(wx.RED)
         else:
             self.txc_planarfit.SetBackgroundColour(
                 wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
-        self.unit_plfit = self.cbx_planarfit.GetValue()
+        finally:
+            self.unit_plfit = self.cbx_planarfit.GetValue()
 
     def OnUnit(self, event):
         mult = {'s': 1,

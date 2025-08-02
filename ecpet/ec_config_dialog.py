@@ -21,6 +21,8 @@ import wx.grid
 import wx.lib.scrolledpanel as scrolled
 
 from . import ecconfig
+from .ecdefaults import defaults
+from .ecutils import metvar, flx, str_to_bool
 
 logger = logging.getLogger(__name__)
 
@@ -90,9 +92,16 @@ QC_TESTS = {
 }
 
 # Variable codes for flagging rules
-VARIABLE_CODES = ['ux', 'uy', 'uz', 'ts', 'tcoup', 'h2o', 'co2', 'press']
-FLUX_CODES = ['tau', 'h_0', 'e_0', 'fc2']
+VARIABLE_CODES = metvar
+FLUX_CODES = flx
 
+
+class ValidatedTextCtrl(wx.TextCtrl):
+    def __init__(self, parent, config_key='', expected_type='str',
+                 *args, **kwargs):
+        super().__init__(parent, *args, **kwargs)
+        self.config_key = config_key
+        self.expected_type = expected_type
 
 class ConfigurationDialog(wx.Dialog):
     """
@@ -296,7 +305,7 @@ class ConfigurationDialog(wx.Dialog):
         if wx.MessageBox("Reset all settings to defaults?",
                          "Confirm Reset",
                          wx.YES_NO | wx.ICON_QUESTION) == wx.YES:
-            self.config = {}
+            self.config = ecconfig.Config()
             self.load_config()
 
     def on_ok(self, event):
@@ -335,29 +344,145 @@ class ConfigPageBase(scrolled.ScrolledPanel):
         return section_sizer
 
     def add_text_field(self, parent_sizer, label, key, default='',
-                       tooltip=''):
-        """Add a text input field"""
+                       tooltip='', expected_type=None):
+        """Add a text input field with validation coloring"""
         field_sizer = wx.BoxSizer(wx.HORIZONTAL)
 
         label_ctrl = wx.StaticText(self, label=label, size=(150, -1))
-        text_ctrl = wx.TextCtrl(self, value=str(default),
+        text_ctrl = ValidatedTextCtrl(self, value=str(default),
                                 size=(200, -1))  # Set minimum size
 
         if tooltip:
             text_ctrl.SetToolTip(tooltip)
 
-        field_sizer.Add(label_ctrl, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL,
-                        5)
-        field_sizer.Add(text_ctrl, 1, wx.EXPAND | wx.ALL, 5)
+        def add_text_field(self, parent_sizer, label, key, default='',
+                           tooltip='', expected_type=None):
+            """Add a text input field with validation coloring"""
+            field_sizer = wx.BoxSizer(wx.HORIZONTAL)
 
-        parent_sizer.Add(field_sizer, 0, wx.EXPAND)
-        self.controls[key] = text_ctrl
-        return text_ctrl
+            # Get label and tooltip from defaults if not provided
+            if not label and key in defaults:
+                label = defaults[key].get('short', key)
+            if not tooltip and key in defaults:
+                comment = defaults[key].get('comment', '')
+                tooltip = f"{key} - {comment}" if comment else key
+
+            label_ctrl = wx.StaticText(self, label=label, size=(150, -1))
+            text_ctrl = ValidatedTextCtrl(self, value=str(default),
+                                          size=(200,
+                                                -1))  # Set minimum size
+
+            if tooltip:
+                text_ctrl.SetToolTip(tooltip)
+
+            # Store expected type for validation - auto-detect from defaults if not specified
+            if expected_type is None and key in defaults:
+                expected_type = defaults[key].get('type', 'str')
+            elif expected_type is None:
+                expected_type = 'str'
+
+            text_ctrl.expected_type = expected_type
+            text_ctrl.config_key = key
+
+            # Bind validation events
+            text_ctrl.Bind(wx.EVT_TEXT, self.on_text_change)
+            text_ctrl.Bind(wx.EVT_KILL_FOCUS, self.on_text_change)
+
+            field_sizer.Add(label_ctrl, 0,
+                            wx.ALIGN_CENTER_VERTICAL | wx.ALL,
+                            5)
+            field_sizer.Add(text_ctrl, 1, wx.EXPAND | wx.ALL, 5)
+
+            parent_sizer.Add(field_sizer, 0, wx.EXPAND)
+            self.controls[key] = text_ctrl
+
+            # Perform initial validation
+            self.validate_text_field(text_ctrl)
+
+            return text_ctrl
+
+    def on_text_change(self, event):
+        """Handle text change events for validation"""
+        control = event.GetEventObject()
+        self.validate_text_field(control)
+        event.Skip()
+
+    def validate_text_field(self, control):
+        """Validate text field and set background color accordingly"""
+        if not hasattr(control, 'config_key'):
+            return
+
+        value = control.GetValue().strip()
+        config_key = control.config_key
+        is_valid = True
+
+        # Get expected type from defaults or control attribute
+        if hasattr(control, 'expected_type'):
+            expected_type = control.expected_type
+        elif config_key in defaults:
+            expected_type = defaults[config_key].get('type', 'str')
+        else:
+            expected_type = 'str'
+
+        # Allow empty values for most types
+        if value == '':
+            # Check if this parameter has a default or is required
+            if config_key in defaults:
+                default_value = str(defaults[config_key].get('value', ''))
+                # If default is empty, empty input is valid
+                is_valid = (default_value == '')
+            else:
+                is_valid = True
+        else:
+            # Validate based on expected type
+            if expected_type == 'int':
+                try:
+                    # Allow float representations that are integers
+                    float_val = float(value)
+                    int_val = int(float_val)
+                    is_valid = (float_val == int_val)
+                except (ValueError, OverflowError):
+                    is_valid = False
+            elif expected_type == 'float':
+                try:
+                    float(value)
+                    is_valid = True
+                except (ValueError, OverflowError):
+                    is_valid = False
+            elif expected_type == 'bool':
+                try:
+                    str_to_bool(value)
+                    is_valid = True
+                except (ValueError, TypeError):
+                    is_valid = False
+            elif expected_type == 'str':
+                # Strings are always valid
+                is_valid = True
+            else:
+                # Unknown type, assume valid
+                is_valid = True
+
+        # Set background color based on validation
+        if is_valid:
+            control.SetBackgroundColour(
+                wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
+        else:
+            control.SetBackgroundColour(
+                wx.Colour(255, 200, 200))  # Light red
+
+        control.Refresh()
 
     def add_choice_field(self, parent_sizer, label, key, choices,
                          default=0, tooltip=''):
         """Add a choice/dropdown field"""
         field_sizer = wx.BoxSizer(wx.HORIZONTAL)
+
+        # Get label and tooltip from defaults if not provided
+        if not label and key in defaults:
+            label = defaults[key].get('short', key)
+        if not tooltip and key in defaults:
+            comment = defaults[key].get('comment', '')
+            tooltip = f"{key} - {comment}" if comment else key
 
         label_ctrl = wx.StaticText(self, label=label, size=(150, -1))
         choice_ctrl = wx.Choice(self, choices=[str(choice) for choice in
@@ -380,6 +505,13 @@ class ConfigPageBase(scrolled.ScrolledPanel):
     def add_bool_field(self, parent_sizer, label, key, default=False,
                        tooltip=''):
         """Add a boolean checkbox field"""
+        # Get label and tooltip from defaults if not provided
+        if not label and key in defaults:
+            label = defaults[key].get('short', key)
+        if not tooltip and key in defaults:
+            comment = defaults[key].get('comment', '')
+            tooltip = f"{key} - {comment}" if comment else key
+
         check_ctrl = wx.CheckBox(self, label=label,
                                  size=(-1, 25))  # Set minimum height
         check_ctrl.SetValue(default)
@@ -404,20 +536,15 @@ class GeneralPage(ConfigPageBase):
 
         # Project settings
         project_sizer = self.add_section(main_sizer, "Project Settings")
-        self.add_text_field(project_sizer, "Configuration Name:",
-                            "ConfName",
-                            "current.conf", "Name of this configuration")
+        self.add_text_field(project_sizer, "", "ConfName")
 
         # Processing settings
         proc_sizer = self.add_section(main_sizer, "Processing Settings")
-        self.add_text_field(proc_sizer, "Number of Processes:", "nproc",
-                            "0",
-                            "Number of parallel processes (0 = auto)")
+        self.add_text_field(proc_sizer, "", "nproc")
 
         despiking_choices = [desc for _, desc in DESPIKING_METHODS]
-        self.add_choice_field(proc_sizer, "Despiking Method:", "Despiking",
-                              despiking_choices, 0,
-                              "Method for spike detection and removal")
+        self.add_choice_field(proc_sizer, "", "Despiking",
+                              despiking_choices, 0)
 
         # QC disable list
         qc_sizer = self.add_section(main_sizer, "Quality Control")
@@ -512,37 +639,25 @@ class FilesPage(ConfigPageBase):
 
         # Directories
         dir_sizer = self.add_section(main_sizer, "Directories")
-        self.add_path_field(dir_sizer, "Raw Data Directory:", "RawDir",
-                            "in")
-        self.add_path_field(dir_sizer, "Working Directory:", "DatDir",
-                            "work")
-        self.add_path_field(dir_sizer, "Output Directory:", "OutDir",
-                            "out")
-        self.add_path_field(dir_sizer, "Parameters Directory:", "Parmdir",
-                            ".")
+        self.add_path_field(dir_sizer, "", "RawDir")
+        self.add_path_field(dir_sizer, "", "DatDir")
+        self.add_path_field(dir_sizer, "", "OutDir")
+        self.add_path_field(dir_sizer, "", "Parmdir")
 
         # Input files
         input_sizer = self.add_section(main_sizer, "Input Data Files")
-        self.add_text_field(input_sizer, "Fast Data Files:", "RawFastData",
-                            "*ts*",
-                            "Pattern or filenames for high-frequency data")
-        self.add_text_field(input_sizer, "Slow Data Files:", "RawSlowData",
-                            "*rpv*",
-                            "Pattern or filenames for reference data")
+        self.add_text_field(input_sizer, "", "RawFastData")
+        self.add_text_field(input_sizer, "", "RawSlowData")
 
         format_choices = ["toa5", "netcdf", "ascii"]
-        self.add_choice_field(input_sizer, "Raw Data Format:", "RawFormat",
-                              format_choices, 0,
-                              "Format of input data files")
+        self.add_choice_field(input_sizer, "", "RawFormat",
+                              format_choices, 0)
 
         # Output files
         output_sizer = self.add_section(main_sizer, "Output Files")
-        self.add_text_field(output_sizer, "Flux Output File:", "FluxName",
-                            "ec-flux.dat")
-        self.add_text_field(output_sizer, "QC Output File:", "QCOutName",
-                            "qc-flux.dat")
-        self.add_text_field(output_sizer, "Intermediate File:",
-                            "InterName", "inter-ec.dat")
+        self.add_text_field(output_sizer, "", "FluxName")
+        self.add_text_field(output_sizer, "", "QCOutName")
+        self.add_text_field(output_sizer, "", "InterName")
 
         self.SetSizer(main_sizer)
 
@@ -550,9 +665,26 @@ class FilesPage(ConfigPageBase):
         """Add a path field with browse button"""
         field_sizer = wx.BoxSizer(wx.HORIZONTAL)
 
+        # Get label and tooltip from defaults if not provided
+        if not label and key in defaults:
+            label = defaults[key].get('short', key)
+
+        # Generate tooltip from defaults
+        tooltip = ''
+        if key in defaults:
+            comment = defaults[key].get('comment', '')
+            tooltip = f"{key} - {comment}" if comment else key
+
+        # Get default value from defaults if not provided
+        if not default and key in defaults:
+            default = defaults[key].get('value', '')
+
         label_ctrl = wx.StaticText(self, label=label, size=(150, -1))
         text_ctrl = wx.TextCtrl(self, value=default, size=(200, -1))
         browse_btn = wx.Button(self, label="Browse...", size=(80, 30))
+
+        if tooltip:
+            text_ctrl.SetToolTip(tooltip)
 
         browse_btn.Bind(wx.EVT_BUTTON,
                         lambda evt: self.on_browse_path(text_ctrl))
@@ -788,7 +920,7 @@ class FlagRulePanel(wx.Panel):
         else:
             if not rules_str.strip():
                 # empty string - empty list
-                rulse_str = []
+                rules_str = []
             else:
                 # Parse rules - handle different formats
                 rules = [x.strip() for x in rules_str.split()]
@@ -984,7 +1116,7 @@ class InterRulePanel(wx.Panel):
         else:
             if not rules_str.strip():
                 # empty string - empty list
-                rulse_str = []
+                rules_str = []
             else:
                 # Parse rules - handle different formats
                 rules = [x.strip() for x in rules_str.split()]
@@ -1117,21 +1249,14 @@ class TimePage(ConfigPageBase):
 
         # Time range
         time_sizer = self.add_section(main_sizer, "Processing Time Range")
-        self.add_text_field(time_sizer, "Start Date/Time:", "DateBegin",
-                            "",
-                            "Format: YYYY/MM/DD-HH:MM:SS or empty for auto")
-        self.add_text_field(time_sizer, "End Date/Time:", "DateEnd", "",
-                            "Format: YYYY/MM/DD-HH:MM:SS or empty for auto")
+        self.add_text_field(time_sizer, "", "DateBegin")
+        self.add_text_field(time_sizer, "", "DateEnd")
 
         # Intervals
         interval_sizer = self.add_section(main_sizer,
                                           "Processing Intervals")
-        self.add_text_field(interval_sizer, "Averaging Interval (s):",
-                            "AvgInterval", "1800",
-                            "Length of flux averaging periods in seconds")
-        self.add_text_field(interval_sizer, "Planar Fit Interval (days):",
-                            "PlfitInterval", "7",
-                            "Period for calculating planar fit coefficients")
+        self.add_text_field(interval_sizer, "", "AvgInterval")
+        self.add_text_field(interval_sizer, "", "PlfitInterval")
 
         self.SetSizer(main_sizer)
 
@@ -1157,18 +1282,12 @@ class SitePage(ConfigPageBase):
 
         # Location
         location_sizer = self.add_section(main_sizer, "Site Location")
-        self.add_text_field(location_sizer, "Latitude, Longitude:",
-                            "InstLatLon", "",
-                            "Space-separated lat/lon in decimal degrees")
-        self.add_text_field(location_sizer, "Displacement Height (m):",
-                            "Displacement", "0",
-                            "Aerodynamic displacement height")
+        self.add_text_field(location_sizer, "", "InstLatLon")
+        self.add_text_field(location_sizer, "", "Displacement")
 
         # Source area
         source_sizer = self.add_section(main_sizer, "Source Area")
-        self.add_path_field(source_sizer, "Area of Interest File:",
-                            "SourceArea", "",
-                            "File defining the target source area polygon")
+        self.add_path_field(source_sizer, "", "SourceArea")
 
         # Excluded sectors
         sector_sizer = self.add_section(main_sizer,
@@ -1182,6 +1301,17 @@ class SitePage(ConfigPageBase):
                        tooltip=''):
         """Add a file path field with browse button"""
         field_sizer = wx.BoxSizer(wx.HORIZONTAL)
+
+        # Get label and tooltip from defaults if not provided
+        if not label and key in defaults:
+            label = defaults[key].get('short', key)
+        if not tooltip and key in defaults:
+            comment = defaults[key].get('comment', '')
+            tooltip = f"{key} - {comment}" if comment else key
+
+        # Get default value from defaults if not provided
+        if not default and key in defaults:
+            default = defaults[key].get('value', '')
 
         label_ctrl = wx.StaticText(self, label=label, size=(150, -1))
         text_ctrl = wx.TextCtrl(self, value=default, size=(200, -1))
@@ -1215,7 +1345,7 @@ class SitePage(ConfigPageBase):
 
         # Load excluded sectors
         if hasattr(self, 'sector_panel'):
-            sectors = []
+            sectors = config.pull('ExcludeSector', kind='float', na=[])
             self.sector_panel.set_sectors(sectors)
 
     def save_config(self, config):
@@ -1369,6 +1499,77 @@ class DevicePanel(wx.Panel):
         self.controls = {}
         self.init_ui()
 
+    def validate_text_field(self, control):
+        """Validate text field and set background color accordingly"""
+        if not hasattr(control, 'config_key'):
+            return
+
+        value = control.GetValue().strip()
+        config_key = control.config_key
+        is_valid = True
+
+        # Get expected type from defaults or control attribute
+        if hasattr(control, 'expected_type'):
+            expected_type = control.expected_type
+        elif config_key in defaults:
+            expected_type = defaults[config_key].get('type', 'str')
+        else:
+            expected_type = 'str'
+
+        # Allow empty values for most types
+        if value == '':
+            # Check if this parameter has a default or is required
+            if config_key in defaults:
+                default_value = str(defaults[config_key].get('value', ''))
+                # If default is empty, empty input is valid
+                is_valid = (default_value == '')
+            else:
+                is_valid = True
+        else:
+            # Validate based on expected type
+            if expected_type == 'int':
+                try:
+                    # Allow float representations that are integers
+                    float_val = float(value)
+                    int_val = int(float_val)
+                    is_valid = (float_val == int_val)
+                except (ValueError, OverflowError):
+                    is_valid = False
+            elif expected_type == 'float':
+                try:
+                    float(value)
+                    is_valid = True
+                except (ValueError, OverflowError):
+                    is_valid = False
+            elif expected_type == 'bool':
+                try:
+                    str_to_bool(value)
+                    is_valid = True
+                except (ValueError, TypeError):
+                    is_valid = False
+            elif expected_type == 'str':
+                # Strings are always valid
+                is_valid = True
+            else:
+                # Unknown type, assume valid
+                is_valid = True
+
+        # Set background color based on validation
+        if is_valid:
+            control.SetBackgroundColour(
+                wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
+        else:
+            control.SetBackgroundColour(
+                wx.Colour(255, 200, 200))  # Light red
+
+        control.Refresh()
+
+    def on_text_change(self, event):
+        """Handle text change events for validation"""
+        control = event.GetEventObject()
+        self.validate_text_field(control)
+        event.Skip()
+
     def init_ui(self):
         sizer = wx.BoxSizer(wx.VERTICAL)
 
@@ -1394,7 +1595,12 @@ class DevicePanel(wx.Panel):
         for coord in ['X', 'Y', 'Z']:
             pos_sizer.Add(wx.StaticText(self, label=f"{coord}:"), 0,
                           wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
-            ctrl = wx.TextCtrl(self, size=(80, -1))
+            ctrl = ValidatedTextCtrl(self, size=(80, -1))
+            # Set expected type and validation
+            ctrl.expected_type = 'float'
+            ctrl.config_key = f'{self.prefix}.QQ{coord}'
+            ctrl.Bind(wx.EVT_TEXT, self.on_text_change)
+            ctrl.Bind(wx.EVT_KILL_FOCUS, self.on_text_change)
             pos_sizer.Add(ctrl, 0, wx.ALL, 5)
             self.controls[f'{self.prefix}.QQ{coord}'] = ctrl
 
@@ -1407,21 +1613,30 @@ class DevicePanel(wx.Panel):
         cal_grid = wx.FlexGridSizer(cols=4, hgap=5, vgap=5)
 
         cal_params = [
-            ('Gain:', 'QQGain', '1.0'),
-            ('Offset:', 'QQOffset', '0.0'),
-            ('Order:', 'QQOrder', '1'),
-            ('Function:', 'QQFunc', '1'),
+            ('Gain:', 'QQGain', '1.0', 'float'),
+            ('Offset:', 'QQOffset', '0.0', 'float'),
+            ('Order:', 'QQOrder', '1', 'int'),
+            ('Function:', 'QQFunc', '1', 'int'),
         ]
 
-        for label, param, default in cal_params:
+        for label, param, default, expected_type in cal_params:
             cal_grid.Add(wx.StaticText(self, label=label), 0,
                          wx.ALIGN_CENTER_VERTICAL)
-            ctrl = wx.TextCtrl(self, value=default, size=(80, -1))
+            ctrl = ValidatedTextCtrl(self, value=default, size=(80, -1))
+            ctrl.expected_type = expected_type
+            ctrl.config_key = f'{self.prefix}.{param}'
+            ctrl.Bind(wx.EVT_TEXT, self.on_text_change)
+            ctrl.Bind(wx.EVT_KILL_FOCUS, self.on_text_change)
             cal_grid.Add(ctrl, 0, wx.EXPAND)
             self.controls[f'{self.prefix}.{param}'] = ctrl
 
         cal_sizer.Add(cal_grid, 0, wx.EXPAND | wx.ALL, 5)
         sizer.Add(cal_sizer, 0, wx.EXPAND | wx.ALL, 5)
+
+        # Perform initial validation for all text controls
+        for control in self.controls.values():
+            if isinstance(control, ValidatedTextCtrl):
+                self.validate_text_field(control)
 
         self.SetSizer(sizer)
 
@@ -1443,7 +1658,7 @@ class DevicePanel(wx.Panel):
                         control.SetSelection(device_type)
                 except (ValueError, IndexError):
                     control.SetSelection(0)
-            elif isinstance(control, wx.TextCtrl):
+            elif isinstance(control, ValidatedTextCtrl):
                 control.SetValue(str(value))
 
     def save_config(self, config):
@@ -1451,140 +1666,259 @@ class DevicePanel(wx.Panel):
         for key, control in self.controls.items():
             if isinstance(control, wx.Choice) and key.endswith('.QQType'):
                 config.push(key, str(control.GetSelection()))
-            elif isinstance(control, wx.TextCtrl):
+            elif isinstance(control, ValidatedTextCtrl):
                 config.push(key, control.GetValue())
 
 
 class FormatPage(ConfigPageBase):
-    """Data format configuration page"""
+    """Data format configuration page with column/name flip switch"""
 
     def __init__(self, parent):
         super().__init__(parent)
+        self.use_names = False  # False = use column numbers, True = use column names
+        self.original_config = {}  # Store original config for revert
+        self.field_edited = False  # Track if any field has been edited
         self.init_ui()
 
     def init_ui(self):
         main_sizer = wx.BoxSizer(wx.VERTICAL)
+
+        # Control panel with flip switch and back button
+        control_panel = wx.Panel(self)
+        control_sizer = wx.BoxSizer(wx.HORIZONTAL)
+
+        # Flip switch (toggle button)
+        self.flip_switch = wx.ToggleButton(control_panel,
+                                           label="Use Column Names",
+                                           size=(150, 30))
+        self.flip_switch.Bind(wx.EVT_TOGGLEBUTTON, self.on_flip_switch)
+
+        # Back button (initially hidden)
+        self.back_button = wx.Button(control_panel,
+                                     label="Back",
+                                     size=(80, 30))
+        self.back_button.Bind(wx.EVT_BUTTON, self.on_back)
+        self.back_button.Hide()
+
+        control_sizer.Add(
+            wx.StaticText(control_panel, label="Input Mode:"),
+            0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
+        control_sizer.Add(self.flip_switch, 0, wx.ALL, 5)
+        control_sizer.AddStretchSpacer()
+        control_sizer.Add(self.back_button, 0, wx.ALL, 5)
+
+        control_panel.SetSizer(control_sizer)
+        main_sizer.Add(control_panel, 0, wx.EXPAND | wx.ALL, 5)
 
         # Fast data format
         fast_sizer = self.add_section(main_sizer,
                                       "Fast Data Column Mapping")
 
-        fast_vars = [
-            ('U Component:', 'fastfmt.U_col', 'U velocity column number'),
-            ('V Component:', 'fastfmt.V_col', 'V velocity column number'),
-            ('W Component:', 'fastfmt.W_col', 'W velocity column number'),
-            ('Sonic Temperature:', 'fastfmt.Tsonic_col',
-             'Sonic temperature column'),
-            ('Thermocouple:', 'fastfmt.Tcouple_col',
-             'Thermocouple temperature column'),
-            ('Humidity:', 'fastfmt.Humidity_col', 'Water vapor column'),
-            ('CO₂:', 'fastfmt.CO2_col', 'CO₂ concentration column'),
-            ('Pressure:', 'fastfmt.Press_col', 'Pressure column'),
-            ('CSAT Diagnostic:', 'fastfmt.diag_col',
-             'CSAT diagnostic word column'),
-            ('IRGA Diagnostic:', 'fastfmt.agc_col',
-             'IRGA diagnostic word column'),
+        self.fast_vars = [
+            ('fastfmt.U_col', 'fastfmt.U_nam'),
+            ('fastfmt.V_col', 'fastfmt.V_nam'),
+            ('fastfmt.W_col', 'fastfmt.W_nam'),
+            ('fastfmt.Tsonic_col', 'fastfmt.Tsonic_nam'),
+            ('fastfmt.Tcouple_col', 'fastfmt.Tcouple_nam'),
+            ('fastfmt.Humidity_col', 'fastfmt.Humidity_nam'),
+            ('fastfmt.CO2_col', 'fastfmt.CO2_nam'),
+            ('fastfmt.Press_col', 'fastfmt.Press_nam'),
+            ('fastfmt.diag_col', 'fastfmt.diag_nam'),
+            ('fastfmt.agc_col', 'fastfmt.agc_nam'),
         ]
 
-        for label, key, tooltip in fast_vars:
-            self.add_text_field(fast_sizer, label, key, '0', tooltip)
+        self.fast_controls = {}
+        for col_key, nam_key in self.fast_vars:
+            # Get label from defaults
+            label = defaults.get(col_key, {}).get('short', col_key)
+
+            # Create both column and name controls
+            col_ctrl = self.add_text_field(fast_sizer, label, col_key,
+                                           expected_type='int')
+            nam_ctrl = self.add_text_field(fast_sizer, label, nam_key,
+                                           expected_type='str')
+
+            # Initially hide name controls
+            nam_ctrl.GetParent().Hide()
+
+            # Bind edit events
+            col_ctrl.Bind(wx.EVT_TEXT, self.on_field_edited)
+            nam_ctrl.Bind(wx.EVT_TEXT, self.on_field_edited)
+
+            self.fast_controls[col_key] = col_ctrl
+            self.fast_controls[nam_key] = nam_ctrl
 
         # Slow data format
         slow_sizer = self.add_section(main_sizer,
                                       "Slow Data Column Mapping")
 
-        slow_vars = [
-            ('Reference Temperature:', 'slowfmt.Tref_col',
-             'Reference temperature column'),
-            ('Relative Humidity:', 'slowfmt.RelHum_col',
-             'Relative humidity column'),
-            ('Reference Pressure:', 'slowfmt.Pref_col',
-             'Reference pressure column'),
+        self.slow_vars = [
+            ('slowfmt.Tref_col', 'slowfmt.Tref_nam'),
+            ('slowfmt.RelHum_col', 'slowfmt.RelHum_nam'),
+            ('slowfmt.Pref_col', 'slowfmt.Pref_nam'),
         ]
 
-        for label, key, tooltip in slow_vars:
-            self.add_text_field(slow_sizer, label, key, '0', tooltip)
+        self.slow_controls = {}
+        for col_key, nam_key in self.slow_vars:
+            # Get label from defaults
+            label = defaults.get(col_key, {}).get('short', col_key)
+
+            # Create both column and name controls
+            col_ctrl = self.add_text_field(slow_sizer, label, col_key,
+                                           expected_type='int')
+            nam_ctrl = self.add_text_field(slow_sizer, label, nam_key,
+                                           expected_type='str')
+
+            # Initially hide name controls
+            nam_ctrl.GetParent().Hide()
+
+            # Bind edit events
+            col_ctrl.Bind(wx.EVT_TEXT, self.on_field_edited)
+            nam_ctrl.Bind(wx.EVT_TEXT, self.on_field_edited)
+
+            self.slow_controls[col_key] = col_ctrl
+            self.slow_controls[nam_key] = nam_ctrl
+
+        # Combine all controls for easier access
+        self.controls.update(self.fast_controls)
+        self.controls.update(self.slow_controls)
 
         self.SetSizer(main_sizer)
+
+    def on_flip_switch(self, event):
+        """Handle flip switch toggle"""
+        if self.field_edited:
+            # Prevent switch if fields have been edited
+            self.flip_switch.SetValue(self.use_names)
+            wx.MessageBox(
+                "Cannot switch modes while fields are edited. Use 'Back' to revert changes first.",
+                "Fields Modified", wx.OK | wx.ICON_WARNING)
+            return
+
+        self.use_names = self.flip_switch.GetValue()
+        self.update_display_mode()
+        # Save current state as the new "original" state
+        self.save_current_state()
+
+    def on_field_edited(self, event):
+        """Handle field editing - disable flip switch and show back button"""
+        if not self.field_edited:
+            self.field_edited = True
+            self.flip_switch.Enable(False)
+            self.back_button.Show()
+            self.GetParent().Layout()  # Refresh layout to show back button
+        event.Skip()
+
+    def on_back(self, event):
+        """Revert to original state"""
+        self.revert_to_original()
+        self.field_edited = False
+        self.flip_switch.Enable(True)
+        self.back_button.Hide()
+        self.GetParent().Layout()
+
+    def update_display_mode(self):
+        """Update which controls are visible based on current mode"""
+        all_vars = self.fast_vars + self.slow_vars
+
+        for col_key, nam_key in all_vars:
+            col_ctrl = self.controls[col_key]
+            nam_ctrl = self.controls[nam_key]
+
+            if self.use_names:
+                # Show name controls, hide column controls
+                col_ctrl.GetParent().Hide()
+                nam_ctrl.GetParent().Show()
+                self.flip_switch.SetLabel("Use Column Numbers")
+            else:
+                # Show column controls, hide name controls
+                col_ctrl.GetParent().Show()
+                nam_ctrl.GetParent().Hide()
+                self.flip_switch.SetLabel("Use Column Names")
+
+        self.Layout()
+
+    def save_current_state(self):
+        """Save current control values as the reference point for revert"""
+        self.original_config = {}
+        for key, control in self.controls.items():
+            if isinstance(control, wx.TextCtrl):
+                self.original_config[key] = control.GetValue()
+
+    def revert_to_original(self):
+        """Revert all controls to their original state"""
+        for key, control in self.controls.items():
+            if isinstance(control,
+                          wx.TextCtrl) and key in self.original_config:
+                control.SetValue(self.original_config[key])
 
     def load_config(self, config):
+        """Load configuration values"""
         for key, control in self.controls.items():
-            value = config.pull(key, '0')
+            value = config.pull(key, '0' if key.endswith('_col') else '')
             control.SetValue(str(value))
 
+        # Save this as the original state
+        self.save_current_state()
+        self.field_edited = False
+        self.flip_switch.Enable(True)
+        self.back_button.Hide()
+
     def save_config(self, config):
-        for key, control in self.controls.items():
-            config.push(key, control.GetValue())
+        """Save configuration values, erasing non-visible settings"""
+        all_vars = self.fast_vars + self.slow_vars
 
+        for col_key, nam_key in all_vars:
+            if self.use_names:
+                # Save name values, erase column values
+                config.push(nam_key, self.controls[nam_key].GetValue())
+                config.push(col_key, "")  # Erase column setting
+            else:
+                # Save column values, erase name values
+                config.push(col_key, self.controls[col_key].GetValue())
+                config.push(nam_key, "")  # Erase name setting
 
-class ProcessingPage(ConfigPageBase):
-    """Processing settings page"""
+def init_ui(self):
+    main_sizer = wx.BoxSizer(wx.VERTICAL)
 
-    def __init__(self, parent):
-        super().__init__(parent)
-        self.init_ui()
+    # Basic processing parameters
+    basic_sizer = self.add_section(main_sizer, "Basic Parameters")
+    self.add_text_field(basic_sizer, "", "Par.FREQ")
 
-    def init_ui(self):
-        main_sizer = wx.BoxSizer(wx.VERTICAL)
+    # Corrections and methods
+    corrections_sizer = self.add_section(main_sizer, "Corrections and Methods")
 
-        # Basic processing parameters
-        basic_sizer = self.add_section(main_sizer, "Basic Parameters")
-        self.add_text_field(basic_sizer, "Sampling Frequency (Hz):",
-                            "Par.FREQ", "20.0",
-                            "Data acquisition frequency")
+    bool_keys = [
+        ('Par.DoIterate', True),
+        ('Par.DoSonic', True),
+        ('Par.DoWebb', True),
+        ('Par.DoFreq', True),
+        ('Par.DoO2', True),
+        ('Par.DoYaw', True),
+        ('Par.DoPitch', False),
+        ('Par.DoPF', True),
+        ('Par.DoDetrend', False),
+    ]
 
-        # Corrections and methods
-        corrections_sizer = self.add_section(main_sizer,
-                                             "Corrections and Methods")
+    for key, default in bool_keys:
+        self.add_bool_field(corrections_sizer, "", key, default)
 
-        bool_settings = [
-            ('Iterate corrections', 'Par.DoIterate', True,
-             'Iterate interdependent corrections'),
-            ('Correct for humidity', 'Par.DoSonic', True,
-             'Apply humidity correction to sonic temperature'),
-            ('Apply Webb correction', 'Par.DoWebb', True,
-             'Apply Webb et al. density corrections'),
-            ('Frequency response correction', 'Par.DoFreq', True,
-             'Correct for sensor frequency response'),
-            ('Oxygen sensitivity correction', 'Par.DoO2', True,
-             'Correct IRGA for oxygen cross-sensitivity'),
-            ('Coordinate rotation (yaw)', 'Par.DoYaw', True,
-             'Rotate to minimize crosswind'),
-            ('Coordinate rotation (pitch)', 'Par.DoPitch', False,
-             'Rotate to minimize vertical wind'),
-            ('Planar fit method', 'Par.DoPF', True,
-             'Apply planar fit coordinate rotation'),
-            ('Detrend data', 'Par.DoDetrend', False,
-             'Remove linear trends from data'),
-        ]
+    # Limits and thresholds
+    limits_sizer = self.add_section(main_sizer, "Limits and Thresholds")
 
-        for label, key, default, tooltip in bool_settings:
-            self.add_bool_field(corrections_sizer, label, key, default,
-                                tooltip)
+    limit_keys = [
+        'Par.MaxIter',
+        'Par.PitchLim',
+        'Par.RollLim',
+        'Par.LLimit',
+        'Par.ULimit',
+        'Par.PFValid',
+    ]
 
-        # Limits and thresholds
-        limits_sizer = self.add_section(main_sizer,
-                                        "Limits and Thresholds")
+    for key in limit_keys:
+        self.add_text_field(limits_sizer, "", key)
 
-        limit_settings = [
-            ('Max iterations:', 'Par.MaxIter', '10',
-             'Maximum correction iterations'),
-            ('Pitch limit (°):', 'Par.PitchLim', '30.0',
-             'Pitch angle limit for corrections'),
-            ('Roll limit (°):', 'Par.RollLim', '30.0',
-             'Roll angle limit for corrections'),
-            ('Freq. resp. lower limit:', 'Par.LLimit', '0.85',
-             'Minimum acceptable frequency response factor'),
-            ('Freq. resp. upper limit:', 'Par.ULimit', '1.15',
-             'Maximum acceptable frequency response factor'),
-            ('Planar fit validity:', 'Par.PFValid', '0.99',
-             'Min. fraction of valid data for planar fit'),
-        ]
-
-        for label, key, default, tooltip in limit_settings:
-            self.add_text_field(limits_sizer, label, key, default, tooltip)
-
-        self.SetSizer(main_sizer)
+    self.SetSizer(main_sizer)
 
     def load_config(self, config):
         for key, control in self.controls.items():
@@ -1617,108 +1951,72 @@ class QCPrePage(ConfigPageBase):
 
         # Instrument flags
         flags_sizer = self.add_section(main_sizer, "Instrument Flags")
-        self.add_text_field(flags_sizer, "CSAT Mask:", "qcconf.csatmask",
-                            "61440",
-                            "Bits that must be low in CSAT diagnostic word")
-        self.add_text_field(flags_sizer, "IRGA Mask:", "qcconf.irgamask",
-                            "240",
-                            "Bits that must be high in IRGA diagnostic word")
-        self.add_text_field(flags_sizer, "AGC Limit:", "qcconf.agclimit",
-                            "70.0",
-                            "Maximum acceptable auto-gain control value")
+        self.add_text_field(flags_sizer, "", "qcconf.csatmask")
+        self.add_text_field(flags_sizer, "", "qcconf.irgamask")
+        self.add_text_field(flags_sizer, "", "qcconf.agclimit")
 
         # Spike detection
         spikes_sizer = self.add_section(main_sizer,
                                         "Spike Detection (Vickers & Mahrt)")
-        spike_params = [
-            ('Window length (s):', 'qcconf.L1', '300.0',
-             'Averaging window length'),
-            ('Threshold (σ):', 'qcconf.spth', '3.5',
-             'Initial spike threshold in std deviations'),
-            ('Threshold increment:', 'qcconf.spin', '0.2',
-             'Threshold increase per pass'),
-            ('Max consecutive:', 'qcconf.spco', '3',
-             'Max consecutive values as spike'),
-            ('Max spike fraction:', 'qcconf.spcr', '0.01',
-             'Max acceptable spike fraction'),
+        spike_keys = [
+            'qcconf.L1',
+            'qcconf.spth',
+            'qcconf.spin',
+            'qcconf.spco',
+            'qcconf.spcr',
         ]
 
-        for label, key, default, tooltip in spike_params:
-            self.add_text_field(spikes_sizer, label, key, default, tooltip)
+        for key in spike_keys:
+            self.add_text_field(spikes_sizer, "", key)
 
         # Absolute limits
         limits_sizer = self.add_section(main_sizer, "Absolute Limits")
-        limit_params = [
-            ('Horizontal wind (m/s):', 'qcconf.limu', '50.0',
-             'Maximum horizontal wind speed'),
-            ('Vertical wind (m/s):', 'qcconf.limw', '5.0',
-             'Maximum vertical wind speed'),
-            ('Temperature min (°C):', 'qcconf.limtl', '-30.0',
-             'Minimum temperature'),
-            ('Temperature max (°C):', 'qcconf.limth', '50.0',
-             'Maximum temperature'),
-            ('Humidity min (g/kg):', 'qcconf.limql', '0.0',
-             'Minimum specific humidity'),
-            ('Humidity max (g/kg):', 'qcconf.limqh', '30.0',
-             'Maximum specific humidity'),
-            ('CO₂ min (ppm):', 'qcconf.limcl', '30.0',
-             'Minimum CO₂ concentration'),
-            ('CO₂ max (ppm):', 'qcconf.limch', '1000.0',
-             'Maximum CO₂ concentration'),
+        limit_keys = [
+            'qcconf.limu',
+            'qcconf.limw',
+            'qcconf.limtl',
+            'qcconf.limth',
+            'qcconf.limql',
+            'qcconf.limqh',
+            'qcconf.limcl',
+            'qcconf.limch',
         ]
 
-        for label, key, default, tooltip in limit_params:
-            self.add_text_field(limits_sizer, label, key, default, tooltip)
+        for key in limit_keys:
+            self.add_text_field(limits_sizer, "", key)
 
         # Higher moments
         moments_sizer = self.add_section(main_sizer, "Higher Moments")
-        moment_params = [
-            ('Skewness soft limit:', 'qcconf.maxskew_1', '1.0',
-             'Skewness threshold for soft flag'),
-            ('Skewness hard limit:', 'qcconf.maxskew_2', '2.0',
-             'Skewness threshold for hard flag'),
-            ('Kurtosis min soft:', 'qcconf.minkurt_1', '2.0',
-             'Min kurtosis for soft flag'),
-            ('Kurtosis max soft:', 'qcconf.maxkurt_1', '5.0',
-             'Max kurtosis for soft flag'),
-            ('Kurtosis min hard:', 'qcconf.minkurt_2', '1.0',
-             'Min kurtosis for hard flag'),
-            ('Kurtosis max hard:', 'qcconf.maxkurt_2', '8.0',
-             'Max kurtosis for hard flag'),
+        moment_keys = [
+            'qcconf.maxskew_1',
+            'qcconf.maxskew_2',
+            'qcconf.minkurt_1',
+            'qcconf.maxkurt_1',
+            'qcconf.minkurt_2',
+            'qcconf.maxkurt_2',
         ]
 
-        for label, key, default, tooltip in moment_params:
-            self.add_text_field(moments_sizer, label, key, default,
-                                tooltip)
+        for key in moment_keys:
+            self.add_text_field(moments_sizer, "", key)
 
         # MAD spikes
         mad_sizer = self.add_section(main_sizer, "MAD Spike Detection")
-        self.add_text_field(mad_sizer, "MAD Threshold:", "qcconf.madth",
-                            "6.5",
-                            "Median absolute deviation threshold (1.48 MAD ≈ 1σ)")
-        self.add_text_field(mad_sizer, "Max spike fraction:",
-                            "qcconf.madcr", "0.01",
-                            "Maximum acceptable fraction of spikes")
+        self.add_text_field(mad_sizer, "", "qcconf.madth")
+        self.add_text_field(mad_sizer, "", "qcconf.madcr")
 
         # Change rate spikes
         change_sizer = self.add_section(main_sizer, "Change Rate Limits")
-        change_params = [
-            ('Horizontal wind (m/s):', 'qcconf.chr_u', '5.0',
-             'Max point-to-point wind change'),
-            ('Vertical wind (m/s):', 'qcconf.chr_w', '5.0',
-             'Max point-to-point vertical wind change'),
-            ('Temperature (K):', 'qcconf.chr_t', '5.0',
-             'Max point-to-point temperature change'),
-            ('H₂O (g/m³):', 'qcconf.chrh2o', '3.6',
-             'Max point-to-point humidity change'),
-            ('CO₂ (mg/m³):', 'qcconf.chrco2', '20.0',
-             'Max point-to-point CO₂ change'),
-            ('Max change fraction:', 'qcconf.chrcr', '0.01',
-             'Max acceptable change fraction'),
+        change_keys = [
+            'qcconf.chr_u',
+            'qcconf.chr_w',
+            'qcconf.chr_t',
+            'qcconf.chrh2o',
+            'qcconf.chrco2',
+            'qcconf.chrcr',
         ]
 
-        for label, key, default, tooltip in change_params:
-            self.add_text_field(change_sizer, label, key, default, tooltip)
+        for key in change_keys:
+            self.add_text_field(change_sizer, "", key)
 
         self.SetSizer(main_sizer)
 
@@ -1744,102 +2042,75 @@ class QCPostPage(ConfigPageBase):
 
         # Mean vertical wind
         wind_sizer = self.add_section(main_sizer, "Mean Vertical Wind")
-        self.add_text_field(wind_sizer, "Soft limit (m/s):",
-                            "qcconf.wlimit1", "0.1",
-                            "Soft flag threshold for mean vertical wind")
-        self.add_text_field(wind_sizer, "Hard limit (m/s):",
-                            "qcconf.wlimit2", "0.15",
-                            "Hard flag threshold for mean vertical wind")
+        self.add_text_field(wind_sizer, "", "qcconf.wlimit1")
+        self.add_text_field(wind_sizer, "", "qcconf.wlimit2")
 
         # Integrated turbulence characteristics
         itc_sizer = self.add_section(main_sizer,
                                      "Integrated Turbulence Characteristics")
-        itc_params = [
-            ('Soft limit:', 'qcconf.itclim1', '0.3',
-             'ITC soft flag threshold'),
-            ('Hard limit:', 'qcconf.itclim2', '1.0',
-             'ITC hard flag threshold'),
-            ('Min height (m):', 'qcconf.itchmin', '10.0',
-             'Minimum height for ITC calculation'),
+        itc_keys = [
+            'qcconf.itclim1',
+            'qcconf.itclim2',
+            'qcconf.itchmin',
         ]
 
-        for label, key, default, tooltip in itc_params:
-            self.add_text_field(itc_sizer, label, key, default, tooltip)
+        for key in itc_keys:
+            self.add_text_field(itc_sizer, "", key)
 
         # Footprint model
         footprint_sizer = self.add_section(main_sizer, "Footprint Model")
-        self.add_text_field(footprint_sizer, "Min footprint fraction:",
-                            "qcconf.minfoot", "0.70",
-                            "Minimum fraction of footprint in area of interest")
+        self.add_text_field(footprint_sizer, "", "qcconf.minfoot")
 
         # Excessive error
         error_sizer = self.add_section(main_sizer,
                                        "Excessive Error Limits")
-        error_params = [
-            ('Sensible heat min (W/m²):', 'qcconf.Herrmin', '15.0',
-             'Min abs error in sensible heat'),
-            ('Sensible heat factor:', 'qcconf.Herrfac', '0.3',
-             'Max rel error in sensible heat'),
-            ('Latent heat min (W/m²):', 'qcconf.Eerrmin', '15.0',
-             'Min abs error in latent heat'),
-            ('Latent heat factor:', 'qcconf.Eerrfac', '0.3',
-             'Max rel error in latent heat'),
-            ('CO₂ flux min (kg/m²/s):', 'qcconf.Cerrmin', '6.5E-8',
-             'Min abs error in CO₂ flux'),
-            ('CO₂ flux factor:', 'qcconf.Cerrfac', '0.3',
-             'Max rel error in CO₂ flux'),
-            ('Momentum min (N/m²):', 'qcconf.terrmin', '0.05',
-             'Min abs error in momentum'),
-            ('Momentum factor:', 'qcconf.terrfac', '0.12',
-             'Max rel error in momentum'),
+        error_keys = [
+            'qcconf.Herrmin',
+            'qcconf.Herrfac',
+            'qcconf.Eerrmin',
+            'qcconf.Eerrfac',
+            'qcconf.Cerrmin',
+            'qcconf.Cerrfac',
+            'qcconf.terrmin',
+            'qcconf.terrfac',
         ]
 
-        for label, key, default, tooltip in error_params:
-            self.add_text_field(error_sizer, label, key, default, tooltip)
+        for key in error_keys:
+            self.add_text_field(error_sizer, "", key)
 
         # Stationarity tests
         stat_sizer = self.add_section(main_sizer, "Stationarity Tests")
-        stat_params = [
-            ('F&W subrecords:', 'qcconf.fwsub', '6',
-             'Number of subrecords for Foken & Wichura test'),
-            ('F&W soft limit:', 'qcconf.fwlim1', '0.30',
-             'F&W soft flag threshold'),
-            ('F&W hard limit:', 'qcconf.fwlim2', '0.75',
-             'F&W hard flag threshold'),
-            ('Covariance trend limit:', 'qcconf.cotlimit', '0.30',
-             'Max relative covariance difference'),
-            ('Variance change limit:', 'qcconf.vstlim', '3.0',
-             'Max relative variance change'),
+        stat_keys = [
+            'qcconf.fwsub',
+            'qcconf.fwlim1',
+            'qcconf.fwlim2',
+            'qcconf.cotlimit',
+            'qcconf.vstlim',
         ]
 
-        for label, key, default, tooltip in stat_params:
-            self.add_text_field(stat_sizer, label, key, default, tooltip)
+        for key in stat_keys:
+            self.add_text_field(stat_sizer, "", key)
 
         # Turbulent fraction
         turb_sizer = self.add_section(main_sizer, "Turbulent Fraction")
-        turb_params = [
-            ('Subwindow length (s):', 'qcconf.Lf', '75',
-             'Length of subwindows for analysis'),
-            ('Soft threshold:', 'qcconf.ftmin1', '0.7',
-             'Min turbulent fraction for soft flag'),
-            ('Hard threshold:', 'qcconf.ftmin2', '0.5',
-             'Min turbulent fraction for hard flag'),
+        turb_keys = [
+            'qcconf.Lf',
+            'qcconf.ftmin1',
+            'qcconf.ftmin2',
         ]
 
-        for label, key, default, tooltip in turb_params:
-            self.add_text_field(turb_sizer, label, key, default, tooltip)
+        for key in turb_keys:
+            self.add_text_field(turb_sizer, "", key)
 
         # Surviving values
         surv_sizer = self.add_section(main_sizer, "Data Survival")
-        surv_params = [
-            ('Soft survival limit:', 'qcconf.msurv1', '0.99',
-             'Min surviving data for soft flag'),
-            ('Hard survival limit:', 'qcconf.msurv2', '0.90',
-             'Min surviving data for hard flag'),
+        surv_keys = [
+            'qcconf.msurv1',
+            'qcconf.msurv2',
         ]
 
-        for label, key, default, tooltip in surv_params:
-            self.add_text_field(surv_sizer, label, key, default, tooltip)
+        for key in surv_keys:
+            self.add_text_field(surv_sizer, "", key)
 
         self.SetSizer(main_sizer)
 
@@ -1896,8 +2167,6 @@ def add_config_dialog_to_main_window():
             return
 
         # Convert project config to dictionary format expected by dialog
-#        configuration = self.project.conf.to_dict() if hasattr(
-#            self.project.conf, 'to_dict') else self.project.conf._values
         configuration = deepcopy(self.project.conf)
 
         # Show configuration dialog
