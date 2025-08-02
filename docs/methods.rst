@@ -508,6 +508,60 @@ steps can be summarized as follows:
     Even when the mean vertical velocity is rotated out with a
     tilt-correction, then a statistical error in :math:`w` remains.
 
+.. _alt_error_calc:
+
+**Alternative Stochastic Error Calculation**
+
+As an alternative to step 14, the stochastic error of eddy-covariance
+fluxes can be calculated using the algorithm of  :cite:`fis_jgr01`.
+The calculation of the stochastic error of eddy-covariance fluxes based on
+raw data depends on the number of independent observations, which is not
+identical with the absolute number of observations *n* when time series
+are auto- and cross-correlated.
+
+The integral time scale is a measure for how long the variables are
+correlated and therefore not independent. The integral time scale is
+therefore often used to determine the number of independent observations.
+However, this metric is not always estimated reliably :cite:`lmk_jaot94`.
+
+The Finkelstein-Sims method provides an alternative approach that accounts
+for the autocorrelation structure of the time series more robustly than
+traditional methods based on integral time scales.
+
+.. _iter_corrections:
+
+**Iterative Correction Process**
+
+Steps 10-12 (Oxygen correction, Frequency-response correction, and
+WPL correction) are performed iteratively until a stable amount of
+correction is reached, as suggested by :cite:`mauder_bm06`.
+This iterative approach is necessary because these corrections
+are interdependent:
+
+- The **WPL correction** for CO₂ flux depends on both sensible
+  and latent heat fluxes
+- The **Schotanus correction** for sonic temperature depends on
+  humidity measurements
+- The **frequency response corrections** affect covariances that
+  are used in other corrections
+
+The iteration continues until the relative change in corrections between
+successive iterations falls below a specified threshold
+(typically 0.1% for fluxes). :cite:`mauder_bm06` found that:
+
+- The **CO₂ flux** shows the largest impact from iteration due to the
+  interdependence of its WPL correction with both sensible and
+  latent heat fluxes
+- The **sensible heat flux** shows the second largest impact (-1.5%)
+  due to the strong interdependence of its Schotanus correction on the
+  latent heat flux
+- The **latent heat flux** shows smaller impact (-0.3%) compared to CO₂
+  flux, because its WPL correction dependence on sensible heat flux is
+  relatively smaller
+- The iteration increased the mean energy balance residual by 2.3%
+
+Typically, convergence is achieved within 3-5 iterations for most atmospheric conditions.
+
 
 Device-Specific Corrections
 ---------------------------

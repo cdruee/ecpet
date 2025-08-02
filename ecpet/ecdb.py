@@ -114,6 +114,67 @@ def timestamp_fill(stamp):
     return stamp
 
 
+def with_retry(func, *args, **kwargs):
+    """
+    Execute a function that operates on the database and retry if it fails.
+
+    :param func: Function to execute
+    :type func: function
+    :param args: Positional arguments to pass to the function
+    :param kwargs: Keyword arguments to pass to the function
+    :return: Function result
+    :rtype: Any
+
+    The time between retries increases exponentially from try to try.
+    At most :py:const:`MAX_RETRIES` attempts are made.
+    """
+    last_exception = None
+
+    for attempt in range(MAX_RETRIES):
+        try:
+            # Actually call the function with the provided arguments
+            result = func(*args, **kwargs)
+            return result  # Success - return the actual result
+
+        except Exception as e:
+            last_exception = e
+            error_msg = str(e).lower()
+
+            # Check if this is a retryable error
+            retryable_keywords = ['locked', 'busy', 'constraint',
+                                  'database is locked',
+                                  'database disk image is malformed',
+                                  'constraint failed']
+
+            is_retryable = any(
+                keyword in error_msg for keyword in retryable_keywords)
+
+            if is_retryable and attempt < MAX_RETRIES - 1:
+                import time
+                wait_time = 0.1 * (2 ** attempt)  # Exponential backoff
+                logger.warning(
+                    f'Database operation failed on attempt {attempt + 1}/{MAX_RETRIES}, '
+                    f'waiting {wait_time:.1f}s before retry. Error: {e}')
+                time.sleep(wait_time)
+                continue
+            else:
+                # Either not retryable or max retries reached
+                if attempt == MAX_RETRIES - 1:
+                    logger.error(
+                        f'Database operation failed after {MAX_RETRIES} attempts: {e}')
+                else:
+                    logger.error(
+                        f'Database operation failed with non-retryable error: {e}')
+                raise e
+
+    # This should never be reached, but just in case
+    if last_exception:
+        raise last_exception
+    else:
+        raise RuntimeError(
+            f"Function {func.__name__} failed after {MAX_RETRIES} attempts")
+
+
 def exe_sql(cur, sql):
     """
     Execute SQL statement and return results with logging.
@@ -334,253 +395,277 @@ def ingest_toa5(params):
     """
     Ingest single TOA5 file into database with multiprocessing support.
 
-    :param params: Tuple of (filename, station_name, table_name, free_id)
+    :param params: Tuple of (filename, station_name, table_name, free_id, force)
     :type params: tuple
 
     Process designed for multiprocessing that handles complete TOA5 file
     ingestion including header parsing, hash checking, and data insertion.
     """
-    # Ensure custom logging is available in worker process
-    from . import eclogger
-    eclogger.ensure_logging_setup()
 
-    # unpack params
-    infile, station_name, table_name, free_id, force = params
+    def _ingest_toa5_impl(params):
+        """Inner implementation that handles the actual ingestion"""
+        from . import eclogger
+        eclogger.ensure_logging_setup()
 
-    conn = sqlite3.connect(dbfile, timeout=900)
-    cur = conn.cursor()
-    logger.debug('Probing file: %s' % infile)
-    if ecfile.toa5_check(infile):
-        logger.normal('Ingesting file: %s' % infile)
-        #
-        # get file info
-        header = ecfile.toa5_get_header(infile)
-        inhash = ecfile.toa5_get_hash(infile)
-        #
-        # reject files with missing column names
-        if min([len(i) for i in header['column_names']]) == 0:
-            logger.error('empty column name. rejecting file %s' % infile)
-            conn.close()
-            return
-        #
-        # command line overrides file info
-        if station_name is not None:
-            header['station_name'] = station_name
-        if table_name is not None:
-            header['table_name'] = table_name
-        #
-        # assemble name of db table and columns
-        #
-        dbtable = dbtable_name(header['station_name'],
-                               header['table_name'])
-        dbcolumns = []
-        for i in range(header['column_count']):
-            if not header['column_names'][i] in ('TIMESTAMP', 'RECORD'):
-                dbcolumn = dbcolumn_name(header['column_names'][i],
-                                         header['column_units'][i],
-                                         header['column_sampling'][i])
-            else:
-                dbcolumn = header['column_names'][i]
-            dbcolumns.append(dbcolumn)
-        logger.insane('dbcolumns: %s' % ', '.join(dbcolumns))
-        #
-        # store file information, check if file already exists first
-        #
-        # search if file is already in database
-        sql = 'SELECT file_id,file_name FROM "%s" WHERE "file_hash" = "%s";' % (
-            tab_file_name, inhash)
-        logger.insane('SQL=%s' % sql)
-        cur.execute(sql)
-        response = cur.fetchall()
-        logger.insane('response=%s' % response)
+        # unpack params
+        infile, station_name, table_name, free_id, force = params
 
-        if len(response) > 1:
-            file_new = False
-            # error
-            logger.error(
-                'duplicate file signatures in database: ' + inhash)
-            logger.info('file already known as :')
-            for r in response:
-                file_id = str(r[0])
-                file_name = str(r[1])
-                logger.info('file already known as  ID={:s} ({:s})'.format(
-                    file_id, file_name))
-        elif len(response) == 1:
-            file_new = False
-            # file is already in database, get id
-            file_id = str(response[0][0])
-            file_name = str(response[0][1])
-            logger.info('file already known as  ID={:s} ({:s})'.format(
-                file_id, file_name))
-        else:
-            file_new = True
-            # Try to insert with the reserved ID, but handle conflicts gracefully
-            for retry in range(MAX_RETRIES):
-                try:
-                    # Use the pre-allocated ID, but check for conflicts
-                    if retry == 0:
-                        file_id = free_id
-                    else:
-                        # If conflict, get a new ID
-                        file_id = get_free_index(cur, tab_file_name,
-                                                 'file_id')
+        conn = None
+        try:
+            # Create NEW connection for this worker process
+            conn = sqlite3.connect(dbfile, timeout=900)
+            # Enable WAL mode for better concurrent access
+            conn.execute('PRAGMA journal_mode=WAL;')
+            # Reduce synchronization for better performance
+            conn.execute('PRAGMA synchronous=NORMAL;')
+            # Increase cache size
+            conn.execute('PRAGMA cache_size=10000;')
 
-                    # Prepare values for insertion
-                    values = []
-                    for col in tab_file_cols:
-                        if col == 'file_id':
-                            values.append(str(file_id))
-                        elif col == 'file_name':
-                            values.append('"' + infile + '"')
-                        elif col == 'file_hash':
-                            values.append('"' + inhash + '"')
-                        else:
-                            values.append('')
+            cur = conn.cursor()
 
-                    # Try to insert
-                    sql = 'INSERT INTO "%s" (%s) VALUES (%s);' % (
-                        tab_file_name,
-                        ', '.join(tab_file_cols),
-                        ', '.join(values)
-                    )
-                    logger.insane('SQL=%s' % sql)
-                    cur.execute(sql)
-                    response = cur.fetchall()
-                    logger.insane('response=%s' % response)
-                    break  # Success, exit retry loop
+            logger.debug('Probing file: %s' % infile)
+            if not ecfile.toa5_check(infile):
+                logger.error('error reading data from %s' % infile)
+                return False
 
-                except sqlite3.IntegrityError as e:
-                    if "UNIQUE constraint failed" in str(
-                            e) and retry < MAX_RETRIES - 1:
-                        logger.debug(
-                            f'ID {file_id} already taken, '
-                            f'retrying with new ID (attempt {retry + 1})')
-                        continue
-                    else:
-                        logger.error(
-                            f'Failed to insert file after {MAX_RETRIES} '
-                            f'attempts: {e}')
-                        conn.close()
-                        return
+            logger.normal('Ingesting file: %s' % infile)
+            #
+            # get file info
+            header = ecfile.toa5_get_header(infile)
+            inhash = ecfile.toa5_get_hash(infile)
+            #
+            # reject files with missing column names
+            if min([len(i) for i in header['column_names']]) == 0:
+                logger.error('empty column name. rejecting file %s' % infile)
+                return False
 
-        logger.debug('file_new=' + str(file_new) + ', force=' + str(force))
-        #
-        # abort if file was already processed
-        #
-        if not (file_new or force):
-            logger.info('skipped previously processed file: %s' % infile)
-            conn.close()
-            return
-        #
-        # store header information
-        #
-        # search if header is already database
-        where = []
-        for col in tab_head_cols:
-            if col in header:
-                where.append('"' + col + '" = "' + str(header[col]) + '"')
-            elif col == 'header_id':
-                pass
-        sql = 'SELECT header_id FROM "%s" WHERE %s ;' % (
-            tab_head_name, ' AND '.join(where))
-        logger.insane('SQL=%s' % sql)
-        cur.execute(sql)
-        response = cur.fetchall()
-        logger.insane('response=%s' % response)
-        head_id = ''
-
-        if len(response) > 1:
-            # error
-            raise ValueError('duplicate headers found in database')
-        elif len(response) == 1:
-            # header is already in database, get id
-            head_id = str(response[0][0])
-            logger.info('header already known as  ID=' + head_id)
-        else:
-            # not found --> get new id and store header
-            head_id = get_free_index(cur, tab_head_name, 'header_id')
-            logger.info('header new, stored under ID=' + str(head_id))
-            # get values into list
-            values = []
-            for col in tab_head_cols:
-                if col in header:
-                    values.append('"' + str(header[col]) + '"')
-                elif col == 'header_id':
-                    values.append(str(head_id))
+            # command line overrides file info
+            if station_name is not None:
+                header['station_name'] = station_name
+            if table_name is not None:
+                header['table_name'] = table_name
+            #
+            # assemble name of db table and columns
+            #
+            dbtable = dbtable_name(header['station_name'],
+                                   header['table_name'])
+            dbcolumns = []
+            for i in range(header['column_count']):
+                if not header['column_names'][i] in ('TIMESTAMP', 'RECORD'):
+                    dbcolumn = dbcolumn_name(header['column_names'][i],
+                                             header['column_units'][i],
+                                             header['column_sampling'][i])
                 else:
-                    values.append('""')
-            # store data
-            sql = 'INSERT INTO "%s" (%s) VALUES (%s);' % (
-                tab_head_name,
-                ', '.join(tab_head_cols),
-                ', '.join(values)
-            )
+                    dbcolumn = header['column_names'][i]
+                dbcolumns.append(dbcolumn)
+            logger.insane('dbcolumns: %s' % ', '.join(dbcolumns))
+            #
+            # store file information, check if file already exists first
+            #
+            # search if file is already in database
+            sql = 'SELECT file_id,file_name FROM "%s" WHERE "file_hash" = "%s";' % (
+                tab_file_name, inhash)
             logger.insane('SQL=%s' % sql)
             cur.execute(sql)
             response = cur.fetchall()
             logger.insane('response=%s' % response)
-        #
-        # insert the data
-        #
-        # create db table if it doesn't exist
-        # create columns in db table if then don't exist
-        for col in tab_skeleton_cols:
-            if col not in dbcolumns:
-                dbcolumns.append(col)
-        dbtypes = tab_skeleton_types
-        response = table_prepare(cur, dbtable, dbcolumns, dbtypes)
-        if len(response) > 1:
-            logger.critical(
-                "ERROR: multiple matching tables. Fix the database.")
-            conn.close()
-            return
 
-        #
-        # read the whole file
-        #
-        with io.open(infile, 'rb') as fid:
-            # skip header
-            fid.readline()
-            fid.readline()
-            fid.readline()
-            fid.readline()
-            #
-            # fix "_csv.Error: line contains NULL byte"
-            # see: http://stackoverflow.com/a/27121288
-            # "fid" -> "(line.replace('\0','') for line in fid)"
-            #
-            incsv = csv.DictReader((line.decode().replace(
-                '\0', '') for line in fid), fieldnames=dbcolumns)
-            nl = 0
-            to_db = []
-            for row in incsv:
-                nl += 1
-                row['TIMESTAMP'] = timestamp_fill(row['TIMESTAMP'])
-                values = []
-                for col in dbcolumns:
-                    if col == 'head_id':
-                        values.append(head_id)
-                    elif col == 'file_id':
-                        values.append(file_id)
-                    else:
-                        values.append(row[col])
-                to_db.append(tuple(values))
+            if len(response) > 1:
+                file_new = False
+                # error
+                logger.error(
+                    'duplicate file signatures in database: ' + inhash)
+                logger.info('file already known as :')
+                for r in response:
+                    file_id = str(r[0])
+                    file_name = str(r[1])
+                    logger.info('file already known as  ID={:s} ({:s})'.format(
+                        file_id, file_name))
+            elif len(response) == 1:
+                file_new = False
+                # file is already in database, get id
+                file_id = str(response[0][0])
+                file_name = str(response[0][1])
+                logger.info('file already known as  ID={:s} ({:s})'.format(
+                    file_id, file_name))
+            else:
+                file_new = True
+                # Try to insert with the reserved ID, but handle conflicts gracefully
+                for retry in range(MAX_RETRIES):
+                    try:
+                        # Use the pre-allocated ID, but check for conflicts
+                        if retry == 0:
+                            file_id = free_id
+                        else:
+                            # If conflict, get a new ID
+                            file_id = get_free_index(cur, tab_file_name,
+                                                     'file_id')
 
-            colnames = '"' + '","'.join(dbcolumns) + '"'
-            placeholder = ', '.join(['?'] * len(dbcolumns))
-            sql = 'INSERT OR REPLACE INTO "%s" (%s) VALUES (%s);' % (
-                dbtable, colnames, placeholder)
+                        # Prepare values for insertion
+                        values = []
+                        for col in tab_file_cols:
+                            if col == 'file_id':
+                                values.append(str(file_id))
+                            elif col == 'file_name':
+                                values.append('"' + infile + '"')
+                            elif col == 'file_hash':
+                                values.append('"' + inhash + '"')
+                            else:
+                                values.append('')
+
+                        # Try to insert
+                        sql = 'INSERT INTO "%s" (%s) VALUES (%s);' % (
+                            tab_file_name,
+                            ', '.join(tab_file_cols),
+                            ', '.join(values)
+                        )
+                        logger.insane('SQL=%s' % sql)
+                        cur.execute(sql)
+                        response = cur.fetchall()
+                        logger.insane('response=%s' % response)
+                        break  # Success, exit retry loop
+
+                    except sqlite3.IntegrityError as e:
+                        if "UNIQUE constraint failed" in str(
+                                e) and retry < MAX_RETRIES - 1:
+                            logger.debug(
+                                f'ID {file_id} already taken, '
+                                f'retrying with new ID (attempt {retry + 1})')
+                            continue
+                        else:
+                            logger.error(
+                                f'Failed to insert file after '
+                                f'{MAX_RETRIES} attempts: {e}')
+                            raise
+
+            logger.debug('file_new=' + str(file_new) + ', force=' + str(force))
+            #
+            # abort if file was already processed
+            #
+            if not (file_new or force):
+                logger.info('skipped previously processed file: %s' % infile)
+                return True
+
+            # store header information
+            #
+            # search if header is already database
+            where = []
+            for col in tab_head_cols:
+                if col in header:
+                    where.append('"' + col + '" = "' + str(header[col]) + '"')
+                elif col == 'header_id':
+                    pass
+            sql = 'SELECT header_id FROM "%s" WHERE %s ;' % (
+                tab_head_name, ' AND '.join(where))
             logger.insane('SQL=%s' % sql)
-            conn.executemany(sql, to_db)
-            rows = cur.fetchall()
-            logger.insane('rows=%s' % rows)
+            cur.execute(sql)
+            response = cur.fetchall()
+            logger.insane('response=%s' % response)
 
-            conn.commit()
-            logger.info('Processed data lines: %i' % len(to_db))
+            if len(response) > 1:
+                # error
+                raise ValueError('duplicate headers found in database')
+            elif len(response) == 1:
+                # header is already in database, get id
+                head_id = str(response[0][0])
+                logger.info('header already known as  ID=' + head_id)
+            else:
+                # not found --> get new id and store header
+                head_id = get_free_index(cur, tab_head_name, 'header_id')
+                logger.info('header new, stored under ID=' + str(head_id))
+                # get values into list
+                values = []
+                for col in tab_head_cols:
+                    if col in header:
+                        values.append('"' + str(header[col]) + '"')
+                    elif col == 'header_id':
+                        values.append(str(head_id))
+                    else:
+                        values.append('""')
+                # store data
+                sql = 'INSERT INTO "%s" (%s) VALUES (%s);' % (
+                    tab_head_name,
+                    ', '.join(tab_head_cols),
+                    ', '.join(values)
+                )
+                logger.insane('SQL=%s' % sql)
+                cur.execute(sql)
+                response = cur.fetchall()
+                logger.insane('response=%s' % response)
+            #
+            # insert the data
+            #
+            # create db table if it doesn't exist
+            # create columns in db table if then don't exist
+            for col in tab_skeleton_cols:
+                if col not in dbcolumns:
+                    dbcolumns.append(col)
+            dbtypes = tab_skeleton_types
+            table_prepare(cur, dbtable, dbcolumns, dbtypes)
 
-        conn.close()
-    else:
-        logger.error('error reading data from %s' % infile)
+            #
+            # read the whole file
+            #
+            with io.open(infile, 'rb') as fid:
+                # skip header
+                fid.readline()
+                fid.readline()
+                fid.readline()
+                fid.readline()
+                #
+                # fix "_csv.Error: line contains NULL byte"
+                # see: http://stackoverflow.com/a/27121288
+                # "fid" -> "(line.replace('\0','') for line in fid)"
+                #
+                incsv = csv.DictReader((line.decode().replace(
+                    '\0', '') for line in fid), fieldnames=dbcolumns)
+                to_db = []
+                for row in incsv:
+                    row['TIMESTAMP'] = timestamp_fill(row['TIMESTAMP'])
+                    values = []
+                    for col in dbcolumns:
+                        if col == 'head_id':
+                            values.append(head_id)
+                        elif col == 'file_id':
+                            values.append(file_id)
+                        else:
+                            values.append(row[col])
+                    to_db.append(tuple(values))
+
+                # Use batch insert for better performance
+                colnames = '"' + '","'.join(dbcolumns) + '"'
+                placeholder = ', '.join(['?'] * len(dbcolumns))
+                sql = 'INSERT OR REPLACE INTO "%s" (%s) VALUES (%s);' % (
+                    dbtable, colnames, placeholder)
+                logger.insane('SQL=%s' % sql)
+
+                # Insert in chunks to avoid memory issues
+                chunk_size = 1000
+                for i in range(0, len(to_db), chunk_size):
+                    chunk = to_db[i:i + chunk_size]
+                    cur.executemany(sql, chunk)
+
+                conn.commit()
+                logger.info('Processed data lines: %i' % len(to_db))
+                return True
+
+        except Exception as e:
+            if conn:
+                try:
+                    conn.rollback()
+                except:
+                    pass
+            logger.error(f'Error processing {infile}: {e}')
+            raise e
+        finally:
+            if conn:
+                try:
+                    conn.close()
+                except:
+                    pass
+
+    # Use the retry wrapper
+    return with_retry(_ingest_toa5_impl, params)
 
 
 def ingest_df(df, station_name=None, table_name=None, time_column=None):
@@ -598,7 +683,10 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
 
     Safe version of ingest_df with comprehensive error handling for multiprocessing.
     """
-    for attempt in range(MAX_RETRIES):
+
+    def _ingest_df_impl(df, station_name=None, table_name=None,
+                        time_column=None):
+        """Inner implementation that handles the actual DataFrame ingestion"""
         conn = None
         try:
             # Create connection with longer timeout for busy databases
@@ -607,7 +695,7 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
             conn.execute('PRAGMA journal_mode=WAL;')
             cur = conn.cursor()
 
-            # Process DataFrame (better error handling)
+            # Process DataFrame
             dw = df.copy()
 
             # Handle required columns
@@ -639,7 +727,7 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
             dbcolumns = dw.columns
             logger.insane('dbcolumns: %s' % ', '.join(dbcolumns))
             #
-            # insert the data
+            # create db table if it doesn't exist
             #
             # create db table if it doesn't exist
             dbtypes = tab_skeleton_types.copy()
@@ -650,11 +738,8 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
             #
             # write the whole dataframe
             #
-            nl = 0
             to_db = []
             for row in dw.to_dict(orient='records'):
-                nl += 1
-                #    row['TIMESTAMP']=timestamp_fill(row['TIMESTAMP'])
                 values = []
                 for col in dbcolumns:
                     if col == 'head_id':
@@ -683,7 +768,7 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
                             #                    print(type(row[col]), row[col])
                             if row[col] is not None:
                                 logger.warning('unknown value to ingest into database: {!s:s}={!s:s} ({!s:s})'.format(
-                                    str(col), str(row[col]), type(row[col])))
+                                    str(col), str(row[col]),type(row[col])))
                             else:
                                 logger.warning(
                                     'unknown value to ingest into database: '
@@ -698,45 +783,34 @@ def ingest_df(df, station_name=None, table_name=None, time_column=None):
             sql = 'INSERT OR REPLACE INTO "%s" (%s) VALUES (%s);' % (
                 dbtable, colnames, placeholder)
             logger.insane('SQL=%s' % sql)
-            conn.executemany(sql, to_db)
+            cur.executemany(sql, to_db)
             rows = cur.fetchall()
             logger.insane('rows=%s' % rows)
 
             conn.commit()
-            logger.info(
-                f'Successfully ingested {len(dw)} rows (manual method)')
+            logger.info(f'Successfully ingested {len(dw)} rows')
             return True
 
         except Exception as e:
+            # try to revert on error
             if conn:
                 try:
                     conn.rollback()
                 except:
                     pass
-
-            error_msg = str(e).lower()
-            if any(keyword in error_msg for keyword in
-                   ['locked', 'busy', 'constraint']):
-                if attempt < MAX_RETRIES - 1:
-                    import time
-                    wait_time = 0.1 * (2 ** attempt)  # Exponential backoff
-                    logger.warning(
-                        f'Database conflict on attempt {attempt + 1}, waiting {wait_time}s')
-                    time.sleep(wait_time)
-                    continue
-
-            logger.error(f'Failed to ingest DataFrame: {e}')
-            if attempt == MAX_RETRIES - 1:
-                raise
-
+            raise e
         finally:
+            # try to close
             if conn:
                 try:
                     conn.close()
                 except:
                     pass
 
-    return False
+    # Use the retry wrapper
+    return with_retry(_ingest_df_impl, df, station_name=station_name,
+                      table_name=table_name, time_column=time_column)
+
 
 def init_worker_process(database_path):
     """Worker connects to existing database - does NOT create it."""
@@ -753,19 +827,22 @@ def init_worker_process(database_path):
             'Main process should have created database')
 
     # ONLY verify connection - do NOT call db_prepare()
-    conn = sqlite3.connect(dbfile, timeout=900)
-    cur = conn.cursor()
+    try:
+        conn = sqlite3.connect(dbfile, timeout=900)
+        cur = conn.cursor()
 
-    # Just verify tables exist
-    tables = cur.execute(
-        "SELECT name FROM sqlite_master WHERE type='table';").fetchall()
-    if len(tables) == 0:
-        logger.error('Database has no tables!')
-        raise RuntimeError('Database not properly initialized')
+        # Just verify tables exist
+        tables = cur.execute(
+            "SELECT name FROM sqlite_master WHERE type='table';").fetchall()
+        if len(tables) == 0:
+            logger.error('Database has no tables!')
+            raise RuntimeError('Database not properly initialized')
 
-    conn.close()
-    logger.debug(f'Worker {os.getpid()} connected to existing database')
-
+        conn.close()
+        logger.debug(f'Worker {os.getpid()} connected to existing database')
+    except Exception as e:
+        logger.error(f'Worker {os.getpid()} failed to connect: {e}')
+        raise
 
 def ingest(infiles, force=False, nproc=0, station_name=None,
            table_name=None, progress=100):
@@ -799,9 +876,9 @@ def ingest(infiles, force=False, nproc=0, station_name=None,
             'overriding table name in files with {:s}'.format(table_name))
 
     # Create database directory if needed
-        db_dir = os.path.dirname(dbfile)
-        if not os.path.exists(db_dir):
-            os.makedirs(db_dir)
+    db_dir = os.path.dirname(dbfile)
+    if db_dir != '' and not os.path.exists(db_dir):
+        os.makedirs(db_dir)
 
     # CRITICAL: Ensure database is initialized BEFORE multiprocessing
     logger.info('preparing database {:s}'.format(dbfile))
@@ -815,6 +892,7 @@ def ingest(infiles, force=False, nproc=0, station_name=None,
     pro_para = []
     reserved_ids = []
     file_progress = float(progress) / float(len(infiles))
+
     for infile in sorted(infiles):
         free_id = get_free_index(cur, tab_file_name, 'file_id',
                                  reserved_ids)
@@ -832,30 +910,51 @@ def ingest(infiles, force=False, nproc=0, station_name=None,
     if nproc == 1:
         logger.info('starting sequential processing of files')
         for i, p in enumerate(pro_para):
-            ingest_toa5(p)
-            logger.info('[{:3d}%]'.format(
-                int(float(i + 1) * 100. / float(len(pro_para)))))
+            try:
+                ingest_toa5(p)
+                logger.info('[{:3d}%]'.format(
+                    int(float(i + 1) * 100. / float(len(pro_para)))))
+            except Exception as e:
+                logger.error(f'Failed to process {p[0]}: {e}')
     else:
         logger.info('starting {:d} parallel processes'.format(nproc))
 
-        # Windows-specific: Use spawn method for multiprocessing
-        if platform.system() == 'Windows':
-            # Force spawn method on Windows for better isolation
-            try:
+        # Force spawn method on all platforms for better isolation
+        try:
+            if platform.system() == 'Windows':
+                # Force spawn method on Windows for better isolation
                 set_start_method('spawn', force=True)
-            except RuntimeError:
-                pass  # Method already set
+            else:
+                # Use fork on Unix-like systems, but be careful
+                set_start_method('fork', force=True)
+        except RuntimeError:
+            pass  # Method already set
+
+        # Create pool with proper initialization
+        pool_args = {
+            'initializer': init_worker_process,
+            'initargs': (dbfile,),
+            'maxtasksperchild': 50
+            # Restart workers periodically to prevent memory leaks
+        }
 
         if nproc == 0:
-            pool = Pool(initializer=init_worker_process, initargs=(dbfile,))
+            pool = Pool(**pool_args)
         else:
-            pool = Pool(nproc, initializer=init_worker_process, initargs=(dbfile,))
-        # try:
-        for result in pool.imap(ingest_toa5, pro_para):
-            ec.progress_increment(file_progress)
-        # finally:
-        #     pool.close()
-        #     pool.join()
+            pool = Pool(nproc, **pool_args)
+
+        try:
+            # Process files with error handling
+            results = []
+            for i, result in enumerate(pool.imap(ingest_toa5, pro_para)):
+                results.append(result)
+                ec.progress_increment(file_progress)
+        except Exception as e:
+            logger.error(f'Multiprocessing error: {e}')
+            raise
+        finally:
+            pool.close()
+            pool.join()
 
     logger.info('done ingesting data into database')
 
@@ -1059,45 +1158,56 @@ def db_get_values(cur, dbtable, columns, time_condition, check=True):
 def conf_to_db(conf):
     """
     Store configuration parameters in database.
-
-    :param conf: Configuration object to store
-    :type conf: object
-
-    Persists processing configuration for reproducibility and checkpointing.
     """
-    #
-    try:
-        conn = sqlite3.connect(dbfile)
-    except:
-        logger.critical('unable to open project file %s' % dbfile)
-        sys.exit(1)
-    cur = conn.cursor()
-    #
-    # test if table already exists, create it if not
-    #
-    table_prepare(cur, tab_conf_name, tab_conf_cols, tab_conf_types)
-    #
-    # put the data
-    #
-    colnames = '"' + '","'.join(tab_conf_cols) + '"'
-    for k, v in conf.items():
-        #
-        # escape quotes by doubling them
-        vv = ''.join(x if x != '"' else '""' for x in v)
-        values = '"' + '","'.join((k, vv)) + '"'
-        sql = 'INSERT OR REPLACE INTO "%s" (%s) VALUES (%s);' % (
-            tab_conf_name, colnames, values)
-        logger.insane('SQL=%s' % sql)
-        cur.execute(sql)
-        rows = cur.fetchall()
-        logger.insane('rows=%s' % rows)
-    conn.commit()
-    logger.debug('stored config in database')
-    #
-    # clean up
-    conn.close()
-    #
-    return
+
+    def _conf_to_db_impl(conf):
+        """Inner implementation that handles the actual config storage"""
+        conn = None
+        try:
+            # Create connection with longer timeout for busy databases
+            conn = sqlite3.connect(dbfile, timeout=30)
+            # Better for concurrent access
+            conn.execute('PRAGMA journal_mode=WAL;')
+            cur = conn.cursor()
+            #
+            # test if table already exists, create it if not
+            #
+            table_prepare(cur, tab_conf_name, tab_conf_cols, tab_conf_types)
+            #
+            # put the data
+            #
+            colnames = '"' + '","'.join(tab_conf_cols) + '"'
+            for k, v in conf.items():
+                #
+                # escape quotes by doubling them
+                vv = ''.join(x if x != '"' else '""' for x in str(v))
+                values = '"' + '","'.join((str(k), vv)) + '"'
+                sql = 'INSERT OR REPLACE INTO "%s" (%s) VALUES (%s);' % (
+                    tab_conf_name, colnames, values)
+                logger.insane('SQL=%s' % sql)
+                cur.execute(sql)
+
+            conn.commit()
+            logger.debug('stored config in database')
+            return True
+        except Exception as e:
+            # try to revert on error
+            if conn:
+                try:
+                    conn.rollback()
+                except:
+                    pass
+            raise e
+        finally:
+            # try to close conn
+            if conn:
+                try:
+                    conn.close()
+                except:
+                    pass
+
+    # Use the retry wrapper
+    return with_retry(_conf_to_db_impl, conf)
 
 
 def conf_from_db():
