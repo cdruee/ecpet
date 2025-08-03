@@ -22,7 +22,6 @@ build_sdist:
     - apt install -y git
     - pip install setuptools build wheel
   script:
-    - git fetch --tags  # this is done here, once for all deploy jobs
     - echo CI_COMMIT_TAG -- $CI_COMMIT_TAG
     - echo CI_COMMIT_SHA -- $CI_COMMIT_SHA
     - echo git tag --points-at -- $( git tag --points-at "$CI_COMMIT_SHA" )
