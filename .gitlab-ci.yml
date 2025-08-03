@@ -19,7 +19,8 @@ build_sdist:
   image: python:latest
   stage: build
   before_script:
-    - pip install git setuptools build wheel
+    - apt install -y git
+    - pip install setuptools build wheel
   script:
     - git fetch --tags  # this is done here, once for all deploy jobs
     - python -m build -n --sdist
