@@ -27,7 +27,7 @@ build_sdist:
       COMMIT_TAG=$( git tag --points-at "$CI_COMMIT_SHA" | head -1 )
       echo COMMIT_TAG -- $COMMIT_TAG
       if [[ "$COMMIT_TAG" != "" ]]; then
-        echo "... not empty""
+        echo "... not empty"
       else 
         echo "... is empty"
       fi
