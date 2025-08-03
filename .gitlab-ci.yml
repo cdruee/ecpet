@@ -335,6 +335,7 @@ deploy_deb:
           echo "Manual trigger but no tag on current commit - skipping release"
           SHOULD_CREATE_RELEASE=false
         fi
+      fi
 
       if [[ "$SHOULD_CREATE_RELEASE" != "true" ]]; then
         echo "No release package will be deployed"
@@ -396,6 +397,7 @@ deploy_pypi:
           echo "Manual trigger but no tag on current commit - skipping release"
           SHOULD_CREATE_RELEASE=false
         fi
+      fi
 
       if [[ "$SHOULD_CREATE_RELEASE" != "true" ]]; then
         echo "No release package will be deployed"
