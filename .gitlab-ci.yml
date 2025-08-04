@@ -271,13 +271,11 @@ release:
       fi
     - |
       # Only upload assets if we're creating a release
-      if [[ "$CREATE_RELEASE" == "true" ]]; then
-        echo "Adding assets to release..."
-        echo "$ASSET_ARGS" | jq -r '.[] | "\(.name)|\(.url)"' | while IFS='|' read -r asset_name asset_url; do
-          echo "Adding asset: $asset_name -> $asset_url"
-          glab release upload "$RELEASE_TAG" --assets-links "[{\"name\":\"$asset_name\",\"url\":\"$asset_url\"}]"
-        done
-      fi
+      echo "Adding assets to release..."
+      echo "$ASSET_ARGS" | jq -r '.[] | "\(.name)|\(.url)"' | while IFS='|' read -r asset_name asset_url; do
+        echo "Adding asset: $asset_name -> $asset_url"
+        glab release upload "$RELEASE_TAG" --assets-links "[{\"name\":\"$asset_name\",\"url\":\"$asset_url\"}]"
+      done
 
 deploy_deb:
   image: ubuntu:latest
