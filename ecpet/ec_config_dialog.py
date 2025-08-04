@@ -942,9 +942,10 @@ class FlagRulePanel(wx.Panel):
             self.setup_row_editors(row)
 
             # Parse rule format: variable_test[action][level]
-            # Examples: "ux_spk", "uy_spks", "uz_spkh2"
+            # Examples: "ux__spk", "uy__spks", "h2o_spkh2"
             if '_' in rule:
-                parts = rule.split('_', 1)
+                # treat multiple _ as one (var code is filled with "_")
+                parts = re.sub('_+', '_', rule).split('_', 1)
                 var_part = parts[0]
                 test_part = parts[1] if len(parts) > 1 else ''
 
@@ -1010,6 +1011,9 @@ class FlagRulePanel(wx.Panel):
             test = self.grid.GetCellValue(row, 1)
             action = self.grid.GetCellValue(row, 2)
             level = self.grid.GetCellValue(row, 3)
+
+            # fill var code with "_"
+            var = var + '_' * (3 - len(var))
 
             if var and test:
                 rule = f"{var}_{test}"
