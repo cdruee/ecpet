@@ -45,88 +45,14 @@ logger = logging.getLogger(__name__)
 global imagepath
 imagepath = ecconfig.find_imagepath()
 
-
+#
+# Apparatus info
+#
 ApCodes = [v['code'] for k, v in ec.APPARATUS_TYPES.items()]
 ApType = {v['code']: v['type'] for k, v  in ec.APPARATUS_TYPES.items()}
 ApCompany = {v['code']: v['company'] for k, v  in ec.APPARATUS_TYPES.items()}
 ApMake = {v['code']: v['make'] for k, v  in ec.APPARATUS_TYPES.items()}
 ApPath = {v['code']: v['path'] for k, v  in ec.APPARATUS_TYPES.items()}
-
-
-_ApCodes = ['Not present',
-           'CSATSonic', 'TCouple', 'CampKrypton', 'Pt100', 'Psychro',
-           'Son3Dcal', 'MierijLyma', 'LiCor7500', 'KaijoTR90',
-           'KaijoTR61', 'GillSolent', 'GenericSonic']
-_ApType = {'Not present': 'Select',
-          'CSATSonic': 'Sonic',
-          'TCouple': 'Thermo',
-          'CampKrypton': 'Hygro',
-          'Pt100': 'Thermo',
-          'Psychro': 'Hygro',
-          'Son3Dcal': 'Sonic',
-          'MierijLyma': 'Hygro',
-          'LiCor7500': 'Hygro',
-          'KaijoTR90': 'Sonic',
-          'KaijoTR61': 'Sonic',
-          'GillSolent': 'Sonic',
-          'GenericSonic': 'Sonic'
-          }
-_ApCompany = {'Not present': '',
-             'CSATSonic': 'Campbell Scientific',
-             'TCouple': 'generic',
-             'CampKrypton': 'Campbell Scientific Inc',
-             'Pt100': 'generic',
-             'Psychro': 'generic',
-             'Son3Dcal': 'various',
-             'MierijLyma': 'Mierij Meteo BV',
-             'LiCor7500': 'LiCor Inc',
-             'KaijoTR90': 'Sonic Corporation (ex Kaijo Denki)',
-             'KaijoTR61': 'Sonic Corporation (ex Kaijo Denki)',
-             'GillSolent': 'Gill Instruments',
-             'GenericSonic': 'generic'
-             }
-_ApMake = {'Not present': '',
-          'CSATSonic': 'CSAT3',
-          'TCouple': 'Thermocouple',
-          'CampKrypton': 'KH20',
-          'Pt100': 'Pt100',
-          'Psychro': 'Psychrometer',
-          'Son3Dcal': 'KNMI-calibrated',
-          'MierijLyma': 'Lyman-alpha hygrometer',
-          'LiCor7500': 'Li-7500',
-          'KaijoTR90': 'TR90-AH probe',
-          'KaijoTR61': 'TR-61 probe',
-          'GillSolent': 'Gill Solent',
-          'GenericSonic': '3-D Sonic Anemometer'
-          }
-_ApPath = {'Not present': 0,
-          'CSATSonic': 0.10,
-          'TCouple': None,
-          'CampKrypton': 0,
-          'Pt100': None,
-          'Psychro': None,
-          'Son3Dcal': 0,
-          'MierijLyma': 0,
-          'LiCor7500': 0.10,
-          'KaijoTR90': 0.05,
-          'KaijoTR61': 0,
-          'GillSolent': 0,
-          'GenericSonic': -1
-          }
-
-if ApCodes != _ApCodes:
-    raise ValueError('ApCodes do not match')
-for i, xy in enumerate([(ApType, _ApType),
-             (ApCompany, _ApCompany),
-             (ApMake, _ApMake),
-             (ApPath, _ApPath),
-             ]):
-    x, y = xy
-    if list(x.keys()) != list(y.keys()):
-        raise ValueError(f'Keys do not match {i}')
-    for k, v in x.items():
-        if v != y[k]:
-            raise ValueError(f'values do not match {k}: {v} != {y[k]}')
 
 #
 # stages descriptions

@@ -41,28 +41,7 @@ CONFIG_CATEGORIES = OrderedDict([
 ])
 
 # Device types mapping
-_DEVICE_TYPES = {
-    0: 'Not present',
-    1: 'Campbell Sonic (CSAT3)',
-    2: 'Thermocouple',
-    3: 'Krypton hygrometer',
-    4: 'PT100 thermometer',
-    5: 'Psychrometer',
-    6: 'Wind tunnel calibrated sonic',
-    7: 'Mierij Lyman-alpha',
-    8: 'LiCor7500 IR H₂O/CO₂ sensor',
-    9: 'Kaijo Denki TR90 3-D sonic',
-    10: 'Kaijo Denki TR61 3-D sonic',
-    11: 'Gill Solent anemometer',
-    12: 'Generic sonic'
-}
 DEVICE_TYPES = {k: v['desc'] for k, v in APPARATUS_TYPES.items()}
-print (DEVICE_TYPES)
-if _DEVICE_TYPES != DEVICE_TYPES:
-    for k, v in _DEVICE_TYPES.items():
-        if v != DEVICE_TYPES[k]:
-            raise ValueError(f'DEVICE_TYPES do not match {k}: '
-                              '{v} != {DEVICE_TYPES[k]}')
 
 # Despiking methods
 DESPIKING_METHODS = [
@@ -466,7 +445,7 @@ class ConfigPageBase(scrolled.ScrolledPanel):
                 is_valid = True
 
         # Set background color based on validation
-        if is_valid:
+        if is_valid or not control.IsEnabled():
             control.SetBackgroundColour(
                 wx.SystemSettings.GetColour(wx.SYS_COLOUR_WINDOW))
         else:
@@ -1457,7 +1436,7 @@ class ExcludedSectorPanel(wx.Panel):
 
 
 class DevicesPage(ConfigPageBase):
-    """Device calibration page"""
+    """Device calibration page with notebook tabs for different device types"""
 
     def __init__(self, parent):
         super().__init__(parent)
@@ -1467,20 +1446,25 @@ class DevicesPage(ConfigPageBase):
     def init_ui(self):
         main_sizer = wx.BoxSizer(wx.VERTICAL)
 
-        # Device configuration panels
-        devices = [
-            ('SonCal', 'Sonic Anemometer'),
-            ('CoupCal', 'Fast Thermometer'),
-            ('HygCal', 'Hygrometer'),
-            ('Co2Cal', 'CO₂ Sensor')
+        # Create notebook for device types
+        self.notebook = wx.Notebook(self)
+
+        # Device configuration tabs organized by type
+        device_tabs = [
+            ('SonCal', 'Sonic Anemometer', 'Sonic'),
+            ('CoupCal', 'Fast Thermometer', 'Thermo'),
+            ('HygCal', 'Hygrometer', 'Hygro'),
+            ('Co2Cal', 'CO₂ Sensor', 'Hygro')
+            # CO2 sensors are typically also hygro type
         ]
 
-        for prefix, title in devices:
-            panel = DevicePanel(self, prefix, title)
-            device_sizer = self.add_section(main_sizer, title)
-            device_sizer.Add(panel, 1, wx.EXPAND | wx.ALL, 5)
+        for prefix, title, device_type in device_tabs:
+            # Create panel for this device type
+            panel = DevicePanel(self.notebook, prefix, title, device_type)
+            self.notebook.AddPage(panel, title)
             self.device_panels[prefix] = panel
 
+        main_sizer.Add(self.notebook, 1, wx.EXPAND | wx.ALL, 5)
         self.SetSizer(main_sizer)
 
     def load_config(self, config):
@@ -1493,13 +1477,19 @@ class DevicesPage(ConfigPageBase):
 
 
 class DevicePanel(wx.Panel):
-    """Panel for configuring a single device"""
+    """Panel for configuring a single device with type filtering and QQExt support"""
 
-    def __init__(self, parent, prefix, title):
+    def __init__(self, parent, prefix, title, device_type_filter):
         super().__init__(parent)
         self.prefix = prefix
         self.title = title
+        self.device_type_filter = device_type_filter
+        if self.device_type_filter == 'Sonic':
+            self.max_extended = 11
+        else:
+            self.max_extended = 5
         self.controls = {}
+        self.ext_controls = {}
         self.init_ui()
 
     def validate_text_field(self, control):
@@ -1576,18 +1566,27 @@ class DevicePanel(wx.Panel):
     def init_ui(self):
         sizer = wx.BoxSizer(wx.VERTICAL)
 
-        # Device type selection
+        # Device type selection - filtered by device type
         type_sizer = wx.BoxSizer(wx.HORIZONTAL)
         type_sizer.Add(wx.StaticText(self, label="Device Type:"), 0,
                        wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
 
-        type_choices = [f"{code}: {desc}" for code, desc in
-                        DEVICE_TYPES.items()]
-        self.type_choice = wx.Choice(self, choices=type_choices,
+        # Filter device types based on the device type filter
+        filtered_types = []
+        filtered_codes = []
+        for code, info in APPARATUS_TYPES.items():
+            if info['type'] == self.device_type_filter:
+                filtered_types.append(f"{code}: {info['desc']}")
+                filtered_codes.append(code)
+
+
+
+        self.type_choice = wx.Choice(self, choices=filtered_types,
                                      size=(300, -1))
         self.type_choice.Bind(wx.EVT_CHOICE, self.on_type_change)
-        type_sizer.Add(self.type_choice, 1, wx.EXPAND | wx.ALL, 5)
+        self.filtered_codes = filtered_codes  # Store for lookup
 
+        type_sizer.Add(self.type_choice, 1, wx.EXPAND | wx.ALL, 5)
         sizer.Add(type_sizer, 0, wx.EXPAND)
         self.controls[f'{self.prefix}.QQType'] = self.type_choice
 
@@ -1636,6 +1635,41 @@ class DevicePanel(wx.Panel):
         cal_sizer.Add(cal_grid, 0, wx.EXPAND | wx.ALL, 5)
         sizer.Add(cal_sizer, 0, wx.EXPAND | wx.ALL, 5)
 
+        # QQExt parameters section (initially hidden)
+        self.ext_box = wx.StaticBox(self, label="Extended Parameters")
+        self.ext_sizer = wx.StaticBoxSizer(self.ext_box, wx.VERTICAL)
+        self.ext_grid = wx.FlexGridSizer(cols=4, hgap=5, vgap=5)
+
+        # Create QQExt controls for potential use
+        for i in range(3, self.max_extended + 1):  # QQExt3 through 5 / 11
+            label_text = f"QQExt{i}:"
+            label_ctrl = wx.StaticText(self, label=label_text)
+            ctrl = ValidatedTextCtrl(self, value='0.0', size=(80, -1))
+            ctrl.expected_type = 'float'
+            ctrl.config_key = f'{self.prefix}.QQExt{i}'
+            ctrl.Bind(wx.EVT_TEXT, self.on_text_change)
+            ctrl.Bind(wx.EVT_KILL_FOCUS, self.on_text_change)
+
+            # Initially hide all ext controls
+            label_ctrl.Show()
+            label_ctrl.Disable()
+            ctrl.Show()
+            ctrl.SetBackgroundColour(
+                wx.SystemSettings.GetColour(wx.SYS_COLOUR_INACTIVECAPTION))
+            ctrl.Disable()
+
+            self.ext_grid.Add(label_ctrl, 0, wx.ALIGN_CENTER_VERTICAL)
+            self.ext_grid.Add(ctrl, 0, wx.EXPAND)
+
+            self.ext_controls[i] = (label_ctrl, ctrl)
+            self.controls[f'{self.prefix}.QQExt{i}'] = ctrl
+
+        self.ext_sizer.Add(self.ext_grid, 0, wx.EXPAND | wx.ALL, 5)
+        sizer.Add(self.ext_sizer, 0, wx.EXPAND | wx.ALL, 5)
+
+        # Initially hide the entire ext section
+        self.ext_sizer.ShowItems(False)
+
         # Perform initial validation for all text controls
         for control in self.controls.values():
             if isinstance(control, ValidatedTextCtrl):
@@ -1644,11 +1678,52 @@ class DevicePanel(wx.Panel):
         self.SetSizer(sizer)
 
     def on_type_change(self, event):
-        """Handle device type change"""
+        """Handle device type change - show/hide QQExt parameters"""
         selection = self.type_choice.GetSelection()
-        if 0 <= selection < len(DEVICE_TYPES):
-            device_type = selection
-            # Could update UI based on device type if needed
+        if 0 <= selection < len(self.filtered_codes):
+            device_code = self.filtered_codes[selection]
+            device_info = APPARATUS_TYPES.get(device_code, {})
+
+            # Hide all ext controls first
+            for i, (label_ctrl, ctrl) in self.ext_controls.items():
+                label_ctrl.Hide()
+                ctrl.Hide()
+
+            # Show ext section and relevant controls if device has ext parameters
+            ext_info = device_info.get('ext', None)
+            if ext_info:
+                self.ext_sizer.ShowItems(True)
+
+                # Show only the ext controls that are defined for this device
+                for ext_index in self.ext_controls.keys():
+                    label_ctrl, ctrl = self.ext_controls[ext_index]
+                    if ext_index in ext_info:
+                        label_ctrl, ctrl = self.ext_controls[ext_index]
+                        # label_ctrl.Show()
+                        # ctrl.Show()
+                        label_ctrl.Enable()
+                        ctrl.Enable()
+                        ctrl.SetBackgroundColour(
+                            wx.SystemSettings.GetColour(
+                                wx.SYS_COLOUR_BACKGROUND))
+                        # Set default value from apparatus type
+                        default_value = str(ext_info[ext_index])
+                        ctrl.SetValue(default_value)
+                    else:
+                        ctrl.SetValue('')
+                        label_ctrl.Disable()
+                        ctrl.SetBackgroundColour(
+                            wx.SystemSettings.GetColour(
+                                wx.SYS_COLOUR_INACTIVECAPTION))
+                        ctrl.Disable()
+
+
+            else:
+                # Hide the entire ext section
+                self.ext_sizer.ShowItems(False)
+
+            # Refresh layout
+            self.Layout()
 
     def load_config(self, config):
         """Load device configuration"""
@@ -1657,8 +1732,13 @@ class DevicePanel(wx.Panel):
             if isinstance(control, wx.Choice) and key.endswith('.QQType'):
                 try:
                     device_type = int(value) if value else 0
-                    if 0 <= device_type < len(DEVICE_TYPES):
-                        control.SetSelection(device_type)
+                    # Find the device type in our filtered list
+                    if device_type in self.filtered_codes:
+                        selection_index = self.filtered_codes.index(
+                            device_type)
+                        control.SetSelection(selection_index)
+                        # Trigger type change to show appropriate QQExt fields
+                        self.on_type_change(None)
                 except (ValueError, IndexError):
                     control.SetSelection(0)
             elif isinstance(control, ValidatedTextCtrl):
@@ -1668,10 +1748,25 @@ class DevicePanel(wx.Panel):
         """Save device configuration"""
         for key, control in self.controls.items():
             if isinstance(control, wx.Choice) and key.endswith('.QQType'):
-                config.push(key, str(control.GetSelection()))
+                selection = control.GetSelection()
+                if 0 <= selection < len(self.filtered_codes):
+                    device_code = self.filtered_codes[selection]
+                    config.push(key, str(device_code))
+                else:
+                    config.push(key, "0")  # Default to "Not present"
             elif isinstance(control, ValidatedTextCtrl):
-                config.push(key, control.GetValue())
-
+                # Only save QQExt values if they are visible (device supports them)
+                if key.endswith(tuple(f'.QQExt{i}' for i in range(3, 21))):
+                    # Check if this ext parameter is visible
+                    ext_num = int(key.split('QQExt')[1])
+                    if ext_num in self.ext_controls:
+                        label_ctrl, ctrl = self.ext_controls[ext_num]
+                        if ctrl.IsShown():
+                            config.push(key, control.GetValue())
+                        # Don't save hidden QQExt parameters
+                else:
+                    # Save all other parameters normally
+                    config.push(key, control.GetValue())
 
 class FormatPage(ConfigPageBase):
     """Data format configuration page with column/name flip switch"""

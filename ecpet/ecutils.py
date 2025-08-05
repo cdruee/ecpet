@@ -161,7 +161,8 @@ APPARATUS_TYPES = OrderedDict([
         'company': '',
         'make': '',
         'path': 0.,
-        'desc': 'Not present'
+        'desc': 'Not present',
+        'ext': None,
     }),
     (1, {
         'code': 'CSATSonic',
@@ -170,6 +171,10 @@ APPARATUS_TYPES = OrderedDict([
         'make': 'CSAT3',
         'path': 0.10,
         'desc': 'Campbell Sonic (CSAT3)',
+        'ext': {
+            3: 0.,   # [m] distance w-u
+            4: 0.10, # [m] path length sonic T
+        }
     }),
     (2, {
         'code': 'TCouple',
@@ -177,7 +182,8 @@ APPARATUS_TYPES = OrderedDict([
         'company': 'generic',
         'make': 'Thermocouple',
         'path': None,
-        'desc': 'Thermocouple'
+        'desc': 'Thermocouple',
+        'ext': None,
     }),
     (3, {
         'code': 'CampKrypton',
@@ -185,7 +191,8 @@ APPARATUS_TYPES = OrderedDict([
         'company': 'Campbell Scientific Inc',
         'make': 'KH20',
         'path': 0.0,  # 1cm
-        'desc': 'Krypton hygrometer'
+        'desc': 'Krypton hygrometer',
+        'ext': None,
     }),
     (4, {
         'code': 'Pt100',
@@ -193,7 +200,8 @@ APPARATUS_TYPES = OrderedDict([
         'company': 'generic',
         'make': 'Pt100',
         'path': None,
-        'desc': 'PT100 thermometer'
+        'desc': 'PT100 thermometer',
+        'ext': None,
     }),
     (5, {
         'code': 'Psychro',
@@ -201,15 +209,26 @@ APPARATUS_TYPES = OrderedDict([
         'company': 'generic',
         'make': 'Psychrometer',
         'path': None,
-        'desc': 'Psychrometer'
+        'desc': 'Psychrometer',
+        'ext': None,
     }),
     (6, {
         'code': 'Son3Dcal',
         'type': 'Sonic',
         'company': 'various',
         'make': 'KNMI-calibrated',
-        'path': 0.,
-        'desc': 'Wind tunnel calibrated sonic'
+        'path': -1.,
+        'desc': 'Wind tunnel calibrated sonic',
+        'ext': {
+            3: 0.,   # [m] distance w-u
+            4: -1.,  # [m] path length sonic T
+            6: 1.,   # UC1
+            7: 0.,   # UC2
+            8: 0.,   # UC3
+            9: 0.,   # VC1
+            10: 1.,  # WC1
+            11: 0.,  # WC2
+        }
     }),
     (7, {
         'code': 'MierijLyma',
@@ -217,15 +236,17 @@ APPARATUS_TYPES = OrderedDict([
         'company': 'Mierij Meteo BV',
         'make': 'Lyman-alpha hygrometer',
         'path': 0.,
-        'desc': 'Mierij Lyman-alpha'
-    }),
+        'desc': 'Mierij Lyman-alpha',
+        'ext': None,
+     }),
     (8, {
         'code': 'LiCor7500',
         'type': 'Hygro',
         'company': 'LiCor Inc',
         'make': 'Li-7500',
         'path': 0.10,
-        'desc': 'LiCor7500 IR H₂O/CO₂ sensor'
+        'desc': 'LiCor7500 IR H₂O/CO₂ sensor',
+        'ext': None,
     }),
     (9, {
         'code': 'KaijoTR90',
@@ -233,23 +254,35 @@ APPARATUS_TYPES = OrderedDict([
         'company': 'Sonic Corporation (ex Kaijo Denki)',
         'make': 'TR90-AH probe',
         'path': 0.05,
-        'desc': 'Kaijo Denki TR90 3-D sonic'
+        'desc': 'Kaijo Denki TR90 3-D sonic',
+        'ext': {
+            3: 0.,    # [m] distance w-u
+            4: 0.05,  # [m] path length sonic T
+        },
     }),
     (10, {
         'code': 'KaijoTR61',
         'type': 'Sonic',
         'company': 'Sonic Corporation (ex Kaijo Denki)',
         'make': 'TR-61 probe',
-        'path': 0.,
-        'desc': 'Kaijo Denki TR61 3-D sonic'
+        'path': -1.,
+        'desc': 'Kaijo Denki TR61 3-D sonic',
+        'ext': {
+            3: 0.,   # [m] distance w-u
+            4: -1.,  # [m] path length sonic T
+        },
     }),
     (11, {
         'code': 'GillSolent',
         'type': 'Sonic',
         'company': 'Gill Instruments',
         'make': 'Gill Solent',
-        'path': 0.,
-        'desc': 'Gill Solent anemometer'
+        'path': -1.,
+        'desc': 'Gill Solent anemometer',
+        'ext': {
+            3: 0.,   # [m] distance w-u
+            4: -1.,  # [m] path length sonic T
+        },
     }),
     (12, {
         'code': 'GenericSonic',
@@ -257,7 +290,16 @@ APPARATUS_TYPES = OrderedDict([
         'company': 'generic',
         'make': '3-D Sonic Anemometer',
         'path': -1.,
-        'desc': 'Generic sonic'
+        'desc': 'Generic sonic',
+        'ext': {
+            3: 0.,   # [m] distance w-u
+            4: -1.,  # [m] path length sonic T
+            5: 0.,   #
+            6: 0.,   #
+            7: 0.,   #
+            8: 1,    # Handyness: 1 = right, -1 = left
+            9: 0.,   # extra rotation (in degrees)
+        }
     }),
 ])
 
@@ -270,22 +312,7 @@ def code_ap(i):
     :return: Descriptive string for the apparatus type
     :rtype: str
     """
-    ap = ['Undefined',       #  0
-          'ApCSATSonic',     #  1
-          'ApTCouple',       #  2
-          'ApCampKrypton',   #  3
-          'ApPt100',         #  4
-          'ApPsychro',       #  5
-          'ApSon3Dcal',      #  6
-          'ApMierijLyma',    #  7
-          'ApLiCor7500',     #  8
-          'ApKaijoTR90',     #  9
-          'ApKaijoTR61',     # 10
-          'ApGillSolent',    # 11
-          'ApGenericSonic']  # 12
-    i = int(i)
-    if i not in range(len(ap)):
-        i = 0
+    ap = 'Ap' + APPARATUS_TYPES.get(int(i), 0)[type]
     logger.insane('code Ap {:d}: "{:s}"'.format(i, ap[i]))
     return ap[i]
 

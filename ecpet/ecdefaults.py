@@ -1272,31 +1272,6 @@ defaults = {
         'value': "0",
         'short': "Ext5",
         'comment': "unused"},
-    'CoupCal.QQExt6': {
-        'type': 'int',
-        'value': "0",
-        'short': "Ext6",
-        'comment': "Additional calibration coefficient"},
-    'CoupCal.QQExt7': {
-        'type': 'int',
-        'value': "0",
-        'short': "Ext7",
-        'comment': "Additional calibration coefficient"},
-    'CoupCal.QQExt8': {
-        'type': 'int',
-        'value': "0",
-        'short': "Ext8",
-        'comment': "Additional calibration coefficient"},
-    'CoupCal.QQExt9': {
-        'type': 'int',
-        'value': "0",
-        'short': "Ext9",
-        'comment': "Additional calibration coefficient"},
-    'CoupCal.QQExt10': {
-        'type': 'int',
-        'value': "0",
-        'short': "Ext10",
-        'comment': "Additional calibration coefficient"},
     #
     'HygCal.QQType': {
         'type': 'int',
