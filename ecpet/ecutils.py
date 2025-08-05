@@ -9,7 +9,7 @@ atmospheric calculations, and progress reporting functionality.
 
 """
 
-
+from collections import OrderedDict
 import logging
 import warnings
 
@@ -154,6 +154,112 @@ Epsilon = 1.E-30   # Infinitesimal small number
 # with ''Ap''
 #
 
+APPARATUS_TYPES = OrderedDict([
+    (0, {
+        'code': 'Not present',
+        'type': 'Select',
+        'company': '',
+        'make': '',
+        'path': 0.,
+        'desc': 'Not present'
+    }),
+    (1, {
+        'code': 'CSATSonic',
+        'type': 'Sonic',
+        'company': 'Campbell Scientific',
+        'make': 'CSAT3',
+        'path': 0.10,
+        'desc': 'Campbell Sonic (CSAT3)',
+    }),
+    (2, {
+        'code': 'TCouple',
+        'type': 'Thermo',
+        'company': 'generic',
+        'make': 'Thermocouple',
+        'path': None,
+        'desc': 'Thermocouple'
+    }),
+    (3, {
+        'code': 'CampKrypton',
+        'type': 'Hygro',
+        'company': 'Campbell Scientific Inc',
+        'make': 'KH20',
+        'path': 0.0,  # 1cm
+        'desc': 'Krypton hygrometer'
+    }),
+    (4, {
+        'code': 'Pt100',
+        'type': 'Thermo',
+        'company': 'generic',
+        'make': 'Pt100',
+        'path': None,
+        'desc': 'PT100 thermometer'
+    }),
+    (5, {
+        'code': 'Psychro',
+        'type': 'Hygro',
+        'company': 'generic',
+        'make': 'Psychrometer',
+        'path': None,
+        'desc': 'Psychrometer'
+    }),
+    (6, {
+        'code': 'Son3Dcal',
+        'type': 'Sonic',
+        'company': 'various',
+        'make': 'KNMI-calibrated',
+        'path': 0.,
+        'desc': 'Wind tunnel calibrated sonic'
+    }),
+    (7, {
+        'code': 'MierijLyma',
+        'type': 'Hygro',
+        'company': 'Mierij Meteo BV',
+        'make': 'Lyman-alpha hygrometer',
+        'path': 0.,
+        'desc': 'Mierij Lyman-alpha'
+    }),
+    (8, {
+        'code': 'LiCor7500',
+        'type': 'Hygro',
+        'company': 'LiCor Inc',
+        'make': 'Li-7500',
+        'path': 0.10,
+        'desc': 'LiCor7500 IR H₂O/CO₂ sensor'
+    }),
+    (9, {
+        'code': 'KaijoTR90',
+        'type': 'Sonic',
+        'company': 'Sonic Corporation (ex Kaijo Denki)',
+        'make': 'TR90-AH probe',
+        'path': 0.05,
+        'desc': 'Kaijo Denki TR90 3-D sonic'
+    }),
+    (10, {
+        'code': 'KaijoTR61',
+        'type': 'Sonic',
+        'company': 'Sonic Corporation (ex Kaijo Denki)',
+        'make': 'TR-61 probe',
+        'path': 0.,
+        'desc': 'Kaijo Denki TR61 3-D sonic'
+    }),
+    (11, {
+        'code': 'GillSolent',
+        'type': 'Sonic',
+        'company': 'Gill Instruments',
+        'make': 'Gill Solent',
+        'path': 0.,
+        'desc': 'Gill Solent anemometer'
+    }),
+    (12, {
+        'code': 'GenericSonic',
+        'type': 'Sonic',
+        'company': 'generic',
+        'make': '3-D Sonic Anemometer',
+        'path': -1.,
+        'desc': 'Generic sonic'
+    }),
+])
 
 def code_ap(i):
     """

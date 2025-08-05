@@ -45,11 +45,19 @@ logger = logging.getLogger(__name__)
 global imagepath
 imagepath = ecconfig.find_imagepath()
 
-ApCodes = ['Not present',
+
+ApCodes = [v['code'] for k, v in ec.APPARATUS_TYPES.items()]
+ApType = {v['code']: v['type'] for k, v  in ec.APPARATUS_TYPES.items()}
+ApCompany = {v['code']: v['company'] for k, v  in ec.APPARATUS_TYPES.items()}
+ApMake = {v['code']: v['make'] for k, v  in ec.APPARATUS_TYPES.items()}
+ApPath = {v['code']: v['path'] for k, v  in ec.APPARATUS_TYPES.items()}
+
+
+_ApCodes = ['Not present',
            'CSATSonic', 'TCouple', 'CampKrypton', 'Pt100', 'Psychro',
            'Son3Dcal', 'MierijLyma', 'LiCor7500', 'KaijoTR90',
            'KaijoTR61', 'GillSolent', 'GenericSonic']
-ApType = {'Not present': 'Select',
+_ApType = {'Not present': 'Select',
           'CSATSonic': 'Sonic',
           'TCouple': 'Thermo',
           'CampKrypton': 'Hygro',
@@ -63,7 +71,7 @@ ApType = {'Not present': 'Select',
           'GillSolent': 'Sonic',
           'GenericSonic': 'Sonic'
           }
-ApCompany = {'Not present': '',
+_ApCompany = {'Not present': '',
              'CSATSonic': 'Campbell Scientific',
              'TCouple': 'generic',
              'CampKrypton': 'Campbell Scientific Inc',
@@ -74,9 +82,10 @@ ApCompany = {'Not present': '',
              'LiCor7500': 'LiCor Inc',
              'KaijoTR90': 'Sonic Corporation (ex Kaijo Denki)',
              'KaijoTR61': 'Sonic Corporation (ex Kaijo Denki)',
-             'GillSolent': 'Gill Instruments', 'GenericSonic': ''
+             'GillSolent': 'Gill Instruments',
+             'GenericSonic': 'generic'
              }
-ApMake = {'Not present': '',
+_ApMake = {'Not present': '',
           'CSATSonic': 'CSAT3',
           'TCouple': 'Thermocouple',
           'CampKrypton': 'KH20',
@@ -90,7 +99,7 @@ ApMake = {'Not present': '',
           'GillSolent': 'Gill Solent',
           'GenericSonic': '3-D Sonic Anemometer'
           }
-ApPath = {'Not present': 0,
+_ApPath = {'Not present': 0,
           'CSATSonic': 0.10,
           'TCouple': None,
           'CampKrypton': 0,
@@ -104,6 +113,21 @@ ApPath = {'Not present': 0,
           'GillSolent': 0,
           'GenericSonic': -1
           }
+
+if ApCodes != _ApCodes:
+    raise ValueError('ApCodes do not match')
+for i, xy in enumerate([(ApType, _ApType),
+             (ApCompany, _ApCompany),
+             (ApMake, _ApMake),
+             (ApPath, _ApPath),
+             ]):
+    x, y = xy
+    if list(x.keys()) != list(y.keys()):
+        raise ValueError(f'Keys do not match {i}')
+    for k, v in x.items():
+        if v != y[k]:
+            raise ValueError(f'values do not match {k}: {v} != {y[k]}')
+
 #
 # stages descriptions
 #

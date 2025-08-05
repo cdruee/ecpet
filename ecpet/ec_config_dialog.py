@@ -22,7 +22,7 @@ import wx.lib.scrolledpanel as scrolled
 
 from . import ecconfig
 from .ecdefaults import defaults
-from .ecutils import metvar, flx, str_to_bool
+from .ecutils import APPARATUS_TYPES, metvar, flx, str_to_bool
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +41,7 @@ CONFIG_CATEGORIES = OrderedDict([
 ])
 
 # Device types mapping
-DEVICE_TYPES = {
+_DEVICE_TYPES = {
     0: 'Not present',
     1: 'Campbell Sonic (CSAT3)',
     2: 'Thermocouple',
@@ -56,6 +56,13 @@ DEVICE_TYPES = {
     11: 'Gill Solent anemometer',
     12: 'Generic sonic'
 }
+DEVICE_TYPES = {k: v['desc'] for k, v in APPARATUS_TYPES.items()}
+print (DEVICE_TYPES)
+if _DEVICE_TYPES != DEVICE_TYPES:
+    for k, v in _DEVICE_TYPES.items():
+        if v != DEVICE_TYPES[k]:
+            raise ValueError(f'DEVICE_TYPES do not match {k}: '
+                              '{v} != {DEVICE_TYPES[k]}')
 
 # Despiking methods
 DESPIKING_METHODS = [
