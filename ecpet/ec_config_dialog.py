@@ -161,27 +161,27 @@ class ConfigurationDialog(wx.Dialog):
     def create_page(self, key, title):
         """Create a configuration page"""
         if key == 'general':
-            return GeneralPage(self.notebook)
+            return GeneralPage(self.notebook, self)
         elif key == 'files':
-            return FilesPage(self.notebook)
+            return FilesPage(self.notebook, self)
         elif key == 'time':
-            return TimePage(self.notebook)
+            return TimePage(self.notebook, self)
         elif key == 'site':
-            return SitePage(self.notebook)
+            return SitePage(self.notebook, self)
         elif key == 'devices':
-            return DevicesPage(self.notebook)
+            return DevicesPage(self.notebook, self)
         elif key == 'format':
-            return FormatPage(self.notebook)
+            return FormatPage(self.notebook, self)
         elif key == 'processing':
-            return ProcessingPage(self.notebook)
+            return ProcessingPage(self.notebook, self)
         elif key == 'qc_pre':
-            return QCPrePage(self.notebook)
+            return QCPrePage(self.notebook, self)
         elif key == 'qc_post':
-            return QCPostPage(self.notebook)
+            return QCPostPage(self.notebook, self)
         elif key == 'flags':
-            return FlagsPage(self.notebook)
+            return FlagsPage(self.notebook, self)
         else:
-            return wx.Panel(self.notebook)
+            return wx.Panel(self.notebook, self)
 
     def load_config(self):
         """Load configuration into dialog"""
@@ -207,6 +207,7 @@ class ConfigurationDialog(wx.Dialog):
         self.validation_rules.append(self.validate_time_range)
         self.validation_rules.append(self.validate_paths)
         self.validation_rules.append(self.validate_position)
+        self.validation_rules.append(self.validate_qc_conflicts)
 
     def validate_despiking_consistency(self, config):
         """Validate that selected despiking method is not disabled"""
@@ -295,6 +296,20 @@ class ConfigurationDialog(wx.Dialog):
         return errors
 
 
+    def validate_qc_conflicts(self, config):
+        """Validate QC conflicts by calling existing QCDisablePanel validation"""
+        errors = []
+
+        # Get the general page which contains the QC disable panel
+        if 'general' in self.pages:
+            general_page = self.pages['general']
+            if hasattr(general_page, 'qc_disable_panel'):
+                # Call the existing validation logic and get errors
+                qc_errors = general_page.qc_disable_panel.validate_conflicts()
+                errors.extend(qc_errors)
+
+        return errors
+
     def on_validate(self, event):
         """Validate current configuration"""
         config = self.save_config()
@@ -344,12 +359,14 @@ class ConfigurationDialog(wx.Dialog):
 
 class ConfigPageBase(scrolled.ScrolledPanel):
     """Base class for configuration pages"""
+    top_dialog = None
 
-    def __init__(self, parent):
+    def __init__(self, parent, top_dialog):
         super().__init__(parent)
         self.SetupScrolling()
         self.controls = {}
-
+        self.top_dialog = top_dialog
+        
     def add_section(self, sizer, title):
         """Add a section header"""
         section_box = wx.StaticBox(self, label=title)
@@ -534,8 +551,8 @@ class ConfigPageBase(scrolled.ScrolledPanel):
 class GeneralPage(ConfigPageBase):
     """General settings page"""
 
-    def __init__(self, parent):
-        super().__init__(parent)
+    def __init__(self, parent, top):
+        super().__init__(parent, top)
         self.init_ui()
 
     def init_ui(self):
@@ -550,15 +567,24 @@ class GeneralPage(ConfigPageBase):
         self.add_text_field(proc_sizer, "", "nproc")
 
         despiking_choices = [desc for _, desc in DESPIKING_METHODS]
-        self.add_choice_field(proc_sizer, "", "Despiking",
+        despiking = self.add_choice_field(proc_sizer, "", "Despiking",
                               despiking_choices, 0)
+        despiking.Bind(wx.EVT_CHOICE, self.on_choice_change)
 
         # QC disable list
         qc_sizer = self.add_section(main_sizer, "Quality Control")
         self.qc_disable_panel = QCDisablePanel(self)
+        self.qc_disable_panel.top_dialog = self.top_dialog
         qc_sizer.Add(self.qc_disable_panel, 1, wx.EXPAND | wx.ALL, 5)
 
         self.SetSizer(main_sizer)
+
+    def on_choice_change(self, event):
+        """Handle checkbox state changes and validate conflicts"""
+        if hasattr(self, 'qc_disable_panel'):
+            # Small delay to allow UI to update, then validate
+            wx.CallAfter(self.qc_disable_panel.validate_conflicts)
+
 
     def load_config(self, config):
         """Load configuration values"""
@@ -597,10 +623,11 @@ class GeneralPage(ConfigPageBase):
 
 
 class QCDisablePanel(wx.Panel):
-    """Panel for selecting disabled QC tests"""
+    """Panel for selecting disabled QC tests with conflict detection"""
 
     def __init__(self, parent):
         super().__init__(parent)
+        self.top_dialog = None  # Will be set to reference the main dialog
         self.checkboxes = {}
         self.init_ui()
 
@@ -617,28 +644,89 @@ class QCDisablePanel(wx.Panel):
         for code, description in QC_TESTS.items():
             checkbox = wx.CheckBox(self, label=f"{code} - {description}",
                                    size=(-1, 25))  # Set minimum height
+            checkbox.Bind(wx.EVT_CHECKBOX, self.on_checkbox_change)
             grid_sizer.Add(checkbox, 0, wx.EXPAND)
             self.checkboxes[code] = checkbox
 
         main_sizer.Add(grid_sizer, 1, wx.EXPAND | wx.ALL, 5)
         self.SetSizer(main_sizer)
 
+    def on_checkbox_change(self, event):
+        """Handle checkbox state changes and validate conflicts"""
+        # Small delay to allow UI to update, then validate
+        wx.CallAfter(self.validate_conflicts)
+
+    def get_tests_used_in_rules(self):
+        """Get set of test codes that are used in flagging rules"""
+        if not self.top_dialog:
+            return set()
+
+        used_tests = set()
+
+        # Get the flags page from the parent dialog
+        if 'flags' in self.top_dialog.pages:
+            flags_page = self.top_dialog.pages['flags']
+
+            # Check each flux rule panel
+            for flux_code, rule_panel in flags_page.rule_panels.items():
+                # Get current rules from the grid
+                for row in range(rule_panel.grid.GetNumberRows()):
+                    test = rule_panel.grid.GetCellValue(row,
+                                                        1)  # Test is in column 1
+                    if test and test in QC_TESTS:
+                        used_tests.add(test)
+
+        if 'general'  in self.top_dialog.pages:
+            general_page = self.top_dialog.pages['general']
+
+            selection = general_page.controls['Despiking'].GetCurrentSelection()
+            test = DESPIKING_METHODS[selection][0]
+            used_tests.add(test)
+
+        return used_tests
+
+    def validate_conflicts(self):
+        """Check for conflicts between disabled tests and flagging rules"""
+        used_tests = self.get_tests_used_in_rules()
+
+        errors = []
+        for test_code, checkbox in self.checkboxes.items():
+            if checkbox.GetValue() and test_code in used_tests:
+                # Test is disabled but used in rules - show conflict
+                checkbox.SetBackgroundColour(
+                    wx.Colour(255, 200, 200))  # Light red
+                tooltip = f"{test_code} - This test is disabled but used in flagging rules!"
+                errors.append(tooltip)
+            else:
+                # No conflict - normal background
+                checkbox.SetBackgroundColour(
+                    wx.SystemSettings.GetColour(
+                        wx.SYS_COLOUR_APPWORKSPACE))
+                description = QC_TESTS.get(test_code, test_code)
+                tooltip = f"{test_code} - {description}"
+
+            checkbox.SetToolTip(tooltip)
+            checkbox.Refresh()
+
+        return errors
     def set_disabled_tests(self, disabled_tests):
         """Set which tests are disabled"""
         for code, checkbox in self.checkboxes.items():
             checkbox.SetValue(code in disabled_tests)
+
+        # Validate conflicts after setting values
+        wx.CallAfter(self.validate_conflicts)
 
     def get_disabled_tests(self):
         """Get list of disabled tests"""
         return [code for code, checkbox in self.checkboxes.items()
                 if checkbox.GetValue()]
 
-
 class FilesPage(ConfigPageBase):
     """Files and directories page"""
 
-    def __init__(self, parent):
-        super().__init__(parent)
+    def __init__(self, parent, top):
+        super().__init__(parent, top)
         self.init_ui()
 
     def init_ui(self):
@@ -733,8 +821,8 @@ class FilesPage(ConfigPageBase):
 class FlagsPage(ConfigPageBase):
     """Flagging rules page with notebook for different flux types"""
 
-    def __init__(self, parent):
-        super().__init__(parent)
+    def __init__(self, parent, top):
+        super().__init__(parent, top)
         self.flag_rules = {}
         self.inter_rules = []
         self.init_ui()
@@ -1234,8 +1322,8 @@ class InterRulePage(scrolled.ScrolledPanel):
 class TimePage(ConfigPageBase):
     """Time selection page"""
 
-    def __init__(self, parent):
-        super().__init__(parent)
+    def __init__(self, parent, top):
+        super().__init__(parent, top)
         self.init_ui()
 
     def init_ui(self):
@@ -1267,8 +1355,8 @@ class TimePage(ConfigPageBase):
 class SitePage(ConfigPageBase):
     """Site information page"""
 
-    def __init__(self, parent):
-        super().__init__(parent)
+    def __init__(self, parent, top):
+        super().__init__(parent, top)
         self.init_ui()
 
     def init_ui(self):
@@ -1463,8 +1551,8 @@ class ExcludedSectorPanel(wx.Panel):
 class DevicesPage(ConfigPageBase):
     """Device calibration page with notebook tabs for different device types"""
 
-    def __init__(self, parent):
-        super().__init__(parent)
+    def __init__(self, parent, top):
+        super().__init__(parent, top)
         self.device_panels = {}
         self.init_ui()
 
@@ -1797,8 +1885,8 @@ class DevicePanel(wx.Panel):
 class FormatPage(ConfigPageBase):
     """Data format configuration page with column/name radio button selection"""
 
-    def __init__(self, parent):
-        super().__init__(parent)
+    def __init__(self, parent, top):
+        super().__init__(parent, top)
         self.use_names = False  # False = use column numbers, True = use column names
         self.original_config = {}  # Store original config for revert
         self.field_edited = False  # Track if any field has been edited
@@ -2121,8 +2209,8 @@ class FormatPage(ConfigPageBase):
 class ProcessingPage(ConfigPageBase):
     """Processing settings page"""
 
-    def __init__(self, parent):
-        super().__init__(parent)
+    def __init__(self, parent, top):
+        super().__init__(parent, top)
         self.init_ui()
 
     def init_ui(self):
@@ -2189,8 +2277,8 @@ class ProcessingPage(ConfigPageBase):
 class QCPrePage(ConfigPageBase):
     """Quality control preprocessing page"""
 
-    def __init__(self, parent):
-        super().__init__(parent)
+    def __init__(self, parent, top):
+        super().__init__(parent, top)
         self.init_ui()
 
     def init_ui(self):
@@ -2280,8 +2368,8 @@ class QCPrePage(ConfigPageBase):
 class QCPostPage(ConfigPageBase):
     """Quality control postprocessing page"""
 
-    def __init__(self, parent):
-        super().__init__(parent)
+    def __init__(self, parent, top):
+        super().__init__(parent, top)
         self.init_ui()
 
     def init_ui(self):
