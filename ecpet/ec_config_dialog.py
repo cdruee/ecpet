@@ -989,7 +989,7 @@ class FluxRulePage(scrolled.ScrolledPanel):
         else:
             if not rules_str.strip():
                 # empty string - empty list
-                rules_str = []
+                rules = []
             else:
                 # Parse rules - handle different formats
                 rules = [x.strip() for x in rules_str.split()]
@@ -1020,40 +1020,44 @@ class FluxRulePage(scrolled.ScrolledPanel):
 
             # Parse rule format: variable_test[action][level]
             # Examples: "ux__spk", "uy__spks", "h2o_spkh2"
-            if '_' in rule:
-                # treat multiple _ as one (var code is filled with "_")
-                parts = re.sub('_+', '_', rule).split('_', 1)
-                var_part = parts[0]
-                test_part = parts[1] if len(parts) > 1 else ''
+            if '_' in rule and len(rule) >= 7:
+
+                # extract rule parts
+                var_part = rule[0:3]
+                test_part = rule[4:]
+
+                # # treat multiple _ as one (var code is filled with "_")
+                # parts = re.sub('_+', '_', rule).split('_', 1)
+                # var_part = parts[0]
+                # test_part = parts[1] if len(parts) > 1 else ''
+
+                # var code is filled with "_"
+                variable = var_part.replace('_', '')
 
                 # Set variable
-                if var_part in VARIABLE_CODES:
-                    self.grid.SetCellValue(row, 0, var_part)
+                if variable in VARIABLE_CODES:
+                    self.grid.SetCellValue(row, 0, variable)
                 else:
                     # Try to match partial names
                     for var_code in VARIABLE_CODES:
-                        if var_part.lower() in var_code.lower():
+                        if variable.lower() in var_code.lower():
                             self.grid.SetCellValue(row, 0, var_code)
                             break
                     else:
                         self.grid.SetCellValue(row, 0,
-                                               var_part)  # Use as-is
+                                               variable)  # Use as-is
 
                 if test_part:
                     # Extract test, action, and level
-                    action = 'u'  # default
-                    level = '0'  # default
-                    test = test_part
-
-                    # Check for level suffix (digit at end)
-                    if test_part and test_part[-1].isdigit():
-                        level = test_part[-1]
-                        test = test_part[:-1]
-
-                    # Check for action suffix (letter before level)
-                    if test and test[-1] in ['u', 'i', 's', 'h']:
-                        action = test[-1]
-                        test = test[:-1]
+                    test = test_part[0:3]
+                    if len(test_part) > 3:
+                        action = test_part[3:4]
+                    else:
+                        action = 'u'
+                    if len(test_part) > 3:
+                        level = test_part[4:5]
+                    else:
+                        level = '0'
 
                     # Set test - try exact match first, then partial
                     if test in QC_TESTS:
@@ -1072,7 +1076,9 @@ class FluxRulePage(scrolled.ScrolledPanel):
                     self.grid.SetCellValue(row, 2, action)
                     self.grid.SetCellValue(row, 3, level)
 
-            rule_count += 1
+                rule_count += 1
+            else:
+                logger.warning(f"Invalid flux rule: {rule}")
 
         # Ensure we have at least one empty row for new entries
         if self.grid.GetNumberRows() == 0:
@@ -1081,7 +1087,7 @@ class FluxRulePage(scrolled.ScrolledPanel):
 
     def get_rules(self):
         """Generate rules string from grid"""
-        rules = [self.flux_code]
+        rules = []
 
         for row in range(self.grid.GetNumberRows()):
             var = self.grid.GetCellValue(row, 0)
@@ -1199,7 +1205,7 @@ class InterRulePage(scrolled.ScrolledPanel):
         else:
             if not rules_str.strip():
                 # empty string - empty list
-                rules_str = []
+                rules = []
             else:
                 # Parse rules - handle different formats
                 rules = [x.strip() for x in rules_str.split()]

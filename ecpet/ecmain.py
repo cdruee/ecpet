@@ -577,7 +577,7 @@ if have_wx:
             row = 0
             sortarray = []
             for k in self.project.conf.tokens:
-                v = self.project.conf.pull(k)
+                v = self.project.conf.pull(k, kind='raw').strip()
                 if '.' in k:
                     group, token = k.split('.', 1)  # get characters before '.'
                 else:

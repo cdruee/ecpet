@@ -115,7 +115,8 @@ class Config(object):
         :type name: str
         :param group: Parameter group, defaults to ''
         :type group: str, optional
-        :param kind: Type conversion ('str', 'int', 'float', 'bool', 'auto'), defaults to 'str'
+        :param kind: Type conversion ('str', 'int', 'float', 'bool', 'raw',
+           or'auto'), defaults to 'str'
         :type kind: str, optional
         :param unlist: Return scalar for single values, defaults to True
         :type unlist: bool, optional
@@ -191,6 +192,8 @@ class Config(object):
                     logger.error(
                         'value of token {:s} is no bool'.format(token))
                     raise ValueError
+            elif kind == 'raw':
+                val = unquote(string)
             elif kind == 'str' or kind is None:
                 val = field
             else:
@@ -235,7 +238,7 @@ class Config(object):
         :rtype: bool
         """
         k = tokenize(name, group)
-        if self.pull(k, kind='str') == self._defaults[k]:
+        if self.pull(k, kind='raw') == self._defaults[k]:
             return True
         else:
             return False
