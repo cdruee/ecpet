@@ -11,5 +11,5 @@ _current_year = 2025
 
 __title__ = 'ecpet'
 __copyright__ = f"(c) 2017-{_current_year} Clemens Drüe, Univerität Trier"
-__release__ = '2.1.0-dev2'
+__release__ = '2.1.0-beta1'
 
