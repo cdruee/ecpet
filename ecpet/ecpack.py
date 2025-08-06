@@ -3012,7 +3012,7 @@ def calcstruct(conf, sample, cindep):
     #       UMean = SQRT(UMean)
 
     lens = sample['ux']**2 + sample['uy']**2 + sample['uz']**2
-    umean = np.sqrt(np.nanmean(lens))
+    umean = np.sqrt(ec.allnanok(np.nanmean, lens))
 
     # Estimate how many samples delay one must go to let Taylor's
     # hypothesis of frozen turbulence give the correct spatial

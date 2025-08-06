@@ -95,7 +95,7 @@ class ConfigurationDialog(wx.Dialog):
     """
 
     def __init__(self, parent, config=None, title="EC-PeT Configuration"):
-        super().__init__(parent, title=title, size=(900, 700),
+        super().__init__(parent, title=title, size=(1024, 700),
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
 
         self.config = config if config is not None else {}
@@ -206,6 +206,7 @@ class ConfigurationDialog(wx.Dialog):
         self.validation_rules.append(self.validate_device_positions)
         self.validation_rules.append(self.validate_time_range)
         self.validation_rules.append(self.validate_paths)
+        self.validation_rules.append(self.validate_position)
 
     def validate_despiking_consistency(self, config):
         """Validate that selected despiking method is not disabled"""
@@ -277,6 +278,23 @@ class ConfigurationDialog(wx.Dialog):
 
         return errors
 
+    def validate_position(self, config):
+        """Validate file paths"""
+        errors = []
+
+        position_keys = ['InstLatLon']
+        for key in position_keys:
+            fields = config.pull(key, '')
+            if len(fields) != 2:
+                errors.append(f'Position {key} must have 2 fields')
+            else:
+                for x, y in zip(fields, ['latitude', 'longitude']):
+                    e = validate_coordinate(x, y)
+                    if e:
+                        errors.append(f"Position error: {e}")
+        return errors
+
+
     def on_validate(self, event):
         """Validate current configuration"""
         config = self.save_config()
@@ -312,7 +330,9 @@ class ConfigurationDialog(wx.Dialog):
 
         if errors:
             if wx.MessageBox(
-                    "Configuration has validation errors. Continue anyway?",
+                    "Configuration has validation errors.\n" +
+                    "\n".join(errors) +
+                    "\nContinue anyway?",
                     "Validation Errors",
                     wx.YES_NO | wx.ICON_WARNING) != wx.YES:
                 return
@@ -440,6 +460,15 @@ class ConfigPageBase(scrolled.ScrolledPanel):
             elif expected_type == 'str':
                 # Strings are always valid
                 is_valid = True
+            elif expected_type == 'coordinate':
+                fields = value.strip().split()
+                if len(fields) != 2:
+                    is_valid = False
+                elif all([validate_coordinate(x,y) is None
+                  for x,y in zip(fields, ['latitude', 'longitude'])]):
+                    is_valid = True
+                else:
+                    is_valid = False
             else:
                 # Unknown type, assume valid
                 is_valid = True
@@ -702,7 +731,7 @@ class FilesPage(ConfigPageBase):
 
 
 class FlagsPage(ConfigPageBase):
-    """Flagging rules page"""
+    """Flagging rules page with notebook for different flux types"""
 
     def __init__(self, parent):
         super().__init__(parent)
@@ -713,45 +742,26 @@ class FlagsPage(ConfigPageBase):
     def init_ui(self):
         main_sizer = wx.BoxSizer(wx.VERTICAL)
 
-        # Flag rules section
-        flag_sizer = self.add_section(main_sizer, "Flagging Rules")
+        # Create notebook for different rule types
+        self.notebook = wx.Notebook(self)
 
-        # Add explanation
-        explanation = wx.StaticText(self, label=
-        "Define how individual test results combine to create final flags.\n"
-        "Format: variable_test[action][level], where:\n"
-        "• action: u=use, i=increase, s=soft, h=hard\n"
-        "• level: minimum flag level to trigger action")
-        explanation.Wrap(800)
-        flag_sizer.Add(explanation, 0, wx.ALL, 5)
-
-        # Flux-specific rule editors
+        # Individual flux rule pages
         self.rule_panels = {}
         for flux_code in FLUX_CODES:
-            panel = FlagRulePanel(self, flux_code)
-            flag_sizer.Add(panel, 0, wx.EXPAND | wx.ALL, 5)
-            self.rule_panels[flux_code] = panel
+            page = FluxRulePage(self.notebook, flux_code)
+            self.notebook.AddPage(page, f"{flux_code.upper()} Rules")
+            self.rule_panels[flux_code] = page
 
-        # Inter-rules section
-        inter_sizer = self.add_section(main_sizer,
-                                       "Inter-flag Dependencies")
+        # Inter-rules page
+        self.inter_panel = InterRulePage(self.notebook)
+        self.notebook.AddPage(self.inter_panel, "Inter-flag Dependencies")
 
-        inter_explanation = wx.StaticText(self, label=
-        "Define dependencies between different flux flags.\n"
-        "Format: target_flux + action + condition_fluxes\n"
-        "• action: i=increase, d=delete\n"
-        "• Applied when all condition fluxes are flagged as bad (2)")
-        inter_explanation.Wrap(800)
-        inter_sizer.Add(inter_explanation, 0, wx.ALL, 5)
-
-        self.inter_panel = InterRulePanel(self)
-        inter_sizer.Add(self.inter_panel, 0, wx.EXPAND | wx.ALL, 5)
-
+        main_sizer.Add(self.notebook, 1, wx.EXPAND | wx.ALL, 5)
         self.SetSizer(main_sizer)
 
     def load_config(self, config):
         """Load flag rules from configuration"""
-        # Load flag rules
+        # Load flag rules for each flux
         for flux_code, panel in self.rule_panels.items():
             rules_str = config.pull(f'qcconf.flag_{flux_code}')
             if rules_str:
@@ -764,7 +774,7 @@ class FlagsPage(ConfigPageBase):
 
     def save_config(self, config):
         """Save flag rules to configuration"""
-        # Save flag rules
+        # Save flag rules for each flux
         for flux_code, panel in self.rule_panels.items():
             rules_str = panel.get_rules()
             if rules_str:
@@ -777,21 +787,29 @@ class FlagsPage(ConfigPageBase):
             config.push('qcconf.interrule', inter_rules_str)
 
 
-class FlagRulePanel(wx.Panel):
-    """Panel for editing flag rules for a specific flux"""
+class FluxRulePage(scrolled.ScrolledPanel):
+    """Page for editing flag rules for a specific flux type"""
 
     def __init__(self, parent, flux_code):
         super().__init__(parent)
+        self.SetupScrolling()
         self.flux_code = flux_code
         self.rules = []
         self.init_ui()
 
     def init_ui(self):
-        box = wx.StaticBox(self,
-                           label=f"Rules for {self.flux_code.upper()} flux")
-        sizer = wx.StaticBoxSizer(box, wx.VERTICAL)
+        main_sizer = wx.BoxSizer(wx.VERTICAL)
 
-        # Create grid for rules with proper sizing
+        # Add explanation for this flux type
+        explanation = wx.StaticText(self, label=
+            f"Define flagging rules for {self.flux_code.upper()} flux.\n"
+            "Format: variable_test[action][level], where:\n"
+            "• action: u=use, i=increase, s=soft, h=hard\n"
+            "• level: minimum flag level to trigger action")
+        explanation.Wrap(700)
+        main_sizer.Add(explanation, 0, wx.ALL, 10)
+
+        # Create grid for rules directly on this page
         self.grid = wx.grid.Grid(self, size=(600, 200))
         self.grid.CreateGrid(5, 4)  # Start with fewer rows
 
@@ -813,7 +831,7 @@ class FlagRulePanel(wx.Panel):
         # Create choice editors
         self.setup_grid_editors()
 
-        sizer.Add(self.grid, 1, wx.EXPAND | wx.ALL, 5)
+        main_sizer.Add(self.grid, 1, wx.EXPAND | wx.ALL, 5)
 
         # Add/remove buttons
         btn_sizer = wx.BoxSizer(wx.HORIZONTAL)
@@ -826,36 +844,21 @@ class FlagRulePanel(wx.Panel):
         btn_sizer.Add(add_btn, 0, wx.ALL, 5)
         btn_sizer.Add(remove_btn, 0, wx.ALL, 5)
 
-        sizer.Add(btn_sizer, 0, wx.ALIGN_CENTER)
-        self.SetSizer(sizer)
+        main_sizer.Add(btn_sizer, 0, wx.ALIGN_CENTER | wx.ALL, 5)
+        self.SetSizer(main_sizer)
 
     def setup_grid_editors(self):
         """Setup choice editors for grid cells"""
-        # Variable choices
-        var_editor = wx.grid.GridCellChoiceEditor(VARIABLE_CODES)
-
-        # Test choices
-        test_choices = list(QC_TESTS.keys())
-        test_editor = wx.grid.GridCellChoiceEditor(test_choices)
-
-        # Action choices
-        action_choices = ['u', 'i', 's', 'h']
-        action_editor = wx.grid.GridCellChoiceEditor(action_choices)
-
-        # Level choices
-        level_choices = ['0', '1', '2']
-        level_editor = wx.grid.GridCellChoiceEditor(level_choices)
-
         # Apply editors to columns
         for row in range(self.grid.GetNumberRows()):
             self.grid.SetCellEditor(row, 0, wx.grid.GridCellChoiceEditor(
                 VARIABLE_CODES))
             self.grid.SetCellEditor(row, 1, wx.grid.GridCellChoiceEditor(
-                test_choices))
+                list(QC_TESTS.keys())))
             self.grid.SetCellEditor(row, 2, wx.grid.GridCellChoiceEditor(
-                action_choices))
+                ['u', 'i', 's', 'h']))
             self.grid.SetCellEditor(row, 3, wx.grid.GridCellChoiceEditor(
-                level_choices))
+                ['0', '1', '2']))
 
     def on_add_rule(self, event):
         """Add a new rule row"""
@@ -1012,17 +1015,27 @@ class FlagRulePanel(wx.Panel):
         return ' '.join(rules) if len(rules) > 1 else ''
 
 
-class InterRulePanel(wx.Panel):
-    """Panel for editing inter-flag dependency rules"""
+class InterRulePage(scrolled.ScrolledPanel):
+    """Page for editing inter-flag dependency rules"""
 
     def __init__(self, parent):
         super().__init__(parent)
+        self.SetupScrolling()
         self.init_ui()
 
     def init_ui(self):
-        sizer = wx.BoxSizer(wx.VERTICAL)
+        main_sizer = wx.BoxSizer(wx.VERTICAL)
 
-        # Create grid for inter-rules with proper sizing
+        # Add explanation for inter-rules
+        explanation = wx.StaticText(self, label=
+            "Define dependencies between different flux flags.\n"
+            "Format: target_flux + action + condition_fluxes\n"
+            "• action: i=increase, d=delete\n"
+            "• Applied when all condition fluxes are flagged as bad (2)")
+        explanation.Wrap(700)
+        main_sizer.Add(explanation, 0, wx.ALL, 10)
+
+        # Create grid for inter-rules directly on this page
         self.grid = wx.grid.Grid(self, size=(500, 150))
         self.grid.CreateGrid(3, 3)  # Start with fewer rows
 
@@ -1042,7 +1055,7 @@ class InterRulePanel(wx.Panel):
         # Setup editors
         self.setup_grid_editors()
 
-        sizer.Add(self.grid, 1, wx.EXPAND | wx.ALL, 5)
+        main_sizer.Add(self.grid, 1, wx.EXPAND | wx.ALL, 5)
 
         # Add/remove buttons
         btn_sizer = wx.BoxSizer(wx.HORIZONTAL)
@@ -1055,8 +1068,8 @@ class InterRulePanel(wx.Panel):
         btn_sizer.Add(add_btn, 0, wx.ALL, 5)
         btn_sizer.Add(remove_btn, 0, wx.ALL, 5)
 
-        sizer.Add(btn_sizer, 0, wx.ALIGN_CENTER)
-        self.SetSizer(sizer)
+        main_sizer.Add(btn_sizer, 0, wx.ALIGN_CENTER | wx.ALL, 5)
+        self.SetSizer(main_sizer)
 
     def setup_grid_editors(self):
         """Setup choice editors for grid cells"""
@@ -1216,7 +1229,6 @@ class InterRulePanel(wx.Panel):
 
         return ' '.join(rules)
 
-
 # Additional page classes for completeness
 
 class TimePage(ConfigPageBase):
@@ -1264,7 +1276,8 @@ class SitePage(ConfigPageBase):
 
         # Location
         location_sizer = self.add_section(main_sizer, "Site Location")
-        self.add_text_field(location_sizer, "", "InstLatLon")
+        self.add_text_field(location_sizer, "", "InstLatLon",
+                            expected_type='coordinate')
         self.add_text_field(location_sizer, "", "Displacement")
 
         # Source area
@@ -1322,8 +1335,12 @@ class SitePage(ConfigPageBase):
 
     def load_config(self, config):
         for key, control in self.controls.items():
-            value = config.pull(key, '')
-            control.SetValue(str(value))
+            if key == 'InstLatLon':
+                value = config.pull(key, kind='float', na=[])
+                control.SetValue(' '.join([str(x) for x in value]))
+            else:
+                value = config.pull(key, '')
+                control.SetValue(str(value))
 
         # Load excluded sectors
         if hasattr(self, 'sector_panel'):
@@ -1332,7 +1349,15 @@ class SitePage(ConfigPageBase):
 
     def save_config(self, config):
         for key, control in self.controls.items():
-            config.push(key, control.GetValue())
+            if key == 'InstLatLon':
+                try:
+                    value = [float(x)
+                             for x in control.GetValue().strip().split()]
+                except (ValueError,TypeError):
+                    value = []
+            else:
+                value = control.GetValue()
+            config.push(key, value)
 
         # Save excluded sectors
         if hasattr(self, 'sector_panel'):
@@ -1768,8 +1793,9 @@ class DevicePanel(wx.Panel):
                     # Save all other parameters normally
                     config.push(key, control.GetValue())
 
+
 class FormatPage(ConfigPageBase):
-    """Data format configuration page with column/name flip switch"""
+    """Data format configuration page with column/name radio button selection"""
 
     def __init__(self, parent):
         super().__init__(parent)
@@ -1782,15 +1808,30 @@ class FormatPage(ConfigPageBase):
     def init_ui(self):
         main_sizer = wx.BoxSizer(wx.VERTICAL)
 
-        # Control panel with flip switch and back button
+        # Control panel with radio buttons and back button
         control_panel = wx.Panel(self)
         control_sizer = wx.BoxSizer(wx.HORIZONTAL)
 
-        # Flip switch (toggle button)
-        self.flip_switch = wx.ToggleButton(control_panel,
-                                           label="Use Column Names",
-                                           size=(150, 30))
-        self.flip_switch.Bind(wx.EVT_TOGGLEBUTTON, self.on_flip_switch)
+        # Input mode selection with radio buttons
+        mode_box = wx.StaticBox(control_panel, label="Input Mode")
+        mode_sizer = wx.StaticBoxSizer(mode_box, wx.HORIZONTAL)
+
+        self.column_radio = wx.RadioButton(control_panel,
+                                           label="Use Column Numbers",
+                                           style=wx.RB_GROUP)
+        self.name_radio = wx.RadioButton(control_panel,
+                                         label="Use Column Names")
+
+        # Set initial selection
+        self.column_radio.SetValue(True)
+        self.name_radio.SetValue(False)
+
+        # Bind events
+        self.column_radio.Bind(wx.EVT_RADIOBUTTON, self.on_mode_change)
+        self.name_radio.Bind(wx.EVT_RADIOBUTTON, self.on_mode_change)
+
+        mode_sizer.Add(self.column_radio, 0, wx.ALL, 5)
+        mode_sizer.Add(self.name_radio, 0, wx.ALL, 5)
 
         # Back button (initially hidden)
         self.back_button = wx.Button(control_panel,
@@ -1799,10 +1840,7 @@ class FormatPage(ConfigPageBase):
         self.back_button.Bind(wx.EVT_BUTTON, self.on_back)
         self.back_button.Hide()
 
-        control_sizer.Add(
-            wx.StaticText(control_panel, label="Input Mode:"),
-            0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 5)
-        control_sizer.Add(self.flip_switch, 0, wx.ALL, 5)
+        control_sizer.Add(mode_sizer, 0, wx.ALL, 5)
         control_sizer.AddStretchSpacer()
         control_sizer.Add(self.back_button, 0, wx.ALL, 5)
 
@@ -1983,26 +2021,29 @@ class FormatPage(ConfigPageBase):
 
         control.Refresh()
 
-    def on_flip_switch(self, event):
-        """Handle flip switch toggle"""
+    def on_mode_change(self, event):
+        """Handle radio button mode change"""
         if self.field_edited:
             # Prevent switch if fields have been edited
-            self.flip_switch.SetValue(self.use_names)
+            # Restore previous selection
+            self.column_radio.SetValue(not self.use_names)
+            self.name_radio.SetValue(self.use_names)
             wx.MessageBox(
                 "Cannot switch modes while fields are edited. Use 'Back' to revert changes first.",
                 "Fields Modified", wx.OK | wx.ICON_WARNING)
             return
 
-        self.use_names = self.flip_switch.GetValue()
+        self.use_names = self.name_radio.GetValue()
         self.update_display_mode()
         # Save current state as the new "original" state
         self.save_current_state()
 
     def on_field_edited(self, event):
-        """Handle field editing - disable flip switch and show back button"""
+        """Handle field editing - disable radio buttons and show back button"""
         if not self.field_edited:
             self.field_edited = True
-            self.flip_switch.Enable(False)
+            self.column_radio.Enable(False)
+            self.name_radio.Enable(False)
             self.back_button.Show()
             self.GetParent().Layout()  # Refresh layout to show back button
         event.Skip()
@@ -2011,7 +2052,8 @@ class FormatPage(ConfigPageBase):
         """Revert to original state"""
         self.revert_to_original()
         self.field_edited = False
-        self.flip_switch.Enable(True)
+        self.column_radio.Enable(True)
+        self.name_radio.Enable(True)
         self.back_button.Hide()
         self.GetParent().Layout()
 
@@ -2027,12 +2069,10 @@ class FormatPage(ConfigPageBase):
                 # Show name panels, hide column panels
                 col_panel.Hide()
                 nam_panel.Show()
-                self.flip_switch.SetLabel("Use Column Numbers")
             else:
                 # Show column panels, hide name panels
                 col_panel.Show()
                 nam_panel.Hide()
-                self.flip_switch.SetLabel("Use Column Names")
 
         self.Layout()
 
@@ -2059,7 +2099,8 @@ class FormatPage(ConfigPageBase):
         # Save this as the original state
         self.save_current_state()
         self.field_edited = False
-        self.flip_switch.Enable(True)
+        self.column_radio.Enable(True)
+        self.name_radio.Enable(True)
         self.back_button.Hide()
 
     def save_config(self, config):
@@ -2381,7 +2422,7 @@ def add_config_dialog_to_main_window():
 
         if was_modified:
             # Update project configuration
-            self.project.conf = deepcopy(configuration)
+            self.project.conf = deepcopy(new_config)
 
             self.project.changed = True
             self.project.store()

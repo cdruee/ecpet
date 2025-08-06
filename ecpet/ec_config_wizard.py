@@ -410,15 +410,23 @@ class Page_Files(wx.adv.WizardPageSimple):
     def rawfast_find(self, pattern):
         logger.debug('Page_Files:rawfast_find')
         sandclock = wx.BusyCursor()
+        if isinstance(pattern, list):
+            pattern_list = pattern
+        else:
+            pattern_list = str(pattern).split(' ')
         self.files_fast = ecfile.find(
-            self.wizard.guilist.pull('RawDir'), pattern.split(' '))
+            self.wizard.guilist.pull('RawDir'), pattern_list)
         del sandclock
 
     def rawslow_find(self, pattern):
         logger.debug('Page_Files:rawslow_find')
         sandclock = wx.BusyCursor()
+        if isinstance(pattern, list):
+            pattern_list = pattern
+        else:
+            pattern_list = str(pattern).split(' ')
         self.files_slow = ecfile.find(
-            self.wizard.guilist.pull('RawDir'), pattern.split(' '))
+            self.wizard.guilist.pull('RawDir'), pattern_list)
         del sandclock
 
     def store_files(self):

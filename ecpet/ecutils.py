@@ -312,9 +312,9 @@ def code_ap(i):
     :return: Descriptive string for the apparatus type
     :rtype: str
     """
-    ap = 'Ap' + APPARATUS_TYPES.get(int(i), 0)[type]
-    logger.insane('code Ap {:d}: "{:s}"'.format(i, ap[i]))
-    return ap[i]
+    ap = 'Ap' + APPARATUS_TYPES.get(int(i), 0)['code']
+    logger.insane('code Ap {:d}: "{:s}"'.format(i, ap))
+    return ap
 
 # ----------------------------------------------------------------
 # ----------------------------------------------------------------
@@ -966,3 +966,4 @@ def intersect_lists(list1: list, list2: list):
     re = sorted(set(list1).intersection(set(list2)),
                 key=lambda x: list1.index(x))
     return re
+
