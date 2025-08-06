@@ -395,14 +395,14 @@ def planarfit_times(conf):
     """
    #
     # processing interval
-    #  date_begin=dateutil.parser.parse(conf.get('DateBegin',kind='str')+':00 UTC')
-    #  date_end=dateutil.parser.parse(conf.get('DateEnd',kind='str')+':00 UTC')
+    #  date_begin=dateutil.parser.parse(conf.pull('DateBegin',kind='str')+':00 UTC')
+    #  date_end=dateutil.parser.parse(conf.pull('DateEnd',kind='str')+':00 UTC')
     date_begin = pd.to_datetime(
-        conf.get('DateBegin', kind='str'), utc=True)
-    date_end = pd.to_datetime(conf.get('DateEnd', kind='str'), utc=True)
+        conf.pull('DateBegin', kind='str'), utc=True)
+    date_end = pd.to_datetime(conf.pull('DateEnd', kind='str'), utc=True)
     #
     # is interval given as a number (assume unit days)
-    intervalstr = conf.get('PlfitInterval', kind='str')
+    intervalstr = conf.pull('PlfitInterval', kind='str')
     try:
         v = float(intervalstr)
         u = 'D'
@@ -496,8 +496,8 @@ def planarfit_to_file(conf, intervals):
     #
     # get file name from config
     #
-    plfitpath = conf.get('Parmdir')
-    plfitbase = conf.get('PlfName')
+    plfitpath = conf.pull('Parmdir')
+    plfitbase = conf.pull('PlfName')
     plfitname = os.path.join(plfitpath, plfitbase)
     #
     # open file
@@ -581,7 +581,8 @@ def planarfit(conf, intervals):
     #
     # calculate planar fit for each planarfit interval
     plcalc = pd.Series()
-    pfvalid = conf.get('PFValid', 'Par', kind='float', unlist=True, na=0.)
+    pfvalid = conf.pull('PFValid', group='Par', kind='float',
+                        unlist=True, na=0.)
     try:
         # Try with include_groups first (pandas >= 1.5.0)
         plcalc = intervals.groupby(['plfitint'],
@@ -612,7 +613,7 @@ def planarfit(conf, intervals):
     # write output
     #
     planang = pd.merge(pint, planang, left_index=True, right_index=True)
-    pof = conf.get('PreOutFormat')
+    pof = conf.pull('PreOutFormat')
     if pof == 'NetCDF' or pof == 'TOA5':
         #           Write(PlfFile,100) (StartTime(i),i=1,3),
         #     &           (StopTime(i),i=1,3), Alpha, Beta, Gamma, WBias,
