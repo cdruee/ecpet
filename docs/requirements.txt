@@ -1,0 +1,6 @@
+# Documentation build dependencies for EC-PeT
+sphinx>=4.0.0
+sphinx-rtd-theme>=1.0.0
+sphinxcontrib-bibtex>=2.0.0
+sphinx-autobuild>=2021.3.14
+myst-parser>=0.17.0

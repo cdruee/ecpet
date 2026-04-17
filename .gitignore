@@ -5,15 +5,17 @@
 *.zip
 *.tar.gz
 
-# Fortran
+# Python
+*.pyc
+*.egg-info
+build/
+dist/
+deb_dist/
 
-*.mod
-*.a
-*.o
-fort.*
+# Pycharm
+*/.idea/
 
 # autotools
-
 Makefile
 Makefile.in
 aclocal.m4
@@ -21,13 +23,21 @@ ar-lib
 autom4te.cache/
 compile
 config.*
+depcomp
+images/.deps
 
 # LaTex
-
+*.tex.backup
 *.dvi
 *.aux
 *.bbl
+*.bib.bak
+*.blg
+*.out
 *.toc
 *.log
 *.pdf
 
+# executables
+work/
+out/
