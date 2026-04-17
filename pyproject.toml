@@ -53,7 +53,7 @@ packages = ["ecpet"]
 version = {attr = "ecpet._version.__release__"}
 
 [tool.setuptools.package-data]
-ecpet = ["default.conf", "images/*"]
+ecpet = ["images/*"]
 
 [tool.setuptools.exclude-package-data]
 "*" = [".gitignore", "*.pyc", "__pycache__"]
