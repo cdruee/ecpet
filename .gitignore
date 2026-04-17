@@ -1,0 +1,33 @@
+# common
+
+.unison*
+*~
+*.zip
+*.tar.gz
+
+# Fortran
+
+*.mod
+*.a
+*.o
+fort.*
+
+# autotools
+
+Makefile
+Makefile.in
+aclocal.m4
+ar-lib
+autom4te.cache/
+compile
+config.*
+
+# LaTex
+
+*.dvi
+*.aux
+*.bbl
+*.toc
+*.log
+*.pdf
+

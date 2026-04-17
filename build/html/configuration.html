@@ -1,0 +1,1617 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Configuration &#8212; EC-PeT Documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=4f649999" />
+    <link rel="stylesheet" type="text/css" href="_static/alabaster.css?v=cb25574f" />
+    <script src="_static/documentation_options.js?v=0ffa2539"></script>
+    <script src="_static/doctools.js?v=888ff710"></script>
+    <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script async="async" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Output Files" href="output.html" />
+    <link rel="prev" title="Methods" href="methods.html" />
+   
+  <link rel="stylesheet" href="_static/custom.css" type="text/css" />
+  
+  
+  <meta name="viewport" content="width=device-width, initial-scale=0.9, maximum-scale=0.9" />
+
+  </head><body>
+  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <section id="configuration">
+<h1>Configuration<a class="headerlink" href="#configuration" title="Link to this heading">¶</a></h1>
+<section id="configuration-file">
+<h2>Configuration File<a class="headerlink" href="#configuration-file" title="Link to this heading">¶</a></h2>
+<p>EC-PeT uses a single configuration file. The tokens are mostly identical
+to the ones used by EC-frame and modified EC-PACK. The tokens are
+organized in groups (corresponding to the different configuration files
+used by EC-PACK). The tokens in each group begin with a specific prefix,
+followed by a period and the actual token name.</p>
+<p><strong>Comments</strong>: In each line, any characters behind a hash (<code class="docutils literal notranslate"><span class="pre">#</span></code>)
+are ignored as comments
+(the sequence <code class="docutils literal notranslate"><span class="pre">//$</span></code> used by EC-PACK is not supported).</p>
+<section id="main-group">
+<h3>Main Group<a class="headerlink" href="#main-group" title="Link to this heading">¶</a></h3>
+<section id="files-and-directories">
+<h4>Files and Directories<a class="headerlink" href="#files-and-directories" title="Link to this heading">¶</a></h4>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 22.2%" />
+<col style="width: 77.8%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Token</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>OutDir</p></td>
+<td><p>Directory for output files (flux files, intermediate result file,
+flags files), <strong>will be overridden by command line arguments</strong></p></td>
+</tr>
+<tr class="row-odd"><td><p>DatDir</p></td>
+<td><p>Directory for data files</p></td>
+</tr>
+<tr class="row-even"><td><p>Parmdir</p></td>
+<td><p>Directory for parameter file (processing parameters,
+calibration files, interval files)</p></td>
+</tr>
+<tr class="row-odd"><td><p>InterName</p></td>
+<td><p>Name of interval file</p></td>
+</tr>
+<tr class="row-even"><td><p>FluxName</p></td>
+<td><p>Name of ECPACK flux output file</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="variable-names">
+<h4>Variable Names<a class="headerlink" href="#variable-names" title="Link to this heading">¶</a></h4>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 22.2%" />
+<col style="width: 77.8%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Token</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>U_var</p></td>
+<td><p>Name of u-velocity variable in TOA5 column definition,
+will be used also for the NetCDF file</p></td>
+</tr>
+<tr class="row-odd"><td><p>V_var</p></td>
+<td><p>Name of v-velocity variable in TOA5 column definition,
+will be used also for the NetCDF file</p></td>
+</tr>
+<tr class="row-even"><td><p>W_var</p></td>
+<td><p>Name of w-velocity variable in TOA5 column definition,
+will be used also for the NetCDF file</p></td>
+</tr>
+<tr class="row-odd"><td><p>CO2_var</p></td>
+<td><p>Name of CO₂ variables in TOA5 column definition,
+will be used also for the NetCDF file
+(CO₂  concentration should be in kg/m³ or the calibration
+file should take care of that)</p></td>
+</tr>
+<tr class="row-even"><td><p>Humidity_var</p></td>
+<td><p>Name of humidity variable in TOA5 column definition,
+will be used also for the NetCDF file
+(H₂O concentration should be in kg/m³ or the calibration
+file should take care of that)</p></td>
+</tr>
+<tr class="row-odd"><td><p>Tsonic_var</p></td>
+<td><p>Name of sonic temperature variable in TOA5 column definition,
+will be used also for the NetCDF file</p></td>
+</tr>
+<tr class="row-even"><td><p>diag_var</p></td>
+<td><p>Name of diagnostic variable TOA5 column definition,
+will be used also for the NetCDF file</p></td>
+</tr>
+<tr class="row-odd"><td><p>Doy_var</p></td>
+<td><p>Name of day of year variable in NetCDF file</p></td>
+</tr>
+<tr class="row-even"><td><p>Hourmin_var</p></td>
+<td><p>Name of hour/minute variable in NetCDF file
+(presently this should be a la the Campbell
+hour/minutes: e.g. 1845 means 18:45)</p></td>
+</tr>
+<tr class="row-odd"><td><p>sec_var</p></td>
+<td><p>Name of seconds variable in NetCDF</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="device-calibration-groups">
+<h3>Device Calibration Groups<a class="headerlink" href="#device-calibration-groups" title="Link to this heading">¶</a></h3>
+<section id="supported-devices">
+<h4>Supported Devices<a class="headerlink" href="#supported-devices" title="Link to this heading">¶</a></h4>
+<p>EC-PeT supports up to four different devices taking measurements at
+high frequency (referenced as ‘fast data’):</p>
+<ul class="simple">
+<li><p>a three-dimensional sonic anemometer,</p></li>
+<li><p>a separate fast thermometer,</p></li>
+<li><p>a fast Hygrometer, and</p></li>
+<li><p>a fast CO₂ sensor,</p></li>
+</ul>
+<p>as well as up tho three conventional sensors that can be used to
+provide potentially more stable reference values for mean values
+(referenced as ‘slow data’):</p>
+<ul class="simple">
+<li><p>a thermometer,</p></li>
+<li><p>a barometer, and</p></li>
+<li><p>a hygrometer.</p></li>
+</ul>
+<p>Each sesnsor is optional, except for the anemometer.
+If mulitple of these measurements are taken by the same device
+(for exapmle: humidity and CO₂), they are configured as if the were
+taken by indiviual devices.</p>
+<p>Information about the four fast sensors is provided in separate groups:</p>
+<table class="docutils align-default" id="calprefix">
+<colgroup>
+<col style="width: 22.2%" />
+<col style="width: 77.8%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Prefix</p></th>
+<th class="head"><p>Device</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>SonCal</p></td>
+<td><p>Sonic anemometer</p></td>
+</tr>
+<tr class="row-odd"><td><p>TcoupCal</p></td>
+<td><p>Fast thermometer (also referred to as thermocouple)</p></td>
+</tr>
+<tr class="row-even"><td><p>HygCal</p></td>
+<td><p>Fast hygrometer</p></td>
+</tr>
+<tr class="row-odd"><td><p>Co2Cal</p></td>
+<td><p>CO₂ sensor</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="device-type-codes">
+<h4>Device Type Codes<a class="headerlink" href="#device-type-codes" title="Link to this heading">¶</a></h4>
+<p>A total of 12 types of sensors is known:</p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 11.1%" />
+<col style="width: 88.9%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Code</p></th>
+<th class="head"><p>Device</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>1</p></td>
+<td><p>Campbell Sonic (30 degree angle with vertical)</p></td>
+</tr>
+<tr class="row-odd"><td><p>2</p></td>
+<td><p>Thermo couple (undefined type)</p></td>
+</tr>
+<tr class="row-even"><td><p>3</p></td>
+<td><p>Krypton hygrometer</p></td>
+</tr>
+<tr class="row-odd"><td><p>4</p></td>
+<td><p>PT100 thermometer</p></td>
+</tr>
+<tr class="row-even"><td><p>5</p></td>
+<td><p>Psychrometer (used for what?)</p></td>
+</tr>
+<tr class="row-odd"><td><p>6</p></td>
+<td><p><a class="reference internal" href="methods.html#wind-tunnel-sonic"><span class="std std-ref">Wind tunnel calibrated sonic</span></a> anemometer</p></td>
+</tr>
+<tr class="row-even"><td><p>7</p></td>
+<td><p>Mierij Lyman-alpha</p></td>
+</tr>
+<tr class="row-odd"><td><p>8</p></td>
+<td><p>LiCor7500 IR H₂O/CO₂ sensor</p></td>
+</tr>
+<tr class="row-even"><td><p>9</p></td>
+<td><p>Kaijo Denki TR90 3-D sonic</p></td>
+</tr>
+<tr class="row-odd"><td><p>10</p></td>
+<td><p>Kaijo Denki TR61 3-D sonic</p></td>
+</tr>
+<tr class="row-even"><td><p>11</p></td>
+<td><p>Gill Solent anemometer (45 degree angle with vertical,
+wind direction might still be incorrect: not tested)</p></td>
+</tr>
+<tr class="row-odd"><td><p>12</p></td>
+<td><p><a class="reference internal" href="methods.html#generic-sonic"><span class="std std-ref">Generic sonic</span></a>
+(specific parameters are passed as extra calibration coefficients)</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="calibration-parameters">
+<h4>Calibration Parameters<a class="headerlink" href="#calibration-parameters" title="Link to this heading">¶</a></h4>
+<p>Each device group supports the following parameters
+(&lt;prefix&gt; is one of the group prefixex listed <a class="reference internal" href="#calprefix"><span class="std std-ref">above</span></a>):</p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 72.2%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><div class="line-block">
+<div class="line">&lt;prefix&gt;.QQX</div>
+<div class="line">&lt;prefix&gt;.QQY</div>
+<div class="line">&lt;prefix&gt;.QQZ</div>
+</div>
+</td>
+<td><p>Position coordinates (m) and height above ground
+(or better: above the displacement height) for
+frequency response corrections</p></td>
+</tr>
+<tr class="row-odd"><td><p>&lt;prefix&gt;.QQType</p></td>
+<td><p>Device type code (see table above)</p></td>
+</tr>
+<tr class="row-even"><td><p>&lt;prefix&gt;.QQGain</p></td>
+<td><p>Calibration gain factor</p></td>
+</tr>
+<tr class="row-odd"><td><p>&lt;prefix&gt;.QQOffset</p></td>
+<td><p>Calibration offset</p></td>
+</tr>
+<tr class="row-even"><td><p>&lt;prefix&gt;.QQFunc</p></td>
+<td><p>Calibration function type (1=polynomial, 2=logarithmic polynomial),
+only evaluated with <code class="docutils literal notranslate"><span class="pre">QQType</span></code> = 2 (thermocouple),
+3 and 7 (hygrometer), and 8 (H₂O/CO₂ sensor)</p></td>
+</tr>
+<tr class="row-odd"><td><div class="line-block">
+<div class="line">&lt;prefix&gt;.QQC0</div>
+<div class="line">&lt;prefix&gt;.QQC1</div>
+<div class="line">&lt;prefix&gt;.QQOrder</div>
+</div>
+</td>
+<td><p>Calibration curve coefficients</p></td>
+</tr>
+<tr class="row-even"><td><div class="line-block">
+<div class="line">&lt;prefix&gt;.QQExt1</div>
+<div class="line">…</div>
+<div class="line">&lt;prefix&gt;.QQExt5</div>
+</div>
+</td>
+<td><p>Calibration factors specific to a type of sensor</p></td>
+</tr>
+<tr class="row-odd"><td><div class="line-block">
+<div class="line">&lt;prefix&gt;.QQExt5</div>
+<div class="line">…</div>
+<div class="line">&lt;prefix&gt;.QQExt9</div>
+</div>
+</td>
+<td><p>Additional calibration factors specific to
+<a class="reference internal" href="methods.html#generic-sonic"><span class="std std-ref">sensor type 12</span></a></p></td>
+</tr>
+<tr class="row-even"><td><div class="line-block">
+<div class="line">&lt;prefix&gt;.QQExt6</div>
+<div class="line">…</div>
+<div class="line">&lt;prefix&gt;.QQExt11</div>
+</div>
+</td>
+<td><p>Additional calibration factors specific to
+<a class="reference internal" href="methods.html#wind-tunnel-sonic"><span class="std std-ref">sensor type 6</span></a></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="calibration-order">
+<h4>Calibration Order<a class="headerlink" href="#calibration-order" title="Link to this heading">¶</a></h4>
+<p>The order in which the various gains,
+offsets and calibrations are applied to the data is:</p>
+<ol class="arabic simple">
+<li><p>If <code class="docutils literal notranslate"><span class="pre">QQGain</span></code> present: sample = sample / QQGain</p></li>
+<li><p>If <code class="docutils literal notranslate"><span class="pre">QQOffset</span></code> present: sample = sample + QQOffset</p></li>
+<li><p>If <code class="docutils literal notranslate"><span class="pre">QQOrder</span></code> present: sample = calibration_function(sample)</p></li>
+</ol>
+</section>
+</section>
+<section id="time-selection">
+<h3>Time Selection<a class="headerlink" href="#time-selection" title="Link to this heading">¶</a></h3>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 22.2%" />
+<col style="width: 77.8%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Token</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>DateBegin</p></td>
+<td><p>Beginning time of the period to process, format:
+<code class="docutils literal notranslate"><span class="pre">yyyy/mm/dd-hh:mm:ss.ss</span></code>,
+<strong>will be overridden by command line arguments</strong></p></td>
+</tr>
+<tr class="row-odd"><td><p>DateEnd</p></td>
+<td><p>End time of the period to process, format:
+<code class="docutils literal notranslate"><span class="pre">yyyy/mm/dd-hh:mm:ss.ss</span></code>,
+<strong>will be overridden by command line arguments</strong></p></td>
+</tr>
+<tr class="row-even"><td><p>AvgInterval</p></td>
+<td><p>Averaging interval in seconds,
+<strong>will be overridden by command line arguments</strong></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="site-specific-information">
+<h3>Site-specific Information<a class="headerlink" href="#site-specific-information" title="Link to this heading">¶</a></h3>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 22.2%" />
+<col style="width: 77.8%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Token</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>ExcludeSector</p></td>
+<td><p>Definition of one or more excluded sectors
+(for example, where the sensors are downwind from a tower).
+This directive has to be repeated for each sector.
+Start and end of each sector should be supplied as
+space-separated list in degrees from north (0-360).
+Sectors including north have to be split at 0°.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Displacement</p></td>
+<td><p>Aerodynamic displacement height at the instrument site</p></td>
+</tr>
+<tr class="row-even"><td><p>InstLatLon</p></td>
+<td><p>Position of the Instrument:
+space-separated list of latitude (-90° … 90°) and
+longitude (-180° … 180°) in degrees.</p></td>
+</tr>
+<tr class="row-odd"><td><p>SourceArea</p>
+</td>
+<td id="aoi-path"><p>Name (including path) of <a class="reference internal" href="#aoi-file"><span class="std std-ref">area-of-interest file</span></a>,
+the file containing the
+definition of the targeted source area.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="selection-of-tests-and-corrections">
+<h3>Selection of Tests and Corrections<a class="headerlink" href="#selection-of-tests-and-corrections" title="Link to this heading">¶</a></h3>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 22.2%" />
+<col style="width: 77.8%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Token</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Despiking</p></td>
+<td><p>Select despiking method:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">spk</span></code> = despiking by <span id="id1">[<a class="reference internal" href="bibliography.html#id33" title="D. Vickers and L. Mahrt. Quality control and flux sampling problems for tower and aircraft data. Journal of Atmospheric and Oceanic Technology, 14:512 - 526, 1997. doi:10.1175/1520-0426(1997)014$&lt;$0512:QCAFSP$&gt;$2.0.CO;2.">Vickers and Mahrt, 1997</a>]</span> based on standard
+deviation over a moving window,</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">chr</span></code> = despiking based on value-to-value change rate,</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">mad</span></code> = despiking based on median absolute deviation (MAD),</p></li>
+<li><p>(empty) = do not apply despiking</p></li>
+</ul>
+</td>
+</tr>
+<tr class="row-odd"><td><p>QCdisable</p></td>
+<td><p>Space-separated list of quality control tests to disable for
+faster processing, use three-letter codes from tables
+<a class="reference internal" href="methods.html#pre-tests"><span class="std std-ref">Preprocessor Quality Control Tests</span></a> and <a class="reference internal" href="methods.html#post-tests"><span class="std std-ref">Postprocessor Quality Control Tests</span></a>.</p></td>
+</tr>
+<tr class="row-even"><td><p>Qflags</p></td>
+<td><p>Select special ways to treat diagnostic words: <code class="docutils literal notranslate"><span class="pre">noirga</span></code> = simulate missing IRGA diag word, <code class="docutils literal notranslate"><span class="pre">Campbell</span></code> = rebuild CSAT diagnostic flag if scrambled by Campbell-supplied example program</p></td>
+</tr>
+<tr class="row-odd"><td><p>FlagRules</p></td>
+<td><p>Code for the flux the rule is valid for,
+followed by space-separated list of rules describing how results
+of individual tests should be combined to final output flag.
+See <a class="reference internal" href="#flag-rules"><span class="std std-ref">Flag Rules Syntax</span></a> for syntax.</p></td>
+</tr>
+<tr class="row-even"><td><p>InterRules</p></td>
+<td><p>Space-separated list of rules describing interdependence of
+final flags associated with different flux values.
+See <a class="reference internal" href="#inter-rules"><span class="std std-ref">Inter Rules Syntax</span></a> for syntax.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="fast-data-input-file-format">
+<h3>Fast-data Input File Format<a class="headerlink" href="#fast-data-input-file-format" title="Link to this heading">¶</a></h3>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 72.2%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Token</p></th>
+<th class="head"><p>Column containig …</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>FastFmt.U_col</p></td>
+<td><p>Wind along device x axis in m/s</p></td>
+</tr>
+<tr class="row-odd"><td><p>FastFmt.V_col</p></td>
+<td><p>Wind along device y axis in m/s</p></td>
+</tr>
+<tr class="row-even"><td><p>FastFmt.W_col</p></td>
+<td><p>Wind along device z axis in m/s</p></td>
+</tr>
+<tr class="row-odd"><td><p>FastFmt.Humidity_col</p></td>
+<td><p>Water vapor density in g/m³</p></td>
+</tr>
+<tr class="row-even"><td><p>FastFmt.TSonic_col</p></td>
+<td><p>Sonic temperature in °C</p></td>
+</tr>
+<tr class="row-odd"><td><p>FastFmt.Press_col</p></td>
+<td><p>Air pressure in kPa</p></td>
+</tr>
+<tr class="row-even"><td><p>FastFmt.diag_col</p></td>
+<td><p>CSAT3 diagnostic word</p></td>
+</tr>
+<tr class="row-odd"><td><p>FastFmt.agc_col</p></td>
+<td><p>LiCor diagnostic word</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="slow-data-input-file-format">
+<h3>Slow-data Input File Format<a class="headerlink" href="#slow-data-input-file-format" title="Link to this heading">¶</a></h3>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 72.2%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Token</p></th>
+<th class="head"><p>Column containig …</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>SlowFmt.TRef_col</p></td>
+<td><p>Air temperature in °C</p></td>
+</tr>
+<tr class="row-odd"><td><p>SlowFmt.RelHum_col</p></td>
+<td><p>Relative humidity in percent</p></td>
+</tr>
+<tr class="row-even"><td><p>SlowFmt.PRef_col</p></td>
+<td><p>Air pressure in hPa</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="quality-control-configuration">
+<h3>Quality Control Configuration<a class="headerlink" href="#quality-control-configuration" title="Link to this heading">¶</a></h3>
+<section id="preprocessor-tests">
+<h4>Preprocessor tests<a class="headerlink" href="#preprocessor-tests" title="Link to this heading">¶</a></h4>
+<p><strong>Instrument flags</strong></p>
+<p>Error flags raised by the instruments usually void usability of the data.
+Values not meeting these criteria are treated as missing.</p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 11.1%" />
+<col style="width: 61.1%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>qcconf.csatmask</p></td>
+<td><p>61440</p></td>
+<td><p>Hi bits must be <strong>lo</strong> in CSAT diagnostic word</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.irgamask</p></td>
+<td><p>240</p></td>
+<td><p>Hi bits must be <strong>hi</strong> in LiCor diagnostic word</p></td>
+</tr>
+<tr class="row-even"><td><p>qcconf.agclimit</p></td>
+<td><ol class="arabic simple" start="60">
+<li></li>
+</ol>
+</td>
+<td><p>Max. accepted value for LiCor auto gain control</p></td>
+</tr>
+</tbody>
+</table>
+<p><strong>NaN values</strong></p>
+<p>Value representing nans in despiked intermediate output:</p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 11.1%" />
+<col style="width: 61.1%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>qcconf.doutnan</p></td>
+<td><p>NaN</p></td>
+<td><p>produces “Nan” in TOA5 and missing value in NetCDF.
+Other values may be selected if needed.</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.spfill</p></td>
+<td><p>0</p></td>
+<td><p>If <span class="math notranslate nohighlight">\(= 0\)</span>: spikes are repplacd by “Nan”,
+if <span class="math notranslate nohighlight">\(\neq 0\)</span>: spikes are interpolated</p></td>
+</tr>
+</tbody>
+</table>
+<p><strong>1. spikes (Vickers &amp; Mahrt)</strong></p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 11.1%" />
+<col style="width: 61.1%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>qcconf.Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>qcconf.L1</p></td>
+<td><ol class="arabic simple" start="300">
+<li></li>
+</ol>
+</td>
+<td><p>Averaging subrecord width in s</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.spth</p></td>
+<td><p>3.5</p></td>
+<td><p>Threshold in standard deviations for first pass</p></td>
+</tr>
+<tr class="row-even"><td><p>qcconf.spin</p></td>
+<td><p>0.2</p></td>
+<td><p>Threshold increment per pass in standard deviations</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.spco</p></td>
+<td><p>3</p></td>
+<td><p>Max. number of consecutive values regarded as spike</p></td>
+</tr>
+<tr class="row-even"><td><p>qcconf.spcr</p></td>
+<td><p>0.01</p></td>
+<td><p>Max. acceptable fraction of values removed as spikes</p></td>
+</tr>
+</tbody>
+</table>
+<p><strong>2. Amplitude Resolution (Vickers &amp; Mahrt)</strong></p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 11.1%" />
+<col style="width: 61.1%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>qcconf.widampres</p></td>
+<td><p>1000</p></td>
+<td><p>Averaging subrecord width in data points</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.mxem</p></td>
+<td><p>0.5</p></td>
+<td><p>Max. acceptable fraction of empty cells in histogram</p></td>
+</tr>
+</tbody>
+</table>
+<p><strong>3. Dropouts (Vickers &amp; Mahrt)</strong></p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 11.1%" />
+<col style="width: 61.1%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>qcconf.widdropout</p></td>
+<td><p>1000</p></td>
+<td><p>Averaging subrecord width in data points</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.maxcon1</p></td>
+<td><p>0.10</p></td>
+<td><p>Max. acceptable fraction of consecutive values per subrecord within 10%-90% of value range</p></td>
+</tr>
+<tr class="row-even"><td><p>qcconf.maxcon2</p></td>
+<td><p>0.06</p></td>
+<td><p>Max. acceptable fraction of consecutive values per subrecord outside 10%-90% of value range</p></td>
+</tr>
+</tbody>
+</table>
+<p><strong>4. Absolute Limits</strong></p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 11.1%" />
+<col style="width: 61.1%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>qcconf.limu</p></td>
+<td><ol class="arabic simple" start="30">
+<li></li>
+</ol>
+</td>
+<td><p>Mean wind limit in m/s</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.limw</p></td>
+<td><ol class="arabic simple" start="5">
+<li></li>
+</ol>
+</td>
+<td><p>Vertical wind limit in m/s</p></td>
+</tr>
+<tr class="row-even"><td><p>qcconf.limtl</p></td>
+<td><p>-30.</p></td>
+<td><p>Lower temperature limit in °C</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.limth</p></td>
+<td><ol class="arabic simple" start="50">
+<li></li>
+</ol>
+</td>
+<td><p>Upper temperature limit in °C</p></td>
+</tr>
+<tr class="row-even"><td><p>qcconf.limql</p></td>
+<td><ol class="arabic simple" start="0">
+<li></li>
+</ol>
+</td>
+<td><p>Lower specific humidity limit in g/kg</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.limqh</p></td>
+<td><ol class="arabic simple" start="30">
+<li></li>
+</ol>
+</td>
+<td><p>Upper specific humidity limit in g/kg</p></td>
+</tr>
+<tr class="row-even"><td><p>qcconf.limcl</p></td>
+<td><ol class="arabic simple" start="0">
+<li></li>
+</ol>
+</td>
+<td><p>Lower CO₂ concentration in ppm</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.limch</p></td>
+<td><ol class="arabic simple" start="2500">
+<li></li>
+</ol>
+</td>
+<td><p>Upper CO₂ concentration in ppm</p></td>
+</tr>
+</tbody>
+</table>
+<p><strong>5. Higher Moments (Vickers &amp; Mahrt)</strong></p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 11.1%" />
+<col style="width: 61.1%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>qcconf.maxskew_1</p></td>
+<td><p>1</p></td>
+<td><p>Skewness threshold for soft flag</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.maxskew_2</p></td>
+<td><p>2</p></td>
+<td><p>Skewness threshold for hard flag</p></td>
+</tr>
+<tr class="row-even"><td><p>qcconf.minkurt_1</p></td>
+<td><p>2</p></td>
+<td><p>Lower kurtosis threshold for soft flag</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.maxkurt_1</p></td>
+<td><p>5</p></td>
+<td><p>Upper kurtosis threshold for soft flag</p></td>
+</tr>
+<tr class="row-even"><td><p>qcconf.minkurt_2</p></td>
+<td><p>1</p></td>
+<td><p>Lower kurtosis threshold for hard flag</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.maxkurt_2</p></td>
+<td><p>8</p></td>
+<td><p>Upper kurtosis threshold for hard flag</p></td>
+</tr>
+</tbody>
+</table>
+<p><strong>6. discontinuities (Vickers &amp; Mahrt)</strong></p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 11.1%" />
+<col style="width: 61.1%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>qcconf.L1</p></td>
+<td><ol class="arabic simple" start="300">
+<li></li>
+</ol>
+</td>
+<td><p>Averaging subrecord width in s</p></td>
+</tr>
+</tbody>
+</table>
+<p><strong>7. Nonstationarity (Vickers &amp; Mahrt)</strong></p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 11.1%" />
+<col style="width: 61.1%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>qcconf.minred</p></td>
+<td><p>0.9</p></td>
+<td><p>Min. acceptable reduction of mean wind vector amount compared to mean wind speed</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.maxrn</p></td>
+<td><p>0.5</p></td>
+<td><p>Max. acceptable mean, cross, and vector wind relative nonstationarity</p></td>
+</tr>
+</tbody>
+</table>
+<p><strong>8. Lag correlation (Vickers &amp; Mahrt)</strong></p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 11.1%" />
+<col style="width: 61.1%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>qcconf.L2</p></td>
+<td><ol class="arabic simple" start="2">
+<li></li>
+</ol>
+</td>
+<td><p>Lag search window in s</p></td>
+</tr>
+</tbody>
+</table>
+<p><strong>9. Change Rate Spikes</strong></p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 11.1%" />
+<col style="width: 61.1%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>qcconf.chr_u</p></td>
+<td><ol class="arabic simple" start="5">
+<li></li>
+</ol>
+</td>
+<td><p>Max. horizontal wind change in m/s</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.chr_w</p></td>
+<td><ol class="arabic simple" start="5">
+<li></li>
+</ol>
+</td>
+<td><p>Max. vertical wind change in m/s</p></td>
+</tr>
+<tr class="row-even"><td><p>qcconf.chr_t</p></td>
+<td><ol class="arabic simple" start="5">
+<li></li>
+</ol>
+</td>
+<td><p>Max. temperature change in K</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.chrh2o</p></td>
+<td><p>3.6</p></td>
+<td><p>Max. specific humidity change in g/m³</p></td>
+</tr>
+<tr class="row-even"><td><p>qcconf.chrco2</p></td>
+<td><ol class="arabic simple" start="20">
+<li></li>
+</ol>
+</td>
+<td><p>Max. CO₂ concentration change in mg/m³</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.chrcr</p></td>
+<td><p>0.01</p></td>
+<td><p>Max. acceptable fraction of values removed as spikes</p></td>
+</tr>
+</tbody>
+</table>
+<p><strong>10. MAD Spikes</strong></p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 11.1%" />
+<col style="width: 61.1%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>qcconf.madth</p></td>
+<td><p>5.18</p></td>
+<td><p>Threshold for spike detection in median absolute deviations (MAD). Note: for normal distribution 1.48 MAD correspond to 1 stdev.</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.madcr</p></td>
+<td><p>0.01</p></td>
+<td><p>Max. acceptable fraction of values removed as spikes</p></td>
+</tr>
+</tbody>
+</table>
+<p><strong>11. Stationarity after Foken &amp; Wichura</strong></p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 11.1%" />
+<col style="width: 61.1%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>qcconf.fwsub</p></td>
+<td><p>6</p></td>
+<td><p>Number of subrecords</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.fwlimit</p></td>
+<td><p>0.30</p></td>
+<td><p>Max. acceptable relative difference between subrecord and full record variances</p></td>
+</tr>
+</tbody>
+</table>
+<p><strong>12. Stationarity  from flux by linear trend</strong></p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 11.1%" />
+<col style="width: 61.1%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>qcconf.cotlimit</p></td>
+<td><p>0.30</p></td>
+<td><p>Max. acceptable relative difference between covariances
+with and without detrending</p></td>
+</tr>
+</tbody>
+</table>
+<p><strong>13. Higher moments compared to beta distribution</strong></p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 11.1%" />
+<col style="width: 61.1%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>qcconf.bettol</p></td>
+<td><ol class="arabic simple">
+<li></li>
+</ol>
+</td>
+<td><p>Max. tolerated deviation from borderline beta / gamma distribution</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.betdet</p></td>
+<td><ol class="arabic simple">
+<li></li>
+</ol>
+</td>
+<td><p>Apply detrending, 0 = no , 1 = yes</p></td>
+</tr>
+</tbody>
+</table>
+<p><strong>14. Stationarity of variance</strong></p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 11.1%" />
+<col style="width: 61.1%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>qcconf.L1</p></td>
+<td><ol class="arabic simple" start="300">
+<li></li>
+</ol>
+</td>
+<td><p>averaging subrecord width in s</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.betdet</p></td>
+<td><ol class="arabic simple" start="3">
+<li></li>
+</ol>
+</td>
+<td><p>Max. variance change between left and right side of a subrecord</p></td>
+</tr>
+</tbody>
+</table>
+<p><strong>15. Fraction of Turbulence</strong></p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 11.1%" />
+<col style="width: 61.1%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>qcconf.Lf</p></td>
+<td><p>75</p></td>
+<td><p>Subwindow length in seconds</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.ftmin1</p></td>
+<td><p>0.7</p></td>
+<td><p>Min. acceptable fraction before raising a soft flag</p></td>
+</tr>
+<tr class="row-even"><td><p>qcconf.ftmin2</p></td>
+<td><p>0.5</p></td>
+<td><p>Min. acceptable fraction before raising a hard flag</p></td>
+</tr>
+</tbody>
+</table>
+<p><strong>16. Surviving values</strong></p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 11.1%" />
+<col style="width: 61.1%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>qcconf.msurv1</p></td>
+<td><p>0.99</p></td>
+<td><p>Minimum acceptable fraction of surviving values before
+raising a soft flag (1)</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.msurv2</p></td>
+<td><p>0.90</p></td>
+<td><p>Minimum acceptable fraction of surviving values before
+raising a hard flag (2)</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="turbulence-processing-settings">
+<h4>Turbulence processing settings<a class="headerlink" href="#turbulence-processing-settings" title="Link to this heading">¶</a></h4>
+<p>Most parameters in this group are boolean variables (i.e. true ore false).</p>
+<p>Values recognized as “true” are :
+<code class="docutils literal notranslate"><span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">Y</span></code>, <code class="docutils literal notranslate"><span class="pre">YES</span></code>, <code class="docutils literal notranslate"><span class="pre">T</span></code>, <code class="docutils literal notranslate"><span class="pre">TRUE</span></code>, <code class="docutils literal notranslate"><span class="pre">.TRUE.</span></code>,
+<code class="docutils literal notranslate"><span class="pre">y</span></code>, <code class="docutils literal notranslate"><span class="pre">yes</span></code>, <code class="docutils literal notranslate"><span class="pre">t</span></code>, <code class="docutils literal notranslate"><span class="pre">true</span></code>, <code class="docutils literal notranslate"><span class="pre">.true.</span></code></p>
+<p>Values recognized as “false” are :
+<code class="docutils literal notranslate"><span class="pre">0</span></code>, <code class="docutils literal notranslate"><span class="pre">N</span></code>, <code class="docutils literal notranslate"><span class="pre">NO</span></code>, <code class="docutils literal notranslate"><span class="pre">F</span></code>, <code class="docutils literal notranslate"><span class="pre">FALSE</span></code>, <code class="docutils literal notranslate"><span class="pre">.FALSE.</span></code>,
+<code class="docutils literal notranslate"><span class="pre">n</span></code>, <code class="docutils literal notranslate"><span class="pre">no</span></code>, <code class="docutils literal notranslate"><span class="pre">f</span></code>, <code class="docutils literal notranslate"><span class="pre">false</span></code>, <code class="docutils literal notranslate"><span class="pre">.false.</span></code></p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 11.1%" />
+<col style="width: 61.1%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Par.DoIterate</p></td>
+<td><p>true</p></td>
+<td><p>Iterate the Schotanus correction, the oxygen correction and
+the frequency correction due to their interdependence
+<span id="id2">[<a class="reference internal" href="bibliography.html#id25" title="Oncley, Steven, Foken, Thomas, Vogt, Roland, Kohsiek, Wim, DeBruin, H., Bernhofer, Christian, Christen, Andreas, Gorsel, Eva, Grantz, David, Feigenwinter, Christian, Lehner, Irene, Liebethal, Claudia, Liu, Heping, Mauder, Matthias, Pitacco, Andrea, Ribeiro, Luis, Weidinger, and Tamas. The energy balance experiment ebex-2000. part i: overview and energy balance. Boundary-Layer Meteorology, 123:1-28, 2007. doi:10.1007/s10546-007-9161-1.">Oncley <em>et al.</em>, 2007</a>]</span>.
+See <a class="reference internal" href="methods.html#iter-corrections"><span class="std std-ref">Iterative Correction Process</span></a>
+for details.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Par.MaxIter</p></td>
+<td><p>10</p></td>
+<td><p>The maximum number of iterations to be performed.</p></td>
+</tr>
+<tr class="row-even"><td><p>Par.FREQ</p></td>
+<td><ol class="arabic simple" start="20">
+<li></li>
+</ol>
+</td>
+<td><p>Samplinf frequency of the fast data in Hz</p></td>
+</tr>
+<tr class="row-odd"><td><p>Par.PitchLim</p></td>
+<td><ol class="arabic simple" start="30">
+<li></li>
+</ol>
+</td>
+<td><p>Limit when Mean(W) is turned to zero in degree</p></td>
+</tr>
+<tr class="row-even"><td><p>Par.RollLim</p></td>
+<td><ol class="arabic simple" start="30">
+<li></li>
+</ol>
+</td>
+<td><p>Limit when Cov(V,W) is turned to zero in degree</p></td>
+</tr>
+<tr class="row-odd"><td><p>Par.PreYaw</p></td>
+<td><ol class="arabic simple" start="0">
+<li></li>
+</ol>
+</td>
+<td><p>Fixed pitch angle for known-tilt correction</p></td>
+</tr>
+<tr class="row-even"><td><p>Par.PrePitch</p></td>
+<td><ol class="arabic simple" start="0">
+<li></li>
+</ol>
+</td>
+<td><p>Fixed yaw angle for known-tilt correction</p></td>
+</tr>
+<tr class="row-odd"><td><p>Par.PreRoll</p></td>
+<td><ol class="arabic simple" start="0">
+<li></li>
+</ol>
+</td>
+<td><p>Fixed roll angle for known-tilt correction</p></td>
+</tr>
+<tr class="row-even"><td><p>Par.LLimit</p></td>
+<td><p>0.85</p></td>
+<td><p>Smallest acceptable freq-response corr. factor</p></td>
+</tr>
+<tr class="row-odd"><td><p>Par.ULimit</p></td>
+<td><p>1.15</p></td>
+<td><p>Largest acceptable freq-response corr. factor</p></td>
+</tr>
+<tr class="row-even"><td><p>Par.DoCrMean</p></td>
+<td><p>true</p></td>
+<td><p>Replace mean quantities by better estimates</p></td>
+</tr>
+<tr class="row-odd"><td><p>Par.DoDetrend</p></td>
+<td><p>false</p></td>
+<td><p>Correct data for linear trend</p></td>
+</tr>
+<tr class="row-even"><td><p>Par.DoSonic</p></td>
+<td><p>true</p></td>
+<td><p>Correct sonic temperature for humidity</p></td>
+</tr>
+<tr class="row-odd"><td><p>Par.DoTilt</p></td>
+<td><p>false</p></td>
+<td><p>Perform true knwon-tilt correction with fixed angles</p></td>
+</tr>
+<tr class="row-even"><td><p>Par.DoYaw</p></td>
+<td><p>true</p></td>
+<td><p>Turn system such that Mean(V) is minimized.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Par.DoPitch</p></td>
+<td><p>false</p></td>
+<td><p>Turn system such that Mean(W) is minimized.</p></td>
+</tr>
+<tr class="row-even"><td><p>Par.DoRoll</p></td>
+<td><p>false</p></td>
+<td><p>Turn System such that Cov(W,V) is minimized.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Par.DoFreq</p></td>
+<td><p>true</p></td>
+<td><p>Correct for limited frequency response of the  instruments.</p></td>
+</tr>
+<tr class="row-even"><td><p>Par.DoO2</p></td>
+<td><p>true</p></td>
+<td><p>Correct hygrometer for oxygen-sensitivity.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Par.DoWebb</p></td>
+<td><p>true</p></td>
+<td><p>Calculate mean velocity according to Webb.</p></td>
+</tr>
+<tr class="row-even"><td><p>Par.DoStruct</p></td>
+<td><p>true</p></td>
+<td><p>Calculate structure coefficients.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Par.StructSep</p></td>
+<td><p>0.15</p></td>
+<td><p>separation used for calculation of structure parameters in m.</p></td>
+</tr>
+<tr class="row-even"><td><p>Par.DoPF</p></td>
+<td><p>true</p></td>
+<td><p>Apply untilting by the planar-fit method</p></td>
+</tr>
+<tr class="row-odd"><td><p>Par.PFValid</p></td>
+<td><p>0.99</p></td>
+<td><p>Fraction of valid samples required to include interval in planar fit</p></td>
+</tr>
+<tr class="row-even"><td><p>Par.DoErrFiSi</p></td>
+<td><p>true</p></td>
+<td><p>Calculate alternate random error of covariances
+after <span id="id3">[<a class="reference internal" href="bibliography.html#id4" title="P. L. Finkelstein and P. F. Sims. Sampling errors in eddy correlation flux measurements. Journal of Geophysical Research, 106(D4):3503–3509, 2001. doi:10.1029/2000JD900731.">Finkelstein and Sims, 2001</a>]</span>
+instead of after <span id="id4">[<a class="reference internal" href="bibliography.html#id31" title="A. Van Dijk, A.F. Moene, and H.A.R. De Bruin. The principles of surface flux physics: theory, practice and description of the ECPACK library. Number 2004/1 in Internal Report. Meteorology and Air Quality Group, Wageningen University,, Wageningen, the Netherlands, 2004.">Van Dijk <em>et al.</em>, 2004</a>]</span>.
+See <a class="reference internal" href="methods.html#alt-error-calc"><span class="std std-ref">Alternative Stochastic Error Calculation</span></a>
+for details.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="postprocessor-tests">
+<h4>Postprocessor tests<a class="headerlink" href="#postprocessor-tests" title="Link to this heading">¶</a></h4>
+<p><strong>i. Mean vertical wind</strong></p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 11.1%" />
+<col style="width: 61.1%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>qcconf.wlimit</p></td>
+<td><ol class="arabic simple" start="5">
+<li></li>
+</ol>
+</td>
+<td><p>Max. acceptable magnitude of mean vertical wind</p></td>
+</tr>
+</tbody>
+</table>
+<p><strong>ii.  Integrated turb. characteristics (Foken &amp; Wichura)</strong></p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 11.1%" />
+<col style="width: 61.1%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>qcconf.wlimit</p></td>
+<td><p>0.3</p></td>
+<td><p>Max. acceptable relative difference between measured and
+modeled integr. turb. characteristics (ITC)</p></td>
+</tr>
+</tbody>
+</table>
+<p><strong>iii. Excluded sector wind direction</strong></p>
+<p>no configurable parameters
+(sectors are defined in main configuration file).</p>
+<p><strong>iv. Footprint model after Kormann &amp; Meixner</strong></p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 11.1%" />
+<col style="width: 61.1%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>qcconf.wlimit</p></td>
+<td><p>0.75</p></td>
+<td><p>Min. acceptable fraction of footprint in the area of interest</p></td>
+</tr>
+</tbody>
+</table>
+<p><strong>iv. Excessive Error</strong></p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 27.8%" />
+<col style="width: 11.1%" />
+<col style="width: 61.1%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Parameter</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>qcconf.Herrmin</p></td>
+<td><ol class="arabic simple" start="15">
+<li></li>
+</ol>
+</td>
+<td><p>Max. acceptable absolute error in sensible heat flux in W/m²</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.Herrfac</p></td>
+<td><p>0.3</p></td>
+<td><p>Max. acceptable relative error in sensible heat flux</p></td>
+</tr>
+<tr class="row-even"><td><p>qcconf.Eerrmin</p></td>
+<td><ol class="arabic simple" start="15">
+<li></li>
+</ol>
+</td>
+<td><p>Max. acceptable absolute error in latent heat flux in W/m²</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.Eerrfac</p></td>
+<td><p>0.3</p></td>
+<td><p>Max. acceptable relative error in latent heat flux</p></td>
+</tr>
+<tr class="row-even"><td><p>qcconf.Cerrmin</p></td>
+<td><p>6.5E-8</p></td>
+<td><p>Max. acceptable absolute error in CO₂ flux in kg/m²/s</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.Cerrfac</p></td>
+<td><p>0.3</p></td>
+<td><p>Max. acceptable relative error in CO₂ flux</p></td>
+</tr>
+<tr class="row-even"><td><p>qcconf.terrmin</p></td>
+<td><p>0.05</p></td>
+<td><p>Max. acceptable absolute error in momentum flux in N/m²</p></td>
+</tr>
+<tr class="row-odd"><td><p>qcconf.terrfac</p></td>
+<td><p>0.12</p></td>
+<td><p>Max. acceptable relative error in momentum flux</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="flagging-rules">
+<h3>Flagging Rules<a class="headerlink" href="#flagging-rules" title="Link to this heading">¶</a></h3>
+<section id="flag-rules-syntax">
+<span id="flag-rules"></span><h4>Flag Rules Syntax<a class="headerlink" href="#flag-rules-syntax" title="Link to this heading">¶</a></h4>
+<p>Each rule is of the form <code class="docutils literal notranslate"><span class="pre">vvv_ttt[al]</span></code>:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">vvv_ttt</span></code> denotes one individual test result flag of test <code class="docutils literal notranslate"><span class="pre">ttt</span></code>
+applied to input variable <code class="docutils literal notranslate"><span class="pre">vvv</span></code></p></li>
+<li><p>Available actions are:</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">u</span></code> (use): take the maximum value of “used” flags</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">i</span></code> (increase): increase, take the maximum value of “used” flags
+and increase by one (0→1, 1→2, 2→2)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">s</span></code> (soft): set flag to 1 (suspicious), if no other condition
+implies a higher value</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">h</span></code> (hard): set flag to 2 (bad), if no other condition implies
+a higher value</p></li>
+</ul>
+</li>
+<li><p>If no action is specified, action <code class="docutils literal notranslate"><span class="pre">u</span></code> is assumed as default</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">l</span></code> denotes the minimum value of the flag <code class="docutils literal notranslate"><span class="pre">vvv_ttt</span></code> that
+triggers action <code class="docutils literal notranslate"><span class="pre">a</span></code></p></li>
+</ul>
+</section>
+<section id="inter-rules-syntax">
+<span id="inter-rules"></span><h4>Inter Rules Syntax<a class="headerlink" href="#inter-rules-syntax" title="Link to this heading">¶</a></h4>
+<p>Each rule is of the form <code class="docutils literal notranslate"><span class="pre">fffaccc[ccc[ccc]]</span></code>:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">fff</span></code> denotes the target flux, of which the flag should be changed</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">a</span></code> is the action to be taken:</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">i</span></code> (increase): raise the flag of <code class="docutils literal notranslate"><span class="pre">fff</span></code> by 1 (0→1, 1→2, 2→2)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">d</span></code> (delete): set the flag of <code class="docutils literal notranslate"><span class="pre">fff</span></code> to 2 (bad)</p></li>
+</ul>
+</li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ccc</span></code> denote(s) the condition fluxes</p></li>
+<li><p>Action <code class="docutils literal notranslate"><span class="pre">a</span></code> is executed if all condition fluxes are 2 (bad)</p></li>
+</ul>
+</section>
+</section>
+<section id="area-of-interest-file">
+<span id="aoi-file"></span><h3>Area-of-interest File<a class="headerlink" href="#area-of-interest-file" title="Link to this heading">¶</a></h3>
+<p>The area is given as a polygon. It is assumed that the polygonal
+path is a loop, or there is an arc from the last to the first position.
+The positions are to be given in meters, relative to the position of
+the measurements. The name of this file is given under the configuration
+parameter <a class="reference internal" href="#aoi-path"><span class="std std-ref">“SourceArea”</span></a>.</p>
+<p><strong>Comments</strong>: Lines starting with a hash sign (<code class="docutils literal notranslate"><span class="pre">#</span></code>) or any characters
+following a hash sign are ignored as comments.</p>
+<p><strong>Example</strong>:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="o">-</span><span class="mf">999999.</span>  <span class="o">-</span><span class="mf">999999.</span>
+ <span class="mf">999999.</span>  <span class="o">-</span><span class="mf">999999.</span>
+ <span class="mf">999999.</span>   <span class="mf">999999.</span>
+<span class="o">-</span><span class="mf">999999.</span>   <span class="mf">999999.</span>
+</pre></div>
+</div>
+</section>
+</section>
+<section id="configuration-examples">
+<h2>Configuration Examples<a class="headerlink" href="#configuration-examples" title="Link to this heading">¶</a></h2>
+<section id="basic-configuration">
+<h3>Basic Configuration<a class="headerlink" href="#basic-configuration" title="Link to this heading">¶</a></h3>
+<p>Here’s a minimal configuration file example:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1"># Basic EC-PeT Configuration</span>
+<span class="c1"># Data directories</span>
+<span class="n">DatDir</span> <span class="o">=</span> <span class="o">/</span><span class="n">data</span><span class="o">/</span><span class="n">raw</span><span class="o">/</span>
+<span class="n">OutDir</span> <span class="o">=</span> <span class="o">/</span><span class="n">data</span><span class="o">/</span><span class="n">processed</span><span class="o">/</span>
+<span class="n">Parmdir</span> <span class="o">=</span> <span class="o">/</span><span class="n">data</span><span class="o">/</span><span class="n">config</span><span class="o">/</span>
+
+<span class="c1"># Variable names in TOA5 files</span>
+<span class="n">U_var</span> <span class="o">=</span> <span class="n">u</span>
+<span class="n">V_var</span> <span class="o">=</span> <span class="n">v</span>
+<span class="n">W_var</span> <span class="o">=</span> <span class="n">w</span>
+<span class="n">Tsonic_var</span> <span class="o">=</span> <span class="n">Ts</span>
+
+<span class="c1"># Time period</span>
+<span class="n">DateBegin</span> <span class="o">=</span> <span class="mi">2023</span><span class="o">/</span><span class="mi">06</span><span class="o">/</span><span class="mi">01</span><span class="o">-</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span>
+<span class="n">DateEnd</span> <span class="o">=</span> <span class="mi">2023</span><span class="o">/</span><span class="mi">06</span><span class="o">/</span><span class="mi">30</span><span class="o">-</span><span class="mi">23</span><span class="p">:</span><span class="mi">59</span><span class="p">:</span><span class="mi">59</span>
+<span class="n">AvgInterval</span> <span class="o">=</span> <span class="mi">1800</span>
+
+<span class="c1"># Basic sonic configuration</span>
+<span class="n">SonCal</span><span class="o">.</span><span class="n">QQType</span> <span class="o">=</span> <span class="mi">1</span>
+<span class="n">SonCal</span><span class="o">.</span><span class="n">QQZ</span> <span class="o">=</span> <span class="mf">3.0</span>
+<span class="n">SonCal</span><span class="o">.</span><span class="n">QQGain</span> <span class="o">=</span> <span class="mf">1.0</span>
+<span class="n">SonCal</span><span class="o">.</span><span class="n">QQOffset</span> <span class="o">=</span> <span class="mf">0.0</span>
+</pre></div>
+</div>
+</section>
+<section id="advanced-configuration">
+<h3>Advanced Configuration<a class="headerlink" href="#advanced-configuration" title="Link to this heading">¶</a></h3>
+<p>For a complete setup with gas analyzer:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="c1"># Advanced EC-PeT Configuration</span>
+<span class="c1"># Data and output directories</span>
+<span class="n">DatDir</span> <span class="o">=</span> <span class="o">/</span><span class="n">data</span><span class="o">/</span><span class="n">tower1</span><span class="o">/</span><span class="n">raw</span><span class="o">/</span>
+<span class="n">OutDir</span> <span class="o">=</span> <span class="o">/</span><span class="n">data</span><span class="o">/</span><span class="n">tower1</span><span class="o">/</span><span class="n">processed</span><span class="o">/</span>
+<span class="n">Parmdir</span> <span class="o">=</span> <span class="o">/</span><span class="n">data</span><span class="o">/</span><span class="n">tower1</span><span class="o">/</span><span class="n">config</span><span class="o">/</span>
+
+<span class="c1"># File names</span>
+<span class="n">RawFastData</span> <span class="o">=</span> <span class="n">tower1_fast</span><span class="o">.</span><span class="n">dat</span>
+<span class="n">RawSlowData</span> <span class="o">=</span> <span class="n">tower1_slow</span><span class="o">.</span><span class="n">dat</span>
+<span class="n">FluxName</span> <span class="o">=</span> <span class="n">tower1_fluxes</span><span class="o">.</span><span class="n">dat</span>
+
+<span class="c1"># Variable mappings</span>
+<span class="n">U_var</span> <span class="o">=</span> <span class="n">Ux</span>
+<span class="n">V_var</span> <span class="o">=</span> <span class="n">Uy</span>
+<span class="n">W_var</span> <span class="o">=</span> <span class="n">Uz</span>
+<span class="n">Tsonic_var</span> <span class="o">=</span> <span class="n">Ts</span>
+<span class="n">CO2_var</span> <span class="o">=</span> <span class="n">CO2</span>
+<span class="n">Humidity_var</span> <span class="o">=</span> <span class="n">H2O</span>
+<span class="n">diag_var</span> <span class="o">=</span> <span class="n">CSAT_DIAG</span>
+<span class="n">agc_var</span> <span class="o">=</span> <span class="n">IRGA_AGC</span>
+
+<span class="c1"># Processing period</span>
+<span class="n">DateBegin</span> <span class="o">=</span> <span class="mi">2023</span><span class="o">/</span><span class="mi">01</span><span class="o">/</span><span class="mi">01</span><span class="o">-</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span>
+<span class="n">DateEnd</span> <span class="o">=</span> <span class="mi">2023</span><span class="o">/</span><span class="mi">12</span><span class="o">/</span><span class="mi">31</span><span class="o">-</span><span class="mi">23</span><span class="p">:</span><span class="mi">59</span><span class="p">:</span><span class="mi">59</span>
+<span class="n">AvgInterval</span> <span class="o">=</span> <span class="mi">1800</span>
+
+<span class="c1"># Site information</span>
+<span class="n">Displacement</span> <span class="o">=</span> <span class="mf">0.8</span>
+<span class="n">ExcludeSector</span> <span class="o">=</span> <span class="mi">170</span> <span class="mi">190</span>
+<span class="n">ExcludeSector</span> <span class="o">=</span> <span class="mi">200</span> <span class="mi">220</span>
+
+<span class="c1"># Sonic anemometer (CSAT3)</span>
+<span class="n">SonCal</span><span class="o">.</span><span class="n">QQType</span> <span class="o">=</span> <span class="mi">1</span>
+<span class="n">SonCal</span><span class="o">.</span><span class="n">QQX</span> <span class="o">=</span> <span class="mf">0.0</span>
+<span class="n">SonCal</span><span class="o">.</span><span class="n">QQY</span> <span class="o">=</span> <span class="mf">0.0</span>
+<span class="n">SonCal</span><span class="o">.</span><span class="n">QQZ</span> <span class="o">=</span> <span class="mf">3.0</span>
+<span class="n">SonCal</span><span class="o">.</span><span class="n">QQYaw</span> <span class="o">=</span> <span class="mf">0.0</span>
+<span class="n">SonCal</span><span class="o">.</span><span class="n">QQGain</span> <span class="o">=</span> <span class="mf">1.0</span>
+<span class="n">SonCal</span><span class="o">.</span><span class="n">QQOffset</span> <span class="o">=</span> <span class="mf">0.0</span>
+
+<span class="c1"># Gas analyzer (LI-7500)</span>
+<span class="n">Co2Cal</span><span class="o">.</span><span class="n">QQType</span> <span class="o">=</span> <span class="mi">8</span>
+<span class="n">Co2Cal</span><span class="o">.</span><span class="n">QQX</span> <span class="o">=</span> <span class="mf">0.15</span>
+<span class="n">Co2Cal</span><span class="o">.</span><span class="n">QQY</span> <span class="o">=</span> <span class="mf">0.0</span>
+<span class="n">Co2Cal</span><span class="o">.</span><span class="n">QQZ</span> <span class="o">=</span> <span class="mf">3.0</span>
+<span class="n">Co2Cal</span><span class="o">.</span><span class="n">QQGain</span> <span class="o">=</span> <span class="mf">1.0</span>
+<span class="n">Co2Cal</span><span class="o">.</span><span class="n">QQOffset</span> <span class="o">=</span> <span class="mf">0.0</span>
+
+<span class="n">HygCal</span><span class="o">.</span><span class="n">QQType</span> <span class="o">=</span> <span class="mi">8</span>
+<span class="n">HygCal</span><span class="o">.</span><span class="n">QQX</span> <span class="o">=</span> <span class="mf">0.15</span>
+<span class="n">HygCal</span><span class="o">.</span><span class="n">QQY</span> <span class="o">=</span> <span class="mf">0.0</span>
+<span class="n">HygCal</span><span class="o">.</span><span class="n">QQZ</span> <span class="o">=</span> <span class="mf">3.0</span>
+<span class="n">HygCal</span><span class="o">.</span><span class="n">QQGain</span> <span class="o">=</span> <span class="mf">1.0</span>
+<span class="n">HygCal</span><span class="o">.</span><span class="n">QQOffset</span> <span class="o">=</span> <span class="mf">0.0</span>
+
+<span class="c1"># Quality control settings</span>
+<span class="n">Despiking</span> <span class="o">=</span> <span class="n">mad</span>
+<span class="n">QCdisable</span> <span class="o">=</span>
+
+<span class="c1"># Custom QC parameters</span>
+<span class="n">qcconf</span><span class="o">.</span><span class="n">madth</span> <span class="o">=</span> <span class="mf">4.0</span>
+<span class="n">qcconf</span><span class="o">.</span><span class="n">ftmin1</span> <span class="o">=</span> <span class="mf">0.8</span>
+<span class="n">qcconf</span><span class="o">.</span><span class="n">ftmin2</span> <span class="o">=</span> <span class="mf">0.6</span>
+<span class="n">qcconf</span><span class="o">.</span><span class="n">minfoot</span> <span class="o">=</span> <span class="mf">0.8</span>
+
+<span class="c1"># Flag rules for momentum flux</span>
+<span class="n">FlagRules</span> <span class="o">=</span> <span class="n">tau</span> <span class="n">ux__spks</span> <span class="n">uy__spks</span> <span class="n">uz__spkh</span>
+
+<span class="c1"># Inter-dependencies</span>
+<span class="n">InterRules</span> <span class="o">=</span> <span class="n">h_0itau</span> <span class="n">e_0itau</span>
+</pre></div>
+</div>
+</section>
+</section>
+</section>
+
+
+          </div>
+          
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+        <div class="sphinxsidebarwrapper">
+<p class="logo">
+  <a href="index.html">
+    <img class="logo" src="_static/logo.png" alt="Logo"/>
+    
+  </a>
+</p>
+
+
+
+<p class="blurb">Version 2.0.0-beta30</p>
+
+
+
+
+
+
+
+<div id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</div>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="introduction.html">Introduction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="workflow.html">General Workflow</a></li>
+<li class="toctree-l1"><a class="reference internal" href="methods.html">Methods</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Configuration</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#configuration-file">Configuration File</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#configuration-examples">Configuration Examples</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="output.html">Output Files</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Technical Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="technical/modules.html">Module Documentation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bibliography.html">Bibliography</a></li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="index.html">Documentation overview</a><ul>
+      <li>Previous: <a href="methods.html" title="previous chapter">Methods</a></li>
+      <li>Next: <a href="output.html" title="next chapter">Output Files</a></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="footer">
+      &copy;2025, Clemens Drüe, Universität Trier.
+      
+      |
+      Powered by <a href="http://sphinx-doc.org/">Sphinx 7.2.6</a>
+      &amp; <a href="https://github.com/bitprophet/alabaster">Alabaster 0.7.12</a>
+      
+      |
+      <a href="_sources/configuration.rst.txt"
+          rel="nofollow">Page source</a>
+    </div>
+
+    
+
+    
+  </body>
+</html>

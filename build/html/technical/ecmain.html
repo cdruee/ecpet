@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>ecpet.ecmain module &#8212; EC-PeT Documentation</title>
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=4f649999" />
+    <link rel="stylesheet" type="text/css" href="../_static/alabaster.css?v=cb25574f" />
+    <script src="../_static/documentation_options.js?v=0ffa2539"></script>
+    <script src="../_static/doctools.js?v=888ff710"></script>
+    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="ecpet.ecpack module" href="ecpack.html" />
+    <link rel="prev" title="ecpet.eclogger module" href="eclogger.html" />
+   
+  <link rel="stylesheet" href="../_static/custom.css" type="text/css" />
+  
+  
+  <meta name="viewport" content="width=device-width, initial-scale=0.9, maximum-scale=0.9" />
+
+  </head><body>
+  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <section id="module-ecpet.ecmain">
+<span id="ecpet-ecmain-module"></span><h1>ecpet.ecmain module<a class="headerlink" href="#module-ecpet.ecmain" title="Link to this heading">¶</a></h1>
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecmain.ErrorBox">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">ErrorBox</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">message</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">caption</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Error!'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.ErrorBox" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecmain.WarningBox">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">WarningBox</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">message</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">caption</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Warning!'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.WarningBox" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecmain.Font_Title">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">Font_Title</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Font_Title" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecmain.Font_Welcome">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">Font_Welcome</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Font_Welcome" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecmain.Font_bf">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">Font_bf</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Font_bf" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecmain.Font_em">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">Font_em</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Font_em" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Welcome">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">Page_Welcome</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Welcome" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">WizardPageSimple</span></code></p>
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Welcome.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Welcome.__init__" title="Link to this definition">¶</a></dt>
+<dd><p>Constructor</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Welcome.Leave">
+<span class="sig-name descname"><span class="pre">Leave</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Welcome.Leave" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Dirs">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">Page_Dirs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Dirs" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">WizardPageSimple</span></code></p>
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Dirs.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Dirs.__init__" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Dirs.rawdir_browse">
+<span class="sig-name descname"><span class="pre">rawdir_browse</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Dirs.rawdir_browse" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Dirs.datir_browse">
+<span class="sig-name descname"><span class="pre">datir_browse</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Dirs.datir_browse" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Dirs.outdir_browse">
+<span class="sig-name descname"><span class="pre">outdir_browse</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Dirs.outdir_browse" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Dirs.Enter">
+<span class="sig-name descname"><span class="pre">Enter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Dirs.Enter" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Dirs.Update">
+<span class="sig-name descname"><span class="pre">Update</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Dirs.Update" title="Link to this definition">¶</a></dt>
+<dd><p>Calling this method immediately repaints the invalidated area of the
+window and all of its children recursively (this normally only happens
+when the flow of control returns to the event loop).</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Files">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">Page_Files</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Files" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">WizardPageSimple</span></code></p>
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Files.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Files.__init__" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Files.rawfast_find">
+<span class="sig-name descname"><span class="pre">rawfast_find</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pattern</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Files.rawfast_find" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Files.rawslow_find">
+<span class="sig-name descname"><span class="pre">rawslow_find</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pattern</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Files.rawslow_find" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Files.store_files">
+<span class="sig-name descname"><span class="pre">store_files</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Files.store_files" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Files.check_toggle">
+<span class="sig-name descname"><span class="pre">check_toggle</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Files.check_toggle" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Files.patfast_apply">
+<span class="sig-name descname"><span class="pre">patfast_apply</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Files.patfast_apply" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Files.patslow_apply">
+<span class="sig-name descname"><span class="pre">patslow_apply</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Files.patslow_apply" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Files.Enter">
+<span class="sig-name descname"><span class="pre">Enter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Files.Enter" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Files.Update">
+<span class="sig-name descname"><span class="pre">Update</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Files.Update" title="Link to this definition">¶</a></dt>
+<dd><p>Calling this method immediately repaints the invalidated area of the
+window and all of its children recursively (this normally only happens
+when the flow of control returns to the event loop).</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Files.Leave">
+<span class="sig-name descname"><span class="pre">Leave</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Files.Leave" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Columns">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">Page_Columns</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Columns" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">WizardPageSimple</span></code></p>
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Columns.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Columns.__init__" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Columns.get_column_info">
+<span class="sig-name descname"><span class="pre">get_column_info</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Columns.get_column_info" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Columns.get_settings">
+<span class="sig-name descname"><span class="pre">get_settings</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Columns.get_settings" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Columns.store_settings">
+<span class="sig-name descname"><span class="pre">store_settings</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Columns.store_settings" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Columns.check_double">
+<span class="sig-name descname"><span class="pre">check_double</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Columns.check_double" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Columns.Enter">
+<span class="sig-name descname"><span class="pre">Enter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Columns.Enter" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Columns.Update">
+<span class="sig-name descname"><span class="pre">Update</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Columns.Update" title="Link to this definition">¶</a></dt>
+<dd><p>Calling this method immediately repaints the invalidated area of the
+window and all of its children recursively (this normally only happens
+when the flow of control returns to the event loop).</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Columns.Leave">
+<span class="sig-name descname"><span class="pre">Leave</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Columns.Leave" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecmain.dt2wx">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">dt2wx</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tt</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.dt2wx" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Time">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">Page_Time</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Time" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">WizardPageSimple</span></code></p>
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Time.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Time.__init__" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Time.time_check">
+<span class="sig-name descname"><span class="pre">time_check</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Time.time_check" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Time.freq_check">
+<span class="sig-name descname"><span class="pre">freq_check</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Time.freq_check" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Time.store_settings">
+<span class="sig-name descname"><span class="pre">store_settings</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Time.store_settings" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Time.Enter">
+<span class="sig-name descname"><span class="pre">Enter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Time.Enter" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Time.onRadioBox">
+<span class="sig-name descname"><span class="pre">onRadioBox</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Time.onRadioBox" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Time.time_guess">
+<span class="sig-name descname"><span class="pre">time_guess</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Time.time_guess" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Time.freq_guess">
+<span class="sig-name descname"><span class="pre">freq_guess</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Time.freq_guess" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Time.Leave">
+<span class="sig-name descname"><span class="pre">Leave</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Time.Leave" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="ecpet.ecmain.IPLocationDetector">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">IPLocationDetector</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fallback_lat</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">49.74811</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fallback_lon</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">6.67557</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.IPLocationDetector" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/functions.html#object" title="(in Python v3.13)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>Detects user location based on IP address</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.IPLocationDetector.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">fallback_lat</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">49.74811</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fallback_lon</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">6.67557</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.IPLocationDetector.__init__" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.IPLocationDetector.get_location">
+<span class="sig-name descname"><span class="pre">get_location</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.IPLocationDetector.get_location" title="Link to this definition">¶</a></dt>
+<dd><p>Get location from IP address with fallback</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="ecpet.ecmain.MapTileDownloader">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">MapTileDownloader</span></span><a class="headerlink" href="#ecpet.ecmain.MapTileDownloader" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/functions.html#object" title="(in Python v3.13)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>Handles downloading map tiles from various providers</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.MapTileDownloader.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.MapTileDownloader.__init__" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.MapTileDownloader.deg2tile">
+<span class="sig-name descname"><span class="pre">deg2tile</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">lat</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lon</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zoom</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.MapTileDownloader.deg2tile" title="Link to this definition">¶</a></dt>
+<dd><p>Convert lat/lon to tile coordinates</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.MapTileDownloader.tile2deg">
+<span class="sig-name descname"><span class="pre">tile2deg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">y</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zoom</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.MapTileDownloader.tile2deg" title="Link to this definition">¶</a></dt>
+<dd><p>Convert tile coordinates to lat/lon</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.MapTileDownloader.download_tile">
+<span class="sig-name descname"><span class="pre">download_tile</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">provider</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zoom</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">x</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">y</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.MapTileDownloader.download_tile" title="Link to this definition">¶</a></dt>
+<dd><p>Download a single tile</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.MapTileDownloader.get_map_tiles">
+<span class="sig-name descname"><span class="pre">get_map_tiles</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">lat</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lon</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zoom</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">width_tiles</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">height_tiles</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">provider</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'osm'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.MapTileDownloader.get_map_tiles" title="Link to this definition">¶</a></dt>
+<dd><p>Download multiple tiles to create a map</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Location">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">Page_Location</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">have_mpl</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Location" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">WizardPageSimple</span></code></p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Location.lat">
+<span class="sig-name descname"><span class="pre">lat</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></em><a class="headerlink" href="#ecpet.ecmain.Page_Location.lat" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Location.lon">
+<span class="sig-name descname"><span class="pre">lon</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></em><a class="headerlink" href="#ecpet.ecmain.Page_Location.lon" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Location.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">have_mpl</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Location.__init__" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Location.init_ui">
+<span class="sig-name descname"><span class="pre">init_ui</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Location.init_ui" title="Link to this definition">¶</a></dt>
+<dd><p>Initialize the user interface</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Location.bind_events">
+<span class="sig-name descname"><span class="pre">bind_events</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Location.bind_events" title="Link to this definition">¶</a></dt>
+<dd><p>Bind all events</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Location.on_enter">
+<span class="sig-name descname"><span class="pre">on_enter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Location.on_enter" title="Link to this definition">¶</a></dt>
+<dd><p>Called when entering the page</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Location.on_leave">
+<span class="sig-name descname"><span class="pre">on_leave</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Location.on_leave" title="Link to this definition">¶</a></dt>
+<dd><p>Called when leaving the page</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Location.on_coord_change">
+<span class="sig-name descname"><span class="pre">on_coord_change</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Location.on_coord_change" title="Link to this definition">¶</a></dt>
+<dd><p>Handle coordinate text changes</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Location.on_dms_change">
+<span class="sig-name descname"><span class="pre">on_dms_change</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Location.on_dms_change" title="Link to this definition">¶</a></dt>
+<dd><p>Handle DMS format changes</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Location.on_provider_change">
+<span class="sig-name descname"><span class="pre">on_provider_change</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Location.on_provider_change" title="Link to this definition">¶</a></dt>
+<dd><p>Handle map provider changes</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Location.on_zoom_change">
+<span class="sig-name descname"><span class="pre">on_zoom_change</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Location.on_zoom_change" title="Link to this definition">¶</a></dt>
+<dd><p>Handle zoom changes</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Location.on_refresh">
+<span class="sig-name descname"><span class="pre">on_refresh</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Location.on_refresh" title="Link to this definition">¶</a></dt>
+<dd><p>Handle refresh button</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Location.on_zoom_in">
+<span class="sig-name descname"><span class="pre">on_zoom_in</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Location.on_zoom_in" title="Link to this definition">¶</a></dt>
+<dd><p>Handle zoom in button</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Location.on_zoom_out">
+<span class="sig-name descname"><span class="pre">on_zoom_out</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Location.on_zoom_out" title="Link to this definition">¶</a></dt>
+<dd><p>Handle zoom out button</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Location.on_mouse_click">
+<span class="sig-name descname"><span class="pre">on_mouse_click</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Location.on_mouse_click" title="Link to this definition">¶</a></dt>
+<dd><p>Handle mouse click on map - center map at clicked position</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Location.refresh_map">
+<span class="sig-name descname"><span class="pre">refresh_map</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Location.refresh_map" title="Link to this definition">¶</a></dt>
+<dd><p>Refresh the map display</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Location.draw_tile_map">
+<span class="sig-name descname"><span class="pre">draw_tile_map</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tiles</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bounds</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Location.draw_tile_map" title="Link to this definition">¶</a></dt>
+<dd><p>Draw map using downloaded tiles</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Location.draw_basemap">
+<span class="sig-name descname"><span class="pre">draw_basemap</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Location.draw_basemap" title="Link to this definition">¶</a></dt>
+<dd><p>Draw map using basemap (fallback)</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Location.draw_simple_map">
+<span class="sig-name descname"><span class="pre">draw_simple_map</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Location.draw_simple_map" title="Link to this definition">¶</a></dt>
+<dd><p>Draw a simple coordinate grid (last resort)</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Location.update_display">
+<span class="sig-name descname"><span class="pre">update_display</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Location.update_display" title="Link to this definition">¶</a></dt>
+<dd><p>Update the coordinate display</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Location.deg2dms">
+<span class="sig-name descname"><span class="pre">deg2dms</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">deg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Location.deg2dms" title="Link to this definition">¶</a></dt>
+<dd><p>Convert decimal degrees to DMS format</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Location.dms2deg">
+<span class="sig-name descname"><span class="pre">dms2deg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dms_str</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Location.dms2deg" title="Link to this definition">¶</a></dt>
+<dd><p>Convert DMS string to decimal degrees</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Apparatus">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">Page_Apparatus</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Apparatus" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">WizardPageSimple</span></code></p>
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Apparatus.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Apparatus.__init__" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Apparatus.get_settings">
+<span class="sig-name descname"><span class="pre">get_settings</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Apparatus.get_settings" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Apparatus.store_settings">
+<span class="sig-name descname"><span class="pre">store_settings</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Apparatus.store_settings" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Apparatus.Update">
+<span class="sig-name descname"><span class="pre">Update</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Apparatus.Update" title="Link to this definition">¶</a></dt>
+<dd><p>Calling this method immediately repaints the invalidated area of the
+window and all of its children recursively (this normally only happens
+when the flow of control returns to the event loop).</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Apparatus.Enter">
+<span class="sig-name descname"><span class="pre">Enter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Apparatus.Enter" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Apparatus.OnSelection">
+<span class="sig-name descname"><span class="pre">OnSelection</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Apparatus.OnSelection" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Apparatus.OnEdit">
+<span class="sig-name descname"><span class="pre">OnEdit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Apparatus.OnEdit" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Apparatus.Leave">
+<span class="sig-name descname"><span class="pre">Leave</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Apparatus.Leave" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Intervals">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">Page_Intervals</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Intervals" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">WizardPageSimple</span></code></p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Intervals.interval_avg">
+<span class="sig-name descname"><span class="pre">interval_avg</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></em><a class="headerlink" href="#ecpet.ecmain.Page_Intervals.interval_avg" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Intervals.interval_plfit">
+<span class="sig-name descname"><span class="pre">interval_plfit</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></em><a class="headerlink" href="#ecpet.ecmain.Page_Intervals.interval_plfit" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Intervals.unit_avg">
+<span class="sig-name descname"><span class="pre">unit_avg</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></em><a class="headerlink" href="#ecpet.ecmain.Page_Intervals.unit_avg" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Intervals.unit_plfit">
+<span class="sig-name descname"><span class="pre">unit_plfit</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></em><a class="headerlink" href="#ecpet.ecmain.Page_Intervals.unit_plfit" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Intervals.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Intervals.__init__" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Intervals.get_settings">
+<span class="sig-name descname"><span class="pre">get_settings</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Intervals.get_settings" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Intervals.store_settings">
+<span class="sig-name descname"><span class="pre">store_settings</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Intervals.store_settings" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Intervals.Update">
+<span class="sig-name descname"><span class="pre">Update</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Intervals.Update" title="Link to this definition">¶</a></dt>
+<dd><p>Calling this method immediately repaints the invalidated area of the
+window and all of its children recursively (this normally only happens
+when the flow of control returns to the event loop).</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Intervals.Enter">
+<span class="sig-name descname"><span class="pre">Enter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Intervals.Enter" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Intervals.OnEdit">
+<span class="sig-name descname"><span class="pre">OnEdit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Intervals.OnEdit" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Intervals.OnUnit">
+<span class="sig-name descname"><span class="pre">OnUnit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Intervals.OnUnit" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Intervals.Leave">
+<span class="sig-name descname"><span class="pre">Leave</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Intervals.Leave" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Confirm">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">Page_Confirm</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Confirm" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">WizardPageSimple</span></code></p>
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Confirm.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Confirm.__init__" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Confirm.Enter">
+<span class="sig-name descname"><span class="pre">Enter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Confirm.Enter" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Confirm.Update">
+<span class="sig-name descname"><span class="pre">Update</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Confirm.Update" title="Link to this definition">¶</a></dt>
+<dd><p>Calling this method immediately repaints the invalidated area of the
+window and all of its children recursively (this normally only happens
+when the flow of control returns to the event loop).</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Page_Confirm.Leave">
+<span class="sig-name descname"><span class="pre">Leave</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Page_Confirm.Leave" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="ecpet.ecmain.Wizard">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">Wizard</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id=-1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title=''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bitmap=&lt;wx._core.Bitmap</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pos=wx.Point(-1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">-1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">style=536877056</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pars=None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Wizard" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">Wizard</span></code></p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="ecpet.ecmain.Wizard.action">
+<span class="sig-name descname"><span class="pre">action</span></span><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></em><a class="headerlink" href="#ecpet.ecmain.Wizard.action" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Wizard.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id=-1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title=''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bitmap=&lt;wx._core.Bitmap</span> <span class="pre">object&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pos=wx.Point(-1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">-1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">style=536877056</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pars=None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Wizard.__init__" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Wizard.on_cancel">
+<span class="sig-name descname"><span class="pre">on_cancel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">evt</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Wizard.on_cancel" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecmain.setup_wizard">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">setup_wizard</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">guilist</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.setup_wizard" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="ecpet.ecmain.Project">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">Project</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Project" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/functions.html#object" title="(in Python v3.13)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Project.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Project.__init__" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Project.load">
+<span class="sig-name descname"><span class="pre">load</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Project.load" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Project.store">
+<span class="sig-name descname"><span class="pre">store</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Project.store" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="ecpet.ecmain.ProgressBox">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">ProgressBox</span></span><a class="headerlink" href="#ecpet.ecmain.ProgressBox" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">Dialog</span></code></p>
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.ProgressBox.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.ProgressBox.__init__" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.ProgressBox.noProgress">
+<span class="sig-name descname"><span class="pre">noProgress</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.ProgressBox.noProgress" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.ProgressBox.setProgress">
+<span class="sig-name descname"><span class="pre">setProgress</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">msg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.ProgressBox.setProgress" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.ProgressBox.incProgress">
+<span class="sig-name descname"><span class="pre">incProgress</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">msg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.ProgressBox.incProgress" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.ProgressBox.setStage">
+<span class="sig-name descname"><span class="pre">setStage</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">msg</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.ProgressBox.setStage" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.ProgressBox.Done">
+<span class="sig-name descname"><span class="pre">Done</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.ProgressBox.Done" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="ecpet.ecmain.EditableListCtrl">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">EditableListCtrl</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ID</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">-1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pos</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">wx.Point(-1,</span> <span class="pre">-1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">wx.Size(-1,</span> <span class="pre">-1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">style</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.EditableListCtrl" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">ListCtrl</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">TextEditMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">ColumnSorterMixin</span></code></p>
+<p>TextEditMixin allows any column to be edited.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.EditableListCtrl.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ID</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">-1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pos</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">wx.Point(-1,</span> <span class="pre">-1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">wx.Size(-1,</span> <span class="pre">-1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">style</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.EditableListCtrl.__init__" title="Link to this definition">¶</a></dt>
+<dd><p>Constructor</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.EditableListCtrl.OpenEditor">
+<span class="sig-name descname"><span class="pre">OpenEditor</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">col</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">row</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.EditableListCtrl.OpenEditor" title="Link to this definition">¶</a></dt>
+<dd><p>allow only editing of column #2 (Values)</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.EditableListCtrl.OnScroll">
+<span class="sig-name descname"><span class="pre">OnScroll</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.EditableListCtrl.OnScroll" title="Link to this definition">¶</a></dt>
+<dd><p>lock scrolling during editing.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="ecpet.ecmain.Run_Window">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">Run_Window</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">-1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pos</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">wx.Point(-1,</span> <span class="pre">-1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(640,</span> <span class="pre">480)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">style</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">541072960</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">b'frame'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">opts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Run_Window" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">Frame</span></code></p>
+<p>EC-PeT main mindow.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Run_Window.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">parent</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">-1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pos</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">wx.Point(-1,</span> <span class="pre">-1)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(640,</span> <span class="pre">480)</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">style</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">541072960</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">b'frame'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">opts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Run_Window.__init__" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Run_Window.Update">
+<span class="sig-name descname"><span class="pre">Update</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Run_Window.Update" title="Link to this definition">¶</a></dt>
+<dd><p>Calling this method immediately repaints the invalidated area of the
+window and all of its children recursively (this normally only happens
+when the flow of control returns to the event loop).</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Run_Window.modifyConfig">
+<span class="sig-name descname"><span class="pre">modifyConfig</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">reset</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Run_Window.modifyConfig" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Run_Window.ImSure">
+<span class="sig-name descname"><span class="pre">ImSure</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Run_Window.ImSure" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Run_Window.DisplayConfig">
+<span class="sig-name descname"><span class="pre">DisplayConfig</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Run_Window.DisplayConfig" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Run_Window.OnColClick">
+<span class="sig-name descname"><span class="pre">OnColClick</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Run_Window.OnColClick" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Run_Window.OnEndEdit">
+<span class="sig-name descname"><span class="pre">OnEndEdit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Run_Window.OnEndEdit" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Run_Window.OnExit">
+<span class="sig-name descname"><span class="pre">OnExit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Run_Window.OnExit" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Run_Window.OnStatus">
+<span class="sig-name descname"><span class="pre">OnStatus</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Run_Window.OnStatus" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Run_Window.OnNew">
+<span class="sig-name descname"><span class="pre">OnNew</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Run_Window.OnNew" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Run_Window.OnOpen">
+<span class="sig-name descname"><span class="pre">OnOpen</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Run_Window.OnOpen" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Run_Window.OnClose">
+<span class="sig-name descname"><span class="pre">OnClose</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Run_Window.OnClose" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Run_Window.OnImport">
+<span class="sig-name descname"><span class="pre">OnImport</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Run_Window.OnImport" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Run_Window.OnCreate">
+<span class="sig-name descname"><span class="pre">OnCreate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Run_Window.OnCreate" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Run_Window.OnModify">
+<span class="sig-name descname"><span class="pre">OnModify</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Run_Window.OnModify" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Run_Window.Export">
+<span class="sig-name descname"><span class="pre">Export</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">full</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Run_Window.Export" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Run_Window.OnExportMini">
+<span class="sig-name descname"><span class="pre">OnExportMini</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Run_Window.OnExportMini" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Run_Window.OnExportFull">
+<span class="sig-name descname"><span class="pre">OnExportFull</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Run_Window.OnExportFull" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecmain.Run_Window.OnRun">
+<span class="sig-name descname"><span class="pre">OnRun</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">stage</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.Run_Window.OnRun" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecmain.graphical_interface">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">graphical_interface</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">options</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.graphical_interface" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecmain.commandline_interface">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">commandline_interface</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.commandline_interface" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecmain.processing_console">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">processing_console</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">values</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">options</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.processing_console" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecmain.user_interface">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecmain.</span></span><span class="sig-name descname"><span class="pre">user_interface</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecmain.user_interface" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+</section>
+
+
+          </div>
+          
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+        <div class="sphinxsidebarwrapper">
+<p class="logo">
+  <a href="../index.html">
+    <img class="logo" src="../_static/logo.png" alt="Logo"/>
+    
+  </a>
+</p>
+
+
+
+<p class="blurb">Version 2.0.0-beta30</p>
+
+
+
+
+
+
+
+<div id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</div>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../introduction.html">Introduction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quickstart Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../workflow.html">General Workflow</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../methods.html">Methods</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../output.html">Output Files</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Technical Reference</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="modules.html">Module Documentation</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="ecconfig.html">ecpet.ecconfig module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecdb.html">ecpet.ecdb module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecengine.html">ecpet.ecengine module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecfile.html">ecpet.ecfile module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="eclogger.html">ecpet.eclogger module</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">ecpet.ecmain module</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.ErrorBox"><code class="docutils literal notranslate"><span class="pre">ErrorBox()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.WarningBox"><code class="docutils literal notranslate"><span class="pre">WarningBox()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.Font_Title"><code class="docutils literal notranslate"><span class="pre">Font_Title()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.Font_Welcome"><code class="docutils literal notranslate"><span class="pre">Font_Welcome()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.Font_bf"><code class="docutils literal notranslate"><span class="pre">Font_bf()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.Font_em"><code class="docutils literal notranslate"><span class="pre">Font_em()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.Page_Welcome"><code class="docutils literal notranslate"><span class="pre">Page_Welcome</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.Page_Dirs"><code class="docutils literal notranslate"><span class="pre">Page_Dirs</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.Page_Files"><code class="docutils literal notranslate"><span class="pre">Page_Files</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.Page_Columns"><code class="docutils literal notranslate"><span class="pre">Page_Columns</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.dt2wx"><code class="docutils literal notranslate"><span class="pre">dt2wx()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.Page_Time"><code class="docutils literal notranslate"><span class="pre">Page_Time</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.IPLocationDetector"><code class="docutils literal notranslate"><span class="pre">IPLocationDetector</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.MapTileDownloader"><code class="docutils literal notranslate"><span class="pre">MapTileDownloader</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.Page_Location"><code class="docutils literal notranslate"><span class="pre">Page_Location</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.Page_Apparatus"><code class="docutils literal notranslate"><span class="pre">Page_Apparatus</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.Page_Intervals"><code class="docutils literal notranslate"><span class="pre">Page_Intervals</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.Page_Confirm"><code class="docutils literal notranslate"><span class="pre">Page_Confirm</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.Wizard"><code class="docutils literal notranslate"><span class="pre">Wizard</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.setup_wizard"><code class="docutils literal notranslate"><span class="pre">setup_wizard()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.Project"><code class="docutils literal notranslate"><span class="pre">Project</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.ProgressBox"><code class="docutils literal notranslate"><span class="pre">ProgressBox</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.EditableListCtrl"><code class="docutils literal notranslate"><span class="pre">EditableListCtrl</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.Run_Window"><code class="docutils literal notranslate"><span class="pre">Run_Window</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.graphical_interface"><code class="docutils literal notranslate"><span class="pre">graphical_interface()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.commandline_interface"><code class="docutils literal notranslate"><span class="pre">commandline_interface()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.processing_console"><code class="docutils literal notranslate"><span class="pre">processing_console()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecmain.user_interface"><code class="docutils literal notranslate"><span class="pre">user_interface()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="ecpack.html">ecpet.ecpack module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecplan.html">ecpet.ecplan module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecpre.html">ecpet.ecpre module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecpost.html">ecpet.ecpost module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecutils.html">ecpet.ecutils module</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../bibliography.html">Bibliography</a></li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="../index.html">Documentation overview</a><ul>
+  <li><a href="modules.html">Module Documentation</a><ul>
+      <li>Previous: <a href="eclogger.html" title="previous chapter">ecpet.eclogger module</a></li>
+      <li>Next: <a href="ecpack.html" title="next chapter">ecpet.ecpack module</a></li>
+  </ul></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="footer">
+      &copy;2025, Clemens Drüe, Universität Trier.
+      
+      |
+      Powered by <a href="http://sphinx-doc.org/">Sphinx 7.2.6</a>
+      &amp; <a href="https://github.com/bitprophet/alabaster">Alabaster 0.7.12</a>
+      
+      |
+      <a href="../_sources/technical/ecmain.rst.txt"
+          rel="nofollow">Page source</a>
+    </div>
+
+    
+
+    
+  </body>
+</html>

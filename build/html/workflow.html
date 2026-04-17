@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>General Workflow &#8212; EC-PeT Documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=4f649999" />
+    <link rel="stylesheet" type="text/css" href="_static/alabaster.css?v=cb25574f" />
+    <script src="_static/documentation_options.js?v=0ffa2539"></script>
+    <script src="_static/doctools.js?v=888ff710"></script>
+    <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Methods" href="methods.html" />
+    <link rel="prev" title="Quickstart Guide" href="quickstart.html" />
+   
+  <link rel="stylesheet" href="_static/custom.css" type="text/css" />
+  
+  
+  <meta name="viewport" content="width=device-width, initial-scale=0.9, maximum-scale=0.9" />
+
+  </head><body>
+  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <section id="general-workflow">
+<h1>General Workflow<a class="headerlink" href="#general-workflow" title="Link to this heading">¶</a></h1>
+<p>The general order of tasks performed during the processing of a dataset can be described briefly as follows. The workflow can be divided into a number of stages, that are mostly a reference to formerly independent programs but are kept to help the user to keep track of the progress and to serve as starting points for a restart of processing in the event of an unforeseen interruption like a power interruption or for a reprocess with changed settings that only affect parts of the process.</p>
+<p>Before the actual processing, the user creates a configuration, either by writing a configuration file or by creating a project and creating or importing a configuration (in the graphical user interface). The actual processing is then started - by command or by pressing the “START” button - and runs without mandatory user interaction. Both the command-line and graphical interfaces will try to inform you about the progress.</p>
+<section id="processing-stages">
+<h2>Processing Stages<a class="headerlink" href="#processing-stages" title="Link to this heading">¶</a></h2>
+<figure class="align-center">
+<a class="reference internal image-reference" href="_images/workflow_diagram.png"><img alt="EC-PeT Processing Workflow" src="_images/workflow_diagram.png" style="width: 50%;" /></a>
+</figure>
+<section id="collect-data-start">
+<h3>Collect Data – <code class="docutils literal notranslate"><span class="pre">start</span></code><a class="headerlink" href="#collect-data-start" title="Link to this heading">¶</a></h3>
+<p>First all data files will be scanned to determine the time period covered and to check if the files are present and accessible. Subsequently they will be read and stored inside the project file, which is a plain SQLite3 database <span id="id1">[<a class="reference internal" href="bibliography.html#id10" title="R Hipp. Sqlite documentation. Technical Report, SQLite Development Team, 2018. retrieved 2018-06-17. URL: https://www.sqlite.org.">Hipp, 2018</a>]</span>.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>This step eliminates all redundancies, i.e. input files that cover overlapping time periods are merged automatically.</p>
+</div>
+</section>
+<section id="preprocessor-pre">
+<h3>Preprocessor – <code class="docutils literal notranslate"><span class="pre">pre</span></code><a class="headerlink" href="#preprocessor-pre" title="Link to this heading">¶</a></h3>
+<p>First, the slow data (also called reference data) are processed, i.e. averaged over the output intervals.</p>
+<p>Raw fast values are from the database are converted using gain and offset values provided in the calibration information for each sensor. Known constant delays between the different values are compensated by accordingly shifting the values in time. Then, the quality tests for high-frequency raw data are applied, and spikes are removed according to the selected despiking method. Last, the values are calibrated using the known calibration coefficients mean values for each output interval are calculated.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Optionally, despiked but not calibrated data in raw-data format (TOA5) may be written after this step. This is for users that want to use legacy unmodified EC-PACK.</p>
+</div>
+</section>
+<section id="planar-fit-planar">
+<h3>Planar Fit – <code class="docutils literal notranslate"><span class="pre">planar</span></code><a class="headerlink" href="#planar-fit-planar" title="Link to this heading">¶</a></h3>
+<p>Optionally, the planar-fit rotation angles are calculated for each planar-fit interval (a multiple of output intervals usually several days).</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Optionally, planar fit results in EC-PACK format may be written after this step. This is for users that want to use legacy unmodified EC-PACK.</p>
+</div>
+</section>
+<section id="flux-calculation-flux">
+<h3>Flux Calculation – <code class="docutils literal notranslate"><span class="pre">flux</span></code><a class="headerlink" href="#flux-calculation-flux" title="Link to this heading">¶</a></h3>
+<p>All device-dependent and physical corrections are applied to the fast data and all mean covariances and their uncertainties are calculated for each output interval. The corrections are optionally iterated to account for any interdependencies.</p>
+</section>
+<section id="postprocessor-post">
+<h3>Postprocessor – <code class="docutils literal notranslate"><span class="pre">post</span></code><a class="headerlink" href="#postprocessor-post" title="Link to this heading">¶</a></h3>
+<p>The quality tests for the average values and fluxes are applied. From the results of all predecessor and postprocessor quality tests are combined to quality flags for each flux.</p>
+</section>
+<section id="write-output-out">
+<h3>Write Output – <code class="docutils literal notranslate"><span class="pre">out</span></code><a class="headerlink" href="#write-output-out" title="Link to this heading">¶</a></h3>
+<p>The averaged values, fluxes, quality flags and quality measures are written to one or multiple files of the desired output format(s).</p>
+</section>
+</section>
+<section id="data-flow">
+<h2>Data Flow<a class="headerlink" href="#data-flow" title="Link to this heading">¶</a></h2>
+<p>The data flow through EC-PeT follows this pattern:</p>
+<ol class="arabic simple">
+<li><p><strong>Raw Data Input</strong></p>
+<ul class="simple">
+<li><p>Input files as put out by the datalogger, e.g. TOA5 from Campbell Scientific dataloggers</p></li>
+<li><p>Either in one single file per time covered</p></li>
+<li><dl class="simple">
+<dt>Or split into</dt><dd><ul>
+<li><p>Fast measurements (e.g. 20 Hz: wind components, sonic temperature, gas concentrations)</p></li>
+<li><p>Slow measurements (e.g. every 10 min: reference temperature, pressure, humidity)</p></li>
+</ul>
+</dd>
+</dl>
+</li>
+</ul>
+</li>
+<li><p><strong>Data Storage</strong></p>
+<ul class="simple">
+<li><p>All data stored in the project file (whic is a SQLite3 database file that may be viewed or edited by any compatible database browser).</p></li>
+<li><p>Automatic merging of overlapping time periods and deuplication</p></li>
+<li><p>Metadata preservation and data integrity checks</p></li>
+</ul>
+</li>
+<li><p><strong>Preprocessor</strong></p>
+<ul class="simple">
+<li><p>Preprocessor tests on raw high-frequency data</p></li>
+<li><p>Spike detection and removal</p></li>
+<li><p>Instrument diagnostic flag evaluation</p></li>
+</ul>
+</li>
+</ol>
+<p>4a. <strong>Planar fit (optional)</strong></p>
+<blockquote>
+<div><ul class="simple">
+<li><p>Calculation of uncorrected mean wind</p></li>
+<li><p>Determination of instrument tilt by fit over a user specified time interval</p></li>
+</ul>
+</div></blockquote>
+<ol class="arabic simple" start="4">
+<li><p><strong>Flux Calculation</strong></p>
+<ul class="simple">
+<li><p>Coordinate rotation (planar fit or double rotation)</p></li>
+<li><p>Correction of wind dependent time delay between signals (optional)</p></li>
+<li><p>Covariance computation with uncertainty estimates</p></li>
+<li><p>Physical corrections (WPL, frequency response, etc.)</p></li>
+</ul>
+</li>
+<li><p><strong>Postprocessor</strong></p>
+<ul class="simple">
+<li><p>Quality Assessment based on computed fluxes</p></li>
+<li><p>Footprint analysis (optional)</p></li>
+<li><p>Stationarity checks</p></li>
+<li><p>Final quality flag assignment</p></li>
+</ul>
+</li>
+<li><p><strong>Output Generation</strong></p>
+<ul class="simple">
+<li><p>Multiple output formats available</p></li>
+<li><p>Quality-controlled and unredacted flux files</p></li>
+<li><p>Diagnostic test result and quality measure files</p></li>
+<li><p>Processing logs and metadata</p></li>
+</ul>
+</li>
+</ol>
+</section>
+<section id="stage-dependencies">
+<h2>Stage Dependencies<a class="headerlink" href="#stage-dependencies" title="Link to this heading">¶</a></h2>
+<p>This dependency structure allows for:</p>
+<ul class="simple">
+<li><p><strong>Restart capability</strong>: Processing can be resumed from any completed stage</p></li>
+<li><p><strong>Selective reprocessing</strong>: Only affected stages need to be re-run when parameters change</p></li>
+<li><p><strong>Development and debugging</strong>: Individual stages can be tested independently</p></li>
+</ul>
+</section>
+<section id="performance-considerations">
+<h2>Performance Considerations<a class="headerlink" href="#performance-considerations" title="Link to this heading">¶</a></h2>
+<p>Processing time and resource usage depend on:</p>
+<ul class="simple">
+<li><p><strong>Dataset size</strong>: Larger datasets require more time and memory</p></li>
+<li><p><strong>Quality control settings</strong>: More stringent QC requires additional computation time, in particular iterative mthods.</p></li>
+<li><p><strong>Hardware resources</strong>: Multi-core systems can parallelize some operations</p></li>
+</ul>
+<p>Typical processing rate:</p>
+<p>The processing of:</p>
+<ul class="simple">
+<li><p>20 Hz data</p></li>
+<li><p>Full preprocessor test suite</p></li>
+<li><p>Full postprocesor test suite</p></li>
+<li><p>No footprint model</p></li>
+<li><p>8 cores (Core-I Gen12)</p></li>
+</ul>
+<p>takes approx 8 hours per mont data.</p>
+<p>Disk memory usage scales approximately linearly with dataset size,
+with the project database reaching similar size to the raw data files.</p>
+</section>
+<section id="error-handling-and-recovery">
+<h2>Error Handling and Recovery<a class="headerlink" href="#error-handling-and-recovery" title="Link to this heading">¶</a></h2>
+<p>EC-PeT includes robust error handling:</p>
+<ul class="simple">
+<li><p><strong>Automatic backup</strong>: Project state saved at each stage completion</p></li>
+<li><p><strong>Resume capability</strong>: Interrupted processing can be resumed</p></li>
+<li><p><strong>Error logging</strong>: Detailed logs help diagnose issues</p></li>
+<li><p><strong>Data validation</strong>: Input data checked for consistency and completeness</p></li>
+<li><p><strong>Graceful degradation</strong>: Processing continues even if some data is problematic</p></li>
+</ul>
+</section>
+</section>
+
+
+          </div>
+          
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+        <div class="sphinxsidebarwrapper">
+<p class="logo">
+  <a href="index.html">
+    <img class="logo" src="_static/logo.png" alt="Logo"/>
+    
+  </a>
+</p>
+
+
+
+<p class="blurb">Version 2.0.0-beta30</p>
+
+
+
+
+
+
+
+<div id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</div>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="introduction.html">Introduction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart Guide</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">General Workflow</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#processing-stages">Processing Stages</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#data-flow">Data Flow</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#stage-dependencies">Stage Dependencies</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#performance-considerations">Performance Considerations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#error-handling-and-recovery">Error Handling and Recovery</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="methods.html">Methods</a></li>
+<li class="toctree-l1"><a class="reference internal" href="configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="output.html">Output Files</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Technical Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="technical/modules.html">Module Documentation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bibliography.html">Bibliography</a></li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="index.html">Documentation overview</a><ul>
+      <li>Previous: <a href="quickstart.html" title="previous chapter">Quickstart Guide</a></li>
+      <li>Next: <a href="methods.html" title="next chapter">Methods</a></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="footer">
+      &copy;2025, Clemens Drüe, Universität Trier.
+      
+      |
+      Powered by <a href="http://sphinx-doc.org/">Sphinx 7.2.6</a>
+      &amp; <a href="https://github.com/bitprophet/alabaster">Alabaster 0.7.12</a>
+      
+      |
+      <a href="_sources/workflow.rst.txt"
+          rel="nofollow">Page source</a>
+    </div>
+
+    
+
+    
+  </body>
+</html>

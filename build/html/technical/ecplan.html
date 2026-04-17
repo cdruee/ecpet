@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>ecpet.ecplan module &#8212; EC-PeT Documentation</title>
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=4f649999" />
+    <link rel="stylesheet" type="text/css" href="../_static/alabaster.css?v=cb25574f" />
+    <script src="../_static/documentation_options.js?v=0ffa2539"></script>
+    <script src="../_static/doctools.js?v=888ff710"></script>
+    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="ecpet.ecpre module" href="ecpre.html" />
+    <link rel="prev" title="ecpet.ecpack module" href="ecpack.html" />
+   
+  <link rel="stylesheet" href="../_static/custom.css" type="text/css" />
+  
+  
+  <meta name="viewport" content="width=device-width, initial-scale=0.9, maximum-scale=0.9" />
+
+  </head><body>
+  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <section id="module-ecpet.ecplan">
+<span id="ecpet-ecplan-module"></span><h1>ecpet.ecplan module<a class="headerlink" href="#module-ecpet.ecplan" title="Link to this heading">¶</a></h1>
+<section id="ec-pet-planar-fit-module">
+<h2>EC-PeT Planar Fit Module<a class="headerlink" href="#ec-pet-planar-fit-module" title="Link to this heading">¶</a></h2>
+<p>Planar fit tilt correction implementation for sonic anemometer data following
+the methodology of Wilczak et al. (2001). Provides comprehensive coordinate
+system correction to account for non-level instrument mounting and ensure
+accurate flux measurements in eddy-covariance systems.</p>
+<dl class="simple">
+<dt>The module performs:</dt><dd><ul class="simple">
+<li><p>Planar fit angle calculation (alpha, beta, gamma)</p></li>
+<li><p>3×3 rotation matrix generation for coordinate transformation</p></li>
+<li><p>Optional yaw correction for mean wind alignment</p></li>
+<li><p>Temporal interval management for planar fit periods</p></li>
+<li><p>Single-run vs. multi-run processing options</p></li>
+<li><p>Vertical wind bias estimation and correction</p></li>
+</ul>
+</dd>
+</dl>
+</section>
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecplan.planarfit_interval">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecplan.</span></span><span class="sig-name descname"><span class="pre">planarfit_interval</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dowbias</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">singlerun</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">interval</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pfvalid</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">100</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecplan.planarfit_interval" title="Link to this definition">¶</a></dt>
+<dd><p>Calculate planar fit tilt correction angles for sonic anemometer data.</p>
+<p>Computes tilt correction matrix using the Planar Fit Method following
+Wilczak et al. (2001). Includes optional yaw correction to align
+coordinate system with mean wind direction.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>dowbias</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#bool" title="(in Python v3.13)"><em>bool</em></a>) – Whether to compute bias in mean vertical wind</p></li>
+<li><p><strong>singlerun</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#bool" title="(in Python v3.13)"><em>bool</em></a>) – Use single run method (individual samples) vs classic method (run means)</p></li>
+<li><p><strong>interval</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(in pandas v2.3.1)"><em>pandas.DataFrame</em></a>) – DataFrame containing wind velocity measurements</p></li>
+<li><p><strong>pfvalid</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#float" title="(in Python v3.13)"><em>float</em></a>) – Fraction of valid samples required to include
+interval in planar fit. Defaults to 0 (include all).</p></li>
+<li><p><strong>progress</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#int" title="(in Python v3.13)"><em>int</em></a>) – Progress reporting weight, defaults to 100</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Dictionary with rotation matrix and angles</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#dict" title="(in Python v3.13)">dict</a></p>
+</dd>
+<dt class="field-even">Note<span class="colon">:</span></dt>
+<dd class="field-even"><p>Returns dict containing:
+- alpha, beta, gamma: tilt angles in degrees
+- wbias: vertical wind bias
+- apf_ij: 3x3 rotation matrix elements</p>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.linalg.LinAlgError.html#numpy.linalg.LinAlgError" title="(in NumPy v2.3)"><strong>numpy.linalg.LinAlgError</strong></a> – When planar fit matrix inversion fails</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecplan.planarfit_times">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecplan.</span></span><span class="sig-name descname"><span class="pre">planarfit_times</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecplan.planarfit_times" title="Link to this definition">¶</a></dt>
+<dd><p>Generate time boundaries for planar fit calculation intervals.</p>
+<p>Creates interval boundaries based on configuration settings, handling
+various time units and edge cases for data period coverage.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>conf</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#object" title="(in Python v3.13)"><em>object</em></a>) – Configuration object with planar fit interval settings</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>DataFrame with interval start and end times</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(in pandas v2.3.1)">pandas.DataFrame</a></p>
+</dd>
+<dt class="field-even">Note<span class="colon">:</span></dt>
+<dd class="field-even"><p>Supports time units: S(econds), M(inutes), H(ours), D(ays), W(eeks).
+Automatically adjusts interval boundaries to ensure complete
+coverage of the data period.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecplan.planarfit_to_file">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecplan.</span></span><span class="sig-name descname"><span class="pre">planarfit_to_file</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conf</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">intervals</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecplan.planarfit_to_file" title="Link to this definition">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecplan.planarfit">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecplan.</span></span><span class="sig-name descname"><span class="pre">planarfit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conf</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">intervals</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecplan.planarfit" title="Link to this definition">¶</a></dt>
+<dd><p>Main planar fit processing routine for eddy-covariance data.</p>
+<p>Orchestrates complete planar fit workflow including interval generation,
+angle calculation, and result distribution back to measurement intervals.</p>
+<dl class="field-list">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>conf</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#object" title="(in Python v3.13)"><em>object</em></a>) – Configuration object with planar fit parameters</p></li>
+<li><p><strong>intervals</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(in pandas v2.3.1)"><em>pandas.DataFrame</em></a>) – DataFrame with averaged wind velocity measurements</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Updated DataFrame with planar fit angles and rotation matrices</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(in pandas v2.3.1)">pandas.DataFrame</a></p>
+</dd>
+<dt class="field-even">Note<span class="colon">:</span></dt>
+<dd class="field-even"><p>Applies planar fit method following Wilczak et al. (2001) to
+correct for sonic anemometer tilt. Results are grouped by
+planar fit intervals and distributed to individual measurement periods.</p>
+<p>Workflow:
+- Generate planar fit time intervals
+- Group measurement intervals by planar fit periods
+- Calculate tilt angles for each planar fit interval
+- Distribute results back to measurement intervals
+- Write output files if configured</p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+
+          </div>
+          
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+        <div class="sphinxsidebarwrapper">
+<p class="logo">
+  <a href="../index.html">
+    <img class="logo" src="../_static/logo.png" alt="Logo"/>
+    
+  </a>
+</p>
+
+
+
+<p class="blurb">Version 2.0.0-beta30</p>
+
+
+
+
+
+
+
+<div id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</div>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../introduction.html">Introduction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quickstart Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../workflow.html">General Workflow</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../methods.html">Methods</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../output.html">Output Files</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Technical Reference</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="modules.html">Module Documentation</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="ecconfig.html">ecpet.ecconfig module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecdb.html">ecpet.ecdb module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecengine.html">ecpet.ecengine module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecfile.html">ecpet.ecfile module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="eclogger.html">ecpet.eclogger module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecmain.html">ecpet.ecmain module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecpack.html">ecpet.ecpack module</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">ecpet.ecplan module</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#ec-pet-planar-fit-module">EC-PeT Planar Fit Module</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecplan.planarfit_interval"><code class="docutils literal notranslate"><span class="pre">planarfit_interval()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecplan.planarfit_times"><code class="docutils literal notranslate"><span class="pre">planarfit_times()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecplan.planarfit_to_file"><code class="docutils literal notranslate"><span class="pre">planarfit_to_file()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecplan.planarfit"><code class="docutils literal notranslate"><span class="pre">planarfit()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="ecpre.html">ecpet.ecpre module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecpost.html">ecpet.ecpost module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecutils.html">ecpet.ecutils module</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../bibliography.html">Bibliography</a></li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="../index.html">Documentation overview</a><ul>
+  <li><a href="modules.html">Module Documentation</a><ul>
+      <li>Previous: <a href="ecpack.html" title="previous chapter">ecpet.ecpack module</a></li>
+      <li>Next: <a href="ecpre.html" title="next chapter">ecpet.ecpre module</a></li>
+  </ul></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="footer">
+      &copy;2025, Clemens Drüe, Universität Trier.
+      
+      |
+      Powered by <a href="http://sphinx-doc.org/">Sphinx 7.2.6</a>
+      &amp; <a href="https://github.com/bitprophet/alabaster">Alabaster 0.7.12</a>
+      
+      |
+      <a href="../_sources/technical/ecplan.rst.txt"
+          rel="nofollow">Page source</a>
+    </div>
+
+    
+
+    
+  </body>
+</html>

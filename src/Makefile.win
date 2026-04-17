@@ -1,0 +1,41 @@
+SHELL='/bin/bash'
+
+all: $(EXE_PROGRAMS)
+
+clean-compile:
+	rm -vf *.mod *.o *.a
+	rm -vf *.exe
+
+mostyl-clean: clean-compile 
+
+clean: clean-compile
+
+ec_pre.exe: $(SRCDIR)/ec_pre.f90 ec_nan.o ec_common.o  ec_datetime.o ec_qcvm.o ec_qcext.o slatec_routines.o
+	$(FC) -fbounds-check -g -O3 -fopenmp \
+	 $(SRCDIR)/ec_pre.f90 \
+	 ec_common.o ec_nan.o ec_datetime.o \
+	 ec_qcvm.o ec_qcext.o slatec_routines.o \
+	 -o ec_pre.exe \
+	 `$(NCDIR)/bin/nf-config --fflags --flibs` --static
+
+
+ec_post.exe: $(SRCDIR)/ec_post.f90 ec_nan.o ec_common.o ec_datetime.o parcnst.o ec_ecpack.o ec_foot.o nswc_routines.o
+	$(FC) -fbounds-check -g -O3 \
+	         ec_common.o ec_nan.o ec_datetime.o \
+	         ec_ecpack.o ec_foot.o nswc_routines.o \
+	         $(SRCDIR)/ec_post.f90 -o ec_post.exe --static
+
+
+ec_nan.o: $(SRCDIR)/ec_nan.f90
+	$(FC) -c -fbounds-check -g -fno-range-check $<
+
+ec_qcext.o: $(SRCDIR)/ec_qcext.f90 slatec_routines.o
+	$(FC) -c -fbounds-check -g  $<
+
+ec_foot.o: $(SRCDIR)/ec_foot.f90 ec_common.o nswc_routines.o
+	$(FC) -c -fbounds-check -g  $<
+
+
+%.o: $(SRCDIR)/%.f90
+	$(FC) -c -fbounds-check -g $<
+

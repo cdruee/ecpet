@@ -1,10 +1,118 @@
-ec-frame (0.3.7) trusty,xenial; urgency=low
+ec-frame (1.0.0~beta2-5) unstable; urgency=low
+
+  * fixed: removed conversion of svg to png icons from automatic build
+    to avoid excessive build debendencies
+
+ -- Clemens Drüe <druee@uni-trier.de>  Wed, 31 Aug 2017 10:46:00 +0100
+
+ec-frame (1.0.0~beta2-4) unstable; urgency=low
+
+  * fixed: icons for all resolutions
+
+ -- Clemens Drüe <druee@uni-trier.de>  Wed, 30 Aug 2017 23:46:00 +0100
+
+ec-frame (1.0.0~beta2-3) unstable; urgency=low
+
+  * fixed: desktop icon path
+  * fixed: desktop categories
+
+ -- Clemens Drüe <druee@uni-trier.de>  Tue, 29 Aug 2017 16:46:00 +0100
+
+ec-frame (1.0.0~beta2-2) unstable; urgency=low
+
+  * rebranded gui
+  * added desktop entry
+
+ -- Clemens Drüe <druee@uni-trier.de>  Tue, 29 Aug 2017 16:46:00 +0100
+
+ec-frame (1.0.0~beta2-1) unstable; urgency=low
+
+  * fixed: multiple excluded sectors could not be specified (regression)
+
+ -- Clemens Drüe <druee@uni-trier.de>  Wed, 24 Aug 2017 21:46:00 +0100
+
+ec-frame (1.0.0~beta1-3) unstable; urgency=low
+
+  * fixed: out-of-bounds if no slash in pathname
+  * fixed: start index in nc files not reset after file is completed 
+           therefore each nc file is bigger than the previous one, 
+           conatining many NAs
+
+ -- Clemens Drüe <druee@uni-trier.de>  Wed, 24 Aug 2017 15:46:00 +0100
+
+ec-frame (1.0.0~alpha-3) unstable; urgency=low
+
+  * fixed: build fails (Rekursive Variable „confdir“)
+
+ -- Clemens Drüe <druee@uni-trier.de>  Wed, 20 Jul 2017 19:46:00 +0100
+
+ec-frame (1.0.0~alpha-3) unstable; urgency=low
+
+  * fixed: default.conf missing
+
+ -- Clemens Drüe <druee@uni-trier.de>  Wed, 20 Jul 2017 19:46:00 +0100
+
+ec-frame (1.0.0~alpha-2) unstable; urgency=low
+
+  * fixed: gui images missing after install
+
+ -- Clemens Drüe <druee@uni-trier.de>  Wed, 20 Jul 2017 19:46:00 +0100
+
+ec-frame (1.0.0~alpha-1) unstable; urgency=low
+
+  * added: ec-frame-run as wrapper / GUI
+  * fixed: ec_post expects area file if fkm is activated
+      -> set QCdisable="fkm" in default.conf
+  * fixed: default.conf has illegal CoupCal.QQType (mocked by ec_ncdf)
+  * fixed: default.conf has HygCal.QQExt2 undefined
+  * fixed: ec_post crash if ExcludedSector has empty value
+
+ -- Clemens Drüe <druee@uni-trier.de>  Wed, 19 Jul 2017 22:25:00 +0100
+
+ec-frame (0.3.10-1) unstable; urgency=low
+
+  * fixed Floating-point exception (default AvgInterval changed from 0 to 1800s)
+  * fixed wrong allocation of sort index if number of fast data files less than slow data files
+  * fixed: trying to allocate already allocated isname
+  * fixed: unquote returnes empty if only one quote in string
+  * fixed: reading RawFast/SlowData from file returns no filenames
+  * fixed: RawFast/SlowData value string truncated after 255 chars (now after 2048)
+  * fixed: no column variable for TCouple
+
+ -- Clemens Drüe <druee@uni-trier.de>  Wed, 30 Jun 2017 18:25:00 +0100
+
+ec-frame (0.3.9-1) unstable; urgency=low
+
+  * reorganized code to allow Windows Version to compile
+
+ -- Clemens Drüe <druee@uni-trier.de>  Wed, 10 May 2017 20:46:00 +0100
+
+ec-frame (0.3.8-1) unstable; urgency=low
+
+  * fixed mixed-up times in interval file
+  * fixed crash of ec_post under ubntu 16.4 (xenial)
+
+ -- Clemens Drüe <druee@uni-trier.de>  Sat, 11 Mar 2017 00:46:00 +0100
+
+ec-frame (0.3.7-3) unstable; urgency=low
+
+  * fixed building under ubntu 16.4 (xenial)
+
+ -- Clemens Drüe <druee@uni-trier.de>  Mon, 02 May 2016 23:46:00 +0100
+
+ec-frame (0.3.7-2) unstable; urgency=low
+
+  * fixed package section (Science)
+
+ -- Clemens Drüe <druee@uni-trier.de>  Thu, 30 Mar 2016 23:06:00 +0100
+
+ec-frame (0.3.7-1) unstable; urgency=low
 
   * parallelized ec_pre for multi-processor systems
 
  -- Clemens Drüe <druee@uni-trier.de>  Thu, 29 Mar 2016 18:33:00 +0100
 
-ec-frame (0.3.6.162) trusty; urgency=low
+ec-frame (0.3.6.162) unstable; urgency=low
 
   * changed: number of input files and output intervals in ec_pre is now unlimited
 
@@ -16,13 +124,13 @@ ec-frame (0.3.5.158) precise; urgency=low
 
  -- Clemens Drüe <druee@uni-trier.de>  Thu, 19 Feb 2015 02:28:00 +0100
 
-ec-frame (0.3.4.149) trusty; urgency=low
+ec-frame (0.3.4.149) unstable; urgency=low
 
   * fixed specific humidity
 
  -- Clemens Drüe <druee@uni-trier.de>  Fri, 15 Feb 2015 13:53:00 +0100
 
-ec-frame (0.3.4.149) precise; urgency=low
+ec-frame (0.3.4.149) unstable; urgency=low
 
   * fixed specific humidity
 

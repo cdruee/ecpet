@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>ecpet.ecengine module &#8212; EC-PeT Documentation</title>
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=4f649999" />
+    <link rel="stylesheet" type="text/css" href="../_static/alabaster.css?v=cb25574f" />
+    <script src="../_static/documentation_options.js?v=0ffa2539"></script>
+    <script src="../_static/doctools.js?v=888ff710"></script>
+    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="ecpet.ecfile module" href="ecfile.html" />
+    <link rel="prev" title="ecpet.ecdb module" href="ecdb.html" />
+   
+  <link rel="stylesheet" href="../_static/custom.css" type="text/css" />
+  
+  
+  <meta name="viewport" content="width=device-width, initial-scale=0.9, maximum-scale=0.9" />
+
+  </head><body>
+  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <section id="module-ecpet.ecengine">
+<span id="ecpet-ecengine-module"></span><h1>ecpet.ecengine module<a class="headerlink" href="#module-ecpet.ecengine" title="Link to this heading">¶</a></h1>
+<section id="ec-pet-processing-engine">
+<h2>EC-PeT Processing Engine<a class="headerlink" href="#ec-pet-processing-engine" title="Link to this heading">¶</a></h2>
+<p>Main orchestration module for complete eddy-covariance data processing workflows.
+Coordinates the entire processing pipeline from raw data ingestion through final
+flux calculations and quality-controlled output generation. Provides command-line
+interface and stage-based processing with resumption capabilities.</p>
+<dl class="simple">
+<dt>Key Features:</dt><dd><ul class="simple">
+<li><p>Stage-based processing with checkpoint/resume functionality</p></li>
+<li><p>Parallel processing support for large datasets</p></li>
+<li><p>Automatic time range detection from raw data files</p></li>
+<li><p>Column mapping for TOA5 datalogger formats</p></li>
+<li><p>SQLite database for intermediate data management</p></li>
+<li><p>Comprehensive progress reporting and logging</p></li>
+<li><p>Command-line interface with configurable verbosity</p></li>
+</ul>
+</dd>
+<dt>Command Line Interface:</dt><dd><p>Supports processing control, parallel execution settings,
+logging verbosity adjustment, and stage-specific restart
+capabilities for efficient workflow management.</p>
+</dd>
+</dl>
+</section>
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecengine.check_raw_columns">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecengine.</span></span><span class="sig-name descname"><span class="pre">check_raw_columns</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecengine.check_raw_columns" title="Link to this definition">¶</a></dt>
+<dd><p>Resolve TOA5 column specifications from numbers to database names.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>conf</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#object" title="(in Python v3.13)"><em>object</em></a>) – Configuration object with column specifications</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Updated configuration with resolved column names</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/functions.html#object" title="(in Python v3.13)">object</a></p>
+</dd>
+</dl>
+<p>Converts column numbers to standardized database column names by scanning
+TOA5 file headers. Handles both slow and fast data channels, validates
+consistency across multiple files, and updates configuration accordingly.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecengine.read_raw_data">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecengine.</span></span><span class="sig-name descname"><span class="pre">read_raw_data</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecengine.read_raw_data" title="Link to this definition">¶</a></dt>
+<dd><p>Ingest raw data files into SQLite database for processing.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>conf</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#object" title="(in Python v3.13)"><em>object</em></a>) – Configuration object with file paths and format settings</p>
+</dd>
+</dl>
+<p>Reads TOA5 files specified in configuration into database tables.
+Separates fast (high-frequency) and slow (reference) measurements
+into different tables with parallel processing support.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecengine.get_start_end">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecengine.</span></span><span class="sig-name descname"><span class="pre">get_start_end</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecengine.get_start_end" title="Link to this definition">¶</a></dt>
+<dd><p>Determine processing time range from configuration or auto-detect from data.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>conf</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#object" title="(in Python v3.13)"><em>object</em></a>) – Configuration object with date settings</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Updated configuration with resolved time range</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/functions.html#object" title="(in Python v3.13)">object</a></p>
+</dd>
+</dl>
+<p>Auto-detects time range from database if not specified in configuration.
+Updates DateBegin and DateEnd parameters for subsequent processing stages.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecengine.collectdata">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecengine.</span></span><span class="sig-name descname"><span class="pre">collectdata</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecengine.collectdata" title="Link to this definition">¶</a></dt>
+<dd><p>Stage 0: Collect and ingest raw data files into processing database.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>conf</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#object" title="(in Python v3.13)"><em>object</em></a>) – Configuration object with file specifications</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Updated configuration with resolved parameters</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/functions.html#object" title="(in Python v3.13)">object</a></p>
+</dd>
+</dl>
+<p>Expands file patterns, auto-detects time ranges, resolves column
+mappings, and ingests all specified data files into SQLite database.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecengine.write_output">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecengine.</span></span><span class="sig-name descname"><span class="pre">write_output</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conf</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">intervals</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecengine.write_output" title="Link to this definition">¶</a></dt>
+<dd><p>Stage 5: Generate final output files from processed intervals.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>conf</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#object" title="(in Python v3.13)"><em>object</em></a>) – Configuration object with output settings</p></li>
+<li><p><strong>intervals</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(in pandas v2.3.1)"><em>pandas.DataFrame</em></a>) – DataFrame with processed interval results</p></li>
+</ul>
+</dd>
+</dl>
+<p>Creates standardized output files including quality flags,
+flux data, and comprehensive results in multiple formats.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecengine.process">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecengine.</span></span><span class="sig-name descname"><span class="pre">process</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conf</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">startat</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecengine.process" title="Link to this definition">¶</a></dt>
+<dd><p>Main processing pipeline coordinator with stage-based execution.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>conf</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#object" title="(in Python v3.13)"><em>object</em></a>) – Configuration object with all processing parameters</p></li>
+<li><p><strong>startat</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#int" title="(in Python v3.13)"><em>int</em></a>) – Stage number to begin processing (0-5)</p></li>
+</ul>
+</dd>
+</dl>
+<p>Orchestrates complete processing workflow with checkpoint capabilities.
+Each stage saves results to database, enabling restart at any point
+without reprocessing earlier stages.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecengine.cli">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecengine.</span></span><span class="sig-name descname"><span class="pre">cli</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecengine.cli" title="Link to this definition">¶</a></dt>
+<dd><p>Command-line interface for EC-PeT processing engine.</p>
+<p>Provides argument parsing for processing control, parallel execution
+settings, verbosity levels, and stage-specific restart capabilities.
+Initializes logging, configuration, and database before starting
+the main processing pipeline.</p>
+</dd></dl>
+
+</section>
+
+
+          </div>
+          
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+        <div class="sphinxsidebarwrapper">
+<p class="logo">
+  <a href="../index.html">
+    <img class="logo" src="../_static/logo.png" alt="Logo"/>
+    
+  </a>
+</p>
+
+
+
+<p class="blurb">Version 2.0.0-beta30</p>
+
+
+
+
+
+
+
+<div id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</div>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../introduction.html">Introduction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quickstart Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../workflow.html">General Workflow</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../methods.html">Methods</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../output.html">Output Files</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Technical Reference</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="modules.html">Module Documentation</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="ecconfig.html">ecpet.ecconfig module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecdb.html">ecpet.ecdb module</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">ecpet.ecengine module</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#ec-pet-processing-engine">EC-PeT Processing Engine</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecengine.check_raw_columns"><code class="docutils literal notranslate"><span class="pre">check_raw_columns()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecengine.read_raw_data"><code class="docutils literal notranslate"><span class="pre">read_raw_data()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecengine.get_start_end"><code class="docutils literal notranslate"><span class="pre">get_start_end()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecengine.collectdata"><code class="docutils literal notranslate"><span class="pre">collectdata()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecengine.write_output"><code class="docutils literal notranslate"><span class="pre">write_output()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecengine.process"><code class="docutils literal notranslate"><span class="pre">process()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecengine.cli"><code class="docutils literal notranslate"><span class="pre">cli()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="ecfile.html">ecpet.ecfile module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="eclogger.html">ecpet.eclogger module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecmain.html">ecpet.ecmain module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecpack.html">ecpet.ecpack module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecplan.html">ecpet.ecplan module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecpre.html">ecpet.ecpre module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecpost.html">ecpet.ecpost module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecutils.html">ecpet.ecutils module</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../bibliography.html">Bibliography</a></li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="../index.html">Documentation overview</a><ul>
+  <li><a href="modules.html">Module Documentation</a><ul>
+      <li>Previous: <a href="ecdb.html" title="previous chapter">ecpet.ecdb module</a></li>
+      <li>Next: <a href="ecfile.html" title="next chapter">ecpet.ecfile module</a></li>
+  </ul></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="footer">
+      &copy;2025, Clemens Drüe, Universität Trier.
+      
+      |
+      Powered by <a href="http://sphinx-doc.org/">Sphinx 7.2.6</a>
+      &amp; <a href="https://github.com/bitprophet/alabaster">Alabaster 0.7.12</a>
+      
+      |
+      <a href="../_sources/technical/ecengine.rst.txt"
+          rel="nofollow">Page source</a>
+    </div>
+
+    
+
+    
+  </body>
+</html>

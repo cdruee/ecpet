@@ -1,0 +1,10 @@
+Pypubsub
+matplotlib>=3.0
+netCDF4
+numpy
+pandas
+pillow
+python-dateutil
+requests
+scipy
+wxPython>=4.0

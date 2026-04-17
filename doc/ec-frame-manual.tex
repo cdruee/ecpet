@@ -1,0 +1,1432 @@
+\documentclass[a4paper,10pt]{article}
+\usepackage[utf8x]{inputenc}
+\usepackage[round]{natbib}
+\usepackage{graphicx}
+\usepackage{longtable}
+\usepackage{fancyvrb}
+
+
+\renewcommand*\arraystretch{1.5}
+\setlength{\parindent}{0.33\parindent}
+
+\pagestyle {headings}
+\setlength{\textwidth}{15cm}
+\setlength{\textheight}{22cm}
+\setlength{\topmargin}{0cm}
+\setlength{\oddsidemargin}{0.4cm}
+\setlength{\evensidemargin}{0.4cm}
+\setlength{\headsep}{+1.cm}
+\pagenumbering{arabic}
+\frenchspacing
+
+% Title Page
+\title{\bf EC-Frame user manual}
+\author{Clemens Drüe\\Umweltmeteorlogie, Universität Trier, Germany}
+\begin{document}
+
+\maketitle
+\begin{center}
+{\bf\large
+                    Version 0.1.135
+}
+\end{center}
+
+\clearpage
+
+\setcounter{tocdepth}{3}
+\tableofcontents
+
+\clearpage
+
+
+\section{General}
+\label{sec:general}
+The Package EC-Frame is intended to be used as a wrapper
+for for ECPACK, the eddy-correlation software by A. Moene
+and A. Van Dijk from Wageningen University \cite{vmd_04}.
+
+ECPACK calculates fluxes and their errors similar to
+\citet{lmk_jaot94} for every requested
+interval and the selection of usable values is left to the
+user upon his needs.
+A different concept described by \citet{fow_aafm96a} and
+\citet{vim_jaot97} is to assign a quality index
+to each interval. Whereas \citeauthor{fow_aafm96a} use a
+quality scale based on personal experience,
+\citeauthor{vim_jaot97} use a simpler concept of flagging records.
+
+The present software uses the latter concept, i.e. each test
+applied results in a flag the can take the following values:
+$0\,=\,$good, $1\,=\,$suspicious, $2\,=\,$bad.
+\subsection{Tests}
+\label{sec:tests}
+The tests implemented fall into two categories.
+Test in the first one - the preprocessor test -
+operate on the individual measured input variables
+Tests in the second one - the postprocessor test -
+operate on mean values, fluxes and other
+turbulence characteristics, calculated by ECPACK.
+The tests are gathered from various authors
+\citep[e.g.]{vim_jaot97,fow_aafm96a} or are
+under development. Tests not taken from
+in literature are described after the test overview list.
+
+\subsubsection{Overview}
+\label{sec:testlist}
+The tests implemented in the preprocessor are:
+\setlength\LTleft{0pt}
+\setlength\LTright{0pt}
+\begin{longtable}%
+  {@{\extracolsep\fill}|p{0.05\textwidth}|p{0.05\textwidth}|p{0.25\textwidth}|p{0.50\textwidth}|}
+  \hline
+  {\bf Nr}&{\bf code}&{\bf Test}&{\bf Description} \endhead
+  \hline
+  1 & spk & (Standard deviation) spike &
+        detects and removes spikes based on standard deviation
+        over a moving window applied over multiple passes,
+        as described by \citet{vim_jaot97}\\
+  \hline
+  2 & res& amplitude resolution &
+        detects poor instrument or data resolution by detecting gaps
+        in the value distribution,
+        as described by \citet{vim_jaot97} \\
+  \hline
+  3 & drp& dropouts &
+        detects ''stuck'' instruments by looking for repeated values,
+        as described by \citet{vim_jaot97}\\
+  \hline
+  4 & lim& absolute limits &
+        detects and removes unrealistic
+        or physically impossible values,
+        as described by \citet{vim_jaot97}\\
+  \hline
+  5 & mom& higher moments &
+        rejects records with skewness and kurtosis out of range,
+        as described by \citet{vim_jaot97}\\
+  \hline
+  6 & dis& discontinuities &
+        rejects records containing discontinuities,
+        detected by a Haar transform
+        (difference of the mean over two half-windows),
+        or containing coherent changes
+        (difference of the variance in two half-windows,
+        normalized by the full-record variance),
+        as described by \citet{vim_jaot97}\\
+  \hline
+  7 & nst& nonstationarity &
+        rejects records with insufficient stationarity
+        of the horizontal wind.
+        Tree measured are used : wind speed reduction
+        (ratio vector averaged wind to the averaged wind speed),
+        the alongwind relative nonstationarity
+        (mean relative increase of the mean wind over the record),
+        the crosswind relative nonstationarity
+        (mean relative increase of the mean cross
+        wind over the record), and
+        the vector relative nonstationarity
+        (mean relative increase of the wind
+        vector amount over the record),
+        as described by \citet{vim_jaot97}\\
+  \hline
+  8 & lag& lag correlation &
+        rejects records where the maximum correlation between
+        anemometer and gas analyzer measurements occurs.
+        A flag is raised, if the correlation at zero lag
+        is too small compared to the maximum correlation,
+        as described by \citet{vim_jaot97}\\
+  \hline
+  9 & chr& Change rate spike &
+        detects and removes spikes, where
+        the variable changes from one value tor the next by more
+        than a threshold value,
+        as described by \citet{kor_07}\\
+  \hline
+  10 &mad& MAD spike &
+        detects and removes spikes, using median absolute deviation,
+        see section \ref{sec:mad}.\\
+  \hline
+  11& fws& flux stationarity &
+        rejects records, where the stationarity of the
+        covariances is poor, by comparing then mean of
+        subrecord covariances to the full-record covariance,
+        as described by \citet{fow_aafm96a}\\
+  \hline
+  12& cot& covariance trend relation&
+        rejects records, where detrending of the input variables
+        changes the covariances too much,
+        see section \ref{sec:cot}.\\
+  \hline
+  13& bet& beta distribution &
+        rejects records, where the input variables
+        violate the assumption of a gaussian distribution,
+        see section \ref{sec:bet}.\\
+  \hline
+  14& vst& variance stationarity &
+        rejects records where variance are instationary,
+        see section \ref{sec:vst}.\\
+  \hline
+  15& ftu& fraction of turbulence &
+        rejects records, where turbulence is intermittent.\\
+  \hline
+  16& srv& surviving values &
+        rejects records, where too few data survive
+        depsiking, check of limits and check of instrument flags,
+        under development.\\
+  \hline
+\end{longtable}
+
+The postprocessor tests are:
+\setlength\LTleft{0pt}
+\setlength\LTright{0pt}
+\begin{longtable}%
+  {@{\extracolsep\fill}|p{0.05\textwidth}|p{0.05\textwidth}
+   |p{0.25\textwidth}|p{0.50\textwidth}|}
+  \hline
+  {\bf Nr}&{\bf code}&{\bf Test}&{\bf Description} \\
+  \hline
+  1 &mnw& mean w & rejects records where the mean vertical
+        wind \emph{after} applying wind field correction.\\
+  \hline
+  2 &itc& integral turbulence characteristics &
+        rejects records if the difference between the measured
+        and the calculated integral characteristics value
+        is too large \citep{fow_aafm96a}.\\
+  \hline
+  3 &exs& excluded sector &
+        rejects records if the mean horizontal wind comes from
+        one or more sectors defined as bad.\\
+  \hline
+  4 &fkm& footprint fraction& \\
+  \hline
+  5 &exe& excess error & \\
+  \hline
+\end{longtable}
+
+\subsubsection{MAD spike}
+\label{sec:mad}
+Median and median absolute deviation (MAD)
+provide estimators for a quantity and its dispersion
+that are much more robust against outliers than
+mean and standard deviation.
+Hence, several authors \citep[e.g.]{lek_asaspito85}
+suggest detecting outliers using the record MAD.
+Since MAD is robust against extreme outliers at the
+fringes of the value distribution,
+MAD does not change if outliers are removed.
+In turn spikes can be removed in one single pass,
+in contrast to the ``spk'' that iterates
+as long as needed.
+Although this method has been found useful for finding
+out-of-range flux values \citep{pra_b06}, its usefulness
+for quality control of raw data still has to be proven.
+
+This test calculates median and MAD of a variable over the full record. Then all values that differ from the median by more than
+\verb|madth| times MAD are removed as spikes.
+
+A record is hard flagged if a fraction greater than \verb|madcr|
+of all values is removed.
+
+\subsubsection{Covariance trend relation}
+\label{sec:cot}
+There is an ongoing controversy discussion whether
+linear detrending of raw data before calculation
+of covariances is useful or even permissible.
+This test is designed to exclude records that
+could be endoubted by either party.
+
+This test is only applied to scalar quantities.
+It calculates covariance between vertical wind
+and the quantity once with detrending and once without.
+If the relative difference of both results differs by more
+than \verb|cotlimit| the record is rejected.
+
+\subsubsection{Beta distribution}
+\label{sec:bet}
+This test is suggested by \citet{gsg_bm10}, who showed
+that the skewness–kurtosis relation of their data can
+be described by the beta distribution in more than
+90\% of all cases.
+I turn, records are hard flagged, if the point in the
+skewness-kurtosis corresponding to this record
+if more than a given tolerance value off the curve
+describing the beta distribution.
+EC-Frame contains a slightly improved version
+supplied by A. Graf (personal communication).
+
+This test puts out parameters $p$ and $q$ to estimate
+the probabilita desnity function (PDF) of the beta
+distribution defined by
+   \begin{equation}
+     p_\mathrm{df}(x) ~=~
+      \frac{\Gamma(p+q)}{\Gamma(p) \Gamma(q)}
+      \quad
+      \frac{(x-x_\mathrm{min})^{(p-1)}
+            (x_\mathrm{max}-x)^{(q-1)}}
+           {(x_\mathrm{max}-x_\mathrm{min})^{(p+q-1)}}
+   \end{equation}
+
+\subsubsection{Variance stationarity}
+\label{sec:vst}
+Since sudden changes of the mean are not exclusively bound
+to instrument errors but also occur in natural flows
+\citep[e.g.]{kek_map00}, the discontinuities test
+by \citet{vim_jaot97} (''dis'') may be too restrictive.
+In particular, if such changes are associated
+to flux contributions at low wavenumbers
+\citep[see e.g.]{mah_bm10},
+it might prevent proper enrgy balance closure.
+However, if turbulence becomes intermittent,
+the time fraction of turbulent and non-turbulent
+flow may significantly influence flux calculation
+\citep{drh_bm07}.
+
+This test rejects records if the variance of
+a variable exhibits strung sudden changes.
+Similar to ''dis'', the variance for both halves of
+a 1000-point window mowing in 500-point steps is calculated.
+A record is flagged, if both variances differ by more
+than a factor \verb|vstlim| anywhere in the record.
+
+\subsubsection{Fraction of turbulence}
+\label{sec:ftu}
+Although intermittence is does not change fluc calculation
+in principle, it leads to erroneaous results in spectral
+corrections \cite{mal_aafm02} and it is able to
+render the lag correlation test or covarianze maximization
+useless, due to indifferent autocorrelation.
+
+This test calulates covariances for windows of lenght
+\verb|Lf| seconds and soerts the values with descending
+magnitude. The number of subrecords which accumulatively
+account for 90\% of the full record covariance,
+divided by the number of subrecords is the tubulent fraction.
+This value is scaled by 1/0.9 and limited to 1.0, in order to
+span the value range zero to unity.
+
+\subsubsection{Surviving values}
+\label{sec:srv}
+This test flags records if after deleting values flagged by
+the instruments, deleting values outside the absolute limits,
+and removing spikes less than a predefined fraction
+\verb|minsurv1/2| of values is left.
+Two values may be supplied that serev as threshold
+for a soft or hard flag, respectively.
+
+\subsubsection{Excluded sector}
+\label{sec:exs}
+At least since the Kansas experiment,
+flow distortion by the structures supporting the turbulence
+measurements has been an issue \citep{wyn_bm88}.
+Especially if sensors are in the lee of a measurement tower,
+a range of wind directions is associated to significantly
+changed readings \citep{dab_joam68}.
+And a Campbell CSAT3, by design, cannot measure
+correctly when the flow comes from a 20$^\circ$ sector
+behind its support \citep{fhb_jaot09}.
+
+To remove such records, where measurements are surely disturbed
+by nearby obstacles, this test allows to define
+one or more excluded sector(s).
+A hard flag is raised, if the mean wind direction of a
+record falls into on of these sectors.
+
+\subsubsection{Footprint fraction}
+\label{sec:fkm}
+In order to ensure sufficient fetch for the measurements,
+a the matching of flux footprint and the area of interest
+is assessed using an analytical footprint model.
+For EC-Frame, the model by \citet{kom_bm01} was chosen,
+since its usability for this purpose has been proven
+by several authors \citep[e.g.]{nsa_ep08}.
+
+In literature, two variants of defining the area of interest
+are found. One group defines a grid of variables
+describing land use, roughness length, and so on
+\citep[e.g.]{grf_aafm04}. The other group uses
+polygons to define (fairly) homogeneous source areas
+\citep[e.g.]{nsa_ep08}.
+For simplicity, EC-Frame allows only the definition of one
+single polygon that represents the area of interest (AOI).
+The polygon is rotated for each record in a way,
+so the mean flow comes from on the positive $x$ axis
+of the integration plane
+
+To ensure adequate accuracy while keeping the computational
+load reasonable the model is integrated over a cone centered
+along the $x$ axis. The with of this cone is chosen to cover
+99.9\% ($3\sigma$) of the flux.
+Inside this cone, the footprint is integrated over all
+grid cells who's center is inside the AOI polygon.
+The integration is stopped
+at the distance $x$, where more than 99\% of the footprint
+have been covered or $x$ exceeds the maximum extension of the
+AOI polygon in $x$ direction, whatever occurs first.
+The grid spacing is chosen
+as 0.125
+\footnote{
+To determine this value, the resolution was reduced for
+different situation, until the integral dropped below
+99\% of its value determined at a very high resolution.
+}
+times the distance $x_\mathrm{max}$ of the maximum
+of the footprint function $\phi$.
+
+A record if hard flagged, if the flux fraction stemming from
+the AOI is below the specified threshold.
+
+\subsubsection{Excess error}
+\label{sec:exe}
+A simple method to accept or reject values, if their
+uncertainty is known, is to remove values wit ``a large error''.
+However, if values change very much in magnitude,
+neither an absolute nor relative error may be used as sole
+criterion.
+To allow for the strongly varying magnitude of fluxes,
+EC-Frame defines the error threshold for a variable $\zeta$ as
+\begin{equation}
+  u_\mathrm{max}(\zeta) ~=~
+  \sqrt{ ~ u_\mathrm{\,min}^2
+        ~+~ (\zeta \cdot u_\mathrm{\,fac})^2}
+\end{equation}
+where $u_\mathrm{\,min}$ is the absolute error threshold
+(at $\zeta=0$) and $u_\mathrm{\,fac}$ the relative
+error threshold (approached for large $\zeta$).
+
+A record is hard flagged, if the flux error $d\zeta$
+calculated by ECPACK exceeds $u_\mathrm{max}(\zeta)$.
+
+\subsection{Usage}
+\label{sec:usage}
+Full data processing is intended to be done in three
+steps: preprocessing, flux calculation and postprocessing.
+\begin{figure}
+ \includegraphics[width=\textwidth]{file-structure.pdf}
+\caption{Graphic overview of work flow, file structure
+         and directories. Note that the use of
+         {\tt planang} is omitted for clarity.}
+\end{figure}
+\paragraph{Preprocessing}
+is done by the program \verb|ec_pre|.
+The calling sequence is
+\begin{verbatim}
+ ec_pre
+      [-b <begin processing timestamp>]
+      [-e <end processing timestamp>]
+      [-a <averaging interval>]
+      [-o <output directory>]
+      [-s <slow data input files> ]
+      [-f <fast data input files> ]
+      [-q]
+      < configfile
+\end{verbatim}
+where all bracketed command line options are optional.
+The format of the argument(s) to each option
+are equal to the format of the options to the corresponding
+token in the main configuration file (section \ref{sec:mainformat})
+Command line options override settings in configuration files.
+Note that arguments - at least in a unix shell -
+allow file name substitution
+(for example \verb|-f fast_data.2010*.toa5| for
+``all fast data taken in 2010'').
+
+\paragraph{Flux calculation}
+is intended to be done by ECPACK. See its documentation
+for further detail. Usually the call would look like this
+\begin{verbatim}
+ planang < configfile
+ ec_netcdf < configfile
+\end{verbatim}
+
+\paragraph{Postprocessing}
+can be done upon successful compeletion of the flux calculation by
+\begin{verbatim}
+ ec_post < configfile
+\end{verbatim}
+which does not take command line options.
+
+\subsection{Misc}
+EC-Frame uses some third-party routines, namely the quicksort
+from the SLATEC library \citep{vah_sn82},
+the is-position-in-polygon test
+from the NSWC library \citep{mor_93}.
+Both of them are public domain.
+The gamma function used in the footprint model after
+\citet{kom_bm01} was coded using the equation and
+coefficient mentioned by \citet{ptv_86}.
+
+
+
+
+\section{Configuration}
+\subsection{Configuration file}
+\label{sec:mainformat}
+EC-Frame uses the same main configuration file as ECPACK.
+Not all, but some tokens used by ECPACK are also
+used by EC-Frame.
+In addition to these, EC-Frame introduces several extensions that
+should be ignored by ECPACK.
+
+\paragraph{Comments:} In each line, any characters behind either
+a double slash (\verb|//|) ore a hash (\#) are ignored as comments.
+
+The sequence \verb|//$|, however is ignored by EC-Frame, but not by ECPACK.
+This allows to prevent error messages from ECPACK about unknown
+extended tokens intended for the EC-Frame.
+
+\subsubsection{Shared tokens}
+Valid tokens shared between EC-Frame and ECPACK are (as defined) by the ECPACK user manual are listed in the following table.
+Note changed or additional meanings marked in bold:
+\setlength\LTleft{0pt}
+\setlength\LTright{0pt}
+\begin{longtable}{@{\extracolsep\fill}|p{0.20\textwidth}|p{0.70\textwidth}|}
+  \hline
+  {\bf Token} & {\bf meaning} \endhead
+  \hline
+  \multicolumn{2}{|c|}{\bf Files and directories}\\
+  \hline
+  DatDir & directory for data files \\
+  \hline
+  OutDir & directory for output files
+    (flux files, intermediate result file, flags files),
+               \textbf{will be overridden by command line arguments}\\
+  \hline
+  Parmdir & directory for parameter file
+    (processing parameters, calibration files, interval files)\\
+  \hline
+  InterName & name of interval file\\
+  \hline
+  FluxName & name of ECPACK flux output file\\
+  \hline
+  \multicolumn{2}{|c|}{\bf Variable names}\\
+  \hline
+  U\_var & name of u-velocity variable in
+          \textbf{TOA5 column definition, will be used also for the}
+          NetCDF file\\
+  \hline
+  V\_var & name of v-velocity variable in
+          \textbf{TOA5 column definition, will be used also for the}
+          NetCDF file\\
+  \hline
+  W\_var & name of w-velocity variable in
+          \textbf{TOA5 column definition, will be used also for the}
+          NetCDF file\\
+  \hline
+  CO2\_var & name of CO2 variables in
+         \textbf{TOA5 column definition, will be used also for the}
+         NetCDF file
+           (CO2 concentration should be in kg/m3
+           or the calibration file should take care of that)\\
+  \hline
+  Humidity\_var & name of humidity variable in
+         \textbf{TOA5 column definition, will be used also for the}
+         NetCDF file
+           (H2O concentration should be in kg/m3
+           or the calibration file should take care of that)\\
+  \hline
+  Tsonic\_var & name of sonic temperature variable in
+          \textbf{TOA5 column definition, will be used also for the}
+          NetCDF file\\
+  \hline
+  diag\_var & name of seconds variable
+          \textbf{TOA5 column definition, will be used also for the}
+          in NetCDF\\
+  \hline
+  Doy\_var & name of day of year variable in NetCDF file\\
+  \hline
+  Hourmin\_var & name of hour/minute variable in NetCDF file
+               (presently this should be a la the Campbell
+               hour/minutes: e.g. 1845 means 18:45 \\
+  \hline
+  sec\_var & name of seconds variable in NetCDF \\
+  \hline
+  \multicolumn{2}{|c|}{\bf Device calibration and positioning}\\
+  \hline
+  SonCal.QQX & Sonic x position (eastward) in m \\
+  \hline
+  SonCal.QQY & Sonic y position (northward) in m \\
+  \hline
+  SonCal.QQZ & Sonic z position (above ground) in m \\
+  \hline
+  SonCal.QQYaw & Sonic yaw angle (direction of the negative x axis) in deg \\
+  \hline
+  HygCal.QQX & Hygrometer x position (eastward) in m \\
+  \hline
+  HygCal.QQY & Hygrometer y position (northward) in m \\
+  \hline
+  HygCal.QQZ & Hygrometer z position (above ground) in m \\
+  \hline
+\end{longtable}
+
+\subsubsection{Extended tokens}
+\label{sec:exttok}
+Extended tokens must be hidden from ECPACK up to version 2.5.23 by prefixing lines containing
+such tokens with the sequence \verb|//$|.
+Valid tokens introduced by EC-Frame are listed in the following tables:
+\setlength\LTleft{0pt}
+\setlength\LTright{0pt}
+\begin{longtable}{@{\extracolsep\fill}|p{0.20\textwidth}|p{0.70\textwidth}|}
+  \hline
+  {\bf Token} & {\bf meaning} \endhead
+  \hline
+  \multicolumn{2}{|c|}{\bf File names and format descriptions}\\
+  \hline
+  SourceArea& file name for the definition of the area of interest
+         (see \ref{sec:area}),
+         expected in the directory specified by ``Parmdir``\\
+  \hline
+  FlagsNamePre& file name for flags and output by the preprocessor,
+         expected in the directory specified by ``Outdir``\\
+  \hline
+  FlagsNamePost& file name for flags and output by the postprocessor,
+         expected in the directory specified by ``Outdir``\\
+  \hline
+  QCOutName& file name for quality-controled flux data\\
+  \hline
+  RawDir& directory containing the raw data in TOA5 format\\
+  \hline
+  RawFastData& space-separated list containing
+         of the file names of the fast sensor raw data,
+         \textbf{will be overridden by command line arguments}\\
+  \hline
+  RawSlowData& space-separated list containing
+         of the file names of the slow reference raw data,
+         \textbf{will be overridden by command line arguments}\\
+  \hline
+  Press\_var& name of fast pressure variable in
+         TOA5 column definition, will be used also for the
+         NetCDF file
+         (slow pressure should be in \textbf{k}Pa)\\
+  \hline
+  agc\_var& name of LiCor diagnostic word in
+         TOA5 column definition, will be used also for the
+         NetCDF file\\
+  \hline
+  Press\_ref& name of slow pressure reference variable in
+         TOA5 column definition, will be used also for the
+         NetCDF file
+         (slow pressure should be in \textbf{h}Pa)\\
+  \hline
+  RelHum\_ref& name of slow relative humidity reference variable in
+         TOA5 column definition, will be used also for the
+         NetCDF file
+         (relative humidity should be in percent)\\
+  \hline
+  Temp\_ref& name of slow relative humidity reference variable in
+         TOA5 column definition, will be used also for the
+         NetCDF file
+         (relative humidity should be in Celsius)\\
+  \hline
+  PreOutFormat& selection of the data format for despiked data used
+                as input for ECPACK, valid selections are:
+     \begin{description}
+       \setlength{\itemsep}{1pt}
+       \setlength{\parskip}{0pt}
+       \setlength{\parsep}{0pt}
+       \item{\verb|NetCDF|}
+            write NetCDF data, as would
+       \texttt{csi2ncdf}
+       \item{\verb|TOA5|}
+            write TOA5 format, as would a Capbell logger
+       \item{(empty)} do not generate output,
+            just apply (preprocessor) tests
+      \end{description}\\
+  \hline
+  \multicolumn{2}{|c|}{\bf Time selection}\\
+  \hline
+  DateBegin& beginning time of the period to process,
+         format : \verb|yyyy/mm/dd-hh:mm:ss.ss|,
+         \textbf{will be overridden by command line arguments}\\
+  \hline
+  DateEnd&   end time of the period to process,
+         format : \verb|yyyy/mm/dd-hh:mm:ss.ss|,
+         \textbf{will be overridden by command line arguments}\\
+  \hline
+  AvgInterval& averaging interval in seconds,
+         \textbf{will be overridden by command line arguments}\\
+  \hline
+  \multicolumn{2}{|c|}{\bf Site-specific information}\\
+  \hline
+  ExcludeSector& definition of one ore more excluded sectors
+       (for example, where the senors are downwind from a tower).
+       This directive has to repeated for each sector.
+       Start and end of each sector should be supplied as
+       space-separated list in degrees from north (0-360).
+       Sectors including north have to be split at 0$^\circ$.\\
+  \hline
+  Displacement& aerodynamic displacement height at the instrument site\\
+  \hline
+  \multicolumn{2}{|c|}{\bf Selection of tests and corrections}\\
+  \hline
+  Despiking& select despiking method:
+       \begin{description}
+       \setlength{\itemsep}{1pt}
+       \setlength{\parskip}{0pt}
+       \setlength{\parsep}{0pt}
+       \item{\verb|spk|} use despiking by \citet{vim_jaot97}
+            based on standard deviation over a moving window
+       \item{\verb|chr|} use despiking
+            based on value-to-value change rate
+            as used by \citet{kor_07}
+       \item{\verb|mad|} use despiking
+            based on the median absolute deviation (MAD)
+            of the full record,
+            see section \ref{sec:mad}.
+       \item{(empty)}    do not apply despiking
+      \end{description}\\
+  \hline
+  QCdisable& space-sparated list of quality control tests do
+             disable for faster processing,
+             use three-letter codes mentioned in
+             \ref{sec:testlist}\\
+  \hline
+  Qflags& select special ways to treat diagnostic words
+          (useful if the Campbell-supplied logger prgram is used):
+       \begin{description}
+       \setlength{\itemsep}{1pt}
+       \setlength{\parskip}{0pt}
+       \setlength{\parsep}{0pt}
+       \item{\verb|noirga|} simulate missing IRGA diag word,
+            based on the difference in IRGA humidity and
+            slow reference
+       \item{\verb|Campbell|} rebuild CSAT diagnostic flag,
+            if it was scrambled by the
+            Campbell-supplied example program
+       \end{description}\\
+  \hline
+  FlagRules& code for the flux the rule is valid for,
+           followed by a space-separated list of rules describing 
+           how the results (flags) of the individual tests 
+           should be combined to the final output flag.\\
+           & Note: Since this token only allows to define 
+           the rules for one output flux, 
+           this token can appear multiple times in one 
+           configuration file, once for each output flux.\\           
+  \hline
+  InterRules& space-separated list of rules describing 
+           the interdependence
+           of the final flags associated with different flux
+           values.\\
+  \hline
+\end{longtable}
+\paragraph{FlagRules}
+Each rule is of the form 
+\begin{quotation}
+  {\tt vvv\_ttt[al]}. 
+\end{quotation}
+
+{\tt vvv\_ttt} denotes one individual test
+result flag of test {\tt ttt} applied to
+input variable {\tt vvv}.
+The codes used for {\tt vvv} are the variable IDs
+codes defined in section \ref{sec:preout}. 
+The codes used for {\tt ttt} are the test 
+codes defined in section \ref{sec:testlist}. 
+Available actions are \\
+\begin{tabular}{@{\qquad}p{0.2\textwidth}@{:}p{0.6\textwidth}}
+''u'' (use)     & take the maximum value of ``used'' flags \\
+''i'' (increase)& increase,
+                  take the maximum value of ``used'' flags
+                  and increase this value by one
+                  (i.e. $0\rightarrow1$, $1\rightarrow2$, $2\rightarrow2$)\\
+''s'' (soft)    & set flag to 1 (suspicious), if no other condition
+                  implies a higher value\\
+''h'' (hard)    & set flag to 2 (bad), if no other condition
+                  implies a higher value\\
+\end{tabular}\\[1ex]
+If no action is specified, action ``u'' is assumed as default.
+{\tt l} denotes the minimum value of the flag {\tt vvv\_ttt}
+that triggers action {\tt a}.
+
+\paragraph{InterRules}
+Each rule is of the form 
+\begin{quotation}
+  {\tt fffaccc[ccc[ccc]]}. 
+\end{quotation}
+
+The codes used for {\tt fff} and {\tt ccc} are the output flux
+codes defined in section \ref{sec:postout}. 
+{\tt fff} denotes the target flux, of which the flag should be changed.
+{\tt a} is the action to be taken. Available actions are \\
+\begin{tabular}{@{\qquad}p{0.2\textwidth}@{:}p{0.6\textwidth}}
+''i'' (increase)& raise the flag of {\tt fff} by 1 
+  (i.e. $0\rightarrow1$, $1\rightarrow2$, $2\rightarrow2$).\\
+''d'' (delete)& set the flag of {\tt fff} to 2 (bad).
+\end{tabular}\\[1ex]
+{\tt ccc} denote(s) the condition fluxes. 
+Action {\tt a} is executed, if all of the fluxes named 
+as condition in the rule are 2 (bad).
+
+Note that the rules are applied in the order they are 
+stated in the configuration.
+
+
+\subsubsection{Input file format definition}
+\label{sec:coltok}
+The following settings for the quality tests
+contained in EC-Frame allow fine tuning of the tests applied.
+It should be noted that if these values are
+changed, the user is not actually applying the
+tests as documented in literature.
+{\bf
+Note the prefixes.
+}
+
+\begin{longtable}{@{\extracolsep\fill}|p{0.25\textwidth}|p{0.65\textwidth}|}
+  \hline
+  {\bf Token} & {\bf meaning} \endhead
+  \hline
+  \multicolumn{2}{|c|}{\bf Fast-measurements raw data}\\
+  \hline
+  FastFmt.U\_col& Wind in along device x axis in m\,s$^{-1}$\\
+  \hline
+  FastFmt.V\_col& Wind in along device y axis in m\,s$^{-1}$\\
+  \hline
+  FastFmt.W\_col& Wind in along device z axis in m\,s$^{-1}$\\
+  \hline
+  FastFmt.Humidity\_col& Water vapor density in g\,m$^{-3}$\\
+  \hline
+  FastFmt.TSonic\_col& Sonic temperature in $^\circ$C\\
+  \hline
+  FastFmt.Press\_col& Air pressure in kPa\\
+  \hline
+  FastFmt.diag\_col& CSAT3 diagnostic word\\
+  \hline
+  FastFmt.agc\_col& LiCor diagnostic word\\
+  \hline
+  \hline
+  \multicolumn{2}{|c|}{\bf Slow-reference raw data}\\
+  \hline
+  SlowFmt.TRef\_col& Air temperature in $^\circ$C\\
+  \hline
+  SlowFmt.RelHum\_col& Relative humidity in percent\\
+  \hline
+  SlowFmt.PRef\_col& Air pressure in hPa\\
+  \hline
+\end{longtable}
+
+\subsubsection{Configuration of tests and corrections}
+\label{sec:qcctok}
+The following settings for the quality tests
+contained in EC-Frame allow fine tuning of the tests applied.
+It should be noted that if these values are
+changed, the user is not actually applying the
+tests as documented in literature.
+
+{\bf
+Note:
+All tokens in this section (\ref{sec:qcctok}) must be prefixed
+with the string ``QCConf.''.
+}
+
+\paragraph{Instrument flags}~\\*[2ex]
+Error flags raised by the instruments usually void usability
+of the data. Values not meeting these criteria are treated as missing.\\
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+  \hline
+  {\bf Parameter}&{\bf Default} & {\bf Meaning} \\
+  \hline
+  csatmask&61440 & hi bits must be \textbf{lo} in CSAT diagnostic word \\
+  \hline
+  irgamask&240   & hi bits must be \textbf{hi} in LiCor diagnostic word \\
+  \hline
+  agclimit&60.   & max. accepted value for LiCor auto gain control \\
+  \hline
+\end{tabular*}
+\paragraph{Value representing nans in despiked output}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+  \hline
+  outnan&NaN & produces ``Nan'' in TOA5 and missing value in NetCDF.
+               Other values may be selected if needed.\\
+  \hline
+  spfill&0   & =0 : spikes are repplacd by ``Nan'',\\
+       ~&~   & $\neq$0 : spkies are interpolated\\
+  \hline
+\end{tabular*}
+\paragraph{1 spikes}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+  \hline
+  L1&300. & averaging subrecord width in s\\
+  \hline
+  spth&3.5 & threshold in standard deviations for first pass\\
+  \hline
+  spin&0.2 & threshold increment per first pass in standard deviations \\
+  \hline
+  spco&3 & max. number of consecutive values regarded as spike\\
+  \hline
+  spcr&0.01 & max. acceptable fraction of values removed as spikes\\
+  \hline
+\end{tabular*}
+\paragraph{2 amplitude resolution}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+  \hline
+  widampres&1000 & averaging subrecord width in data points\\
+  \hline
+  mxem&0.5 & max. acceptable fraction of empty cells in histogram\\
+  \hline
+\end{tabular*}
+\paragraph{3 dropouts}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+  \hline
+  widdropout&1000 &  averaging subrecord width in data points\\
+  \hline
+  maxcon1&0.10 & max. acceptable fraction of consecutive values per subrecord
+                 that fall into the same bin within 10\% to 90\% of
+                 the subrecord value range\\
+  \hline
+  maxcon2&0.06 & max. acceptable fraction of consecutive values per subrecord
+                 that fall into the same bin outside 10\% to 90\% of
+                 the subrecord value range\\
+  \hline
+\end{tabular*}
+\paragraph{4 absolute limits}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+  \hline
+  limu&30.  & mean wind limit in m\,s$^{-1}$\\
+  \hline
+  limw&5.  & vertical wind limit in m\,s$^{-1}$\\
+  \hline
+  limtl&-30.  & lower temperature limit in $^\circ$C\\
+  \hline
+  limth&50.  &  lower temperature limit in $^\circ$C\\
+  \hline
+  limql&0.  &  lower specific humidity limit in $g kg^{-1}$\\
+  \hline
+  limqh&30.  &  upper specific humidity limit in $g kg^{-1}$\\
+  \hline
+  limcl&0.  &   lower C02 concentration in ppm\\
+  \hline
+  limch&2500.  & upper C02 concentration in ppm \\
+  \hline
+\end{tabular*}
+\paragraph{5 higher moments}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+  \hline
+  maxskew\_1 &1 & skewness threshold for soft flag\\
+  \hline
+  maxskew\_2 &2 &  skewness threshold for hard flag\\
+  \hline
+  minkurt\_1 &2 & lower kurtosis threshold for soft flag\\
+  \hline
+  maxkurt\_1 &5 & upper kurtosis threshold for soft flag\\
+  \hline
+  minkurt\_2 &1 & lower kurtosis threshold for hard flag\\
+  \hline
+  maxkurt\_2 &8 & upper kurtosis threshold for hard flag\\
+  \hline
+\end{tabular*}
+\paragraph{6 discontinuities}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+  \hline
+  L1&300. & averaging subrecord width in s\\
+  \hline
+\end{tabular*}
+\paragraph{7 nonstationarity}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+  \hline
+  minred&0.9 & min. acceptable reduction of mean wind vector amound
+               compared to mean wind speed\\
+  \hline
+  maxrn&0.5 & max. acceptable mean, cross, and vector wind relative instationarity\\
+  \hline
+\end{tabular*}
+\paragraph{8 lag correlation}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+  \hline
+  L2&2. & lag search window in s\\
+  \hline
+\end{tabular*}
+\paragraph{9 change rate spikes}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+  \hline
+  chr\_u&5.    & max. horizontal wind change in m\,s$^{-1}$ \\
+  \hline
+  chr\_w&5.    & max. vertical wind change in m\,s$^{-1}$ \\
+  \hline
+  chr\_t&5.    & max. temperature change in K \\
+  \hline
+  chrh2o&3.6  & max. specific humidity change
+                in  g/m$^3$
+                (default corresponds to 0.714 kg/m$^3$ $\times$  5.E-3 mol/mol) \\
+  \hline
+  chrco2&20.  & max. CO`` concentration change
+                in mg/m$^3$
+                (default corresponds to  1.960 kg/m$^3$ $\times$ 10.E-6 mol/lol) \\
+  \hline
+  chrcr&0.01 & max. acceptable fraction of values removed as spikes\\
+  \hline
+\end{tabular*}
+\paragraph{10 mad spikes}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+  \hline
+  madth&5.18 & threshold for spike detection in median absolute deviations (MAD)
+               Note: for normal distribution 1.48 MAD correspond to 1 stdev.\\
+  \hline
+  madcr&0.01 &  max. acceptable fraction of values removed as spikes\\
+  \hline
+\end{tabular*}
+\paragraph{11 stationariry after Foken \& Wichura}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+  \hline
+  fwsub&6 & number of subrecords\\
+  \hline
+  fwlimit&0.30 & max. acceptable relative difference between subrecord
+                 and full record variances\\
+  \hline
+\end{tabular*}
+\paragraph{12 stationarity from flux by linear trend}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+  \hline
+  cotlimit&0.30 & max. acceptable relative difference between
+                 covariances with and without detrending\\
+  \hline
+\end{tabular*}
+\paragraph{13 Higher moments compared to beta distribution}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+  \hline
+  bettol&1. & max. tolerated deviation from borderline beta / gamma distribution\\
+  \hline
+  betdet&1. & apply detrending, 0 = no , 1 = yes \\
+  \hline
+\end{tabular*}
+\paragraph{14 Stationarity of variance}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+  \hline
+  L1&300. & averaging subrecord width in s\\
+  \hline
+  vstlim&3. & max. variance change between left and right side of a subrecord\\
+  \hline
+\end{tabular*}
+\paragraph{15 Fraction of turbulence}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+  \hline
+  Lf    &75   & seconds subwindow length\\
+  \hline
+  ftmin1&0.7  & min. acceptable fraction
+                before raising a soft flag\\
+  \hline
+  ftmin2&0.5  & min. acceptable fraction
+                before raising a hard flag\\
+  \hline
+\end{tabular*}
+\paragraph{16 Surviving values}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+  \hline
+  msurv1&0.99 & min. acceptable fraction of surviving values
+                before raising a soft flag\\
+  \hline
+  msurv2&0.90 & min. acceptable fraction of surviving values
+                before raising a hard flag\\
+  \hline
+\end{tabular*}
+\paragraph{i. mean vertical wind}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+  \hline
+  wlimit&5. & max. acceptable magnitude of mean vertical wind\\
+  \hline
+\end{tabular*}
+\paragraph{ii. integr. turb. characteristics after Foken \& Wichura}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+  \hline
+  itclimit&0.3 & max. acceptable relative difference between measured and modeled
+                 integr. turb. characteristics (ITC)\\
+  \hline
+\end{tabular*}
+\paragraph{iii. excluded sector wind direction}~\\*[2ex]
+  no configurable parameters (sectors are defined in main configuration file).
+\paragraph{iv. footprint model after Kormann \& Meixner}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+  \hline
+  minfoot&0.75 & min. acceptable fraction of footprint in the area of interest\\
+  \hline
+\end{tabular*}
+\paragraph{iv. exessive error}~\\*[2ex]
+\begin{tabular*}{\textwidth}{@{\extracolsep\fill}|p{0.15\textwidth}|p{0.1\textwidth}|p{0.60\textwidth}|}
+  \hline
+  Herrmin&15. & max. acceptable absolute error in sensible heat flux
+                in W\,m$^{-2}$\\
+  \hline
+  Herrfac&0.3 & max. acceptable relative error in sensible heat flux\\
+  \hline
+  Eerrmin&15. & max. acceptable absolute error in latent heat flux
+                in W\,m$^{-2}$\\
+  \hline
+  Eerrfac&0.3 & max. acceptable relative error in latent heat flux\\
+  \hline
+  Cerrmin&6.5E-8 & max. acceptable absolute error in CO2 flux
+                   in kg\,m$^{-2}$\,s$^{-1}$\\
+  \hline
+  Cerrfac&0.3 & max. acceptable relative error in CO2 flux\\
+  \hline
+  terrmin&0.05 & max. acceptable absolute error in momentum flux
+                in N\,m$^{-2}$\\
+  \hline
+  terrfac&0.12 & max. acceptable relative error in momentum flux\\
+  \hline
+\end{tabular*}
+
+
+\subsection{Traditional multi-file configuration}
+
+Currently EC-Frame supports both unified-file and traditional 
+multi-file configuration. Both are however mutually exclusive.
+If any valid prefix and a declaration of one of the
+traditional-style files described in this section are 
+found in the (main) configuration file, processing
+will be aborted.
+
+\subsubsection{Main configuration file}
+If the traditional multi-file configuration used by ECPACK Version 2.5.23 
+and lower is used, the main cofiguration file additionally has to provide
+the names of the other files. These are assigned via the following
+additional tokens:
+\begin{longtable}{@{\extracolsep\fill}|p{0.20\textwidth}|p{0.70\textwidth}|}
+  \hline
+  {\bf Token} & {\bf meaning} \endhead
+  \hline
+  \multicolumn{2}{|c|}{Shared tokens}\\
+  \hline
+  SonName & name of sonic calibration file\\
+  \hline
+  \multicolumn{2}{|c|}{Extended tokens}\\
+  \hline
+  QCConf& quality-control settings file
+         (see section \ref{sec:qccformat}),
+         expected in the directory specified by ``Parmdir``\\
+  \hline
+  RawSlowFormat& format description file valid for
+         slow reference raw data,
+         expected in the directory specified by ``Parmdir``,
+         (see section \ref{sec:rawformat})\\
+  \hline
+  RawFastFormat& format description file valid for
+         fast sensor raw data,
+         expected in the directory specified by ``Parmdir``,
+         (see section \ref{sec:rawformat})\\
+  \hline
+\end{longtable}
+
+\subsubsection{Quality-check configuration file}
+\label{sec:qccformat}
+The quality-check configuration file contains
+all configurable settings for the quality tests
+contained in EC-Frame.
+It should be noted that if these values are
+changed, the user is not actually applying the
+tests as documented in literature.
+
+\paragraph{Comments:} Lines starting with a hash sign (\verb|#|)
+or any characters follwing a hash sign are ignored as comments.
+
+\paragraph{Statements:} Each line contains one assigment,
+consisting of one of the tokens listed in \ref{sec:qcctok}
+and the corresponding value, sepatarated by at least one
+blank.
+
+\paragraph{Example:}
+\begin{Verbatim}[frame=single,commandchars=\\\{\}]
+#
+# preprocessor settings
+#
+# instrument flags
+csatmask   61440 # bits that must me lo
+irgamask   240   # bits that must be hi
+agclimit   70.   # max acceptable auto-gain control value
+\mbox{\vdots}
+# value representing nans in despiked output
+outnan     -9999.
+#
+# postprocessor settings
+#
+# i. mean vertical wind
+wlimit     5.
+\mbox{\vdots}
+\end{Verbatim}
+
+\subsubsection{Raw data format file}
+\label{sec:rawformat}
+EC-Frame parses format description files used for \verb|csi2ncdf|
+by Arnold Moene from Wangingen university.
+For documentation see
+\verb|http://www.met.wau.nl/projects/csi2ncdf/|.
+
+EC-Frame essentially pareses only the tokens
+\verb|col_num|, \verb|var_name|, and \verb|units|.
+Variable names have to correspond to the names supplied
+in the main configuration file.
+
+\paragraph{Comments}: Lines starting not containing
+the tokens \verb|col_num|, \verb|name|, and \verb|units|
+are ignored by EC-Frame.
+
+\paragraph{Example} for fast measurements data:
+\begin{Verbatim}[frame=single]
+id = 100 timevar="clock" long_var_name="decimal hour of day"
+id = 100 col_num = 1 var_name="year" units="-"
+id = 100 col_num = 2 var_name="doy" units="-"
+id = 100 col_num = 3 var_name="hour_min" units="-" time_mult=1.0 time_csi_hm=1
+id = 100 col_num = 4 var_name="sec" units="-" time_mult=2.777e-04
+id = 100 col_num = 6 var_name="Ux" units="m/s"
+id = 100 col_num = 7 var_name="Uy" units="m/s"
+id = 100 col_num = 8 var_name="Uz" units="m/s"
+id = 100 col_num = 9 var_name="co2" units="mg/m^3"
+id = 100 col_num = 10 var_name="h2o" units="g/m^3"
+id = 100 col_num = 11 var_name="Ts" units="C"
+id = 100 col_num = 12 var_name="press" units="kPa"
+id = 100 col_num = 13 var_name="diag_csat" units="-"
+\end{Verbatim}
+
+\paragraph{Example} for slow reference data:
+\begin{Verbatim}[frame=single]
+id = 100 timevar="clock" long_var_name="decimal hour of day"
+id = 100 col_num = 1 var_name="year" units="-"
+id = 100 col_num = 2 var_name="doy" units="-"
+id = 100 col_num = 3 var_name="hour_min" units="-" time_mult=1.0 time_csi_hm=1
+id = 100 col_num = 4 var_name="sec" units="-" time_mult=2.777e-04
+id = 100 col_num = 6 var_name="AirTC" units="C"
+id = 100 col_num = 7 var_name="RH" units="%"
+id = 100 col_num = 9 var_name="BP_mbar" units="hPa"
+\end{Verbatim}
+
+\subsection{Area-of-interest file}
+\label{sec:area}
+The area is given as a polygon.
+It is assumed that the polygonal path is a loop,
+or there is an arc from the last to the first position.
+The positions are to be given in meters, relative to the
+position of the measurements.
+
+\paragraph{Comments:} Lines starting with a hash sign (\verb|#|)
+or any characters follwing a hash sign are ignored as comments.
+
+\paragraph{Example:}
+\begin{Verbatim}[frame=single]
+-999999.  -999999.
+ 999999.  -999999.
+ 999999.   999999.
+-999999.   999999.
+
+\end{Verbatim}
+
+\section{Output files}
+\subsection{Preprocessor test results}
+\label{sec:preout}
+The preprocessor test output results are written into one
+file. Each line corresponds to one record.
+Apart from the headers, each line in this file corresponds
+to the same line in the interval and ECPACK flux data file.
+
+Each line contains start and end time of the record,
+each in three consecutive integer values, denoting
+day of year, hour and minute (identical to the interval file).
+Next are the quality control flags for each test and each variable,
+grouped by the tests.
+These are followed by quality measures calculated in course of the
+tests for each variable, grouped by the individual measures.
+
+The first line contains a space-separated list of column titles.
+The first six titles for the time columns are self-explaining.
+Flag titles are constructed as variable-ID, underscore, test-ID.
+
+The variable IDs are:
+\verb|'ux_'|, \verb|'uy_'|, \verb|'uz_'|,
+\verb|'co2'|, \verb|'h2o'|, \verb|'ts_',| and \verb|'prs'|
+
+The quality measures output are:
+\begin{description}
+ \item{\verb|qmnan|}
+   fraction of values removed due to error flags raised by the sensor
+   (produced by instrument-flags check)
+ \item{\verb|qmspk|}
+   fraction of values removed as spikes
+   by despiking after \citet{vim_jaot97}
+   (produced by \verb|spk|)
+ \item{\verb|qmebi|}
+   maximum fraction of empty bins of the value distribution
+   (produced by \verb|res|)
+ \item{\verb|qmcon|}
+   maximum number of consecutive values falling into the
+   same bins of the value distribution
+   (produced by \verb|drp|)
+ \item{\verb|qmskw|}
+   skewness of the values in the record
+   (produced by \verb|mom|)
+ \item{\verb|qmkrt|}
+   kurtosis of the values in the record
+   (produced by \verb|mom|)
+ \item{\verb|qmtrs|}
+   maximum Haar transform value in the record
+   (produced by \verb|dis|)
+ \item{\verb|qmvrn|}
+   maximum coherent variance change value
+   (produced by \verb|dis|)
+ \item{\verb|qmred|}
+   minimum reduction of the amount of the mean wind vector amount,
+   compared to mean wind speed
+   (produced by \verb|nst|)
+ \item{\verb|qmrnu|}
+   alongwind relative nonstationarity (relative increase of the
+   mean wind over the record, approximated by a linear fit)
+   (produced by \verb|nst|)
+ \item{\verb|qmrnv|}
+  crosswind relative nonstationarity (relative increase of the
+   crosswind over the record, approximated by a linear fit)
+   (produced by \verb|nst|)
+ \item{\verb|qmrns|}
+   vector wind relative instationarity
+   (relative increase of the mean vector wind amount
+   over the record, approximated by a linear fit)
+   (produced by \verb|nst|)
+ \item{\verb|qmlag|}
+   response ratio (correlation at zero shift normalized by
+   maximum correlation (at optimal shift).
+   (produced by \verb|lag|)
+ \item{\verb|qmcsp|}
+   fraction of values removed as spikes
+   by despiking based on value-to-value change rate
+   (produced by \verb|chr|)
+ \item{\verb|qmrat|}
+   maximum value-to-value change rate in record
+   (produced by \verb|chr|)
+ \item{\verb|qmmsp|}
+   fraction of values removed as spikes
+   by despiking based on MAD.
+   (produced by \verb|mad|)
+ \item{\verb|qmfwd|}
+   difference between averaged subrecord covariance
+   and record covariance, normalized by record covariance
+   (produced by \verb|fws|)
+ \item{\verb|qmtrd|}
+   difference between covariances calculated after
+   linear detrending and removing the record mean,
+   normalized by the covariance calculated after
+   removing the record mean.
+   (produced by \verb|cot|)
+ \item{\verb|qmbdv|}
+   indicates kurtosis deviation from Gaussian distribution
+   (produced by \verb|bet|)
+ \item{\verb|qmbpp|}
+   paramter $p$ of the estimated probability density function
+   of the data
+   (produced by \verb|bet|)
+ \item{\verb|qmbpq|}
+   paramter $q$ of the estimated probability density function
+   of the data
+   (produced by \verb|bet|)
+ \item{\verb|qmbpi|}
+   minimum value of variable in record
+   (produced by \verb|bet|)
+ \item{\verb|qmbpx|}
+   maximum value of variable in record
+   (produced by \verb|bet|)
+ \item{\verb|qmvst|}
+   maximum coherent variance change value
+   (produced by \verb|vst|)
+ \item{\verb|qmftu|}
+   turbulent fraction
+   (produced by \verb|ftu|)
+ \item{\verb|qmsrv|}
+   fraction of values \emph{not} removed
+   as spikes, due to instrument flags,
+   or for exceeding its allowed range
+   (produced by \verb|srv|)
+\end{description}
+
+\paragraph{Example:}
+\begin{Verbatim}[frame=single,commandchars=\\\{\}]
+ doy1 h1 m1 doy2 h2 m2 ux__spk uy__spk uz__spk \mbox{\dots} ux__qmspk uy__qmspk \mbox{\dots}
+180 12 00 180 12 30  0 0 0 \mbox{\dots}  0.1944E-03  0.000      \mbox{\dots}
+180 12 30 180 13 00  0 0 0 \mbox{\dots}  0.2222E-03  0.5556E-04 \mbox{\dots}
+180 13 00 180 13 30  2 2 2 \mbox{\dots}         NaN         NaN \mbox{\dots}
+\mbox{\vdots}
+\end{Verbatim}
+
+\subsection{Postprocessor test results}
+\label{sec:postout}
+The format is the same as for the preprocessor
+test results, except that test results are
+not grouped by individual variables
+but by fluxes.
+Quality measures are only calculated for
+tests that do apply to all fluxes.
+Hence, only one value is output.
+
+Each line contains start and end time of the record
+in three integer values
+(day of year, hour and minute).
+Next are the quality control flags for each test and each flux, grouped by the tests.
+Note that except for the excessive error
+(\verb|exe|) test flags are identical for all
+fluxes.
+These are followed by quality measures calculated in course of the tests.
+
+The flux IDs are:
+\verb|'tau'| (momntum flux),
+\verb|'h_0'| (sensible heat flux),
+\verb|'e_0'| (latent heat flux), and
+\verb|'fc2'| (CO$_2$ flux)
+
+The quality measures output are:
+\begin{description}
+ \item{\verb|qmmnw|}
+   maximum amount of vertical wind after wind field correction
+   (produced by \verb|mnw|)
+ \item{\verb|qmitt|}
+   difference between calculated and measured ITC of temperature,
+   normalized by its measured value
+   (produced by \verb|itc|)
+ \item{\verb|qmitw|}
+   difference between calculated and measured ITC of vertical wind,
+   normalized by its measured value
+   (produced by \verb|itc|)
+ \item{\verb|qmfkf|}
+   fraction of footprint in the AOI,
+   modeled after \citet{kom_bm01}
+   (produced by \verb|fkm|)
+ \item{\verb|qmfkx|}
+   distance of the point of maximum footprint PDF,
+   modeled after \citet{kom_bm01}
+   (produced by \verb|fkm|)
+\end{description}
+
+\paragraph{Example:}
+\begin{Verbatim}[frame=single,commandchars=\\\{\}]
+ doy1 h1 m1 doy2 h2 m2 tau_mnw h_0_mnw e_0_mnw \mbox{\dots} qmmnw qmitt \mbox{\dots}
+180 12 00 180 12 30  0 0 0 \mbox{\dots}  0.1943E-16   0.000       \mbox{\dots}
+180 12 30 180 13 00  2 2 2 \mbox{\dots}  0.7595E-16  0.8496      \mbox{\dots}
+\mbox{\vdots}
+\end{Verbatim}
+
+
+\subsection{Quality-checked fluxes}
+The preprocessor test output results are written into one
+file. Each line corresponds to one record.
+The format is similar to the ECPACK flux data file
+and each line in this file corresponds
+to the same line in the interval and ECPACK flux data files.
+
+The first six column again give the start and end time of
+each record.
+Quantities copied from ECPACK output (i.e. postprocessor input)
+carry the same names.
+Each column giving a quantity is followed by a column giving
+its uncertainty (denoted by prefixing the name with ``d'').
+Some quantities are output once in the unit used by ECPACK
+and once in a unit more common in literature.
+
+\paragraph{Example:}
+\begin{Verbatim}[frame=single,commandchars=\\\{\}]
+DOY Hr Mn DOY Hr Mn     UStar_qc        dUStar_qc       \mbox{\dots}
+-   -  -  -   -  -      [m/s]           [m/s]           \mbox{\dots}
+180 12  0 180 12 30     0.64861         0.29180E-01     \mbox{\dots}
+180 12  0 180 12 30     0.45555         0.33961E-01     \mbox{\dots}
+\mbox{\vdots}
+\end{Verbatim}
+
+
+
+
+
+\bibliographystyle{plainnat}
+\bibliography{ec-frame-manual}
+
+\end{document}

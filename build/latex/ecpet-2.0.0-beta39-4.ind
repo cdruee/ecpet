@@ -1,0 +1,433 @@
+\begin{sphinxtheindex}
+\let\bigletter\sphinxstyleindexlettergroup
+\let\spxpagem \sphinxstyleindexpagemain
+\let\spxentry \sphinxstyleindexentry
+\let\spxextra \sphinxstyleindexextra
+
+  \bigletter {\sphinxsymbolsname}
+  \item \spxentry{\_\_init\_\_()}\spxextra{ecpet.ecconfig.Config method}, \hyperpage{49}
+  \item \spxentry{\_\_init\_\_()}\spxextra{ecpet.ecmain.EditableListCtrl method}, \hyperpage{68}
+  \item \spxentry{\_\_init\_\_()}\spxextra{ecpet.ecmain.IPLocationDetector method}, \hyperpage{64}
+  \item \spxentry{\_\_init\_\_()}\spxextra{ecpet.ecmain.MapTileDownloader method}, \hyperpage{65}
+  \item \spxentry{\_\_init\_\_()}\spxextra{ecpet.ecmain.Page\_Apparatus method}, \hyperpage{66}
+  \item \spxentry{\_\_init\_\_()}\spxextra{ecpet.ecmain.Page\_Columns method}, \hyperpage{64}
+  \item \spxentry{\_\_init\_\_()}\spxextra{ecpet.ecmain.Page\_Confirm method}, \hyperpage{67}
+  \item \spxentry{\_\_init\_\_()}\spxextra{ecpet.ecmain.Page\_Dirs method}, \hyperpage{63}
+  \item \spxentry{\_\_init\_\_()}\spxextra{ecpet.ecmain.Page\_Files method}, \hyperpage{63}
+  \item \spxentry{\_\_init\_\_()}\spxextra{ecpet.ecmain.Page\_Intervals method}, \hyperpage{66}
+  \item \spxentry{\_\_init\_\_()}\spxextra{ecpet.ecmain.Page\_Location method}, \hyperpage{65}
+  \item \spxentry{\_\_init\_\_()}\spxextra{ecpet.ecmain.Page\_Time method}, \hyperpage{64}
+  \item \spxentry{\_\_init\_\_()}\spxextra{ecpet.ecmain.Page\_Welcome method}, \hyperpage{63}
+  \item \spxentry{\_\_init\_\_()}\spxextra{ecpet.ecmain.ProgressBox method}, \hyperpage{67}
+  \item \spxentry{\_\_init\_\_()}\spxextra{ecpet.ecmain.Project method}, \hyperpage{67}
+  \item \spxentry{\_\_init\_\_()}\spxextra{ecpet.ecmain.Run\_Window method}, \hyperpage{68}
+  \item \spxentry{\_\_init\_\_()}\spxextra{ecpet.ecmain.Wizard method}, \hyperpage{67}
+
+  \indexspace
+  \bigletter A
+  \item \spxentry{action}\spxextra{ecpet.ecmain.Wizard attribute}, \hyperpage{67}
+  \item \spxentry{allnanok()}\spxextra{in module ecpet.ecutils}, \hyperpage{99}
+  \item \spxentry{amount()}\spxextra{in module ecpet.ecutils}, \hyperpage{96}
+  \item \spxentry{ampres()}\spxextra{in module ecpet.ecpre}, \hyperpage{81}
+  \item \spxentry{apply()}\spxextra{in module ecpet.ecconfig}, \hyperpage{52}
+  \item \spxentry{apply\_flags()}\spxextra{in module ecpet.ecpost}, \hyperpage{91}
+  \item \spxentry{averag()}\spxextra{in module ecpet.ecpack}, \hyperpage{69}
+
+  \indexspace
+  \bigletter B
+  \item \spxentry{beta()}\spxextra{in module ecpet.ecpre}, \hyperpage{85}
+  \item \spxentry{bind\_events()}\spxextra{ecpet.ecmain.Page\_Location method}, \hyperpage{65}
+  \item \spxentry{bool\_to\_str()}\spxextra{in module ecpet.ecutils}, \hyperpage{94}
+
+  \indexspace
+  \bigletter C
+  \item \spxentry{calcstruct()}\spxextra{in module ecpet.ecpack}, \hyperpage{76}
+  \item \spxentry{calibrat()}\spxextra{in module ecpet.ecpack}, \hyperpage{69}
+  \item \spxentry{check()}\spxextra{ecpet.ecconfig.Config method}, \hyperpage{50}
+  \item \spxentry{check\_basic()}\spxextra{in module ecpet.ecconfig}, \hyperpage{51}
+  \item \spxentry{check\_double()}\spxextra{ecpet.ecmain.Page\_Columns method}, \hyperpage{64}
+  \item \spxentry{check\_raw\_columns()}\spxextra{in module ecpet.ecengine}, \hyperpage{59}
+  \item \spxentry{check\_toggle()}\spxextra{ecpet.ecmain.Page\_Files method}, \hyperpage{63}
+  \item \spxentry{cli()}\spxextra{in module ecpet.ecengine}, \hyperpage{60}
+  \item \spxentry{cmain()}\spxextra{in module ecpet.ecpack}, \hyperpage{77}
+  \item \spxentry{code\_ap()}\spxextra{in module ecpet.ecutils}, \hyperpage{93}
+  \item \spxentry{collectdata()}\spxextra{in module ecpet.ecengine}, \hyperpage{60}
+  \item \spxentry{column\_prepare()}\spxextra{in module ecpet.ecdb}, \hyperpage{54}
+  \item \spxentry{commandline\_interface()}\spxextra{in module ecpet.ecmain}, \hyperpage{69}
+  \item \spxentry{complete()}\spxextra{in module ecpet.ecconfig}, \hyperpage{52}
+  \item \spxentry{conf\_from\_db()}\spxextra{in module ecpet.ecdb}, \hyperpage{57}
+  \item \spxentry{conf\_to\_db()}\spxextra{in module ecpet.ecdb}, \hyperpage{57}
+  \item \spxentry{Config}\spxextra{class in ecpet.ecconfig}, \hyperpage{49}
+  \item \spxentry{ConfigError}, \hyperpage{50}
+  \item \spxentry{convert()}\spxextra{in module ecpet.ecpack}, \hyperpage{70}
+  \item \spxentry{cotrend()}\spxextra{in module ecpet.ecpre}, \hyperpage{85}
+  \item \spxentry{cpt()}\spxextra{in module ecpet.ecutils}, \hyperpage{98}
+  \item \spxentry{crosscorr()}\spxextra{in module ecpet.ecpack}, \hyperpage{70}
+  \item \spxentry{crosscorr()}\spxextra{in module ecpet.ecpre}, \hyperpage{83}
+  \item \spxentry{cs\_style()}\spxextra{in module ecpet.ecfile}, \hyperpage{62}
+
+  \indexspace
+  \bigletter D
+  \item \spxentry{dat\_to\_netcdf()}\spxextra{in module ecpet.ecpre}, \hyperpage{89}
+  \item \spxentry{dat\_to\_toa5()}\spxextra{in module ecpet.ecpre}, \hyperpage{89}
+  \item \spxentry{datir\_browse()}\spxextra{ecpet.ecmain.Page\_Dirs method}, \hyperpage{63}
+  \item \spxentry{db\_get\_columns()}\spxextra{in module ecpet.ecdb}, \hyperpage{56}
+  \item \spxentry{db\_get\_header()}\spxextra{in module ecpet.ecdb}, \hyperpage{57}
+  \item \spxentry{db\_get\_values()}\spxextra{in module ecpet.ecdb}, \hyperpage{57}
+  \item \spxentry{db\_prepare()}\spxextra{in module ecpet.ecdb}, \hyperpage{55}
+  \item \spxentry{dbcolumn\_name()}\spxextra{in module ecpet.ecdb}, \hyperpage{56}
+  \item \spxentry{dbcolumn\_split()}\spxextra{in module ecpet.ecdb}, \hyperpage{56}
+  \item \spxentry{dbtable\_name()}\spxextra{in module ecpet.ecdb}, \hyperpage{55}
+  \item \spxentry{default()}\spxextra{in module ecpet.ecconfig}, \hyperpage{51}
+  \item \spxentry{deg2dms()}\spxextra{ecpet.ecmain.Page\_Location method}, \hyperpage{66}
+  \item \spxentry{deg2dms()}\spxextra{in module ecpet.ecutils}, \hyperpage{96}
+  \item \spxentry{deg2tile()}\spxextra{ecpet.ecmain.MapTileDownloader method}, \hyperpage{65}
+  \item \spxentry{derive()}\spxextra{in module ecpet.ecpre}, \hyperpage{84}
+  \item \spxentry{derived\_variables()}\spxextra{in module ecpet.ecpost}, \hyperpage{90}
+  \item \spxentry{detrend()}\spxextra{in module ecpet.ecpack}, \hyperpage{70}
+  \item \spxentry{disco()}\spxextra{in module ecpet.ecpre}, \hyperpage{82}
+  \item \spxentry{DisplayConfig()}\spxextra{ecpet.ecmain.Run\_Window method}, \hyperpage{68}
+  \item \spxentry{dms2deg()}\spxextra{ecpet.ecmain.Page\_Location method}, \hyperpage{66}
+  \item \spxentry{dms2deg()}\spxextra{in module ecpet.ecutils}, \hyperpage{96}
+  \item \spxentry{docovmax()}\spxextra{in module ecpet.ecpre}, \hyperpage{87}
+  \item \spxentry{Done()}\spxextra{ecpet.ecmain.ProgressBox method}, \hyperpage{68}
+  \item \spxentry{download\_tile()}\spxextra{ecpet.ecmain.MapTileDownloader method}, \hyperpage{65}
+  \item \spxentry{draw\_basemap()}\spxextra{ecpet.ecmain.Page\_Location method}, \hyperpage{66}
+  \item \spxentry{draw\_simple\_map()}\spxextra{ecpet.ecmain.Page\_Location method}, \hyperpage{66}
+  \item \spxentry{draw\_tile\_map()}\spxextra{ecpet.ecmain.Page\_Location method}, \hyperpage{66}
+  \item \spxentry{dropout()}\spxextra{in module ecpet.ecpre}, \hyperpage{81}
+  \item \spxentry{dt2wx()}\spxextra{in module ecpet.ecmain}, \hyperpage{64}
+
+  \indexspace
+  \bigletter E
+  \item \spxentry{ecpet.ecconfig}
+    \subitem \spxentry{module}, \hyperpage{49}
+  \item \spxentry{ecpet.ecdb}
+    \subitem \spxentry{module}, \hyperpage{53}
+  \item \spxentry{ecpet.ecengine}
+    \subitem \spxentry{module}, \hyperpage{59}
+  \item \spxentry{ecpet.ecfile}
+    \subitem \spxentry{module}, \hyperpage{60}
+  \item \spxentry{ecpet.eclogger}
+    \subitem \spxentry{module}, \hyperpage{62}
+  \item \spxentry{ecpet.ecmain}
+    \subitem \spxentry{module}, \hyperpage{63}
+  \item \spxentry{ecpet.ecpack}
+    \subitem \spxentry{module}, \hyperpage{69}
+  \item \spxentry{ecpet.ecplan}
+    \subitem \spxentry{module}, \hyperpage{78}
+  \item \spxentry{ecpet.ecpost}
+    \subitem \spxentry{module}, \hyperpage{90}
+  \item \spxentry{ecpet.ecpre}
+    \subitem \spxentry{module}, \hyperpage{79}
+  \item \spxentry{ecpet.ecutils}
+    \subitem \spxentry{module}, \hyperpage{93}
+  \item \spxentry{EditableListCtrl}\spxextra{class in ecpet.ecmain}, \hyperpage{68}
+  \item \spxentry{ensure\_logging\_setup()}\spxextra{in module ecpet.eclogger}, \hyperpage{63}
+  \item \spxentry{Enter()}\spxextra{ecpet.ecmain.Page\_Apparatus method}, \hyperpage{66}
+  \item \spxentry{Enter()}\spxextra{ecpet.ecmain.Page\_Columns method}, \hyperpage{64}
+  \item \spxentry{Enter()}\spxextra{ecpet.ecmain.Page\_Confirm method}, \hyperpage{67}
+  \item \spxentry{Enter()}\spxextra{ecpet.ecmain.Page\_Dirs method}, \hyperpage{63}
+  \item \spxentry{Enter()}\spxextra{ecpet.ecmain.Page\_Files method}, \hyperpage{64}
+  \item \spxentry{Enter()}\spxextra{ecpet.ecmain.Page\_Intervals method}, \hyperpage{67}
+  \item \spxentry{Enter()}\spxextra{ecpet.ecmain.Page\_Time method}, \hyperpage{64}
+  \item \spxentry{errfisi()}\spxextra{in module ecpet.ecpack}, \hyperpage{70}
+  \item \spxentry{ErrorBox()}\spxextra{in module ecpet.ecmain}, \hyperpage{63}
+  \item \spxentry{escape()}\spxextra{in module ecpet.ecutils}, \hyperpage{94}
+  \item \spxentry{exe\_sql()}\spxextra{in module ecpet.ecdb}, \hyperpage{54}
+  \item \spxentry{Export()}\spxextra{ecpet.ecmain.Run\_Window method}, \hyperpage{68}
+
+  \indexspace
+  \bigletter F
+  \item \spxentry{find()}\spxextra{in module ecpet.ecfile}, \hyperpage{61}
+  \item \spxentry{find\_imagepath()}\spxextra{in module ecpet.ecconfig}, \hyperpage{51}
+  \item \spxentry{find\_nearest()}\spxextra{in module ecpet.ecutils}, \hyperpage{97}
+  \item \spxentry{fint()}\spxextra{in module ecpet.ecutils}, \hyperpage{98}
+  \item \spxentry{flags1\_to\_file()}\spxextra{in module ecpet.ecpre}, \hyperpage{89}
+  \item \spxentry{flags2\_to\_file()}\spxextra{in module ecpet.ecpost}, \hyperpage{91}
+  \item \spxentry{flux()}\spxextra{in module ecpet.ecpack}, \hyperpage{71}
+  \item \spxentry{flux\_to\_file()}\spxextra{in module ecpet.ecpack}, \hyperpage{77}
+  \item \spxentry{Font\_bf()}\spxextra{in module ecpet.ecmain}, \hyperpage{63}
+  \item \spxentry{Font\_em()}\spxextra{in module ecpet.ecmain}, \hyperpage{63}
+  \item \spxentry{Font\_Title()}\spxextra{in module ecpet.ecmain}, \hyperpage{63}
+  \item \spxentry{Font\_Welcome()}\spxextra{in module ecpet.ecmain}, \hyperpage{63}
+  \item \spxentry{freq\_check()}\spxextra{ecpet.ecmain.Page\_Time method}, \hyperpage{64}
+  \item \spxentry{freq\_guess()}\spxextra{ecpet.ecmain.Page\_Time method}, \hyperpage{64}
+  \item \spxentry{freqcorr()}\spxextra{in module ecpet.ecpack}, \hyperpage{71}
+  \item \spxentry{fturb()}\spxextra{in module ecpet.ecpre}, \hyperpage{86}
+  \item \spxentry{fwstat()}\spxextra{in module ecpet.ecpre}, \hyperpage{84}
+
+  \indexspace
+  \bigletter G
+  \item \spxentry{get()}\spxextra{ecpet.ecconfig.Config method}, \hyperpage{49}
+  \item \spxentry{get\_column\_info()}\spxextra{ecpet.ecmain.Page\_Columns method}, \hyperpage{64}
+  \item \spxentry{get\_free\_index()}\spxextra{in module ecpet.ecdb}, \hyperpage{54}
+  \item \spxentry{get\_location()}\spxextra{ecpet.ecmain.IPLocationDetector method}, \hyperpage{64}
+  \item \spxentry{get\_map\_tiles()}\spxextra{ecpet.ecmain.MapTileDownloader method}, 
+		\hyperpage{65}
+  \item \spxentry{get\_settings()}\spxextra{ecpet.ecmain.Page\_Apparatus method}, \hyperpage{66}
+  \item \spxentry{get\_settings()}\spxextra{ecpet.ecmain.Page\_Columns method}, \hyperpage{64}
+  \item \spxentry{get\_settings()}\spxextra{ecpet.ecmain.Page\_Intervals method}, \hyperpage{66}
+  \item \spxentry{get\_start\_end()}\spxextra{in module ecpet.ecengine}, \hyperpage{59}
+  \item \spxentry{get\_time\_range()}\spxextra{in module ecpet.ecfile}, \hyperpage{62}
+  \item \spxentry{getconf()}\spxextra{in module ecpet.ecpre}, \hyperpage{80}
+  \item \spxentry{getfields()}\spxextra{in module ecpet.ecutils}, \hyperpage{96}
+  \item \spxentry{graphical\_interface()}\spxextra{in module ecpet.ecmain}, \hyperpage{68}
+
+  \indexspace
+  \bigletter H
+  \item \spxentry{himom()}\spxextra{in module ecpet.ecpre}, \hyperpage{82}
+
+  \indexspace
+  \bigletter I
+  \item \spxentry{ImSure()}\spxextra{ecpet.ecmain.Run\_Window method}, \hyperpage{68}
+  \item \spxentry{incProgress()}\spxextra{ecpet.ecmain.ProgressBox method}, \hyperpage{67}
+  \item \spxentry{ingest()}\spxextra{in module ecpet.ecdb}, \hyperpage{56}
+  \item \spxentry{ingest\_df()}\spxextra{in module ecpet.ecdb}, \hyperpage{55}
+  \item \spxentry{ingest\_toa5()}\spxextra{in module ecpet.ecdb}, \hyperpage{55}
+  \item \spxentry{init\_intervals()}\spxextra{in module ecpet.ecpre}, \hyperpage{87}
+  \item \spxentry{init\_ui()}\spxextra{ecpet.ecmain.Page\_Location method}, \hyperpage{65}
+  \item \spxentry{init\_worker\_process()}\spxextra{in module ecpet.ecdb}, \hyperpage{56}
+  \item \spxentry{intersect\_lists()}\spxextra{in module ecpet.ecutils}, \hyperpage{99}
+  \item \spxentry{interval\_avg}\spxextra{ecpet.ecmain.Page\_Intervals attribute}, \hyperpage{66}
+  \item \spxentry{interval\_plfit}\spxextra{ecpet.ecmain.Page\_Intervals attribute}, \hyperpage{66}
+  \item \spxentry{intervals\_to\_file()}\spxextra{in module ecpet.ecpre}, \hyperpage{87}
+  \item \spxentry{IPLocationDetector}\spxextra{class in ecpet.ecmain}, \hyperpage{64}
+  \item \spxentry{is\_default()}\spxextra{ecpet.ecconfig.Config method}, \hyperpage{50}
+  \item \spxentry{isglob()}\spxextra{in module ecpet.ecutils}, \hyperpage{95}
+  \item \spxentry{itc\_t()}\spxextra{in module ecpet.ecpost}, \hyperpage{92}
+  \item \spxentry{itc\_u()}\spxextra{in module ecpet.ecpost}, \hyperpage{92}
+  \item \spxentry{itc\_w()}\spxextra{in module ecpet.ecpost}, \hyperpage{92}
+  \item \spxentry{items()}\spxextra{ecpet.ecconfig.Config method}, \hyperpage{50}
+
+  \indexspace
+  \bigletter K
+  \item \spxentry{keys()}\spxextra{ecpet.ecconfig.Config method}, \hyperpage{50}
+
+  \indexspace
+  \bigletter L
+  \item \spxentry{lagcor()}\spxextra{in module ecpet.ecpre}, \hyperpage{83}
+  \item \spxentry{lat}\spxextra{ecpet.ecmain.Page\_Location attribute}, \hyperpage{65}
+  \item \spxentry{Leave()}\spxextra{ecpet.ecmain.Page\_Apparatus method}, \hyperpage{66}
+  \item \spxentry{Leave()}\spxextra{ecpet.ecmain.Page\_Columns method}, \hyperpage{64}
+  \item \spxentry{Leave()}\spxextra{ecpet.ecmain.Page\_Confirm method}, \hyperpage{67}
+  \item \spxentry{Leave()}\spxextra{ecpet.ecmain.Page\_Files method}, \hyperpage{64}
+  \item \spxentry{Leave()}\spxextra{ecpet.ecmain.Page\_Intervals method}, \hyperpage{67}
+  \item \spxentry{Leave()}\spxextra{ecpet.ecmain.Page\_Time method}, \hyperpage{64}
+  \item \spxentry{Leave()}\spxextra{ecpet.ecmain.Page\_Welcome method}, \hyperpage{63}
+  \item \spxentry{limit()}\spxextra{in module ecpet.ecpre}, \hyperpage{81}
+  \item \spxentry{list\_tables()}\spxextra{in module ecpet.ecdb}, \hyperpage{57}
+  \item \spxentry{load()}\spxextra{ecpet.ecmain.Project method}, \hyperpage{67}
+  \item \spxentry{lon}\spxextra{ecpet.ecmain.Page\_Location attribute}, \hyperpage{65}
+  \item \spxentry{lvt()}\spxextra{in module ecpet.ecutils}, \hyperpage{98}
+
+  \indexspace
+  \bigletter M
+  \item \spxentry{madspike()}\spxextra{in module ecpet.ecpre}, \hyperpage{84}
+  \item \spxentry{mapmtx()}\spxextra{in module ecpet.ecpack}, \hyperpage{71}
+  \item \spxentry{MapTileDownloader}\spxextra{class in ecpet.ecmain}, \hyperpage{65}
+  \item \spxentry{mark\_finished()}\spxextra{in module ecpet.ecdb}, \hyperpage{58}
+  \item \spxentry{mask\_diag()}\spxextra{in module ecpet.ecpre}, \hyperpage{80}
+  \item \spxentry{modifyConfig()}\spxextra{ecpet.ecmain.Run\_Window method}, \hyperpage{68}
+  \item \spxentry{module}
+    \subitem \spxentry{ecpet.ecconfig}, \hyperpage{49}
+    \subitem \spxentry{ecpet.ecdb}, \hyperpage{53}
+    \subitem \spxentry{ecpet.ecengine}, \hyperpage{59}
+    \subitem \spxentry{ecpet.ecfile}, \hyperpage{60}
+    \subitem \spxentry{ecpet.eclogger}, \hyperpage{62}
+    \subitem \spxentry{ecpet.ecmain}, \hyperpage{63}
+    \subitem \spxentry{ecpet.ecpack}, \hyperpage{69}
+    \subitem \spxentry{ecpet.ecplan}, \hyperpage{78}
+    \subitem \spxentry{ecpet.ecpost}, \hyperpage{90}
+    \subitem \spxentry{ecpet.ecpre}, \hyperpage{79}
+    \subitem \spxentry{ecpet.ecutils}, \hyperpage{93}
+
+  \indexspace
+  \bigletter N
+  \item \spxentry{nonstat()}\spxextra{in module ecpet.ecpre}, \hyperpage{82}
+  \item \spxentry{noProgress()}\spxextra{ecpet.ecmain.ProgressBox method}, \hyperpage{67}
+  \item \spxentry{north\_angle()}\spxextra{in module ecpet.ecpre}, \hyperpage{80}
+
+  \indexspace
+  \bigletter O
+  \item \spxentry{obukhov()}\spxextra{in module ecpet.ecpack}, \hyperpage{72}
+  \item \spxentry{on\_cancel()}\spxextra{ecpet.ecmain.Wizard method}, \hyperpage{67}
+  \item \spxentry{on\_coord\_change()}\spxextra{ecpet.ecmain.Page\_Location method}, \hyperpage{65}
+  \item \spxentry{on\_dms\_change()}\spxextra{ecpet.ecmain.Page\_Location method}, \hyperpage{65}
+  \item \spxentry{on\_enter()}\spxextra{ecpet.ecmain.Page\_Location method}, \hyperpage{65}
+  \item \spxentry{on\_leave()}\spxextra{ecpet.ecmain.Page\_Location method}, \hyperpage{65}
+  \item \spxentry{on\_mouse\_click()}\spxextra{ecpet.ecmain.Page\_Location method}, \hyperpage{65}
+  \item \spxentry{on\_provider\_change()}\spxextra{ecpet.ecmain.Page\_Location method}, 
+		\hyperpage{65}
+  \item \spxentry{on\_refresh()}\spxextra{ecpet.ecmain.Page\_Location method}, \hyperpage{65}
+  \item \spxentry{on\_zoom\_change()}\spxextra{ecpet.ecmain.Page\_Location method}, \hyperpage{65}
+  \item \spxentry{on\_zoom\_in()}\spxextra{ecpet.ecmain.Page\_Location method}, \hyperpage{65}
+  \item \spxentry{on\_zoom\_out()}\spxextra{ecpet.ecmain.Page\_Location method}, \hyperpage{65}
+  \item \spxentry{OnClose()}\spxextra{ecpet.ecmain.ProgressBox method}, \hyperpage{67}
+  \item \spxentry{OnClose()}\spxextra{ecpet.ecmain.Run\_Window method}, \hyperpage{68}
+  \item \spxentry{OnColClick()}\spxextra{ecpet.ecmain.Run\_Window method}, \hyperpage{68}
+  \item \spxentry{OnCreate()}\spxextra{ecpet.ecmain.Run\_Window method}, \hyperpage{68}
+  \item \spxentry{OnEdit()}\spxextra{ecpet.ecmain.Page\_Apparatus method}, \hyperpage{66}
+  \item \spxentry{OnEdit()}\spxextra{ecpet.ecmain.Page\_Intervals method}, \hyperpage{67}
+  \item \spxentry{OnEndEdit()}\spxextra{ecpet.ecmain.Run\_Window method}, \hyperpage{68}
+  \item \spxentry{OnExit()}\spxextra{ecpet.ecmain.Run\_Window method}, \hyperpage{68}
+  \item \spxentry{OnExportFull()}\spxextra{ecpet.ecmain.Run\_Window method}, \hyperpage{68}
+  \item \spxentry{OnExportMini()}\spxextra{ecpet.ecmain.Run\_Window method}, \hyperpage{68}
+  \item \spxentry{OnImport()}\spxextra{ecpet.ecmain.Run\_Window method}, \hyperpage{68}
+  \item \spxentry{OnModify()}\spxextra{ecpet.ecmain.Run\_Window method}, \hyperpage{68}
+  \item \spxentry{OnNew()}\spxextra{ecpet.ecmain.Run\_Window method}, \hyperpage{68}
+  \item \spxentry{OnOpen()}\spxextra{ecpet.ecmain.Run\_Window method}, \hyperpage{68}
+  \item \spxentry{onRadioBox()}\spxextra{ecpet.ecmain.Page\_Time method}, \hyperpage{64}
+  \item \spxentry{OnRun()}\spxextra{ecpet.ecmain.Run\_Window method}, \hyperpage{68}
+  \item \spxentry{OnScroll()}\spxextra{ecpet.ecmain.EditableListCtrl method}, \hyperpage{68}
+  \item \spxentry{OnSelection()}\spxextra{ecpet.ecmain.Page\_Apparatus method}, \hyperpage{66}
+  \item \spxentry{OnStatus()}\spxextra{ecpet.ecmain.Run\_Window method}, \hyperpage{68}
+  \item \spxentry{OnUnit()}\spxextra{ecpet.ecmain.Page\_Intervals method}, \hyperpage{67}
+  \item \spxentry{OpenEditor()}\spxextra{ecpet.ecmain.EditableListCtrl method}, \hyperpage{68}
+  \item \spxentry{outdir\_browse()}\spxextra{ecpet.ecmain.Page\_Dirs method}, \hyperpage{63}
+  \item \spxentry{output\_to\_file()}\spxextra{in module ecpet.ecpost}, \hyperpage{91}
+  \item \spxentry{oxygen()}\spxextra{in module ecpet.ecpack}, \hyperpage{72}
+
+  \indexspace
+  \bigletter P
+  \item \spxentry{Page\_Apparatus}\spxextra{class in ecpet.ecmain}, \hyperpage{66}
+  \item \spxentry{Page\_Columns}\spxextra{class in ecpet.ecmain}, \hyperpage{64}
+  \item \spxentry{Page\_Confirm}\spxextra{class in ecpet.ecmain}, \hyperpage{67}
+  \item \spxentry{Page\_Dirs}\spxextra{class in ecpet.ecmain}, \hyperpage{63}
+  \item \spxentry{Page\_Files}\spxextra{class in ecpet.ecmain}, \hyperpage{63}
+  \item \spxentry{Page\_Intervals}\spxextra{class in ecpet.ecmain}, \hyperpage{66}
+  \item \spxentry{Page\_Location}\spxextra{class in ecpet.ecmain}, \hyperpage{65}
+  \item \spxentry{Page\_Time}\spxextra{class in ecpet.ecmain}, \hyperpage{64}
+  \item \spxentry{Page\_Welcome}\spxextra{class in ecpet.ecmain}, \hyperpage{63}
+  \item \spxentry{patfast\_apply()}\spxextra{ecpet.ecmain.Page\_Files method}, \hyperpage{64}
+  \item \spxentry{patslow\_apply()}\spxextra{ecpet.ecmain.Page\_Files method}, \hyperpage{64}
+  \item \spxentry{planarfit()}\spxextra{in module ecpet.ecplan}, \hyperpage{79}
+  \item \spxentry{planarfit\_interval()}\spxextra{in module ecpet.ecplan}, \hyperpage{78}
+  \item \spxentry{planarfit\_times()}\spxextra{in module ecpet.ecplan}, \hyperpage{78}
+  \item \spxentry{planarfit\_to\_file()}\spxextra{in module ecpet.ecplan}, \hyperpage{79}
+  \item \spxentry{postprocessor()}\spxextra{in module ecpet.ecpost}, \hyperpage{93}
+  \item \spxentry{preprocessor()}\spxextra{in module ecpet.ecpre}, \hyperpage{90}
+  \item \spxentry{process()}\spxextra{in module ecpet.ecengine}, \hyperpage{60}
+  \item \spxentry{process\_fast()}\spxextra{in module ecpet.ecpre}, \hyperpage{89}
+  \item \spxentry{process\_fast\_interval()}\spxextra{in module ecpet.ecpre}, \hyperpage{89}
+  \item \spxentry{process\_flux()}\spxextra{in module ecpet.ecpack}, \hyperpage{77}
+  \item \spxentry{process\_flux\_interval()}\spxextra{in module ecpet.ecpack}, \hyperpage{77}
+  \item \spxentry{process\_slow()}\spxextra{in module ecpet.ecpre}, \hyperpage{87}
+  \item \spxentry{processing\_console()}\spxextra{in module ecpet.ecmain}, \hyperpage{69}
+  \item \spxentry{progress\_done()}\spxextra{in module ecpet.ecutils}, \hyperpage{94}
+  \item \spxentry{progress\_increment()}\spxextra{in module ecpet.ecutils}, \hyperpage{93}
+  \item \spxentry{progress\_info()}\spxextra{in module ecpet.ecutils}, \hyperpage{93}
+  \item \spxentry{progress\_percent()}\spxextra{in module ecpet.ecutils}, \hyperpage{93}
+  \item \spxentry{progress\_pulse()}\spxextra{in module ecpet.ecutils}, \hyperpage{93}
+  \item \spxentry{progress\_reset()}\spxextra{in module ecpet.ecutils}, \hyperpage{93}
+  \item \spxentry{progress\_stage()}\spxextra{in module ecpet.ecutils}, \hyperpage{93}
+  \item \spxentry{ProgressBox}\spxextra{class in ecpet.ecmain}, \hyperpage{67}
+  \item \spxentry{Project}\spxextra{class in ecpet.ecmain}, \hyperpage{67}
+  \item \spxentry{put()}\spxextra{ecpet.ecconfig.Config method}, \hyperpage{49}
+
+  \indexspace
+  \bigletter Q
+  \item \spxentry{qc\_mean\_run()}\spxextra{in module ecpet.ecpost}, \hyperpage{91}
+  \item \spxentry{qc\_raw\_init()}\spxextra{in module ecpet.ecpre}, \hyperpage{88}
+  \item \spxentry{qc\_raw\_run()}\spxextra{in module ecpet.ecpre}, \hyperpage{88}
+  \item \spxentry{quote()}\spxextra{in module ecpet.ecutils}, \hyperpage{94}
+
+  \indexspace
+  \bigletter R
+  \item \spxentry{ratespike()}\spxextra{in module ecpet.ecpre}, \hyperpage{83}
+  \item \spxentry{rawdir\_browse()}\spxextra{ecpet.ecmain.Page\_Dirs method}, \hyperpage{63}
+  \item \spxentry{rawfast\_find()}\spxextra{ecpet.ecmain.Page\_Files method}, \hyperpage{63}
+  \item \spxentry{rawslow\_find()}\spxextra{ecpet.ecmain.Page\_Files method}, \hyperpage{63}
+  \item \spxentry{read\_file()}\spxextra{in module ecpet.ecconfig}, \hyperpage{50}
+  \item \spxentry{read\_raw\_data()}\spxextra{in module ecpet.ecengine}, \hyperpage{59}
+  \item \spxentry{reduce()}\spxextra{in module ecpet.ecconfig}, \hyperpage{52}
+  \item \spxentry{refresh\_map()}\spxextra{ecpet.ecmain.Page\_Location method}, \hyperpage{66}
+  \item \spxentry{retrieve\_columns()}\spxextra{in module ecpet.ecdb}, \hyperpage{58}
+  \item \spxentry{retrieve\_df()}\spxextra{in module ecpet.ecdb}, \hyperpage{58}
+  \item \spxentry{retrieve\_time\_range()}\spxextra{in module ecpet.ecdb}, \hyperpage{58}
+  \item \spxentry{rhodry()}\spxextra{in module ecpet.ecutils}, \hyperpage{97}
+  \item \spxentry{rhowet()}\spxextra{in module ecpet.ecutils}, \hyperpage{98}
+  \item \spxentry{Run\_Window}\spxextra{class in ecpet.ecmain}, \hyperpage{68}
+
+  \indexspace
+  \bigletter S
+  \item \spxentry{safe\_len()}\spxextra{in module ecpet.ecutils}, \hyperpage{99}
+  \item \spxentry{scal()}\spxextra{in module ecpet.ecpack}, \hyperpage{73}
+  \item \spxentry{schotanus1()}\spxextra{in module ecpet.ecpack}, \hyperpage{73}
+  \item \spxentry{schotanus2()}\spxextra{in module ecpet.ecpack}, \hyperpage{74}
+  \item \spxentry{schotanus3()}\spxextra{in module ecpet.ecpack}, \hyperpage{74}
+  \item \spxentry{setProgress()}\spxextra{ecpet.ecmain.ProgressBox method}, \hyperpage{67}
+  \item \spxentry{setStage()}\spxextra{ecpet.ecmain.ProgressBox method}, \hyperpage{67}
+  \item \spxentry{setup\_custom\_logging()}\spxextra{in module ecpet.eclogger}, \hyperpage{62}
+  \item \spxentry{setup\_wizard()}\spxextra{in module ecpet.ecmain}, \hyperpage{67}
+  \item \spxentry{specco2()}\spxextra{in module ecpet.ecutils}, \hyperpage{97}
+  \item \spxentry{spechum()}\spxextra{in module ecpet.ecutils}, \hyperpage{97}
+  \item \spxentry{store()}\spxextra{ecpet.ecmain.Project method}, \hyperpage{67}
+  \item \spxentry{store\_files()}\spxextra{ecpet.ecmain.Page\_Files method}, \hyperpage{63}
+  \item \spxentry{store\_settings()}\spxextra{ecpet.ecmain.Page\_Apparatus method}, \hyperpage{66}
+  \item \spxentry{store\_settings()}\spxextra{ecpet.ecmain.Page\_Columns method}, \hyperpage{64}
+  \item \spxentry{store\_settings()}\spxextra{ecpet.ecmain.Page\_Intervals method}, \hyperpage{66}
+  \item \spxentry{store\_settings()}\spxextra{ecpet.ecmain.Page\_Time method}, \hyperpage{64}
+  \item \spxentry{str\_to\_bool()}\spxextra{in module ecpet.ecutils}, \hyperpage{94}
+  \item \spxentry{string\_to\_interval()}\spxextra{in module ecpet.ecutils}, \hyperpage{96}
+  \item \spxentry{sub\_dict()}\spxextra{in module ecpet.ecutils}, \hyperpage{95}
+  \item \spxentry{survive()}\spxextra{in module ecpet.ecpre}, \hyperpage{86}
+
+  \indexspace
+  \bigletter T
+  \item \spxentry{table\_prepare()}\spxextra{in module ecpet.ecdb}, \hyperpage{55}
+  \item \spxentry{tile2deg()}\spxextra{ecpet.ecmain.MapTileDownloader method}, \hyperpage{65}
+  \item \spxentry{tilt\_matrix\_pitch()}\spxextra{in module ecpet.ecpack}, \hyperpage{74}
+  \item \spxentry{tilt\_matrix\_roll()}\spxextra{in module ecpet.ecpack}, \hyperpage{74}
+  \item \spxentry{tilt\_matrix\_yaw()}\spxextra{in module ecpet.ecpack}, \hyperpage{75}
+  \item \spxentry{tilt\_mean\_dir()}\spxextra{in module ecpet.ecpack}, \hyperpage{75}
+  \item \spxentry{tilt\_mean\_roll()}\spxextra{in module ecpet.ecpack}, \hyperpage{75}
+  \item \spxentry{tilt\_mean\_vert()}\spxextra{in module ecpet.ecpack}, \hyperpage{75}
+  \item \spxentry{tilt\_rot\_mean()}\spxextra{in module ecpet.ecpack}, \hyperpage{76}
+  \item \spxentry{tilt\_rot\_speed()}\spxextra{in module ecpet.ecpack}, \hyperpage{76}
+  \item \spxentry{time\_check()}\spxextra{ecpet.ecmain.Page\_Time method}, \hyperpage{64}
+  \item \spxentry{time\_guess()}\spxextra{ecpet.ecmain.Page\_Time method}, \hyperpage{64}
+  \item \spxentry{timestamp\_fill()}\spxextra{in module ecpet.ecdb}, \hyperpage{53}
+  \item \spxentry{to\_dict()}\spxextra{ecpet.ecconfig.Config method}, \hyperpage{50}
+  \item \spxentry{toa5\_check()}\spxextra{in module ecpet.ecfile}, \hyperpage{61}
+  \item \spxentry{toa5\_get\_hash()}\spxextra{in module ecpet.ecfile}, \hyperpage{61}
+  \item \spxentry{toa5\_get\_header()}\spxextra{in module ecpet.ecfile}, \hyperpage{61}
+  \item \spxentry{toa5\_get\_times()}\spxextra{in module ecpet.ecfile}, \hyperpage{61}
+  \item \spxentry{toa5\_put\_header()}\spxextra{in module ecpet.ecfile}, \hyperpage{62}
+  \item \spxentry{tokenize()}\spxextra{in module ecpet.ecconfig}, \hyperpage{53}
+
+  \indexspace
+  \bigletter U
+  \item \spxentry{uncomment()}\spxextra{in module ecpet.ecutils}, \hyperpage{95}
+  \item \spxentry{unescape()}\spxextra{in module ecpet.ecutils}, \hyperpage{94}
+  \item \spxentry{unglob()}\spxextra{in module ecpet.ecconfig}, \hyperpage{52}
+  \item \spxentry{unit\_avg}\spxextra{ecpet.ecmain.Page\_Intervals attribute}, \hyperpage{66}
+  \item \spxentry{unit\_plfit}\spxextra{ecpet.ecmain.Page\_Intervals attribute}, \hyperpage{66}
+  \item \spxentry{unquote()}\spxextra{in module ecpet.ecutils}, \hyperpage{95}
+  \item \spxentry{unsubscribe\_all()}\spxextra{ecpet.ecmain.ProgressBox method}, \hyperpage{67}
+  \item \spxentry{Update()}\spxextra{ecpet.ecmain.Page\_Apparatus method}, \hyperpage{66}
+  \item \spxentry{Update()}\spxextra{ecpet.ecmain.Page\_Columns method}, \hyperpage{64}
+  \item \spxentry{Update()}\spxextra{ecpet.ecmain.Page\_Confirm method}, \hyperpage{67}
+  \item \spxentry{Update()}\spxextra{ecpet.ecmain.Page\_Dirs method}, \hyperpage{63}
+  \item \spxentry{Update()}\spxextra{ecpet.ecmain.Page\_Files method}, \hyperpage{64}
+  \item \spxentry{Update()}\spxextra{ecpet.ecmain.Page\_Intervals method}, \hyperpage{66}
+  \item \spxentry{Update()}\spxextra{ecpet.ecmain.Run\_Window method}, \hyperpage{68}
+  \item \spxentry{update\_display()}\spxextra{ecpet.ecmain.Page\_Location method}, \hyperpage{66}
+  \item \spxentry{user\_interface()}\spxextra{in module ecpet.ecmain}, \hyperpage{69}
+
+  \indexspace
+  \bigletter V
+  \item \spxentry{varstat()}\spxextra{in module ecpet.ecpre}, \hyperpage{86}
+  \item \spxentry{vmspike()}\spxextra{in module ecpet.ecpre}, \hyperpage{80}
+
+  \indexspace
+  \bigletter W
+  \item \spxentry{WarningBox()}\spxextra{in module ecpet.ecmain}, \hyperpage{63}
+  \item \spxentry{webb()}\spxextra{in module ecpet.ecpack}, \hyperpage{76}
+  \item \spxentry{with\_retry()}\spxextra{in module ecpet.ecdb}, \hyperpage{54}
+  \item \spxentry{Wizard}\spxextra{class in ecpet.ecmain}, \hyperpage{67}
+  \item \spxentry{write()}\spxextra{in module ecpet.ecconfig}, \hyperpage{52}
+  \item \spxentry{write\_file()}\spxextra{in module ecpet.ecconfig}, \hyperpage{51}
+  \item \spxentry{write\_output()}\spxextra{in module ecpet.ecengine}, \hyperpage{60}
+
+\end{sphinxtheindex}

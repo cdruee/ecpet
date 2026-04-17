@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="./">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Introduction &#8212; EC-PeT Documentation</title>
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=4f649999" />
+    <link rel="stylesheet" type="text/css" href="_static/alabaster.css?v=cb25574f" />
+    <script src="_static/documentation_options.js?v=0ffa2539"></script>
+    <script src="_static/doctools.js?v=888ff710"></script>
+    <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Installation" href="installation.html" />
+    <link rel="prev" title="EC-PeT User Manual" href="index.html" />
+   
+  <link rel="stylesheet" href="_static/custom.css" type="text/css" />
+  
+  
+  <meta name="viewport" content="width=device-width, initial-scale=0.9, maximum-scale=0.9" />
+
+  </head><body>
+  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <section id="introduction">
+<h1>Introduction<a class="headerlink" href="#introduction" title="Link to this heading">¶</a></h1>
+<p>EC-PeT is a new software for processing turbulence measurements from various different sonic anemometer and gas analyser combinations using the <a class="reference external" href="https://en.wikipedia.org/wiki/Eddy_covariance">eddy-covariance</a> method. The software is written in <a class="reference external" href="https://en.wikipedia.org/wiki/Python_(programming_language)">Python</a> and offers both:</p>
+<ul class="simple">
+<li><p>A command-line interface for the experienced user that allows easy automation via scripting or planned tasks</p></li>
+<li><p>A graphical user interface for novice users and easy adjustment of the most-used configuration parameters</p></li>
+</ul>
+<p>Its main engine is mostly a rewrite of the well known EC-PACK software. Hence, results are comparable to this software used in a large number of research programs in the last two decades.</p>
+<p>EC-PeT reads Campbell Scientific TOA5 files and stores its results in the same file formats as EC-PACK and EC-frame do. Other file formats will be added in the future.</p>
+<p>During processing, data and configuration are stored in a project file that is a simple-structured <a class="reference external" href="https://en.wikipedia.org/wiki/SQLite">SQLite3</a> database. This allows easy export of the results, even if the desired output format is not yet supported by EC-PeT itself (e.g. using <a class="reference external" href="https://sqlitebrowser.org/">sqlitebrowser</a>).</p>
+<section id="history">
+<h2>History<a class="headerlink" href="#history" title="Link to this heading">¶</a></h2>
+<section id="predecessors">
+<h3>Predecessors<a class="headerlink" href="#predecessors" title="Link to this heading">¶</a></h3>
+<p>The Program EC-PeT is an eddy-correlation software developed from eddy-correlation library EC-PACK and the quality control and quality assessment wrapper EC-frame.</p>
+<section id="ec-pack">
+<h4>EC-PACK<a class="headerlink" href="#ec-pack" title="Link to this heading">¶</a></h4>
+<p>EC-PACK was written by A. Moene and A. Van Dijk at the Royal Netherlands Meteorological Institute <a class="reference external" href="https://www.knmi.nl/home">(KNMI)</a>, Utrecht University <a class="reference external" href="https://www.uu.nl/en/research/institute-for-marine-and-atmospheric-research-imau">Institute for Marine and Atmospheric Research (IMAU)</a> and Wageningen University group for <a class="reference external" href="https://www.wur.nl/nl/Onderzoek-Resultaten/Leerstoelgroepen/Omgevingswetenschappen/Meteorologie-en-Luchtkwaliteit.htm">meteorology and air quality</a>.</p>
+<p>EC-PACK calculates fluxes and their errors for every requested interval and the selection of usable values is left to the user upon his needs. It is configured by a number of plain text files as sole user interface and reads data from specially crafted <a class="reference external" href="https://www.unidata.ucar.edu/netcdf/">NetCDF</a> files.</p>
+</section>
+<section id="ec-frame">
+<h4>EC-frame<a class="headerlink" href="#ec-frame" title="Link to this heading">¶</a></h4>
+<p>EC-frame was developed in the German project Terrestrial Environmental Observatories <a class="reference external" href="http://www.tereno.net">(TERENO)</a> in an effort to create an automated strategy for quality control and quality assessment (QC/QA) of continuous eddy-covariance measurements <span id="id1">[<a class="reference internal" href="bibliography.html#id21" title="Matthias Mauder, Matthias Cuntz, Clemens Drüe, Alexander Graf, Corinna Rebmann, Hans Peter Schmid, Marius Schmidt, and Rainer Steinbrecher. A strategy for quality and uncertainty assessment of long-term eddy-covariance measurements. Agricultural and Forest Meteorology, 169(0):122 - 135, 2013. doi:10.1016/j.agrformet.2012.09.006.">Mauder <em>et al.</em>, 2013</a>]</span>.</p>
+<p>It uses the concept to assign a quality index to the results calculated for each interval, i.e. each result is marked by a flag that can take the following values:</p>
+<ul class="simple">
+<li><p>0 = good</p></li>
+<li><p>1 = suspicious</p></li>
+<li><p>2 = bad</p></li>
+</ul>
+<p>This scheme was implemented as a pre- and a postprocessor around EC-PACK, called EC-frame, by C. Drüe at University Trier chair for <a class="reference external" href="http://klima.uni-trier.de">environmental meteorology</a>, together with a slight modification of EC-PACK.</p>
+</section>
+</section>
+<section id="need-for-something-new">
+<h3>Need for something new<a class="headerlink" href="#need-for-something-new" title="Link to this heading">¶</a></h3>
+<p>Users, especially novices like students, are getting less and less familiar with working on the command line. In particular when four different executables and a number of required configuration files of different styles have to be dealt with. In consequence, a graphical user interface allowing to customize the most common parts of the configuration was developed.</p>
+<p>At the same time, maintaining the code became increasingly tedious as EC-PACK and EC-frame are written in <a class="reference external" href="https://en.wikipedia.org/wiki/Fortran">FORTRAN</a>, partly in fixed form and partly in free form and the language standard varies between FORTRAN 77, Fortran 90, Fortran 95, and Fortran 2003.</p>
+<p>It turned out to be difficult in particular to parallelize the code to take advantage of modern multi-core processors.</p>
+<p>In consequence it was decided to rewrite the entire code in Python 2/3 code using - among others - multiprocessing, numpy and pandas libraries.</p>
+</section>
+<section id="name">
+<h3>Name<a class="headerlink" href="#name" title="Link to this heading">¶</a></h3>
+<p>The acronym “EC-PeT” was chosen to sound similar to its predecessor EC-PACK and to expand to a full name in Latin, which is:</p>
+<blockquote>
+<div><p><em>elaboratio concursuum perturbationum Treverensis</em></p>
+</div></blockquote>
+<p>It means “eddy-covariance software from Trier” and is a reference to the Roman roots of Trier, which was founded 17 BC and is the oldest city in Germany.</p>
+</section>
+</section>
+</section>
+
+
+          </div>
+          
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+        <div class="sphinxsidebarwrapper">
+<p class="logo">
+  <a href="index.html">
+    <img class="logo" src="_static/logo.png" alt="Logo"/>
+    
+  </a>
+</p>
+
+
+
+<p class="blurb">Version 2.0.0-beta30</p>
+
+
+
+
+
+
+
+<div id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</div>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Introduction</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#history">History</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="workflow.html">General Workflow</a></li>
+<li class="toctree-l1"><a class="reference internal" href="methods.html">Methods</a></li>
+<li class="toctree-l1"><a class="reference internal" href="configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="output.html">Output Files</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Technical Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="technical/modules.html">Module Documentation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="bibliography.html">Bibliography</a></li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="index.html">Documentation overview</a><ul>
+      <li>Previous: <a href="index.html" title="previous chapter">EC-PeT User Manual</a></li>
+      <li>Next: <a href="installation.html" title="next chapter">Installation</a></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="footer">
+      &copy;2025, Clemens Drüe, Universität Trier.
+      
+      |
+      Powered by <a href="http://sphinx-doc.org/">Sphinx 7.2.6</a>
+      &amp; <a href="https://github.com/bitprophet/alabaster">Alabaster 0.7.12</a>
+      
+      |
+      <a href="_sources/introduction.rst.txt"
+          rel="nofollow">Page source</a>
+    </div>
+
+    
+
+    
+  </body>
+</html>

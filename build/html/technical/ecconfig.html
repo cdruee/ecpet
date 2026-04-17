@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>ecpet.ecconfig module &#8212; EC-PeT Documentation</title>
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=4f649999" />
+    <link rel="stylesheet" type="text/css" href="../_static/alabaster.css?v=cb25574f" />
+    <script src="../_static/documentation_options.js?v=0ffa2539"></script>
+    <script src="../_static/doctools.js?v=888ff710"></script>
+    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="ecpet.ecdb module" href="ecdb.html" />
+    <link rel="prev" title="Module Documentation" href="modules.html" />
+   
+  <link rel="stylesheet" href="../_static/custom.css" type="text/css" />
+  
+  
+  <meta name="viewport" content="width=device-width, initial-scale=0.9, maximum-scale=0.9" />
+
+  </head><body>
+  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <section id="module-ecpet.ecconfig">
+<span id="ecpet-ecconfig-module"></span><h1>ecpet.ecconfig module<a class="headerlink" href="#module-ecpet.ecconfig" title="Link to this heading">¶</a></h1>
+<section id="ec-pet-configuration-management-module">
+<h2>EC-PeT Configuration Management Module<a class="headerlink" href="#ec-pet-configuration-management-module" title="Link to this heading">¶</a></h2>
+<p>Comprehensive configuration system for eddy-covariance processing workflows.
+Provides hierarchical parameter management with validation, defaults handling,
+file I/O operations, and type-safe parameter access. Supports both full and
+reduced configuration formats for workflow flexibility.</p>
+<dl class="simple">
+<dt>Key Features:</dt><dd><ul class="simple">
+<li><p>Hierarchical parameter organization (group.parameter structure)</p></li>
+<li><p>Type-safe parameter access with automatic conversion</p></li>
+<li><p>Default configuration with user overrides</p></li>
+<li><p>File pattern expansion for data discovery</p></li>
+<li><p>Configuration validation and error correction</p></li>
+<li><p>Minimized configuration export (non-default values only)</p></li>
+</ul>
+</dd>
+</dl>
+</section>
+<dl class="py class">
+<dt class="sig sig-object py" id="ecpet.ecconfig.Config">
+<em class="property"><span class="pre">class</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">ecpet.ecconfig.</span></span><span class="sig-name descname"><span class="pre">Config</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">values</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reduced</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecconfig.Config" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/functions.html#object" title="(in Python v3.13)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>Configuration management class with hierarchical parameter organization.</p>
+<p>Provides type-safe parameter access, validation, and comparison with
+default values. Supports both full and reduced configuration modes
+for different workflow requirements.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecconfig.Config.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">values</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reduced</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecconfig.Config.__init__" title="Link to this definition">¶</a></dt>
+<dd><p>Initialize configuration object with optional parameter values.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>values</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#dict" title="(in Python v3.13)"><em>dict</em></a><em>, </em><em>optional</em>) – Initial parameter values, defaults to None</p></li>
+<li><p><strong>reduced</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#bool" title="(in Python v3.13)"><em>bool</em></a><em>, </em><em>optional</em>) – Whether to use reduced mode (overrides only), defaults to False</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecconfig.Config.put">
+<span class="sig-name descname"><span class="pre">put</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">k</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">v</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecconfig.Config.put" title="Link to this definition">¶</a></dt>
+<dd><p>Set parameter value with automatic formatting.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>k</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#str" title="(in Python v3.13)"><em>str</em></a>) – Parameter key</p></li>
+<li><p><strong>v</strong> (<em>any</em>) – Parameter value</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecconfig.Config.get">
+<span class="sig-name descname"><span class="pre">get</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">group</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unlist</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">na</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecconfig.Config.get" title="Link to this definition">¶</a></dt>
+<dd><p>Retrieve parameter value with type conversion and validation.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>name</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#str" title="(in Python v3.13)"><em>str</em></a>) – Parameter name</p></li>
+<li><p><strong>group</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#str" title="(in Python v3.13)"><em>str</em></a><em>, </em><em>optional</em>) – Parameter group, defaults to ‘’</p></li>
+<li><p><strong>kind</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#str" title="(in Python v3.13)"><em>str</em></a><em>, </em><em>optional</em>) – Type conversion (‘str’, ‘int’, ‘float’, ‘bool’), defaults to None</p></li>
+<li><p><strong>unlist</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#bool" title="(in Python v3.13)"><em>bool</em></a><em>, </em><em>optional</em>) – Return scalar for single values, defaults to True</p></li>
+<li><p><strong>na</strong> (<em>any</em><em>, </em><em>optional</em>) – Value for missing parameters, defaults to ‘’</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Parameter value with requested type conversion</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>any</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecconfig.Config.check">
+<span class="sig-name descname"><span class="pre">check</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecconfig.Config.check" title="Link to this definition">¶</a></dt>
+<dd><p>Validate configuration parameters for completeness and consistency.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>True if configuration is valid</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/library/functions.html#bool" title="(in Python v3.13)">bool</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecconfig.Config.is_default">
+<span class="sig-name descname"><span class="pre">is_default</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">group</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecconfig.Config.is_default" title="Link to this definition">¶</a></dt>
+<dd><p>Check if parameter has default value.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>name</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#str" title="(in Python v3.13)"><em>str</em></a>) – Parameter name</p></li>
+<li><p><strong>group</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#str" title="(in Python v3.13)"><em>str</em></a><em>, </em><em>optional</em>) – Parameter group, defaults to ‘’</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True if parameter has default value</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/functions.html#bool" title="(in Python v3.13)">bool</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecconfig.Config.items">
+<span class="sig-name descname"><span class="pre">items</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecconfig.Config.items" title="Link to this definition">¶</a></dt>
+<dd><p>Return iterator over configuration items.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecconfig.Config.keys">
+<span class="sig-name descname"><span class="pre">keys</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecconfig.Config.keys" title="Link to this definition">¶</a></dt>
+<dd><p>Return iterator over configuration keys.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="ecpet.ecconfig.Config.to_dict">
+<span class="sig-name descname"><span class="pre">to_dict</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecconfig.Config.to_dict" title="Link to this definition">¶</a></dt>
+<dd><p>Return configuration as dictionary.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="ecpet.ecconfig.ConfigError">
+<em class="property"><span class="pre">exception</span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">ecpet.ecconfig.</span></span><span class="sig-name descname"><span class="pre">ConfigError</span></span><a class="headerlink" href="#ecpet.ecconfig.ConfigError" title="Link to this definition">¶</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/exceptions.html#Exception" title="(in Python v3.13)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Exception</span></code></a></p>
+<p>Exception raised for configuration validation errors.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecconfig.read_file">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecconfig.</span></span><span class="sig-name descname"><span class="pre">read_file</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filename</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecconfig.read_file" title="Link to this definition">¶</a></dt>
+<dd><p>Read configuration file with group.key = value format.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>filename</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#str" title="(in Python v3.13)"><em>str</em></a>) – Path to configuration file</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Dictionary with configuration parameters</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#dict" title="(in Python v3.13)">dict</a></p>
+</dd>
+</dl>
+<p>Parses configuration files using simple key=value syntax with
+dot notation for parameter groups and automatic comment removal.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecconfig.write_file">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecconfig.</span></span><span class="sig-name descname"><span class="pre">write_file</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filename</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cd</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecconfig.write_file" title="Link to this definition">¶</a></dt>
+<dd><p>Write configuration parameters to file.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>filename</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#str" title="(in Python v3.13)"><em>str</em></a>) – Output file path</p></li>
+<li><p><strong>cd</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#dict" title="(in Python v3.13)"><em>dict</em></a>) – Configuration dictionary to write</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Success flag</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/functions.html#bool" title="(in Python v3.13)">bool</a></p>
+</dd>
+</dl>
+<p>Creates configuration files with key=value format suitable for
+reading by read_file function.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecconfig.find_imagepath">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecconfig.</span></span><span class="sig-name descname"><span class="pre">find_imagepath</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecconfig.find_imagepath" title="Link to this definition">¶</a></dt>
+<dd><p>Locate GUI image resources in installation.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Path to image directory</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#str" title="(in Python v3.13)">str</a></p>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/exceptions.html#EnvironmentError" title="(in Python v3.13)"><strong>EnvironmentError</strong></a> – If image directory not found</p>
+</dd>
+</dl>
+<p>Searches standard installation paths for GUI image resources
+using both modern and legacy package management approaches.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecconfig.default">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecconfig.</span></span><span class="sig-name descname"><span class="pre">default</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecconfig.default" title="Link to this definition">¶</a></dt>
+<dd><p>Locate default configuration file in installation.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Path to default configuration file</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#str" title="(in Python v3.13)">str</a></p>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/exceptions.html#EnvironmentError" title="(in Python v3.13)"><strong>EnvironmentError</strong></a> – If default configuration not found</p>
+</dd>
+</dl>
+<p>Searches standard installation paths for default.conf using
+both modern package resources and legacy file system approaches.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecconfig.check_basic">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecconfig.</span></span><span class="sig-name descname"><span class="pre">check_basic</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conf</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">correct</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecconfig.check_basic" title="Link to this definition">¶</a></dt>
+<dd><p>Validate essential configuration parameters with optional correction.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>conf</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#dict" title="(in Python v3.13)"><em>dict</em></a>) – Configuration dictionary to validate</p></li>
+<li><p><strong>correct</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#bool" title="(in Python v3.13)"><em>bool</em></a><em>, </em><em>optional</em>) – Whether to apply automatic corrections, defaults to True</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Validated and optionally corrected configuration</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#dict" title="(in Python v3.13)">dict</a></p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#ecpet.ecconfig.ConfigError" title="ecpet.ecconfig.ConfigError"><strong>ConfigError</strong></a> – For invalid required parameters</p>
+</dd>
+</dl>
+<p>Validates required parameters for eddy-covariance processing including
+wind components, temperature sensors, and pressure measurements.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecconfig.complete">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecconfig.</span></span><span class="sig-name descname"><span class="pre">complete</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">arglist</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecconfig.complete" title="Link to this definition">¶</a></dt>
+<dd><p>Create complete configuration from user parameters and defaults.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>arglist</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#dict" title="(in Python v3.13)"><em>dict</em></a><em> or </em><a class="reference internal" href="#ecpet.ecconfig.Config" title="ecpet.ecconfig.Config"><em>Config</em></a>) – User-provided configuration parameters</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Complete configuration with defaults applied</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="#ecpet.ecconfig.Config" title="ecpet.ecconfig.Config">Config</a></p>
+</dd>
+</dl>
+<p>Merges user parameters with default values, discarding parameters
+not present in default configuration.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecconfig.apply">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecconfig.</span></span><span class="sig-name descname"><span class="pre">apply</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">old</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">arglist</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecconfig.apply" title="Link to this definition">¶</a></dt>
+<dd><p>Apply parameter changes to existing configuration.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>old</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#dict" title="(in Python v3.13)"><em>dict</em></a>) – Original configuration dictionary</p></li>
+<li><p><strong>arglist</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#dict" title="(in Python v3.13)"><em>dict</em></a>) – Parameter updates to apply</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Updated configuration</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#dict" title="(in Python v3.13)">dict</a></p>
+</dd>
+</dl>
+<p>Updates existing configuration with new values, appending
+parameters not present in original configuration.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecconfig.reduce">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecconfig.</span></span><span class="sig-name descname"><span class="pre">reduce</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecconfig.reduce" title="Link to this definition">¶</a></dt>
+<dd><p>Create reduced configuration containing only non-default parameters.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>conf</strong> (<a class="reference internal" href="#ecpet.ecconfig.Config" title="ecpet.ecconfig.Config"><em>Config</em></a>) – Complete configuration to reduce</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Reduced configuration with non-default values only</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="#ecpet.ecconfig.Config" title="ecpet.ecconfig.Config">Config</a></p>
+</dd>
+</dl>
+<p>Extracts only parameters that differ from default values,
+useful for creating minimal configuration files.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecconfig.unglob">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecconfig.</span></span><span class="sig-name descname"><span class="pre">unglob</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conf</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecconfig.unglob" title="Link to this definition">¶</a></dt>
+<dd><p>Expand file patterns in configuration to actual file lists.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>conf</strong> (<a class="reference internal" href="#ecpet.ecconfig.Config" title="ecpet.ecconfig.Config"><em>Config</em></a>) – Configuration with file patterns</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Configuration with expanded file lists</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="#ecpet.ecconfig.Config" title="ecpet.ecconfig.Config">Config</a></p>
+</dd>
+</dl>
+<p>Resolves glob patterns in RawFastData and RawSlowData parameters
+to actual file lists, validating directory existence.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecconfig.write">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecconfig.</span></span><span class="sig-name descname"><span class="pre">write</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conf</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">full</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecconfig.write" title="Link to this definition">¶</a></dt>
+<dd><p>Write configuration to file with optional minimization.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>conf</strong> (<a class="reference internal" href="#ecpet.ecconfig.Config" title="ecpet.ecconfig.Config"><em>Config</em></a>) – Configuration to write</p></li>
+<li><p><strong>filename</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#str" title="(in Python v3.13)"><em>str</em></a><em>, </em><em>optional</em>) – Output file path (auto-generated if None), defaults to None</p></li>
+<li><p><strong>full</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#bool" title="(in Python v3.13)"><em>bool</em></a><em>, </em><em>optional</em>) – Write complete configuration vs. changes only, defaults to False</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Success flag</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/functions.html#bool" title="(in Python v3.13)">bool</a></p>
+</dd>
+</dl>
+<p>Creates configuration files with either complete parameters (full=True)
+or only non-default values (full=False) for workflow documentation.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecconfig.tokenize">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecconfig.</span></span><span class="sig-name descname"><span class="pre">tokenize</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">group</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecconfig.tokenize" title="Link to this definition">¶</a></dt>
+<dd><p>Generate configuration token from parameter name and group.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>name</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#str" title="(in Python v3.13)"><em>str</em></a>) – Parameter name</p></li>
+<li><p><strong>group</strong> (<a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#str" title="(in Python v3.13)"><em>str</em></a><em>, </em><em>optional</em>) – Parameter group (optional trailing dot allowed), defaults to ‘’</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Configuration token</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/stdtypes.html#str" title="(in Python v3.13)">str</a></p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/library/exceptions.html#KeyError" title="(in Python v3.13)"><strong>KeyError</strong></a> – If token not found in default configuration</p>
+</dd>
+</dl>
+<p>Creates dot-notation tokens (e.g., ‘Par.DoTilt’) with case-insensitive
+matching against default configuration parameters.</p>
+</dd></dl>
+
+</section>
+
+
+          </div>
+          
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+        <div class="sphinxsidebarwrapper">
+<p class="logo">
+  <a href="../index.html">
+    <img class="logo" src="../_static/logo.png" alt="Logo"/>
+    
+  </a>
+</p>
+
+
+
+<p class="blurb">Version 2.0.0-beta30</p>
+
+
+
+
+
+
+
+<div id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</div>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../introduction.html">Introduction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quickstart Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../workflow.html">General Workflow</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../methods.html">Methods</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../output.html">Output Files</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Technical Reference</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="modules.html">Module Documentation</a><ul class="current">
+<li class="toctree-l2 current"><a class="current reference internal" href="#">ecpet.ecconfig module</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#ec-pet-configuration-management-module">EC-PeT Configuration Management Module</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecconfig.Config"><code class="docutils literal notranslate"><span class="pre">Config</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecconfig.ConfigError"><code class="docutils literal notranslate"><span class="pre">ConfigError</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecconfig.read_file"><code class="docutils literal notranslate"><span class="pre">read_file()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecconfig.write_file"><code class="docutils literal notranslate"><span class="pre">write_file()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecconfig.find_imagepath"><code class="docutils literal notranslate"><span class="pre">find_imagepath()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecconfig.default"><code class="docutils literal notranslate"><span class="pre">default()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecconfig.check_basic"><code class="docutils literal notranslate"><span class="pre">check_basic()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecconfig.complete"><code class="docutils literal notranslate"><span class="pre">complete()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecconfig.apply"><code class="docutils literal notranslate"><span class="pre">apply()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecconfig.reduce"><code class="docutils literal notranslate"><span class="pre">reduce()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecconfig.unglob"><code class="docutils literal notranslate"><span class="pre">unglob()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecconfig.write"><code class="docutils literal notranslate"><span class="pre">write()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecconfig.tokenize"><code class="docutils literal notranslate"><span class="pre">tokenize()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="ecdb.html">ecpet.ecdb module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecengine.html">ecpet.ecengine module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecfile.html">ecpet.ecfile module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="eclogger.html">ecpet.eclogger module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecmain.html">ecpet.ecmain module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecpack.html">ecpet.ecpack module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecplan.html">ecpet.ecplan module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecpre.html">ecpet.ecpre module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecpost.html">ecpet.ecpost module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecutils.html">ecpet.ecutils module</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../bibliography.html">Bibliography</a></li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="../index.html">Documentation overview</a><ul>
+  <li><a href="modules.html">Module Documentation</a><ul>
+      <li>Previous: <a href="modules.html" title="previous chapter">Module Documentation</a></li>
+      <li>Next: <a href="ecdb.html" title="next chapter">ecpet.ecdb module</a></li>
+  </ul></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="footer">
+      &copy;2025, Clemens Drüe, Universität Trier.
+      
+      |
+      Powered by <a href="http://sphinx-doc.org/">Sphinx 7.2.6</a>
+      &amp; <a href="https://github.com/bitprophet/alabaster">Alabaster 0.7.12</a>
+      
+      |
+      <a href="../_sources/technical/ecconfig.rst.txt"
+          rel="nofollow">Page source</a>
+    </div>
+
+    
+
+    
+  </body>
+</html>

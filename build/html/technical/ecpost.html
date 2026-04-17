@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+
+<html lang="en" data-content_root="../">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>ecpet.ecpost module &#8212; EC-PeT Documentation</title>
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=4f649999" />
+    <link rel="stylesheet" type="text/css" href="../_static/alabaster.css?v=cb25574f" />
+    <script src="../_static/documentation_options.js?v=0ffa2539"></script>
+    <script src="../_static/doctools.js?v=888ff710"></script>
+    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="ecpet.ecutils module" href="ecutils.html" />
+    <link rel="prev" title="ecpet.ecpre module" href="ecpre.html" />
+   
+  <link rel="stylesheet" href="../_static/custom.css" type="text/css" />
+  
+  
+  <meta name="viewport" content="width=device-width, initial-scale=0.9, maximum-scale=0.9" />
+
+  </head><body>
+  
+
+    <div class="document">
+      <div class="documentwrapper">
+        <div class="bodywrapper">
+          
+
+          <div class="body" role="main">
+            
+  <section id="module-ecpet.ecpost">
+<span id="ecpet-ecpost-module"></span><h1>ecpet.ecpost module<a class="headerlink" href="#module-ecpet.ecpost" title="Link to this heading">¶</a></h1>
+<section id="ec-pet-postprocessing-module">
+<h2>EC-PeT Postprocessing Module<a class="headerlink" href="#ec-pet-postprocessing-module" title="Link to this heading">¶</a></h2>
+<p>Advanced quality control and flux calculation routines for eddy-covariance data.
+Implements comprehensive postprocessing following established methodologies for
+surface-atmosphere exchange measurements, including flux quality assessment,
+meteorological variable derivation, and standardized output generation.</p>
+<dl class="simple">
+<dt>The module performs:</dt><dd><ul class="simple">
+<li><p>Derived meteorological variable calculations (potential temperature,
+Obukhov length, mixing ratios, density corrections)</p></li>
+<li><p>Mean-value quality control tests following established protocols</p></li>
+<li><p>Integral turbulence characteristic analysis (Foken &amp; Wichura methods)</p></li>
+<li><p>Stationarity assessment using multiple approaches</p></li>
+<li><p>Wind sector exclusion and footprint analysis</p></li>
+<li><p>Error threshold validation for flux measurements</p></li>
+<li><p>Quality flag application with configurable rules</p></li>
+<li><p>Flux interdependency assessment</p></li>
+</ul>
+</dd>
+</dl>
+</section>
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecpost.derived_variables">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecpost.</span></span><span class="sig-name descname"><span class="pre">derived_variables</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">intervals</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecpost.derived_variables" title="Link to this definition">¶</a></dt>
+<dd><p>Calculate derived meteorological and flux variables.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>intervals</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(in pandas v2.3.1)"><em>pandas.DataFrame</em></a>) – DataFrame with basic flux and meteorological measurements</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Updated DataFrame with derived variables</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(in pandas v2.3.1)">pandas.DataFrame</a></p>
+</dd>
+<dt class="field-even">Note<span class="colon">:</span></dt>
+<dd class="field-even"><p>Calculates potential temperature, virtual potential temperature,
+Obukhov length, CO2 mixing ratios, and density corrections.
+Temperature selection based on ‘whichtemp’ indicator.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecpost.qc_mean_run">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecpost.</span></span><span class="sig-name descname"><span class="pre">qc_mean_run</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conf</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">intervals</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecpost.qc_mean_run" title="Link to this definition">¶</a></dt>
+<dd><p>Execute quality control tests on mean flux and meteorological values.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>conf</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#object" title="(in Python v3.13)"><em>object</em></a>) – Configuration object with QC test parameters</p></li>
+<li><p><strong>intervals</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(in pandas v2.3.1)"><em>pandas.DataFrame</em></a>) – DataFrame with calculated mean values and fluxes</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Updated DataFrame with QC flags and quality measures</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(in pandas v2.3.1)">pandas.DataFrame</a></p>
+</dd>
+<dt class="field-even">Note<span class="colon">:</span></dt>
+<dd class="field-even"><p>Implements tests including mean vertical wind check,
+integral turbulence characteristics, excluded sectors,
+footprint analysis, and excessive error detection.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecpost.apply_flags">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecpost.</span></span><span class="sig-name descname"><span class="pre">apply_flags</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conf</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">intervals</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecpost.apply_flags" title="Link to this definition">¶</a></dt>
+<dd><p>Apply quality control flag rules to flux measurements.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>conf</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#object" title="(in Python v3.13)"><em>object</em></a>) – Configuration object with flagging rules and thresholds</p></li>
+<li><p><strong>intervals</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(in pandas v2.3.1)"><em>pandas.DataFrame</em></a>) – DataFrame with QC test results and flags</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Updated DataFrame with final flux flags and deleted bad values</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(in pandas v2.3.1)">pandas.DataFrame</a></p>
+</dd>
+<dt class="field-even">Note<span class="colon">:</span></dt>
+<dd class="field-even"><p>Uses configurable rules to combine individual test flags into
+final flux quality flags. Supports soft/hard flagging and
+flux interdependency rules.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecpost.flags2_to_file">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecpost.</span></span><span class="sig-name descname"><span class="pre">flags2_to_file</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conf</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">intervals</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecpost.flags2_to_file" title="Link to this definition">¶</a></dt>
+<dd><p>Write second-level quality flags to output file.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>conf</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#object" title="(in Python v3.13)"><em>object</em></a>) – Configuration object with output directory settings</p></li>
+<li><p><strong>intervals</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(in pandas v2.3.1)"><em>pandas.DataFrame</em></a>) – DataFrame containing second-level QC flags</p></li>
+</ul>
+</dd>
+<dt class="field-even">Note<span class="colon">:</span></dt>
+<dd class="field-even"><p>Creates flags2.dat file with mean-value QC test results
+and quality measures for postprocessing analysis.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecpost.output_to_file">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecpost.</span></span><span class="sig-name descname"><span class="pre">output_to_file</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conf</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">intervals</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecpost.output_to_file" title="Link to this definition">¶</a></dt>
+<dd><p>Write final quality-controlled flux data to output file.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>conf</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#object" title="(in Python v3.13)"><em>object</em></a>) – Configuration object with output settings</p></li>
+<li><p><strong>intervals</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(in pandas v2.3.1)"><em>pandas.DataFrame</em></a>) – DataFrame with final QC results and flux values</p></li>
+</ul>
+</dd>
+<dt class="field-even">Note<span class="colon">:</span></dt>
+<dd class="field-even"><p>Generates main output file with quality-controlled fluxes,
+flags, and supporting meteorological variables in standardized format.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecpost.itc_u">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecpost.</span></span><span class="sig-name descname"><span class="pre">itc_u</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">zeta</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ust</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">f</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecpost.itc_u" title="Link to this definition">¶</a></dt>
+<dd><p>Calculate integral turbulence characteristic for horizontal wind component.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>zeta</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#float" title="(in Python v3.13)"><em>float</em></a>) – Stability parameter (z-d)/L</p></li>
+<li><p><strong>ust</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#float" title="(in Python v3.13)"><em>float</em></a>) – Friction velocity [m/s]</p></li>
+<li><p><strong>f</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#float" title="(in Python v3.13)"><em>float</em></a>) – Coriolis parameter [s^-1]</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Integral turbulence characteristic for u-component</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/functions.html#float" title="(in Python v3.13)">float</a></p>
+</dd>
+<dt class="field-even">Note<span class="colon">:</span></dt>
+<dd class="field-even"><p>Combined Thomas (2001) &amp; Foken (1997) formulation.
+Uses different expressions for unstable, neutral, and stable conditions.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecpost.itc_w">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecpost.</span></span><span class="sig-name descname"><span class="pre">itc_w</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">zeta</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ust</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">f</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecpost.itc_w" title="Link to this definition">¶</a></dt>
+<dd><p>Calculate integral turbulence characteristic for vertical wind component.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>zeta</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#float" title="(in Python v3.13)"><em>float</em></a>) – Stability parameter (z-d)/L</p></li>
+<li><p><strong>ust</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#float" title="(in Python v3.13)"><em>float</em></a>) – Friction velocity [m/s]</p></li>
+<li><p><strong>f</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#float" title="(in Python v3.13)"><em>float</em></a>) – Coriolis parameter [s^-1]</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Integral turbulence characteristic for w-component</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/functions.html#float" title="(in Python v3.13)">float</a></p>
+</dd>
+<dt class="field-even">Note<span class="colon">:</span></dt>
+<dd class="field-even"><p>Combined Thomas (2001) &amp; Foken (1997) formulation.
+Accounts for atmospheric stability effects on vertical wind variance.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecpost.itc_t">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecpost.</span></span><span class="sig-name descname"><span class="pre">itc_t</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">zeta</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecpost.itc_t" title="Link to this definition">¶</a></dt>
+<dd><p>Calculate integral turbulence characteristic for scalar quantities.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>zeta</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#float" title="(in Python v3.13)"><em>float</em></a>) – Stability parameter (z-d)/L</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Integral turbulence characteristic for temperature/scalars</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/functions.html#float" title="(in Python v3.13)">float</a></p>
+</dd>
+<dt class="field-even">Note<span class="colon">:</span></dt>
+<dd class="field-even"><p>Thomas &amp; Foken (2002) formulation for temperature and scalar
+variance scaling. Applied to both temperature and humidity.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="ecpet.ecpost.postprocessor">
+<span class="sig-prename descclassname"><span class="pre">ecpet.ecpost.</span></span><span class="sig-name descname"><span class="pre">postprocessor</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">conf</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">intervals</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#ecpet.ecpost.postprocessor" title="Link to this definition">¶</a></dt>
+<dd><p>Main postprocessing routine for eddy-covariance flux data.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>conf</strong> (<a class="reference external" href="https://docs.python.org/3/library/functions.html#object" title="(in Python v3.13)"><em>object</em></a>) – Configuration object with all processing parameters</p></li>
+<li><p><strong>intervals</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(in pandas v2.3.1)"><em>pandas.DataFrame</em></a>) – DataFrame with preprocessed flux measurements</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>DataFrame with final quality-controlled flux results</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(in pandas v2.3.1)">pandas.DataFrame</a></p>
+</dd>
+<dt class="field-even">Note<span class="colon">:</span></dt>
+<dd class="field-even"><p>Orchestrates complete postprocessing workflow:
+- Calculate derived meteorological variables
+- Execute mean-value quality control tests
+- Apply flux quality flagging rules
+- Generate output files</p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+
+          </div>
+          
+        </div>
+      </div>
+      <div class="sphinxsidebar" role="navigation" aria-label="main navigation">
+        <div class="sphinxsidebarwrapper">
+<p class="logo">
+  <a href="../index.html">
+    <img class="logo" src="../_static/logo.png" alt="Logo"/>
+    
+  </a>
+</p>
+
+
+
+<p class="blurb">Version 2.0.0-beta30</p>
+
+
+
+
+
+
+
+<div id="searchbox" style="display: none" role="search">
+    <div class="searchformwrapper">
+    <form class="search" action="../search.html" method="get">
+      <input type="text" name="q" aria-labelledby="searchlabel" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search"/>
+      <input type="submit" value="Go" />
+    </form>
+    </div>
+</div>
+<script>document.getElementById('searchbox').style.display = "block"</script><h3>Navigation</h3>
+<p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../introduction.html">Introduction</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quickstart Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../workflow.html">General Workflow</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../methods.html">Methods</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../output.html">Output Files</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Technical Reference</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="modules.html">Module Documentation</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="ecconfig.html">ecpet.ecconfig module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecdb.html">ecpet.ecdb module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecengine.html">ecpet.ecengine module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecfile.html">ecpet.ecfile module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="eclogger.html">ecpet.eclogger module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecmain.html">ecpet.ecmain module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecpack.html">ecpet.ecpack module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecplan.html">ecpet.ecplan module</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ecpre.html">ecpet.ecpre module</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">ecpet.ecpost module</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#ec-pet-postprocessing-module">EC-PeT Postprocessing Module</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecpost.derived_variables"><code class="docutils literal notranslate"><span class="pre">derived_variables()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecpost.qc_mean_run"><code class="docutils literal notranslate"><span class="pre">qc_mean_run()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecpost.apply_flags"><code class="docutils literal notranslate"><span class="pre">apply_flags()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecpost.flags2_to_file"><code class="docutils literal notranslate"><span class="pre">flags2_to_file()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecpost.output_to_file"><code class="docutils literal notranslate"><span class="pre">output_to_file()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecpost.itc_u"><code class="docutils literal notranslate"><span class="pre">itc_u()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecpost.itc_w"><code class="docutils literal notranslate"><span class="pre">itc_w()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecpost.itc_t"><code class="docutils literal notranslate"><span class="pre">itc_t()</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="#ecpet.ecpost.postprocessor"><code class="docutils literal notranslate"><span class="pre">postprocessor()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="ecutils.html">ecpet.ecutils module</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../bibliography.html">Bibliography</a></li>
+</ul>
+
+<div class="relations">
+<h3>Related Topics</h3>
+<ul>
+  <li><a href="../index.html">Documentation overview</a><ul>
+  <li><a href="modules.html">Module Documentation</a><ul>
+      <li>Previous: <a href="ecpre.html" title="previous chapter">ecpet.ecpre module</a></li>
+      <li>Next: <a href="ecutils.html" title="next chapter">ecpet.ecutils module</a></li>
+  </ul></li>
+  </ul></li>
+</ul>
+</div>
+
+
+
+
+
+
+
+
+        </div>
+      </div>
+      <div class="clearer"></div>
+    </div>
+    <div class="footer">
+      &copy;2025, Clemens Drüe, Universität Trier.
+      
+      |
+      Powered by <a href="http://sphinx-doc.org/">Sphinx 7.2.6</a>
+      &amp; <a href="https://github.com/bitprophet/alabaster">Alabaster 0.7.12</a>
+      
+      |
+      <a href="../_sources/technical/ecpost.rst.txt"
+          rel="nofollow">Page source</a>
+    </div>
+
+    
+
+    
+  </body>
+</html>
