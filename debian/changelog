@@ -1,0 +1,35 @@
+ec-frame (0.3.7) trusty,xenial; urgency=low
+
+  * parallelized ec_pre for multi-processor systems
+
+ -- Clemens Drüe <druee@uni-trier.de>  Thu, 29 Mar 2016 18:33:00 +0100
+
+ec-frame (0.3.6.162) trusty; urgency=low
+
+  * changed: number of input files and output intervals in ec_pre is now unlimited
+
+ -- Clemens Drüe <druee@uni-trier.de>  Thu, 19 Feb 2015 02:28:00 +0100
+
+ec-frame (0.3.5.158) precise; urgency=low
+
+  * fixed: entire data was skipped by ec_pre if period longer than about 10 days
+
+ -- Clemens Drüe <druee@uni-trier.de>  Thu, 19 Feb 2015 02:28:00 +0100
+
+ec-frame (0.3.4.149) trusty; urgency=low
+
+  * fixed specific humidity
+
+ -- Clemens Drüe <druee@uni-trier.de>  Fri, 15 Feb 2015 13:53:00 +0100
+
+ec-frame (0.3.4.149) precise; urgency=low
+
+  * fixed specific humidity
+
+ -- Clemens Drüe <druee@uni-trier.de>  Fri, 15 Feb 2015 13:53:00 +0100
+
+ec-frame (0.3.3.135) unstable; urgency=low
+
+  * Several bugs fixed
+
+ -- Clemens Drüe <druee@uni-trier.de>  Fri, 06 Feb 2015 01:02:55 +0100

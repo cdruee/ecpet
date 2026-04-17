@@ -1,0 +1,54 @@
+SHELL='/bin/bash'
+SRCDIR=..
+
+win: netcdf/lib/libnetcdf.a ec_post.exe ec_pre.exe
+
+clean:
+	rm -v *.mod *.o *.a
+
+distclean:
+	rm -v *.mod *.o *.a
+	rm -v *.exe
+
+ec_pre.exe: $(SRCDIR)/ec_pre.f ec_common.o ec_nan.o ec_datetime.o ec_qcvm.o ec_qcext.o slatec_routines.o
+	i586-mingw32msvc-gfortran -fbounds-check -g -O3 \
+	         ec_common.o ec_nan.o ec_datetime.o \
+	         ec_qcvm.o ec_qcext.o slatec_routines.o \
+	         $(SRCDIR)/ec_pre.f -o ec_pre.exe \
+	         -I./netcdf/include \
+	         -L./netcdf/lib -lnetcdf
+
+ec_post.exe: $(SRCDIR)/ec_post.f ec_common.o ec_nan.o ec_datetime.o ec_ecpack.o ec_foot.o nswc_routines.o
+	i586-mingw32msvc-gfortran -fbounds-check -g -O3 \
+	         ec_common.o ec_nan.o ec_datetime.o \
+	         ec_ecpack.o ec_foot.o nswc_routines.o \
+	         $(SRCDIR)/ec_post.f -o ec_post.exe
+
+
+ec_nan.o: $(SRCDIR)/ec_nan.f
+	i586-mingw32msvc-gfortran -c -fbounds-check -g -fno-range-check $<
+
+ec_qcext.o: $(SRCDIR)/ec_qcext.f slatec_routines.o
+	i586-mingw32msvc-gfortran -c -fbounds-check -g  $<
+
+ec_foot.o: $(SRCDIR)/ec_foot.f ec_common.o nswc_routines.o
+	i586-mingw32msvc-gfortran -c -fbounds-check -g  $<
+
+%.o: $(SRCDIR)/%.f
+	i586-mingw32msvc-gfortran -c -fbounds-check -g $<
+
+%.o: $(SRCDIR)/%.f90
+	i586-mingw32msvc-gfortran -c -fbounds-check -g $<
+
+netcdf/lib/libnetcdf.a:
+	wget 'ftp://ftp.unidata.ucar.edu/pub/netcdf/netcdf-3.6.3.tar.gz'; \
+    tar -xzvf netcdf-3.6.3.tar.gz; \
+    mkdir netcdf; \
+    pushd netcdf-3.6.3; \
+    ./configure CPPFLAGS='-DpgiFortran' --host=i586-mingw32msvc \
+      --build=x86_64-unknown-linux-gnu \
+      --disable-fortran-type-check --prefix=`cd ../netcdf; pwd`; \
+    make; \
+    make install; \
+    popd
+
